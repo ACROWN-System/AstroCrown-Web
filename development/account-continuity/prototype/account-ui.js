@@ -609,7 +609,7 @@
     var help = document.getElementById("account-wallet-selection-help");
     if (help) {
       help.textContent = discoveredWalletProviders.length
-        ? "Choose a card marked Detected. AstroCrown will ask for address access only after you select a provider and continue. A detected provider is not permission to spend or transact."
+        ? "Choose a card marked Detected. AstroCrown will not choose a provider or wallet address for you. It will ask for address access only after you select a provider and continue. A detected provider is not permission to spend or transact."
         : "The current staging sign-in can use detected EVM browser providers only. Other connection methods are listed for clarity but must not be selected as working authentication methods until their adapters are qualified.";
     }
     var otherSection = document.getElementById("account-wallet-other-section");
