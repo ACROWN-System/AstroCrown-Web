@@ -146,12 +146,34 @@ test("common catalogue wallets use locally bundled brand logos", () => {
   assert.match(ui, /entry\.info\.icon/);
 });
 
-test("AstroWallet remains featured inside More wallets, coming soon and inactive", () => {
-  assert.match(ui, /account-wallet-card-featured[\s\S]*?disabled aria-disabled="true"[\s\S]*?AstroWallet[\s\S]*?Coming soon/);
-  const moreStart = ui.indexOf('<details class="account-wallet-more"');
-  const moreEnd = ui.indexOf("</details>", moreStart);
-  assert.ok(moreStart >= 0 && moreEnd > moreStart);
-  assert.ok(ui.slice(moreStart, moreEnd).includes("AstroWallet"));
+test("AstroWallet is not presented until its secure wallet application and signing integration are operational", () => {
+  assert.doesNotMatch(ui, /AstroWallet|account-wallet-card-featured|Coming soon/);
+});
+
+
+test("only wallet families with a qualified account-signature adapter are rendered in the chooser", () => {
+  assert.match(ui, /var WALLET_AUTH_ADAPTERS_READY = Object\.freeze\(\{\s*evm: true\s*\}\)/);
+  assert.match(ui, /var availableWallets = group\.wallets\.filter\(function \(wallet\) \{\s*return WALLET_AUTH_ADAPTERS_READY\[wallet\.family\] === true;/);
+  assert.match(ui, /if \(!availableWallets\.length\) return ""/);
+  assert.match(ui, /wallet\.family !== "evm"/);
+});
+
+test("EIP-6963 discovery listener remains installed and direct EVM provider aliases are discovered without relays", () => {
+  assert.match(ui, /function ensureEip6963WalletDiscoveryListener\(\)/);
+  assert.match(ui, /window\.addEventListener\("eip6963:announceProvider"/);
+  assert.doesNotMatch(ui, /removeEventListener\("eip6963:announceProvider"/);
+  assert.match(ui, /window\.dispatchEvent\(new Event\("eip6963:requestProvider"\)\)/);
+  for (const expression of [
+    "window.phantom && window.phantom.ethereum",
+    "window.avalanche",
+    "window.okxwallet &&",
+    "window.bitkeep && window.bitkeep.ethereum",
+    "window.tokenpocket && window.tokenpocket.ethereum",
+    "window.coin98 && window.coin98.provider",
+  ]) {
+    assert.ok(ui.includes(expression), expression + " direct provider is missing");
+  }
+  assert.match(ui, /target\.some\(function \(entry\) \{ return entry\.provider === provider; \}\)/);
 });
 
 test("only detected EVM injected providers can be selected for the current sign-in backend", () => {
