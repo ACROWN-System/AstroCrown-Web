@@ -1159,3 +1159,103 @@
   .account-wallet-detected-grid,
   .account-wallet-catalog-cluster { grid-template-columns:1fr; }
 }
+
+
+/* Wallet chooser refinement: keep the surrounding account dialog blue. Only this
+   wallet panel is white; its controls use a restrained gold interaction cue. */
+.account-wallet-picker {
+  border-color:rgba(198,157,42,.55);
+  background:#fff;
+  color:#17243a;
+}
+.account-wallet-detected-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(124px,144px));
+  justify-content:center;
+  gap:9px;
+}
+.account-wallet-picker .account-wallet-detected-card,
+.account-wallet-picker .account-wallet-featured-fallback-card {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:116px;
+  padding:10px 8px;
+  text-align:center;
+}
+.account-wallet-picker .account-wallet-detected-card .account-wallet-logo,
+.account-wallet-picker .account-wallet-featured-fallback-card .account-wallet-logo {
+  flex:0 0 46px;
+  width:46px;
+  height:46px;
+  margin:0 auto;
+}
+.account-wallet-picker .account-wallet-detected-card .account-wallet-logo img,
+.account-wallet-picker .account-wallet-featured-fallback-card .account-wallet-logo img {
+  padding:4px;
+}
+.account-wallet-picker .account-wallet-detected-card .account-wallet-card-copy,
+.account-wallet-picker .account-wallet-featured-fallback-card .account-wallet-card-copy {
+  flex:0 0 auto;
+  justify-items:center;
+  width:100%;
+  text-align:center;
+}
+.account-wallet-picker .account-wallet-detected-card .account-wallet-card-copy strong,
+.account-wallet-picker .account-wallet-featured-fallback-card .account-wallet-card-copy strong {
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-align:center;
+}
+.account-wallet-picker .account-wallet-detected-card .account-wallet-card-copy small,
+.account-wallet-picker .account-wallet-featured-fallback-card .account-wallet-card-copy small {
+  text-align:center;
+}
+.account-wallet-picker .account-wallet-detected-card .account-wallet-catalog-status,
+.account-wallet-picker .account-wallet-featured-fallback-card .account-wallet-catalog-status {
+  max-width:100%;
+  text-align:center;
+}
+.account-wallet-picker .account-wallet-more {
+  margin-top:2px;
+  padding-top:0;
+  border-top:0;
+}
+.account-wallet-picker .account-wallet-more > summary {
+  min-height:40px;
+  padding:9px 12px;
+  border:1px solid #eadfbe;
+  border-radius:9px;
+  background:#f8f4e9;
+  color:#5b491e;
+  transition:background .15s ease,border-color .15s ease;
+}
+.account-wallet-picker .account-wallet-more > summary:hover {
+  border-color:#d9c17e;
+  background:#f2ead7;
+}
+.account-wallet-picker .account-wallet-more > summary:focus-visible {
+  outline:2px solid #b38b24;
+  outline-offset:2px;
+}
+.account-wallet-picker .account-wallet-more > summary::after {
+  flex:0 0 7px;
+  border-color:#98751f;
+}
+.account-wallet-picker .account-wallet-more-content {
+  padding-top:11px;
+}
+@media(max-width:520px) {
+  .account-wallet-detected-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    justify-content:stretch;
+  }
+}
+@media(max-width:340px) {
+  .account-wallet-detected-grid {
+    grid-template-columns:1fr;
+  }
+}
