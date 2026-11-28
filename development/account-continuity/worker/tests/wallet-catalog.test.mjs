@@ -59,6 +59,39 @@ test("catalogue includes the agreed broad wallet choices", () => {
   }
 });
 
+test("common catalogue wallets use locally bundled brand logos", () => {
+  for (const asset of [
+    "backpack.svg",
+    "bitbox.svg",
+    "bitget.svg",
+    "coin98.svg",
+    "coinbase.svg",
+    "exodus.svg",
+    "electrum.svg",
+    "keystone-device.svg",
+    "coldcard.svg",
+    "passport.svg",
+    "seedsigner.svg",
+    "ledger.svg",
+    "metamask.svg",
+    "okx.svg",
+    "phantom.svg",
+    "rabby.svg",
+    "solflare.svg",
+    "token-pocket.svg",
+    "trezor.svg",
+    "trust.svg",
+    "wallet-connect.svg",
+    "unisat.svg",
+  ]) {
+    assert.ok(ui.includes('"' + asset + '"'), asset + " is not mapped to the catalogue");
+  }
+  assert.match(ui, /WALLET_LOGO_ASSETS/);
+  assert.match(ui, /wallet-logos\//);
+  assert.match(ui, /loading="lazy" decoding="async"/);
+  assert.match(ui, /entry\.info\.icon/);
+});
+
 test("AstroWallet remains featured, coming soon and inactive", () => {
   assert.match(ui, /account-wallet-card-featured[\s\S]*?disabled aria-disabled="true"[\s\S]*?AstroWallet[\s\S]*?Coming soon/);
 });

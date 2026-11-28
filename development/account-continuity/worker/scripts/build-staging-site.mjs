@@ -110,6 +110,52 @@ for (const relativePath of allowlist) {
   }
 }
 
+const walletLogoFiles = [
+  "backpack.svg",
+  "bitbox.svg",
+  "bitget.svg",
+  "coin98.svg",
+  "coinbase.svg",
+  "exodus.svg",
+  "electrum.svg",
+  "keystone-device.svg",
+  "coldcard.svg",
+  "passport.svg",
+  "seedsigner.svg",
+  "ledger.svg",
+  "metamask.svg",
+  "okx.svg",
+  "phantom.svg",
+  "rabby.svg",
+  "solflare.svg",
+  "token-pocket.svg",
+  "trezor.svg",
+  "trust.svg",
+  "wallet-connect.svg",
+  "unisat.svg",
+];
+
+for (const fileName of walletLogoFiles) {
+  const relativePath = "account-continuity/prototype/wallet-logos/" + fileName;
+  const source = join(developmentRoot, relativePath);
+  const destination = join(publicRoot, relativePath);
+  await mkdir(dirname(destination), { recursive: true });
+  await cp(source, destination);
+}
+
+const walletLogoNoticeFiles = [
+  "NOTICE.md",
+  "Electrum-MIT.txt",
+  "Sparrow-APACHE-2.0.txt",
+];
+for (const fileName of walletLogoNoticeFiles) {
+  const relativePath = "account-continuity/prototype/wallet-logos/" + fileName;
+  const source = join(developmentRoot, relativePath);
+  const destination = join(publicRoot, relativePath);
+  await mkdir(dirname(destination), { recursive: true });
+  await cp(source, destination);
+}
+
 // The Genesis Programme preview is a deliberate, narrowly scoped static
 // addition to the same site. Do not copy the preview directory wholesale.
 const genesisProgrammeFiles = [

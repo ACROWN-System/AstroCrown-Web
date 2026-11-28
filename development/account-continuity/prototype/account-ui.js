@@ -391,13 +391,45 @@
     }
   ];
 
+  var WALLET_LOGO_ASSETS = {
+    "Backpack": "backpack.svg",
+    "BitBox02": "bitbox.svg",
+    "Bitget Wallet": "bitget.svg",
+    "Coin98": "coin98.svg",
+    "Coinbase Wallet": "coinbase.svg",
+    "Exodus": "exodus.svg",
+    "Electrum": "electrum.svg",
+    "Keystone": "keystone-device.svg",
+    "Coldcard": "coldcard.svg",
+    "Coldcard (PSBT)": "coldcard.svg",
+    "Passport": "passport.svg",
+    "SeedSigner": "seedsigner.svg",
+    "Ledger": "ledger.svg",
+    "MetaMask": "metamask.svg",
+    "OKX Wallet": "okx.svg",
+    "Phantom": "phantom.svg",
+    "Phantom (EVM)": "phantom.svg",
+    "Rabby": "rabby.svg",
+    "Solflare": "solflare.svg",
+    "TokenPocket": "token-pocket.svg",
+    "Trezor": "trezor.svg",
+    "Trust Wallet": "trust.svg",
+    "WalletConnect QR connection": "wallet-connect.svg",
+    "UniSat": "unisat.svg"
+  };
+
   function walletCatalogCardMarkup(wallet) {
     var initial = wallet.name.slice(0, 1).toUpperCase();
+    var logoFile = WALLET_LOGO_ASSETS[wallet.name] || "";
+    var logoMarkup = logoFile
+      ? '<img src="/account-continuity/prototype/wallet-logos/' + logoFile + '" alt="" loading="lazy" decoding="async">'
+      : initial;
+    var logoClass = wallet.name === "UniSat" ? " account-wallet-logo-dark" : "";
     return '<button class="account-wallet-card account-wallet-catalog-card" type="button"' +
       ' data-wallet-catalog-id="' + wallet.id + '"' +
       ' data-wallet-family="' + wallet.family + '"' +
       ' aria-pressed="false">' +
-      '<span class="account-wallet-logo account-wallet-logo-fallback" aria-hidden="true">' + initial + '</span>' +
+      '<span class="account-wallet-logo account-wallet-logo-fallback' + logoClass + '" aria-hidden="true">' + logoMarkup + '</span>' +
       '<span class="account-wallet-card-copy">' +
         '<strong>' + wallet.name + '</strong>' +
         '<small data-wallet-catalog-state>Checking connection availability…</small>' +
@@ -532,7 +564,7 @@
           image.referrerPolicy = "no-referrer";
           logo.appendChild(image);
           logo.classList.remove("account-wallet-logo-fallback");
-        } else if (logo) {
+        } else if (logo && !logo.querySelector("img")) {
           logo.textContent = label.name.slice(0, 1).toUpperCase();
         }
       } else if (wallet.family === "evm") {
