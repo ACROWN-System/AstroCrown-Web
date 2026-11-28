@@ -61,6 +61,12 @@ test("the chooser alone is white while the account dialog remains blue, with cen
   assert.match(css, /transform:rotate\(45deg\)/);
 });
 
+test("WalletConnect is not offered as a connection method or wallet catalogue entry", () => {
+  assert.doesNotMatch(ui, /WalletConnect|walletconnect-qr|wallet-connect\.svg/);
+  assert.match(ui, /accessibleLabel: "Air-gapped wallet options"/);
+  assert.match(catalog, /name: "SeedSigner"/);
+});
+
 test("the catalogue groups connection methods without visible category headings or network subheadings", () => {
   for (const type of ["browser", "mobile", "desktop", "hardware", "airgapped"]) {
     assert.ok(catalog.includes('type: "' + type + '"'), type + " grouping is missing");
@@ -130,7 +136,6 @@ test("common catalogue wallets use locally bundled brand logos", () => {
     "token-pocket.svg",
     "trezor.svg",
     "trust.svg",
-    "wallet-connect.svg",
     "unisat.svg",
   ]) {
     assert.ok(ui.includes('"' + asset + '"'), asset + " is not mapped to the catalogue");
