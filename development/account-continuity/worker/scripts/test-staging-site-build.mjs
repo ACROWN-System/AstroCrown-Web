@@ -20,6 +20,37 @@ test("Worker staging build publishes the account and Genesis pages at the shared
   assert.match(homepage, /astro-account-runtime/);
 });
 
+test("staging publishes the explicit local wallet-logo allowlist only", async () => {
+  const logoFiles = [
+    "backpack.svg",
+    "bitbox.svg",
+    "bitget.svg",
+    "coin98.svg",
+    "coinbase.svg",
+    "exodus.svg",
+    "ledger.svg",
+    "metamask.svg",
+    "okx.svg",
+    "phantom.svg",
+    "rabby.svg",
+    "solflare.svg",
+    "token-pocket.svg",
+    "trezor.svg",
+    "trust.svg",
+    "wallet-connect.svg",
+    "unisat.svg",
+  ];
+  for (const fileName of logoFiles) {
+    const svg = await readPublic("account-continuity/prototype/wallet-logos/" + fileName);
+    assert.match(svg, /^<svg\\b/);
+    assert.doesNotMatch(svg, /<script\\b|<foreignObject\\b|href=["']https?:/i);
+  }
+  const ui = await readPublic("account-continuity/prototype/account-ui.js");
+  assert.match(ui, /WALLET_LOGO_ASSETS/);
+  assert.match(ui, /wallet-logos\\//);
+  assert.match(ui, /providerEntry\\.info\\.icon/);
+});
+
 test("published Genesis profile is part of the same AstroCrown account", async () => {
   const html = await readPublic("supporters/index.html");
   assert.match(html, /DEVELOPMENT PREVIEW/);
