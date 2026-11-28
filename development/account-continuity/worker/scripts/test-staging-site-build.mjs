@@ -53,7 +53,14 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
   const ui = await readPublic("account-continuity/prototype/account-ui.js");
   assert.match(ui, /WALLET_LOGO_ASSETS/);
   assert.match(ui, /wallet-logos\//);
-  assert.match(ui, /providerEntry\.info\.icon/);
+  assert.match(ui, /providerEntry\\.info\\.icon/);
+  const notice = await readPublic("account-continuity/prototype/wallet-logos/NOTICE.md");
+  const electrumLicense = await readPublic("account-continuity/prototype/wallet-logos/Electrum-MIT.txt");
+  const sparrowLicense = await readPublic("account-continuity/prototype/wallet-logos/Sparrow-APACHE-2.0.txt");
+  assert.match(notice, /Electrum/);
+  assert.match(notice, /Sparrow Wallet device pictograms/);
+  assert.match(electrumLicense, /The MIT License/);
+  assert.match(sparrowLicense, /Apache License/);
 });
 
 test("published Genesis profile is part of the same AstroCrown account", async () => {
