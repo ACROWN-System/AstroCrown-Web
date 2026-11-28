@@ -1007,7 +1007,9 @@
     })) {
       selectedWalletAddress = "";
       showFeedback(
-        "This wallet exposes more than one address. Choose the exact address you want as your AstroCrown identity; selecting it will continue the sign-in request.",
+        connectOnly === true
+          ? "This wallet exposes more than one address. Choose the exact address you want as your permanent AstroCrown owner identity, then review and accept the account-creation requirements before continuing."
+          : "This wallet exposes more than one address. Choose the exact address you want as your AstroCrown identity; selecting it will continue the sign-in request.",
         "info"
       );
       return null;
@@ -1774,7 +1776,11 @@
     }
     if (event.target && event.target.id === "account-wallet-account") {
       selectedWalletAddress = event.target.value || "";
-      if (mode === "signin" && selectedWalletAddress) beginPrimaryWalletSignIn();
+      if (mode === "signin" && selectedWalletAddress) {
+        beginPrimaryWalletSignIn();
+      } else if (mode === "create" && selectedWalletAddress) {
+        showFeedback("Owner address selected. Review the permanent-owner warning and accept the Terms of Use and Privacy Policy before creating your account.", "success");
+      }
     }
   });
 
