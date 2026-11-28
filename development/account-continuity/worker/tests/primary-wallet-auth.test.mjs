@@ -127,13 +127,13 @@ test("wallet-first account popup requires permanent owner-wallet acknowledgement
   assert.ok(ui.includes('select.value = ""'));
   assert.ok(ui.includes('providerSelect.dispatchEvent(new Event("change", { bubbles: true }))'));
   assert.match(ui, /eip6963:requestProvider/);
-  assert.match(ui, /AstroWallet/);
+  assert.doesNotMatch(ui, /AstroWallet|Coming soon/);
   assert.match(ui, /account-wallet-provider-grid/);
   assert.match(ui, /data-wallet-provider-id/);
   assert.match(ui, /entry\.info\.icon/);
   assert.ok(ui.includes("data:image\\/"));
   assert.match(ui, /\(\?:;base64\)\?/);
-  assert.match(ui, /Coming soon/);
+  assert.doesNotMatch(ui, /AstroWallet|Coming soon/);
   assert.match(ui, /card\.setAttribute\("aria-pressed"/);
   assert.match(ui, /AstroCrown will not choose a provider for you/);
   assert.match(ui, /wallet_requestPermissions/);
