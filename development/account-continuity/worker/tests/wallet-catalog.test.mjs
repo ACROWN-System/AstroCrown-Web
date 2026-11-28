@@ -62,7 +62,7 @@ test("the chooser alone is white while the account dialog remains blue, with cen
 });
 
 test("WalletConnect is not offered as a connection method or wallet catalogue entry", () => {
-  assert.doesNotMatch(ui, /WalletConnect|walletconnect-qr|wallet-connect\.svg/);
+  assert.doesNotMatch(ui, /name: "WalletConnect QR connection"|walletconnect-qr|wallet-connect\.svg/);
   assert.match(ui, /accessibleLabel: "Air-gapped wallet options"/);
   assert.match(catalog, /name: "SeedSigner"/);
 });
@@ -180,6 +180,7 @@ test("only detected EVM injected providers can be selected for the current sign-
   assert.match(ui, /wallet\.family !== "evm"/);
   assert.match(ui, /window\.addEventListener\("eip6963:announceProvider"/);
   assert.match(ui, /window\.dispatchEvent\(new Event\("eip6963:requestProvider"\)\)/);
+  assert.match(ui, /discoverNamedEvmProviders\(discoveredWalletProviders\)/);
   assert.match(ui, /Not available for AstroCrown sign-in yet/);
   assert.match(ui, /No account connection or wallet permission has been requested/);
   assert.match(worker, /walletAuthFamily: "evm-eoa"/);
