@@ -135,7 +135,7 @@ test("wallet-first account popup requires permanent owner-wallet acknowledgement
   assert.match(ui, /\(\?:;base64\)\?/);
   assert.match(ui, /Coming soon/);
   assert.match(ui, /card\.setAttribute\("aria-pressed"/);
-  assert.match(ui, /will not choose a provider or wallet address/);
+  assert.match(ui, /AstroCrown will not choose a provider for you/);
   assert.match(ui, /wallet_requestPermissions/);
   assert.match(ui, /permissionError\.code !== -32601 && permissionError\.code !== 4200/);
   assert.match(ui, /provider\.request\(\{ method: "eth_accounts" \}\)/);
