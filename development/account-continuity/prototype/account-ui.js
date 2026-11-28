@@ -988,6 +988,7 @@
     var accountField = accountSelect ? accountSelect.closest("label") : null;
     if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
     var requestedAddress = accountSelect.value;
+    var previouslySelectedAddress = requestedAddress || selectedWalletAddress;
     accountSelect.innerHTML = '<option value="">Choose an address…</option>';
     accounts.forEach(function (address) {
       var option = document.createElement("option");
@@ -995,11 +996,11 @@
       option.textContent = address.slice(0, 8) + "…" + address.slice(-6);
       accountSelect.appendChild(option);
     });
-    var preservedAddress = requestedAddress && accounts.find(function (address) {
-      return address.toLowerCase() === requestedAddress.toLowerCase();
+    var preservedAddress = previouslySelectedAddress && accounts.find(function (address) {
+      return address.toLowerCase() === previouslySelectedAddress.toLowerCase();
     });
     if (preservedAddress) accountSelect.value = preservedAddress;
-    else if (accounts.length === 1) accountSelect.value = accounts[0];
+    else if (!previouslySelectedAddress && accounts.length === 1) accountSelect.value = accounts[0];
     if (accountField) accountField.hidden = false;
 
     if (!accountSelect.value || !accounts.some(function (address) {
@@ -1007,9 +1008,11 @@
     })) {
       selectedWalletAddress = "";
       showFeedback(
-        connectOnly === true
-          ? "This wallet exposes more than one address. Choose the exact address you want as your permanent AstroCrown owner identity, then review and accept the account-creation requirements before continuing."
-          : "This wallet exposes more than one address. Choose the exact address you want as your AstroCrown identity; selecting it will continue the sign-in request.",
+        previouslySelectedAddress
+          ? "Your previously selected wallet address is no longer available. Review the current addresses and explicitly choose one again. AstroCrown will not silently replace your selected owner identity."
+          : connectOnly === true
+            ? "This wallet exposes more than one address. Choose the exact address you want as your permanent AstroCrown owner identity, then review and accept the account-creation requirements before continuing."
+            : "This wallet exposes more than one address. Choose the exact address you want as your AstroCrown identity; selecting it will continue the sign-in request.",
         "info"
       );
       return null;
