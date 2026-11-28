@@ -82,7 +82,7 @@ test("common catalogue wallets use locally bundled brand logos", () => {
     assert.ok(ui.includes('"' + asset + '"'), asset + " is not mapped to the catalogue");
   }
   assert.match(ui, /WALLET_LOGO_ASSETS/);
-  assert.match(ui, /wallet-logos\\//);
+  assert.match(ui, /wallet-logos\//);
   assert.match(ui, /loading="lazy" decoding="async"/);
   assert.match(ui, /entry\\.info\\.icon/);
 });
