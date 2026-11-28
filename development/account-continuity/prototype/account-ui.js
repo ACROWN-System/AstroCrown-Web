@@ -486,7 +486,10 @@
     }
 
     var matchedProviderIds = new Set();
+    var addedOptionIds = new Set();
     var options = ['<option value="">Choose a detected EVM wallet…</option>'];
+    var otherContainer = document.getElementById("account-wallet-other-providers");
+    if (otherContainer) otherContainer.innerHTML = "";
     var catalogCards = Array.prototype.slice.call(catalog.querySelectorAll("[data-wallet-catalog-id]"));
     catalogCards.forEach(function (card) {
       var id = card.dataset.walletCatalogId;
@@ -541,7 +544,10 @@
 
     discoveredWalletProviders.forEach(function (entry) {
       var label = walletProviderLabel(entry);
-      options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
+      if (!addedOptionIds.has(entry.id)) {
+        options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
+        addedOptionIds.add(entry.id);
+      }
       if (matchedProviderIds.has(entry.id)) return;
       var other = document.createElement("button");
       other.type = "button";
@@ -578,7 +584,10 @@
       other.appendChild(badge);
       var otherContainer = document.getElementById("account-wallet-other-providers");
       if (otherContainer) otherContainer.appendChild(other);
-      options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
+      if (!addedOptionIds.has(entry.id)) {
+        options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
+        addedOptionIds.add(entry.id);
+      }
     });
 
     select.innerHTML = options.join("");
