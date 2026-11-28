@@ -390,7 +390,7 @@
     var providerEntry = entry;
     var label = walletProviderLabel(entry);
     var icon = providerEntry.info && typeof providerEntry.info.icon === "string" ? entry.info.icon : "";
-    var logoMarkup = /^data:image\\/(?:png|jpeg|webp|svg\\+xml)(?:;base64)?,/i.test(icon)
+    var logoMarkup = /^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;base64)?,/i.test(icon)
       ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
       : escapeHtml(label.name.slice(0, 1).toUpperCase());
     return '<button class="account-wallet-card account-wallet-detected-card" type="button"' +
@@ -2065,3 +2065,4 @@
     }
   });
 }());
+
