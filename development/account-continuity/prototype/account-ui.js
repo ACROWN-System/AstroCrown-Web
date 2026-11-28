@@ -326,10 +326,9 @@
     },
     {
       type: "airgapped",
-      accessibleLabel: "QR-code and air-gapped wallet options",
+      accessibleLabel: "Air-gapped wallet options",
       wallets: [
-        { id: "seedsigner", name: "SeedSigner", family: "airgapped" },
-        { id: "walletconnect-qr", name: "WalletConnect QR connection", family: "walletconnect" }
+        { id: "seedsigner", name: "SeedSigner", family: "airgapped" }
       ]
     }
   ];
@@ -355,7 +354,6 @@
     "TokenPocket": "token-pocket.svg",
     "Trezor": "trezor.svg",
     "Trust Wallet": "trust.svg",
-    "WalletConnect QR connection": "wallet-connect.svg",
     "UniSat": "unisat.svg"
   };
 
