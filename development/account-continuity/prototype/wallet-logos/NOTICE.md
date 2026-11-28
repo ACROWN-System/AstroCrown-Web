@@ -76,3 +76,29 @@ SOFTWARE.
 ## Brand ownership
 
 Product names and logos remain the property of their respective owners. Their display is solely to identify wallet options and does not imply endorsement, partnership or integration. AstroCrown enables a wallet connection only when its capability assessment reports a qualified connection; a logo does not indicate operational support.
+
+## Electrum
+
+The Electrum mark is sourced from the official Electrum repository:
+https://github.com/spesmilo/electrum
+
+Copyright (c) 2011-2024 The Electrum developers
+Copyright (c) 2011-2024 Thomas Voegtlin
+
+The Electrum mark is distributed under the MIT License. The complete license text is provided in `Electrum-MIT.txt`.
+
+## Sparrow Wallet device pictograms
+
+The following neutral device pictograms are sourced from Sparrow Wallet's wallet-model artwork:
+- Keystone
+- COLDCARD
+- Passport
+- SeedSigner
+
+Source: https://github.com/sparrowwallet/sparrow
+
+These are hardware-device pictograms used by Sparrow Wallet, not a claim that they are the vendors' complete official logo lockups. They are included only to help users visually distinguish the corresponding catalogue entries. The source project is distributed under the Apache License, Version 2.0. The complete license text is provided in `Sparrow-APACHE-2.0.txt`.
+
+## Visual identification
+
+Wallet marks and product names are shown only to help users identify the wallet option. They do not imply endorsement, affiliation, certification, or an operational integration. AstroCrown's availability status is determined independently by its own qualified connection and signing support.
