@@ -29,6 +29,8 @@
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
   var discoveredWalletProviders = [];
   var selectedWalletProvider = null;
+  var selectedWalletProviderId = "";
+  var walletAccessGrantedProviderId = "";
   var selectedWalletAddress = "";
   var queryParams = new URLSearchParams(window.location.search);
   var forceBrowserDemo = queryParams.get("account-preview-demo") === "1";
@@ -473,6 +475,8 @@
 
     discoveredWalletProviders = [];
     selectedWalletProvider = null;
+    selectedWalletProviderId = "";
+    walletAccessGrantedProviderId = "";
     var announced = new Map();
     function onAnnounce(event) {
       var detail = event && event.detail;
@@ -638,13 +642,13 @@
 
     if (discoveryState) {
       discoveryState.textContent = discoveredWalletProviders.length
-        ? discoveredWalletProviders.length + " EVM browser wallet provider(s) detected. Select a detected card to continue. Other connection types are shown below with their current integration status."
+        ? discoveredWalletProviders.length + " EVM browser wallet provider(s) detected. Click a detected wallet card to connect. Other connection types are shown below with their current integration status."
         : "No EVM browser wallet was detected. You can still review the full wallet catalogue below. Bitcoin, Solana, desktop/full-node, hardware and QR connections are not yet enabled for account authentication in this staging build.";
     }
     var help = document.getElementById("account-wallet-selection-help");
     if (help) {
       help.textContent = discoveredWalletProviders.length
-        ? "Choose a card marked Detected. AstroCrown will not choose a provider or wallet address for you. It will ask for address access only after you select a provider and continue. A detected provider is not permission to spend or transact."
+        ? "Click a card marked Detected to open that wallet. AstroCrown requests address access only. On Log In, the wallet then displays an off-chain sign-in message. On Sign Up, choose the exact owner address, review the permanent-owner warning and accept the terms before creating the account. No transaction, token approval or payment is authorized."
         : "The current staging sign-in can use detected EVM browser providers only. Other connection methods are listed for clarity but must not be selected as working authentication methods until their adapters are qualified.";
     }
     var otherSection = document.getElementById("account-wallet-other-section");
@@ -946,26 +950,28 @@
     var entry = id ? discoveredWalletProviders.find(function (candidate) { return candidate.id === id; }) : null;
     if (!entry || !entry.provider || typeof entry.provider.request !== "function") {
       selectedWalletProvider = null;
-      throw new Error("Select a detected wallet card before continuing. AstroCrown will not choose a provider for you.");
+      selectedWalletProviderId = "";
+      throw new Error("Select a detected wallet card before continuing. Click it to connect; AstroCrown will not choose a provider for you.");
     }
     selectedWalletProvider = entry.provider;
+    selectedWalletProviderId = id;
     return selectedWalletProvider;
   }
 
-  async function authenticateWithPrimaryWallet(createAccount, referralId, consent) {
+  async function authenticateWithPrimaryWallet(createAccount, referralId, consent, connectOnly) {
     if (browserPreviewMode) {
       throw new Error("Wallet authentication is not available in the read-only hosted preview.");
     }
     var provider = selectedWalletProviderFromForm();
-    var granted;
-    try {
-      granted = await provider.request({
-        method: "wallet_requestPermissions",
-        params: [{ eth_accounts: {} }]
-      });
-    } catch (permissionError) {
-      if (!permissionError || (permissionError.code !== -32601 && permissionError.code !== 4200)) throw permissionError;
-      granted = null;
+    if (walletAccessGrantedProviderId !== selectedWalletProviderId) {
+      try {
+        await provider.request({
+          method: "wallet_requestPermissions",
+          params: [{ eth_accounts: {} }]
+        });
+      } catch (permissionError) {
+        if (!permissionError || (permissionError.code !== -32601 && permissionError.code !== 4200)) throw permissionError;
+      }
     }
     var accounts = await provider.request({ method: "eth_accounts" });
     if (!Array.isArray(accounts) || !accounts.length ||
@@ -976,35 +982,47 @@
         accounts.some(function (item) { return typeof item !== "string" || !/^0x[0-9a-f]{40}$/i.test(item); })) {
       throw new Error("The selected wallet did not return a valid EVM account.");
     }
+    walletAccessGrantedProviderId = selectedWalletProviderId;
+
     var accountSelect = document.getElementById("account-wallet-account");
     var accountField = accountSelect ? accountSelect.closest("label") : null;
-    var requestedAddress = accountSelect ? accountSelect.value : "";
-    if (accountSelect) {
-      accountSelect.innerHTML = '<option value="">Choose an address…</option>';
-      accounts.forEach(function (address) {
-        var option = document.createElement("option");
-        option.value = address;
-        option.textContent = address.slice(0, 8) + "…" + address.slice(-6);
-        accountSelect.appendChild(option);
-      });
-      if (requestedAddress && accounts.some(function (address) { return address.toLowerCase() === requestedAddress.toLowerCase(); })) {
-        accountSelect.value = requestedAddress;
-      }
-      if (accountField) accountField.hidden = false;
-      if (!accountSelect.value || !accounts.some(function (address) {
-        return address.toLowerCase() === accountSelect.value.toLowerCase();
-      })) {
-        selectedWalletAddress = "";
-        throw new Error(accounts.length > 1
-          ? "Choose the wallet address you want as your AstroCrown primary identity, then continue."
-          : "Confirm that this is the wallet address you want as your AstroCrown primary identity, then continue.");
-      }
+    if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+    var requestedAddress = accountSelect.value;
+    accountSelect.innerHTML = '<option value="">Choose an address…</option>';
+    accounts.forEach(function (address) {
+      var option = document.createElement("option");
+      option.value = address;
+      option.textContent = address.slice(0, 8) + "…" + address.slice(-6);
+      accountSelect.appendChild(option);
+    });
+    var preservedAddress = requestedAddress && accounts.find(function (address) {
+      return address.toLowerCase() === requestedAddress.toLowerCase();
+    });
+    if (preservedAddress) accountSelect.value = preservedAddress;
+    else if (accounts.length === 1) accountSelect.value = accounts[0];
+    if (accountField) accountField.hidden = false;
+
+    if (!accountSelect.value || !accounts.some(function (address) {
+      return address.toLowerCase() === accountSelect.value.toLowerCase();
+    })) {
+      selectedWalletAddress = "";
+      showFeedback(
+        "This wallet exposes more than one address. Choose the exact address you want as your AstroCrown identity; selecting it will continue the sign-in request.",
+        "info"
+      );
+      return null;
     }
+
     var address = accountSelect.value;
-    if (!address || !accounts.some(function (item) { return item.toLowerCase() === address.toLowerCase(); })) {
-      throw new Error("Choose the exact wallet address for this AstroCrown account.");
-    }
     selectedWalletAddress = address;
+    if (connectOnly === true) {
+      showFeedback(
+        "Wallet connected. Confirm that the selected address is the one you want as your permanent AstroCrown owner identity. Account creation will still require the owner-wallet warning and Terms of Use and Privacy Policy acknowledgements.",
+        "success"
+      );
+      return { connected: true, address: address };
+    }
+
     var chainHex = await provider.request({ method: "eth_chainId" });
     var chainId = typeof chainHex === "string" && /^0x[0-9a-f]+$/i.test(chainHex)
       ? Number.parseInt(chainHex, 16) : NaN;
@@ -1057,6 +1075,19 @@
       requestPayload.referralId = referralId || "";
     }
     return requestJson("/api/account/primary-wallet/verify", requestPayload);
+  }
+
+  async function beginPrimaryWalletSignIn() {
+    if (busy || mode !== "signin") return;
+    setBusy(true);
+    try {
+      var result = await authenticateWithPrimaryWallet(false, "");
+      if (result) await finishPrimaryWalletAuthentication(result, false);
+    } catch (error) {
+      showFeedback(error.message || "Wallet sign-in could not be completed.", "error");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function finishPrimaryWalletAuthentication(result, created) {
@@ -1134,8 +1165,7 @@
     content.innerHTML = renderTabs("signin") + renderDevelopmentNotice() +
       '<div class="account-form">' +
         walletProviderMarkup() +
-        '<button class="account-primary" type="button" id="account-wallet-signin"' +
-          (browserPreviewMode ? ' disabled' : '') + '>Sign in with wallet</button>' +
+        '<p class="account-signin-help">Click a detected wallet card to connect and sign in. If it exposes multiple addresses, choose the exact address you want to use.</p>' +
         '<p class="account-signin-help">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>' +
         '<p class="account-signin-help"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a></p>' +
       '</div>' +
@@ -1170,8 +1200,8 @@
             '<span>I have read, understood and agree to AstroCrown’s <a href="/account-continuity/prototype/terms-of-use.html" target="_blank" rel="noopener noreferrer">Terms of Use</a> and <a href="/account-continuity/prototype/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>' +
           '</label>' +
         '</section>' +
-        '<p class="account-provider-note">Connecting only requests access to the address you choose. Account creation requires an off-chain personal-message signature. It does not send a transaction, approve a token, transfer funds or authorize future payments.</p>' +
-        '<button class="account-primary" type="submit"' + (browserPreviewMode ? ' disabled' : '') + '>Create account with wallet</button>' +
+        '<p class="account-provider-note">Click a detected wallet card above to connect and choose the exact owner address. Account creation then requires your explicit acknowledgements and an off-chain personal-message signature. It does not send a transaction, approve a token, transfer funds or authorize future payments.</p>' +
+        '<button class="account-primary" type="submit"' + (browserPreviewMode ? ' disabled' : '') + '>Create account with selected wallet</button>' +
         '<p class="account-signin-help">Already have an account? <button class="account-text-button" type="button" data-account-mode="signin">Log in</button></p>' +
       '</form>' +
       '<p class="account-security-assurance"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">How wallet identity and transaction safety work</a></p>';
@@ -1680,6 +1710,10 @@
     if (form.id !== "account-wallet-create-form") return;
     event.preventDefault();
     if (busy) return;
+    if (!selectedWalletProviderId || !selectedWalletAddress) {
+      showFeedback("Click a detected wallet card first. The wallet will connect directly and display the address or addresses available to choose.", "error");
+      return;
+    }
 
     var walletLossInput = form.elements.namedItem("walletLossAcknowledged");
     var termsInput = form.elements.namedItem("termsAccepted");
@@ -1725,6 +1759,8 @@
       selectedWalletAddress = "";
       var selectedId = event.target.value;
       event.target.dataset.lastSelectedProvider = selectedId;
+      if (selectedWalletProviderId !== selectedId) walletAccessGrantedProviderId = "";
+      selectedWalletProviderId = selectedId;
       var selectedEntry = discoveredWalletProviders.find(function (entry) { return entry.id === selectedId; });
       selectedWalletProvider = selectedEntry ? selectedEntry.provider : null;
       var accountField = document.getElementById("account-wallet-account");
@@ -1738,6 +1774,7 @@
     }
     if (event.target && event.target.id === "account-wallet-account") {
       selectedWalletAddress = event.target.value || "";
+      if (mode === "signin" && selectedWalletAddress) beginPrimaryWalletSignIn();
     }
   });
 
@@ -1761,26 +1798,25 @@
     }
     if (button.dataset.walletProviderId) {
       var providerSelect = document.getElementById("account-wallet-provider");
-      if (providerSelect) {
-        providerSelect.value = button.dataset.walletProviderId;
-        providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      if (!providerSelect) return;
+      providerSelect.value = button.dataset.walletProviderId;
+      providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      if (mode === "signin") {
+        await beginPrimaryWalletSignIn();
+      } else if (mode === "create") {
+        setBusy(true);
+        try {
+          await authenticateWithPrimaryWallet(false, "", null, true);
+        } catch (error) {
+          showFeedback(error.message || "The selected wallet could not be connected.", "error");
+        } finally {
+          setBusy(false);
+        }
       }
       return;
     }
     if (button.dataset.accountMode === "signin" || button.dataset.accountMode === "create") {
       setMode(button.dataset.accountMode);
-      return;
-    }
-    if (button.id === "account-wallet-signin") {
-      setBusy(true);
-      try {
-        var result = await authenticateWithPrimaryWallet(false, "");
-        await finishPrimaryWalletAuthentication(result, false);
-      } catch (error) {
-        showFeedback(error.message || "Wallet sign-in could not be completed.", "error");
-      } finally {
-        setBusy(false);
-      }
       return;
     }
     if (button.id === "open-account-hub") {
