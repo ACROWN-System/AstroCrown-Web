@@ -116,7 +116,7 @@ test("clicking a detected wallet card starts sign-in without a separate sign-in 
   assert.doesNotMatch(ui, /id="account-wallet-signin"/);
   assert.doesNotMatch(ui, />Sign in with wallet<\/button>/);
   assert.match(ui, /if \(mode === "signin"\) \{\s*await beginPrimaryWalletSignIn\(\);/);
-  assert.match(ui, /if \(mode === "signin" && selectedWalletAddress\) beginPrimaryWalletSignIn\(\);/);
+  assert.match(ui, /if \(mode === "signin" && selectedWalletAddress\) \{\s*beginPrimaryWalletSignIn\(\);/);
   assert.match(ui, /accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
   assert.match(ui, /selecting it will continue the sign-in request/);
 });
