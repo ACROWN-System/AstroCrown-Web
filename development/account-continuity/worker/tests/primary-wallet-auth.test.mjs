@@ -105,7 +105,7 @@ test("wallet-first account popup requires permanent owner-wallet acknowledgement
     new URL("../../prototype/account-ui.js", import.meta.url),
     "utf8",
   );
-  assert.match(ui, /Sign in with wallet/);
+  assert.match(ui, /Click a detected wallet card to connect and sign in/);
   assert.match(ui, /New to AstroCrown\?/);
   assert.match(ui, /Create an account/);
   assert.match(ui, /Already have an account\?/);
@@ -141,10 +141,10 @@ test("wallet-first account popup requires permanent owner-wallet acknowledgement
   assert.match(ui, /provider\.request\(\{ method: "eth_accounts" \}\)/);
   assert.match(ui, /provider\.request\(\{ method: "eth_requestAccounts" \}\)/);
   assert.match(ui, /Choose the exact wallet address for this AstroCrown account/);
-  assert.match(ui, /Confirm that this is the wallet address you want as your AstroCrown primary identity/);
+  assert.match(ui, /if \(preservedAddress\) accountSelect\.value = preservedAddress;[\s\S]*else if \(accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
   assert.match(ui, /accountField.hidden = false/);
-  assert.doesNotMatch(ui, /accounts\[0\]/);
-  assert.match(ui, /Create account with wallet/);
+  assert.match(ui, /This wallet exposes more than one address/);
+  assert.match(ui, /Create account with selected wallet/);
   assert.doesNotMatch(ui, /Existing legacy passkey test accounts|Continue with legacy passkey|Recover a legacy passkey account|passkey authentication/i);
 });
 
