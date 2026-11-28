@@ -28,6 +28,8 @@
   var termsVersion = "development-terms-2026-10-31-v0.3";
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
   var discoveredWalletProviders = [];
+  var announcedEip6963Providers = new Map();
+  var eip6963ListenerInstalled = false;
   var selectedWalletProvider = null;
   var selectedWalletProviderId = "";
   var walletAccessGrantedProviderId = "";
@@ -270,6 +272,59 @@
   }
 
 
+  function ensureEip6963WalletDiscoveryListener() {
+    if (eip6963ListenerInstalled || typeof window.addEventListener !== "function") return;
+    window.addEventListener("eip6963:announceProvider", function (event) {
+      var detail = event && event.detail;
+      if (!detail || !detail.provider || typeof detail.provider.request !== "function" ||
+          !detail.info || typeof detail.info.uuid !== "string") return;
+      announcedEip6963Providers.set(detail.info.uuid, {
+        id: detail.info.uuid,
+        provider: detail.provider,
+        info: detail.info
+      });
+    });
+    eip6963ListenerInstalled = true;
+  }
+
+  function addDirectEvmProvider(target, id, name, rdns, provider) {
+    if (!provider || typeof provider.request !== "function") return;
+    if (target.some(function (entry) { return entry.provider === provider; })) return;
+    target.push({
+      id: id,
+      provider: provider,
+      info: { name: name, rdns: rdns || "" }
+    });
+  }
+
+  function discoverNamedEvmProviders(target) {
+    addDirectEvmProvider(
+      target, "phantom-ethereum", "Phantom", "app.phantom",
+      window.phantom && window.phantom.ethereum
+    );
+    addDirectEvmProvider(
+      target, "core-wallet", "Core Wallet (Ava Labs)", "app.core.extension",
+      window.avalanche
+    );
+    addDirectEvmProvider(
+      target, "okx-wallet", "OKX Wallet", "com.okx.wallet",
+      window.okxwallet && (window.okxwallet.ethereum ||
+        (typeof window.okxwallet.request === "function" ? window.okxwallet : null))
+    );
+    addDirectEvmProvider(
+      target, "bitget-wallet", "Bitget Wallet", "com.bitget.web3",
+      window.bitkeep && window.bitkeep.ethereum
+    );
+    addDirectEvmProvider(
+      target, "tokenpocket", "TokenPocket", "io.tokenpocket",
+      window.tokenpocket && window.tokenpocket.ethereum
+    );
+    addDirectEvmProvider(
+      target, "coin98", "Coin98", "com.coin98",
+      window.coin98 && window.coin98.provider
+    );
+  }
+
   // The expanded list is grouped by connection method, with one visible entry
   // per wallet brand. Group labels remain available to assistive technology but
   // are intentionally not printed as headings in the visual catalogue.
@@ -368,6 +423,13 @@
     "rabby"
   ];
 
+  // Only wallet families with a complete connection + signature-verification
+  // path may be displayed as selectable account sign-in choices.
+  // Other catalogue families remain defined for future adapters but are not rendered.
+  var WALLET_AUTH_ADAPTERS_READY = Object.freeze({
+    evm: true
+  });
+
   function walletCatalogCardMarkup(wallet) {
     var initial = wallet.name.slice(0, 1).toUpperCase();
     var logoFile = WALLET_LOGO_ASSETS[wallet.name] || "";
@@ -389,9 +451,13 @@
   }
 
   function walletCatalogGroupMarkup(group) {
+    var availableWallets = group.wallets.filter(function (wallet) {
+      return WALLET_AUTH_ADAPTERS_READY[wallet.family] === true;
+    });
+    if (!availableWallets.length) return "";
     return '<div class="account-wallet-catalog-cluster" role="group" aria-label="' +
       escapeHtml(group.accessibleLabel) + '">' +
-      group.wallets.map(walletCatalogCardMarkup).join("") +
+      availableWallets.map(walletCatalogCardMarkup).join("") +
     '</div>';
   }
 
@@ -471,53 +537,41 @@
     selectedWalletProvider = null;
     selectedWalletProviderId = "";
     walletAccessGrantedProviderId = "";
-    var announced = new Map();
-    function onAnnounce(event) {
-      var detail = event && event.detail;
-      if (!detail || !detail.provider || typeof detail.provider.request !== "function" ||
-          !detail.info || typeof detail.info.uuid !== "string") return;
-      announced.set(detail.info.uuid, {
-        id: detail.info.uuid,
-        provider: detail.provider,
-        info: detail.info
-      });
-    }
-
-    window.addEventListener("eip6963:announceProvider", onAnnounce);
+    ensureEip6963WalletDiscoveryListener();
+    announcedEip6963Providers.clear();
     try {
       window.dispatchEvent(new Event("eip6963:requestProvider"));
-      await new Promise(function (resolve) { window.setTimeout(resolve, 1000); });
-    } finally {
-      window.removeEventListener("eip6963:announceProvider", onAnnounce);
+      await new Promise(function (resolve) { window.setTimeout(resolve, 900); });
+    } catch (_error) {
+      // Direct named-provider discovery below remains available when a browser
+      // does not implement CustomEvent-based EIP-6963 discovery.
     }
 
-    discoveredWalletProviders = Array.from(announced.values());
-    if (!discoveredWalletProviders.length && window.ethereum && Array.isArray(window.ethereum.providers)) {
-      discoveredWalletProviders = window.ethereum.providers
+    discoveredWalletProviders = Array.from(announcedEip6963Providers.values());
+    if (window.ethereum && Array.isArray(window.ethereum.providers)) {
+      window.ethereum.providers
         .filter(function (provider) { return provider && typeof provider.request === "function"; })
-        .map(function (provider, index) {
+        .forEach(function (provider, index) {
           var name = provider.isMetaMask ? "MetaMask" :
             provider.isRabby ? "Rabby" :
             provider.isCoinbaseWallet ? "Coinbase Wallet" :
-            provider.isTrust ? "Trust Wallet" :
-            provider.isOKXWallet ? "OKX Wallet" :
-            provider.isBitKeep ? "Bitget Wallet" :
+            provider.isTrust || provider.isTrustWallet ? "Trust Wallet" :
+            provider.isOKXWallet || provider.isOkxWallet ? "OKX Wallet" :
+            provider.isBitKeep || provider.isBitgetWallet ? "Bitget Wallet" :
             "Browser wallet " + (index + 1);
-          return { id: "injected-" + index, provider: provider, info: { name: name, rdns: "" } };
+          addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
         });
     }
-    if (!discoveredWalletProviders.length && window.ethereum && typeof window.ethereum.request === "function") {
+    if (window.ethereum && typeof window.ethereum.request === "function") {
       var fallbackName = window.ethereum.isMetaMask ? "MetaMask" :
         window.ethereum.isCoinbaseWallet ? "Coinbase Wallet" :
         window.ethereum.isRabby ? "Rabby" :
-        window.ethereum.isTrust ? "Trust Wallet" :
-        window.ethereum.isOKXWallet ? "OKX Wallet" : "Injected EVM wallet";
-      discoveredWalletProviders = [{
-        id: "injected-default",
-        provider: window.ethereum,
-        info: { name: fallbackName, rdns: "" }
-      }];
+        window.ethereum.isTrust || window.ethereum.isTrustWallet ? "Trust Wallet" :
+        window.ethereum.isOKXWallet || window.ethereum.isOkxWallet ? "OKX Wallet" :
+        "Injected EVM wallet";
+      addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
     }
+    discoverNamedEvmProviders(discoveredWalletProviders);
 
     detectedContainer.innerHTML = "";
     if (discoveredWalletProviders.length) {
@@ -1077,11 +1131,6 @@
       '<details class="account-wallet-more">' +
         '<summary><span>More wallets</span></summary>' +
         '<div class="account-wallet-more-content">' +
-          '<button class="account-wallet-card account-wallet-card-featured" type="button" disabled aria-disabled="true">' +
-            '<span class="account-wallet-logo account-wallet-logo-astro" aria-hidden="true">A</span>' +
-            '<span class="account-wallet-card-copy"><strong>AstroWallet</strong><small>First-party wallet</small></span>' +
-            '<span class="account-wallet-coming-soon">Coming soon</span>' +
-          '</button>' +
           '<div class="account-wallet-catalog" id="account-wallet-provider-grid">' +
             WALLET_CATALOG_GROUPS.map(walletCatalogGroupMarkup).join("") +
           '</div>' +
