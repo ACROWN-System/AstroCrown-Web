@@ -84,7 +84,7 @@ test("common catalogue wallets use locally bundled brand logos", () => {
   assert.match(ui, /WALLET_LOGO_ASSETS/);
   assert.match(ui, /wallet-logos\//);
   assert.match(ui, /loading="lazy" decoding="async"/);
-  assert.match(ui, /entry\\.info\\.icon/);
+  assert.match(ui, /entry\.info\.icon/);
 });
 
 test("AstroWallet remains featured, coming soon and inactive", () => {
