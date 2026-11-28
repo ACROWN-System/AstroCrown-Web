@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const ui = await readFile(
+  new URL("../../prototype/account-ui.js", import.meta.url),
+  "utf8",
+);
+const worker = await readFile(
+  new URL("../src/index.js", import.meta.url),
+  "utf8",
+);
+
+test("wallet chooser is organized by connection type with network subsections", () => {
+  for (const connectionType of [
+    "Browser extensions",
+    "Mobile wallet applications",
+    "Desktop applications and full nodes",
+    "Hardware wallets",
+    "QR-code and air-gapped connections",
+  ]) {
+    assert.ok(ui.includes('title: "' + connectionType + '"'), connectionType + " section is missing");
+  }
+  for (const network of ["Bitcoin", "Ethereum and EVM", "Solana", "Multi-chain"]) {
+    assert.ok(ui.includes('title: "' + network + '"'), network + " subsection is missing");
+  }
+});
+
+test("catalogue includes the agreed broad wallet choices", () => {
+  for (const wallet of [
+    "MetaMask",
+    "Trust Wallet",
+    "Phantom",
+    "Phantom (EVM)",
+    "Coinbase Wallet",
+    "Rabby",
+    "OKX Wallet",
+    "Bitget Wallet",
+    "TokenPocket",
+    "Coin98",
+    "Core Wallet (Ava Labs)",
+    "Bitcoin Core",
+    "Xverse",
+    "UniSat",
+    "Leather",
+    "Electrum",
+    "Sparrow Wallet",
+    "Ledger",
+    "Trezor",
+    "Keystone",
+    "BitBox02",
+    "Coldcard",
+    "Passport",
+    "SeedSigner",
+    "Solflare",
+    "Backpack",
+  ]) {
+    assert.ok(ui.includes('name: "' + wallet + '"'), wallet + " is missing");
+  }
+});
+
+test("AstroWallet remains featured, coming soon and inactive", () => {
+  assert.match(ui, /account-wallet-card-featured[\s\S]*?disabled aria-disabled="true"[\s\S]*?AstroWallet[\s\S]*?Coming soon/);
+});
+
+test("only detected EVM injected providers can be selected for the current sign-in backend", () => {
+  assert.match(ui, /wallet\.family !== "evm"/);
+  assert.match(ui, /EIP-6963\/EIP-1193 provider is detected/);
+  assert.match(ui, /Connection and sign-in integration not enabled yet/);
+  assert.match(ui, /No account connection or wallet permission has been requested/);
+  assert.match(worker, /walletAuthFamily: "evm-eoa"/);
+  assert.match(worker, /primaryWalletAuthentication: "EIP-191 personal-sign"/);
+});
+
+test("a catalogue card cannot silently choose a wallet that was not detected", () => {
+  assert.match(ui, /button\.dataset\.walletCatalogId && !button\.dataset\.walletProviderId/);
+  assert.match(ui, /was not detected in this browser/);
+  assert.match(ui, /selectedWalletProviderFromForm/);
+  assert.match(ui, /Select a detected wallet card before continuing/);
+});
