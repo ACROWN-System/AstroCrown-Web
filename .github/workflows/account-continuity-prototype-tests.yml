@@ -52,11 +52,11 @@ jobs:
           genesis = genesis_path.read_text(encoding="utf-8")
 
           required_ui = (
-              "Sign in with wallet",
+              "Click a detected wallet card to connect and sign in.",
               "New to AstroCrown?",
               "Create an account",
               "Already have an account?",
-              "Create account with wallet",
+              "Create account with selected wallet",
               "account-wallet-loss-accepted",
               "account-wallet-terms-accepted",
               "walletLossAcknowledged",
