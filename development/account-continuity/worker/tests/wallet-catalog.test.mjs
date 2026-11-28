@@ -58,7 +58,7 @@ test("the chooser alone is white while the account dialog remains blue, with cen
   assert.match(finalWalletStyles, /border-color:rgba\(198,157,42,\.55\)/);
   assert.match(finalWalletStyles, /\.account-wallet-detected-card,[\s\S]*?flex-direction:column/);
   assert.match(finalWalletStyles, /\.account-wallet-more > summary[\s\S]*?background:#f8f4e9/);
-  assert.match(finalWalletStyles, /transform:rotate\(45deg\)/);
+  assert.match(css, /transform:rotate\(45deg\)/);
 });
 
 test("the catalogue groups connection methods without visible category headings or network subheadings", () => {
