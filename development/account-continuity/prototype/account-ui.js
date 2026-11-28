@@ -383,6 +383,9 @@
         ]},
         { title: "Solana", wallets: [
           { id: "keystone-qr-solana", name: "Keystone", family: "airgapped" }
+        ]},
+        { title: "Multi-chain", wallets: [
+          { id: "walletconnect-qr", name: "WalletConnect QR connection", family: "walletconnect" }
         ]}
       ]
     }
