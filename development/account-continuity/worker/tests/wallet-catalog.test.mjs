@@ -90,7 +90,7 @@ test("each wallet brand appears only once in the expanded catalogue", () => {
     "Bitget Wallet",
     "TokenPocket",
     "Coin98",
-    "Core Wallet (Ava Labs)",
+    "Core Extension (Ava Labs)",
     "Bitcoin Core",
     "Xverse",
     "UniSat",
