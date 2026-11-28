@@ -270,125 +270,66 @@
   }
 
 
-  // The catalogue is organized by how a wallet connects, then by network.
-  // Only EVM entries can currently become selectable, and only after an
-  // EIP-6963/EIP-1193 provider is detected. Other entries remain visible but
-  // deliberately non-connectable until their own signing + server-verification
-  // adapter has passed qualification.
-  var WALLET_CONNECTION_GROUPS = [
+  // The expanded list is grouped by connection method, with one visible entry
+  // per wallet brand. Group labels remain available to assistive technology but
+  // are intentionally not printed as headings in the visual catalogue.
+  var WALLET_CATALOG_GROUPS = [
     {
-      title: "Browser extensions",
-      open: true,
-      networks: [
-        { title: "Bitcoin", wallets: [
-          { id: "xverse-extension", name: "Xverse", family: "bitcoin" },
-          { id: "unisat-extension", name: "UniSat", family: "bitcoin" },
-          { id: "leather-extension", name: "Leather", family: "bitcoin" }
-        ]},
-        { title: "Ethereum and EVM", wallets: [
-          { id: "metamask-extension", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
-          { id: "phantom-evm-extension", name: "Phantom (EVM)", family: "evm", match: ["phantom", "app.phantom"] },
-          { id: "rabby-extension", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
-          { id: "trust-extension", name: "Trust Wallet", family: "evm", match: ["trust wallet", "trustwallet", "com.trustwallet"] },
-          { id: "coinbase-extension", name: "Coinbase Wallet", family: "evm", match: ["coinbase wallet", "coinbasewallet", "com.coinbase"] },
-          { id: "okx-extension", name: "OKX Wallet", family: "evm", match: ["okx", "okex", "com.okex"] },
-          { id: "bitget-extension", name: "Bitget Wallet", family: "evm", match: ["bitget", "com.bitget"] },
-          { id: "core-extension", name: "Core Wallet (Ava Labs)", family: "evm", match: ["core wallet", "ava labs", "com.avax"] },
-          { id: "tokenpocket-extension", name: "TokenPocket", family: "evm", match: ["tokenpocket", "token pocket"] },
-          { id: "coin98-extension", name: "Coin98", family: "evm", match: ["coin98", "coin 98"] }
-        ]},
-        { title: "Solana", wallets: [
-          { id: "phantom-extension", name: "Phantom", family: "solana" },
-          { id: "solflare-extension", name: "Solflare", family: "solana" },
-          { id: "backpack-extension", name: "Backpack", family: "solana" }
-        ]}
+      type: "browser",
+      accessibleLabel: "Browser wallet options",
+      wallets: [
+        { id: "xverse", name: "Xverse", family: "bitcoin" },
+        { id: "unisat", name: "UniSat", family: "bitcoin" },
+        { id: "leather", name: "Leather", family: "bitcoin" },
+        { id: "metamask", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
+        { id: "phantom", name: "Phantom", family: "evm", match: ["phantom", "app.phantom"] },
+        { id: "rabby", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
+        { id: "solflare", name: "Solflare", family: "solana" },
+        { id: "backpack", name: "Backpack", family: "solana" }
       ]
     },
     {
-      title: "Mobile wallet applications",
-      open: false,
-      networks: [
-        { title: "Bitcoin", wallets: [
-          { id: "xverse-mobile", name: "Xverse", family: "bitcoin" },
-          { id: "trust-mobile-btc", name: "Trust Wallet", family: "bitcoin" }
-        ]},
-        { title: "Ethereum and EVM", wallets: [
-          { id: "metamask-mobile", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
-          { id: "trust-mobile-evm", name: "Trust Wallet", family: "evm", match: ["trust wallet", "trustwallet", "com.trustwallet"] },
-          { id: "coinbase-mobile", name: "Coinbase Wallet", family: "evm", match: ["coinbase wallet", "coinbasewallet", "com.coinbase"] },
-          { id: "okx-mobile", name: "OKX Wallet", family: "evm", match: ["okx", "okex", "com.okex"] },
-          { id: "bitget-mobile", name: "Bitget Wallet", family: "evm", match: ["bitget", "com.bitget"] }
-        ]},
-        { title: "Solana", wallets: [
-          { id: "phantom-mobile", name: "Phantom", family: "solana" },
-          { id: "solflare-mobile", name: "Solflare", family: "solana" },
-          { id: "backpack-mobile", name: "Backpack", family: "solana" }
-        ]},
-        { title: "Multi-chain", wallets: [
-          { id: "tokenpocket-mobile", name: "TokenPocket", family: "evm", match: ["tokenpocket", "token pocket"] },
-          { id: "coin98-mobile", name: "Coin98", family: "evm", match: ["coin98", "coin 98"] },
-          { id: "core-mobile", name: "Core Wallet (Ava Labs)", family: "evm", match: ["core wallet", "ava labs", "com.avax"] }
-        ]}
+      type: "mobile",
+      accessibleLabel: "Mobile wallet application options",
+      wallets: [
+        { id: "trust-wallet", name: "Trust Wallet", family: "evm", match: ["trust wallet", "trustwallet", "com.trustwallet"] },
+        { id: "coinbase-wallet", name: "Coinbase Wallet", family: "evm", match: ["coinbase wallet", "coinbasewallet", "com.coinbase"] },
+        { id: "okx-wallet", name: "OKX Wallet", family: "evm", match: ["okx", "okex", "com.okex"] },
+        { id: "bitget-wallet", name: "Bitget Wallet", family: "evm", match: ["bitget", "com.bitget"] },
+        { id: "core-wallet", name: "Core Wallet (Ava Labs)", family: "evm", match: ["core wallet", "ava labs", "com.avax"] },
+        { id: "tokenpocket", name: "TokenPocket", family: "evm", match: ["tokenpocket", "token pocket"] },
+        { id: "coin98", name: "Coin98", family: "evm", match: ["coin98", "coin 98"] }
       ]
     },
     {
-      title: "Desktop applications and full nodes",
-      open: false,
-      networks: [
-        { title: "Bitcoin", wallets: [
-          { id: "bitcoin-core-desktop", name: "Bitcoin Core", family: "bitcoin-desktop" },
-          { id: "electrum-desktop", name: "Electrum", family: "bitcoin-desktop" },
-          { id: "sparrow-desktop", name: "Sparrow Wallet", family: "bitcoin-desktop" }
-        ]},
-        { title: "Multi-chain", wallets: [
-          { id: "exodus-desktop", name: "Exodus", family: "desktop" }
-        ]}
+      type: "desktop",
+      accessibleLabel: "Desktop wallet and full-node options",
+      wallets: [
+        { id: "bitcoin-core", name: "Bitcoin Core", family: "bitcoin-desktop" },
+        { id: "electrum", name: "Electrum", family: "bitcoin-desktop" },
+        { id: "sparrow", name: "Sparrow Wallet", family: "bitcoin-desktop" },
+        { id: "exodus", name: "Exodus", family: "desktop" }
       ]
     },
     {
-      title: "Hardware wallets",
-      open: false,
-      networks: [
-        { title: "Bitcoin", wallets: [
-          { id: "ledger-hw-btc", name: "Ledger", family: "hardware" },
-          { id: "trezor-hw-btc", name: "Trezor", family: "hardware" },
-          { id: "keystone-hw-btc", name: "Keystone", family: "hardware" },
-          { id: "bitbox-hw-btc", name: "BitBox02", family: "hardware" },
-          { id: "coldcard-hw-btc", name: "Coldcard", family: "hardware" },
-          { id: "passport-hw-btc", name: "Passport", family: "hardware" }
-        ]},
-        { title: "Ethereum and EVM", wallets: [
-          { id: "ledger-hw-evm", name: "Ledger", family: "hardware" },
-          { id: "trezor-hw-evm", name: "Trezor", family: "hardware" },
-          { id: "keystone-hw-evm", name: "Keystone", family: "hardware" },
-          { id: "safepal-hw-evm", name: "SafePal", family: "hardware" }
-        ]},
-        { title: "Solana", wallets: [
-          { id: "ledger-hw-solana", name: "Ledger", family: "hardware" },
-          { id: "trezor-hw-solana", name: "Trezor", family: "hardware" },
-          { id: "keystone-hw-solana", name: "Keystone", family: "hardware" }
-        ]}
+      type: "hardware",
+      accessibleLabel: "Hardware wallet options",
+      wallets: [
+        { id: "ledger", name: "Ledger", family: "hardware" },
+        { id: "trezor", name: "Trezor", family: "hardware" },
+        { id: "keystone", name: "Keystone", family: "hardware" },
+        { id: "bitbox", name: "BitBox02", family: "hardware" },
+        { id: "coldcard", name: "Coldcard", family: "hardware" },
+        { id: "passport", name: "Passport", family: "hardware" },
+        { id: "safepal", name: "SafePal", family: "hardware" }
       ]
     },
     {
-      title: "QR-code and air-gapped connections",
-      open: false,
-      networks: [
-        { title: "Bitcoin", wallets: [
-          { id: "keystone-qr-btc", name: "Keystone", family: "airgapped" },
-          { id: "passport-qr-btc", name: "Passport", family: "airgapped" },
-          { id: "seedsigner-qr-btc", name: "SeedSigner", family: "airgapped" },
-          { id: "coldcard-psbt-btc", name: "Coldcard (PSBT)", family: "airgapped" }
-        ]},
-        { title: "Ethereum and EVM", wallets: [
-          { id: "keystone-qr-evm", name: "Keystone", family: "airgapped" }
-        ]},
-        { title: "Solana", wallets: [
-          { id: "keystone-qr-solana", name: "Keystone", family: "airgapped" }
-        ]},
-        { title: "Multi-chain", wallets: [
-          { id: "walletconnect-qr", name: "WalletConnect QR connection", family: "walletconnect" }
-        ]}
+      type: "airgapped",
+      accessibleLabel: "QR-code and air-gapped wallet options",
+      wallets: [
+        { id: "seedsigner", name: "SeedSigner", family: "airgapped" },
+        { id: "walletconnect-qr", name: "WalletConnect QR connection", family: "walletconnect" }
       ]
     }
   ];
@@ -403,14 +344,12 @@
     "Electrum": "electrum.svg",
     "Keystone": "keystone-device.svg",
     "Coldcard": "coldcard.svg",
-    "Coldcard (PSBT)": "coldcard.svg",
     "Passport": "passport.svg",
     "SeedSigner": "seedsigner.svg",
     "Ledger": "ledger.svg",
     "MetaMask": "metamask.svg",
     "OKX Wallet": "okx.svg",
     "Phantom": "phantom.svg",
-    "Phantom (EVM)": "phantom.svg",
     "Rabby": "rabby.svg",
     "Solflare": "solflare.svg",
     "TokenPocket": "token-pocket.svg",
@@ -434,25 +373,33 @@
       '<span class="account-wallet-logo account-wallet-logo-fallback' + logoClass + '" aria-hidden="true">' + logoMarkup + '</span>' +
       '<span class="account-wallet-card-copy">' +
         '<strong>' + wallet.name + '</strong>' +
-        '<small data-wallet-catalog-state>Checking connection availability…</small>' +
+        '<small data-wallet-catalog-state>Checking availability…</small>' +
       '</span>' +
       '<span class="account-wallet-catalog-status" data-wallet-catalog-badge>Checking</span>' +
     '</button>';
   }
 
-  function walletConnectionGroupMarkup(group) {
-    var networks = group.networks.map(function (network) {
-      return '<section class="account-wallet-network-section">' +
-        '<h4>' + network.title + '</h4>' +
-        '<div class="account-wallet-provider-grid">' +
-          network.wallets.map(walletCatalogCardMarkup).join("") +
-        '</div>' +
-      '</section>';
-    }).join("");
-    return '<details class="account-wallet-connection-group"' + (group.open ? ' open' : '') + '>' +
-      '<summary>' + group.title + '</summary>' +
-      '<div class="account-wallet-connection-content">' + networks + '</div>' +
-    '</details>';
+  function walletCatalogGroupMarkup(group) {
+    return '<div class="account-wallet-catalog-cluster" role="group" aria-label="' +
+      escapeHtml(group.accessibleLabel) + '">' +
+      group.wallets.map(walletCatalogCardMarkup).join("") +
+    '</div>';
+  }
+
+  function detectedWalletCardMarkup(entry) {
+    var label = walletProviderLabel(entry);
+    var icon = entry.info && typeof entry.info.icon === "string" ? entry.info.icon : "";
+    var logoMarkup = /^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;base64)?,/i.test(icon)
+      ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
+      : escapeHtml(label.name.slice(0, 1).toUpperCase());
+    return '<button class="account-wallet-card account-wallet-detected-card" type="button"' +
+      ' data-wallet-provider-id="' + escapeHtml(entry.id) + '" aria-pressed="false">' +
+      '<span class="account-wallet-logo' + (logoMarkup.indexOf("<img") === 0 ? "" : " account-wallet-logo-fallback") +
+        '" aria-hidden="true">' + logoMarkup + '</span>' +
+      '<span class="account-wallet-card-copy"><strong>' + escapeHtml(label.name) +
+        '</strong><small>Detected in this browser</small></span>' +
+      '<span class="account-wallet-catalog-status account-wallet-detected-status">Detected</span>' +
+    '</button>';
   }
 
   function walletCatalogProviderFor(wallet, providers) {
@@ -469,9 +416,16 @@
 
   async function refreshWalletProviderChoices() {
     var select = document.getElementById("account-wallet-provider");
+    var detectedContainer = document.getElementById("account-wallet-detected-grid");
     var catalog = document.getElementById("account-wallet-provider-grid");
     var discoveryState = document.getElementById("account-wallet-discovery-state");
-    if (!select || !catalog || browserPreviewMode) return;
+    if (!select || !detectedContainer || !catalog) return;
+    if (browserPreviewMode) {
+      if (discoveryState) {
+        discoveryState.textContent = "Wallet sign-in is available on the official AstroCrown staging site.";
+      }
+      return;
+    }
 
     discoveredWalletProviders = [];
     selectedWalletProvider = null;
@@ -525,108 +479,47 @@
       }];
     }
 
-    var matchedProviderIds = new Set();
-    var addedOptionIds = new Set();
+    detectedContainer.innerHTML = "";
+    discoveredWalletProviders.forEach(function (entry) {
+      var temporary = document.createElement("div");
+      temporary.innerHTML = detectedWalletCardMarkup(entry);
+      var card = temporary.firstElementChild;
+      if (card) detectedContainer.appendChild(card);
+    });
+    detectedContainer.hidden = discoveredWalletProviders.length === 0;
+
     var options = ['<option value="">Choose a detected EVM wallet…</option>'];
-    var otherContainer = document.getElementById("account-wallet-other-providers");
-    if (otherContainer) otherContainer.innerHTML = "";
+    discoveredWalletProviders.forEach(function (entry) {
+      var label = walletProviderLabel(entry);
+      options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
+    });
+
     var catalogCards = Array.prototype.slice.call(catalog.querySelectorAll("[data-wallet-catalog-id]"));
     catalogCards.forEach(function (card) {
       var id = card.dataset.walletCatalogId;
       var wallet = null;
-      WALLET_CONNECTION_GROUPS.some(function (group) {
-        return group.networks.some(function (network) {
-          return network.wallets.some(function (candidate) {
-            if (candidate.id === id) { wallet = candidate; return true; }
-            return false;
-          });
+      WALLET_CATALOG_GROUPS.some(function (group) {
+        return group.wallets.some(function (candidate) {
+          if (candidate.id === id) { wallet = candidate; return true; }
+          return false;
         });
       });
       if (!wallet) return;
 
-      card.removeAttribute("data-wallet-provider-id");
+      var providerEntry = walletCatalogProviderFor(wallet, discoveredWalletProviders);
+      card.hidden = wallet.family === "evm" && Boolean(providerEntry);
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
       var state = card.querySelector("[data-wallet-catalog-state]");
       var badge = card.querySelector("[data-wallet-catalog-badge]");
-      var logo = card.querySelector(".account-wallet-logo");
-      var providerEntry = walletCatalogProviderFor(wallet, discoveredWalletProviders);
-
-      if (wallet.family === "evm" && providerEntry) {
-        card.dataset.walletProviderId = providerEntry.id;
-        matchedProviderIds.add(providerEntry.id);
-        var label = walletProviderLabel(providerEntry);
-        if (state) state.textContent = "Detected in this browser";
-        if (badge) badge.textContent = "Detected";
-        card.classList.add("is-detected");
-        if (logo && providerEntry.info && typeof providerEntry.info.icon === "string" &&
-            /^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;base64)?,/i.test(providerEntry.info.icon)) {
-          logo.textContent = "";
-          var image = document.createElement("img");
-          image.src = providerEntry.info.icon;
-          image.alt = "";
-          image.referrerPolicy = "no-referrer";
-          logo.appendChild(image);
-          logo.classList.remove("account-wallet-logo-fallback");
-        } else if (logo && !logo.querySelector("img")) {
-          logo.textContent = label.name.slice(0, 1).toUpperCase();
-        }
-      } else if (wallet.family === "evm") {
+      if (wallet.family === "evm") {
         if (state) state.textContent = "Not detected in this browser";
         if (badge) badge.textContent = "Not detected";
         card.classList.add("is-not-ready");
       } else {
-        if (state) state.textContent = "Connection and sign-in integration not enabled yet";
+        if (state) state.textContent = "Not available for AstroCrown sign-in yet";
         if (badge) badge.textContent = "Not enabled";
         card.classList.add("is-not-ready");
-      }
-    });
-
-    discoveredWalletProviders.forEach(function (entry) {
-      var label = walletProviderLabel(entry);
-      if (!addedOptionIds.has(entry.id)) {
-        options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
-        addedOptionIds.add(entry.id);
-      }
-      if (matchedProviderIds.has(entry.id)) return;
-      var other = document.createElement("button");
-      other.type = "button";
-      other.className = "account-wallet-card account-wallet-catalog-card is-detected";
-      other.dataset.walletProviderId = entry.id;
-      other.setAttribute("aria-pressed", "false");
-      var logo = document.createElement("span");
-      logo.className = "account-wallet-logo account-wallet-logo-fallback";
-      logo.setAttribute("aria-hidden", "true");
-      var icon = entry.info && typeof entry.info.icon === "string" ? entry.info.icon : "";
-      if (/^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;base64)?,/i.test(icon)) {
-        logo.classList.remove("account-wallet-logo-fallback");
-        var image = document.createElement("img");
-        image.src = icon;
-        image.alt = "";
-        image.referrerPolicy = "no-referrer";
-        logo.appendChild(image);
-      } else {
-        logo.textContent = label.name.slice(0, 1).toUpperCase();
-      }
-      var copy = document.createElement("span");
-      copy.className = "account-wallet-card-copy";
-      var name = document.createElement("strong");
-      name.textContent = label.name;
-      var detail = document.createElement("small");
-      detail.textContent = "Detected EVM browser provider";
-      copy.appendChild(name);
-      copy.appendChild(detail);
-      var badge = document.createElement("span");
-      badge.className = "account-wallet-catalog-status";
-      badge.textContent = "Detected";
-      other.appendChild(logo);
-      other.appendChild(copy);
-      other.appendChild(badge);
-      var otherContainer = document.getElementById("account-wallet-other-providers");
-      if (otherContainer) otherContainer.appendChild(other);
-      if (!addedOptionIds.has(entry.id)) {
-        options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
-        addedOptionIds.add(entry.id);
       }
     });
 
@@ -642,19 +535,14 @@
 
     if (discoveryState) {
       discoveryState.textContent = discoveredWalletProviders.length
-        ? discoveredWalletProviders.length + " EVM browser wallet provider(s) detected. Click a detected wallet card to connect. Other connection types are shown below with their current integration status."
-        : "No EVM browser wallet was detected. You can still review the full wallet catalogue below. Bitcoin, Solana, desktop/full-node, hardware and QR connections are not yet enabled for account authentication in this staging build.";
+        ? discoveredWalletProviders.length + " compatible browser wallet" +
+          (discoveredWalletProviders.length === 1 ? "" : "s") + " detected."
+        : "No compatible browser wallet detected. Open More wallets to see the other options.";
     }
     var help = document.getElementById("account-wallet-selection-help");
     if (help) {
-      help.textContent = discoveredWalletProviders.length
-        ? "Click a card marked Detected to open that wallet. AstroCrown requests address access only. On Log In, the wallet then displays an off-chain sign-in message. On Sign Up, choose the exact owner address, review the permanent-owner warning and accept the terms before creating the account. No transaction, token approval or payment is authorized."
-        : "The current staging sign-in can use detected EVM browser providers only. Other connection methods are listed for clarity but must not be selected as working authentication methods until their adapters are qualified.";
+      help.textContent = "Connecting a wallet requests address access only. Signing in uses an off-chain personal message; it does not authorize a transaction, token approval or payment.";
     }
-    var otherSection = document.getElementById("account-wallet-other-section");
-    if (otherSection) otherSection.hidden = discoveredWalletProviders.every(function (entry) {
-      return matchedProviderIds.has(entry.id);
-    });
   }
 
 
@@ -1137,25 +1025,23 @@
   }
 
   function walletProviderMarkup() {
-    return '<section class="account-wallet-picker" aria-label="Choose your wallet provider">' +
+    return '<section class="account-wallet-picker" aria-label="Choose your AstroCrown wallet">' +
       '<h3 class="account-wallet-picker-heading">Choose your wallet</h3>' +
-      '<button class="account-wallet-card account-wallet-card-featured" type="button" disabled aria-disabled="true">' +
-        '<span class="account-wallet-logo account-wallet-logo-astro" aria-hidden="true">A</span>' +
-        '<span class="account-wallet-card-copy"><strong>AstroWallet</strong><small>First-party wallet · Coming soon</small></span>' +
-        '<span class="account-wallet-coming-soon">Coming soon</span>' +
-      '</button>' +
-      '<p class="account-wallet-discovery-state" id="account-wallet-discovery-state">Detecting supported browser wallet providers…</p>' +
-      '<div class="account-wallet-connection-groups" id="account-wallet-provider-grid">' +
-        WALLET_CONNECTION_GROUPS.map(walletConnectionGroupMarkup).join("") +
-        '<details class="account-wallet-connection-group" id="account-wallet-other-section" hidden>' +
-          '<summary>Other detected EVM browser wallets</summary>' +
-          '<div class="account-wallet-connection-content">' +
-            '<section class="account-wallet-network-section"><h4>Ethereum and EVM</h4>' +
-              '<div class="account-wallet-provider-grid" id="account-wallet-other-providers"></div>' +
-            '</section>' +
+      '<div class="account-wallet-detected-grid" id="account-wallet-detected-grid" hidden></div>' +
+      '<p class="account-wallet-discovery-state" id="account-wallet-discovery-state" role="status" aria-live="polite">Checking for compatible wallets…</p>' +
+      '<details class="account-wallet-more">' +
+        '<summary><span>More wallets</span></summary>' +
+        '<div class="account-wallet-more-content">' +
+          '<button class="account-wallet-card account-wallet-card-featured" type="button" disabled aria-disabled="true">' +
+            '<span class="account-wallet-logo account-wallet-logo-astro" aria-hidden="true">A</span>' +
+            '<span class="account-wallet-card-copy"><strong>AstroWallet</strong><small>First-party wallet</small></span>' +
+            '<span class="account-wallet-coming-soon">Coming soon</span>' +
+          '</button>' +
+          '<div class="account-wallet-catalog" id="account-wallet-provider-grid">' +
+            WALLET_CATALOG_GROUPS.map(walletCatalogGroupMarkup).join("") +
           '</div>' +
-        '</details>' +
-      '</div>' +
+        '</div>' +
+      '</details>' +
       '<select id="account-wallet-provider" name="walletProvider" required aria-label="Selected wallet provider" class="account-wallet-provider-native">' +
         '<option value="">Choose a detected EVM wallet…</option>' +
       '</select>' +
@@ -1163,7 +1049,7 @@
       '<label class="account-field account-wallet-account-field" for="account-wallet-account" hidden>Choose the wallet address for this AstroCrown account' +
       '<select id="account-wallet-account" name="walletAccount"><option value="">Connect your wallet first</option></select>' +
       '</label>' +
-      '<p class="account-provider-note" id="account-wallet-selection-help">Wallet connection availability is checked automatically. AstroCrown will never ask for a seed phrase or private key.</p>';
+      '<p class="account-provider-note" id="account-wallet-selection-help">AstroCrown never asks for a seed phrase or private key.</p>';
   }
 
   function renderSignIn() {
