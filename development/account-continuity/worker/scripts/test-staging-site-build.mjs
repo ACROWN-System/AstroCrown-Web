@@ -48,7 +48,7 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
   const ui = await readPublic("account-continuity/prototype/account-ui.js");
   assert.match(ui, /WALLET_LOGO_ASSETS/);
   assert.match(ui, /wallet-logos\//);
-  assert.match(ui, /providerEntry\\.info\\.icon/);
+  assert.match(ui, /providerEntry\.info\.icon/);
 });
 
 test("published Genesis profile is part of the same AstroCrown account", async () => {
