@@ -386,14 +386,15 @@
     '</div>';
   }
 
-  function detectedWalletCardMarkup(providerEntry) {
-    var label = walletProviderLabel(providerEntry);
-    var icon = providerEntry.info && typeof providerEntry.info.icon === "string" ? providerEntry.info.icon : "";
-    var logoMarkup = /^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;base64)?,/i.test(icon)
+  function detectedWalletCardMarkup(entry) {
+    var providerEntry = entry;
+    var label = walletProviderLabel(entry);
+    var icon = providerEntry.info && typeof providerEntry.info.icon === "string" ? entry.info.icon : "";
+    var logoMarkup = /^data:image\\/(?:png|jpeg|webp|svg\\+xml)(?:;base64)?,/i.test(icon)
       ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
       : escapeHtml(label.name.slice(0, 1).toUpperCase());
     return '<button class="account-wallet-card account-wallet-detected-card" type="button"' +
-      ' data-wallet-provider-id="' + escapeHtml(providerEntry.id) + '" aria-pressed="false">' +
+      ' data-wallet-provider-id="' + escapeHtml(entry.id) + '" aria-pressed="false">' +
       '<span class="account-wallet-logo' + (logoMarkup.indexOf("<img") === 0 ? "" : " account-wallet-logo-fallback") +
         '" aria-hidden="true">' + logoMarkup + '</span>' +
       '<span class="account-wallet-card-copy"><strong>' + escapeHtml(label.name) +
