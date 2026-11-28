@@ -10,6 +10,10 @@ const worker = await readFile(
   new URL("../src/index.js", import.meta.url),
   "utf8",
 );
+const css = await readFile(
+  new URL("../../prototype/account-prototype.css", import.meta.url),
+  "utf8",
+);
 
 const catalogStart = ui.indexOf("var WALLET_CATALOG_GROUPS = [");
 const catalogEnd = ui.indexOf("var WALLET_LOGO_ASSETS", catalogStart);
@@ -23,8 +27,38 @@ test("detected wallets are presented first and the remaining catalogue is progre
   assert.match(ui, /id="account-wallet-provider-grid"/);
   assert.match(ui, /function detectedWalletCardMarkup\(entry\)/);
   assert.match(ui, /detectedContainer\.appendChild\(card\)/);
-  assert.match(ui, /card.hidden = wallet\.family === "evm" && Boolean\(providerEntry\)/);
-  assert.match(ui, /No compatible browser wallet detected\. Open More wallets to see the other options\./);
+  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(wallet\.family === "evm" && Boolean\(providerEntry\)\)/);
+  assert.match(ui, /renderFeaturedWalletFallback\(detectedContainer, false\)/);
+  assert.match(ui, /No compatible browser wallet detected\. Choose a common wallet below, or open More wallets\./);
+});
+
+
+test("the no-detection state presents six common wallets and does not repeat them inside More wallets", () => {
+  const start = ui.indexOf("var WALLET_FALLBACK_FEATURED = [");
+  const end = ui.indexOf("];", start);
+  assert.ok(start >= 0 && end > start, "featured fallback wallet list must exist");
+  const featured = [...ui.slice(start, end).matchAll(/"([a-z0-9-]+)"/g)].map(match => match[1]);
+  assert.deepEqual(featured, ["metamask", "trust-wallet", "coinbase-wallet", "phantom", "okx-wallet", "rabby"]);
+  assert.match(ui, /function renderFeaturedWalletFallback\(container, previewOnly\)/);
+  assert.match(ui, /account-wallet-featured-fallback-card/);
+  assert.match(ui, /var fallbackFeatured = discoveredWalletProviders\.length === 0 && WALLET_FALLBACK_FEATURED\.indexOf\(id\) !== -1/);
+  assert.match(ui, /card\.hidden = fallbackFeatured \|\|/);
+});
+
+test("the chooser alone is white while the account dialog remains blue, with centered logos and a tinted disclosure row", () => {
+  const dialogStyleStart = css.indexOf(".account-dialog {");
+  const dialogStyleEnd = css.indexOf(".account-dialog::backdrop", dialogStyleStart);
+  const finalWalletStyleStart = css.lastIndexOf("/* Wallet chooser refinement: keep the surrounding account dialog blue.");
+  assert.ok(dialogStyleStart >= 0 && dialogStyleEnd > dialogStyleStart);
+  assert.ok(finalWalletStyleStart >= 0, "final wallet presentation overrides must exist");
+  const dialogStyles = css.slice(dialogStyleStart, dialogStyleEnd);
+  const finalWalletStyles = css.slice(finalWalletStyleStart);
+  assert.match(dialogStyles, /linear-gradient\(145deg, rgba\(15,31,52/);
+  assert.match(finalWalletStyles, /\.account-wallet-picker \{[\s\S]*?background:#fff/);
+  assert.match(finalWalletStyles, /border-color:rgba\(198,157,42,\.55\)/);
+  assert.match(finalWalletStyles, /\.account-wallet-detected-card,[\s\S]*?flex-direction:column/);
+  assert.match(finalWalletStyles, /\.account-wallet-more > summary[\s\S]*?background:#f8f4e9/);
+  assert.match(finalWalletStyles, /transform:rotate\(45deg\)/);
 });
 
 test("the catalogue groups connection methods without visible category headings or network subheadings", () => {
