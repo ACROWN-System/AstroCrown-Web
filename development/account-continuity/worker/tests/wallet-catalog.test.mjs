@@ -11,27 +11,39 @@ const worker = await readFile(
   "utf8",
 );
 
-test("wallet chooser is organized by connection type with network subsections", () => {
-  for (const connectionType of [
-    "Browser extensions",
-    "Mobile wallet applications",
-    "Desktop applications and full nodes",
-    "Hardware wallets",
-    "QR-code and air-gapped connections",
-  ]) {
-    assert.ok(ui.includes('title: "' + connectionType + '"'), connectionType + " section is missing");
-  }
-  for (const network of ["Bitcoin", "Ethereum and EVM", "Solana", "Multi-chain"]) {
-    assert.ok(ui.includes('title: "' + network + '"'), network + " subsection is missing");
-  }
+const catalogStart = ui.indexOf("var WALLET_CATALOG_GROUPS = [");
+const catalogEnd = ui.indexOf("var WALLET_LOGO_ASSETS", catalogStart);
+assert.ok(catalogStart >= 0 && catalogEnd > catalogStart, "wallet catalogue data must exist");
+const catalog = ui.slice(catalogStart, catalogEnd);
+
+test("detected wallets are presented first and the remaining catalogue is progressively disclosed", () => {
+  assert.match(ui, /id="account-wallet-detected-grid"/);
+  assert.match(ui, /<details class="account-wallet-more"/);
+  assert.match(ui, /<summary><span>More wallets<\/span><\/summary>/);
+  assert.match(ui, /id="account-wallet-provider-grid"/);
+  assert.match(ui, /function detectedWalletCardMarkup\(entry\)/);
+  assert.match(ui, /detectedContainer\.appendChild\(card\)/);
+  assert.match(ui, /card.hidden = wallet\.family === "evm" && Boolean\(providerEntry\)/);
+  assert.match(ui, /No compatible browser wallet detected\. Open More wallets to see the other options\./);
 });
 
-test("catalogue includes the agreed broad wallet choices", () => {
+test("the catalogue groups connection methods without visible category headings or network subheadings", () => {
+  for (const type of ["browser", "mobile", "desktop", "hardware", "airgapped"]) {
+    assert.ok(catalog.includes('type: "' + type + '"'), type + " grouping is missing");
+  }
+  assert.doesNotMatch(catalog, /title:\s*"/);
+  assert.doesNotMatch(ui, /account-wallet-connection-group/);
+  assert.match(ui, /role="group" aria-label=/);
+});
+
+test("each wallet brand appears only once in the expanded catalogue", () => {
+  const names = [...catalog.matchAll(/name: "([^"]+)"/g)].map(match => match[1]);
+  assert.ok(names.length > 20, "the agreed broad wallet catalogue must remain available");
+  assert.equal(new Set(names).size, names.length, "wallet names must not be repeated across connection methods");
   for (const wallet of [
     "MetaMask",
     "Trust Wallet",
     "Phantom",
-    "Phantom (EVM)",
     "Coinbase Wallet",
     "Rabby",
     "OKX Wallet",
@@ -54,9 +66,12 @@ test("catalogue includes the agreed broad wallet choices", () => {
     "SeedSigner",
     "Solflare",
     "Backpack",
+    "SafePal",
+    "Exodus",
   ]) {
-    assert.ok(ui.includes('name: "' + wallet + '"'), wallet + " is missing");
+    assert.ok(catalog.includes('name: "' + wallet + '"'), wallet + " is missing");
   }
+  assert.doesNotMatch(catalog, /Phantom \(EVM\)|Coldcard \(PSBT\)/);
 });
 
 test("common catalogue wallets use locally bundled brand logos", () => {
@@ -92,14 +107,18 @@ test("common catalogue wallets use locally bundled brand logos", () => {
   assert.match(ui, /entry\.info\.icon/);
 });
 
-test("AstroWallet remains featured, coming soon and inactive", () => {
+test("AstroWallet remains featured inside More wallets, coming soon and inactive", () => {
   assert.match(ui, /account-wallet-card-featured[\s\S]*?disabled aria-disabled="true"[\s\S]*?AstroWallet[\s\S]*?Coming soon/);
+  const moreStart = ui.indexOf('<details class="account-wallet-more"');
+  const moreEnd = ui.indexOf("</details>", moreStart);
+  assert.ok(moreStart >= 0 && moreEnd > moreStart);
+  assert.ok(ui.slice(moreStart, moreEnd).includes("AstroWallet"));
 });
 
 test("only detected EVM injected providers can be selected for the current sign-in backend", () => {
   assert.match(ui, /wallet\.family !== "evm"/);
   assert.match(ui, /EIP-6963\/EIP-1193 provider is detected/);
-  assert.match(ui, /Connection and sign-in integration not enabled yet/);
+  assert.match(ui, /Not available for AstroCrown sign-in yet/);
   assert.match(ui, /No account connection or wallet permission has been requested/);
   assert.match(worker, /walletAuthFamily: "evm-eoa"/);
   assert.match(worker, /primaryWalletAuthentication: "EIP-191 personal-sign"/);
