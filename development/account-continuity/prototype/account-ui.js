@@ -303,7 +303,7 @@
       window.phantom && window.phantom.ethereum
     );
     addDirectEvmProvider(
-      target, "core-wallet", "Core Wallet (Ava Labs)", "app.core.extension",
+      target, "core-wallet", "Core Extension (Ava Labs)", "app.core.extension",
       window.avalanche
     );
     addDirectEvmProvider(
@@ -339,7 +339,7 @@
         { id: "metamask", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
         { id: "phantom", name: "Phantom", family: "evm", match: ["phantom", "app.phantom"] },
         { id: "rabby", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
-        { id: "core-wallet", name: "Core Wallet (Ava Labs)", family: "evm", match: ["core wallet", "ava labs", "app.core.extension"] },
+        { id: "core-wallet", name: "Core Extension (Ava Labs)", family: "evm", match: ["core extension", "core wallet", "ava labs", "app.core.extension"] },
         { id: "solflare", name: "Solflare", family: "solana" },
         { id: "backpack", name: "Backpack", family: "solana" }
       ]
