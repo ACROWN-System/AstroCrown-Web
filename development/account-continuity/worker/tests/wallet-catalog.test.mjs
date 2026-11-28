@@ -111,3 +111,20 @@ test("a catalogue card cannot silently choose a wallet that was not detected", (
   assert.match(ui, /selectedWalletProviderFromForm/);
   assert.match(ui, /Select a detected wallet card before continuing/);
 });
+
+test("clicking a detected wallet card starts sign-in without a separate sign-in button", () => {
+  assert.doesNotMatch(ui, /id="account-wallet-signin"/);
+  assert.doesNotMatch(ui, />Sign in with wallet<\/button>/);
+  assert.match(ui, /if \(mode === "signin"\) \{\s*await beginPrimaryWalletSignIn\(\);/);
+  assert.match(ui, /if \(mode === "signin" && selectedWalletAddress\) beginPrimaryWalletSignIn\(\);/);
+  assert.match(ui, /accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
+  assert.match(ui, /selecting it will continue the sign-in request/);
+});
+
+test("sign-up wallet-card clicks connect first but keep account creation behind explicit consent", () => {
+  assert.match(ui, /await authenticateWithPrimaryWallet\(false, "", null, true\)/);
+  assert.match(ui, /walletLossAcknowledged/);
+  assert.match(ui, /termsAccepted/);
+  assert.match(ui, /Create account with selected wallet/);
+  assert.match(ui, /if \(!selectedWalletProviderId \|\| !selectedWalletAddress\)/);
+});
