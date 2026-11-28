@@ -42,12 +42,12 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
   ];
   for (const fileName of logoFiles) {
     const svg = await readPublic("account-continuity/prototype/wallet-logos/" + fileName);
-    assert.match(svg, /^<svg\\b/);
-    assert.doesNotMatch(svg, /<script\\b|<foreignObject\\b|href=["']https?:/i);
+    assert.match(svg, /^<svg\b/);
+    assert.doesNotMatch(svg, /<script\b|<foreignObject\b|href=["']https?:/i);
   }
   const ui = await readPublic("account-continuity/prototype/account-ui.js");
   assert.match(ui, /WALLET_LOGO_ASSETS/);
-  assert.match(ui, /wallet-logos\\//);
+  assert.match(ui, /wallet-logos\//);
   assert.match(ui, /providerEntry\\.info\\.icon/);
 });
 
