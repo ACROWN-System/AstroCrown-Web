@@ -158,6 +158,28 @@ test("only wallet families with a qualified account-signature adapter are render
   assert.match(ui, /wallet\.family !== "evm"/);
 });
 
+test("the currently visible wallet brands have qualified EVM adapters and Core is categorized as an extension", () => {
+  const evmWallets = [...catalog.matchAll(/name: "([^"]+)", family: "evm"/g)].map(match => match[1]);
+  assert.deepEqual(evmWallets, [
+    "MetaMask",
+    "Phantom",
+    "Rabby",
+    "Core Extension (Ava Labs)",
+    "Trust Wallet",
+    "Coinbase Wallet",
+    "OKX Wallet",
+    "Bitget Wallet",
+    "TokenPocket",
+    "Coin98",
+  ]);
+  const browserStart = catalog.indexOf('type: "browser"');
+  const mobileStart = catalog.indexOf('type: "mobile"');
+  const desktopStart = catalog.indexOf('type: "desktop"');
+  assert.ok(browserStart >= 0 && mobileStart > browserStart && desktopStart > mobileStart);
+  assert.match(catalog.slice(browserStart, mobileStart), /id: "core-wallet"/);
+  assert.doesNotMatch(catalog.slice(mobileStart, desktopStart), /id: "core-wallet"/);
+});
+
 test("EIP-6963 discovery listener remains installed and direct EVM provider aliases are discovered without relays", () => {
   assert.match(ui, /function ensureEip6963WalletDiscoveryListener\(\)/);
   assert.match(ui, /window\.addEventListener\("eip6963:announceProvider"/);
