@@ -117,7 +117,8 @@ test("AstroWallet remains featured inside More wallets, coming soon and inactive
 
 test("only detected EVM injected providers can be selected for the current sign-in backend", () => {
   assert.match(ui, /wallet\.family !== "evm"/);
-  assert.match(ui, /EIP-6963\/EIP-1193 provider is detected/);
+  assert.match(ui, /window\.addEventListener\("eip6963:announceProvider"/);
+  assert.match(ui, /window\.dispatchEvent\(new Event\("eip6963:requestProvider"\)\)/);
   assert.match(ui, /Not available for AstroCrown sign-in yet/);
   assert.match(ui, /No account connection or wallet permission has been requested/);
   assert.match(worker, /walletAuthFamily: "evm-eoa"/);
@@ -154,3 +155,4 @@ test("a changed wallet address list cannot silently replace a previously selecte
   assert.match(ui, /Your previously selected wallet address is no longer available/);
   assert.match(ui, /AstroCrown will not silently replace your selected owner identity/);
 });
+
