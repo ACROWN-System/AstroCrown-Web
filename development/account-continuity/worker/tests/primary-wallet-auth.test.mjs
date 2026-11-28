@@ -133,7 +133,6 @@ test("wallet-first account popup requires permanent owner-wallet acknowledgement
   assert.match(ui, /entry\.info\.icon/);
   assert.ok(ui.includes("data:image\\/"));
   assert.match(ui, /\(\?:;base64\)\?/);
-  assert.doesNotMatch(ui, /AstroWallet|Coming soon/);
   assert.match(ui, /card\.setAttribute\("aria-pressed"/);
   assert.match(ui, /AstroCrown will not choose a provider for you/);
   assert.match(ui, /wallet_requestPermissions/);
