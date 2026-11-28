@@ -339,6 +339,7 @@
         { id: "metamask", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
         { id: "phantom", name: "Phantom", family: "evm", match: ["phantom", "app.phantom"] },
         { id: "rabby", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
+        { id: "core-wallet", name: "Core Wallet (Ava Labs)", family: "evm", match: ["core wallet", "ava labs", "app.core.extension"] },
         { id: "solflare", name: "Solflare", family: "solana" },
         { id: "backpack", name: "Backpack", family: "solana" }
       ]
@@ -351,7 +352,6 @@
         { id: "coinbase-wallet", name: "Coinbase Wallet", family: "evm", match: ["coinbase wallet", "coinbasewallet", "com.coinbase"] },
         { id: "okx-wallet", name: "OKX Wallet", family: "evm", match: ["okx", "okex", "com.okex"] },
         { id: "bitget-wallet", name: "Bitget Wallet", family: "evm", match: ["bitget", "com.bitget"] },
-        { id: "core-wallet", name: "Core Wallet (Ava Labs)", family: "evm", match: ["core wallet", "ava labs", "com.avax"] },
         { id: "tokenpocket", name: "TokenPocket", family: "evm", match: ["tokenpocket", "token pocket"] },
         { id: "coin98", name: "Coin98", family: "evm", match: ["coin98", "coin 98"] }
       ]
