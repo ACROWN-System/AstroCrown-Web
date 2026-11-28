@@ -105,7 +105,7 @@ test("wallet-first account popup requires permanent owner-wallet acknowledgement
     new URL("../../prototype/account-ui.js", import.meta.url),
     "utf8",
   );
-  assert.match(ui, /Sign in with wallet/);
+  assert.match(ui, /Click a detected wallet card to connect and sign in/);
   assert.match(ui, /New to AstroCrown\?/);
   assert.match(ui, /Create an account/);
   assert.match(ui, /Already have an account\?/);
@@ -135,16 +135,16 @@ test("wallet-first account popup requires permanent owner-wallet acknowledgement
   assert.match(ui, /\(\?:;base64\)\?/);
   assert.match(ui, /Coming soon/);
   assert.match(ui, /card\.setAttribute\("aria-pressed"/);
-  assert.match(ui, /will not choose a provider or wallet address/);
+  assert.match(ui, /AstroCrown will not choose a provider for you/);
   assert.match(ui, /wallet_requestPermissions/);
   assert.match(ui, /permissionError\.code !== -32601 && permissionError\.code !== 4200/);
   assert.match(ui, /provider\.request\(\{ method: "eth_accounts" \}\)/);
   assert.match(ui, /provider\.request\(\{ method: "eth_requestAccounts" \}\)/);
-  assert.match(ui, /Choose the exact wallet address for this AstroCrown account/);
-  assert.match(ui, /Confirm that this is the wallet address you want as your AstroCrown primary identity/);
+  assert.match(ui, /Choose the wallet address for this AstroCrown account/);
+  assert.match(ui, /var previouslySelectedAddress = requestedAddress \|\| selectedWalletAddress;[\s\S]*if \(preservedAddress\) accountSelect\.value = preservedAddress;[\s\S]*else if \(!previouslySelectedAddress && accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
   assert.match(ui, /accountField.hidden = false/);
-  assert.doesNotMatch(ui, /accounts\[0\]/);
-  assert.match(ui, /Create account with wallet/);
+  assert.match(ui, /This wallet exposes more than one address/);
+  assert.match(ui, /Create account with selected wallet/);
   assert.doesNotMatch(ui, /Existing legacy passkey test accounts|Continue with legacy passkey|Recover a legacy passkey account|passkey authentication/i);
 });
 
