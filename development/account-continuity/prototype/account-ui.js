@@ -648,42 +648,37 @@
   async function discoverAdditionalWalletProviders() {
     var select = document.getElementById("account-linked-wallet-provider");
     if (!select || browserPreviewMode) return;
-    discoveredWalletProviders = [];
-    var announced = new Map();
-    function onAnnounce(event) {
-      var detail = event && event.detail;
-      if (!detail || !detail.provider || typeof detail.provider.request !== "function" ||
-          !detail.info || typeof detail.info.uuid !== "string") return;
-      announced.set(detail.info.uuid, {
-        id: detail.info.uuid,
-        provider: detail.provider,
-        info: detail.info
-      });
-    }
-    window.addEventListener("eip6963:announceProvider", onAnnounce);
+    ensureEip6963WalletDiscoveryListener();
+    announcedEip6963Providers.clear();
     try {
       window.dispatchEvent(new Event("eip6963:requestProvider"));
-      await new Promise(function (resolve) { window.setTimeout(resolve, 1000); });
-    } finally {
-      window.removeEventListener("eip6963:announceProvider", onAnnounce);
+      await new Promise(function (resolve) { window.setTimeout(resolve, 900); });
+    } catch (_error) {
+      // Continue with directly injected wallet providers when EIP-6963 is absent.
     }
-    discoveredWalletProviders = Array.from(announced.values());
-    if (!discoveredWalletProviders.length && window.ethereum && Array.isArray(window.ethereum.providers)) {
-      discoveredWalletProviders = window.ethereum.providers.map(function (provider, index) {
-        return {
-          id: "injected-" + index,
-          provider: provider,
-          info: { name: provider.isMetaMask ? "MetaMask" : provider.isRabby ? "Rabby" : "Browser wallet " + (index + 1) }
-        };
+    discoveredWalletProviders = Array.from(announcedEip6963Providers.values());
+    if (window.ethereum && Array.isArray(window.ethereum.providers)) {
+      window.ethereum.providers.forEach(function (provider, index) {
+        var name = provider && provider.isMetaMask ? "MetaMask" :
+          provider && provider.isRabby ? "Rabby" :
+          provider && provider.isCoinbaseWallet ? "Coinbase Wallet" :
+          provider && (provider.isTrust || provider.isTrustWallet) ? "Trust Wallet" :
+          provider && (provider.isOKXWallet || provider.isOkxWallet) ? "OKX Wallet" :
+          provider && (provider.isBitKeep || provider.isBitgetWallet) ? "Bitget Wallet" :
+          "Browser wallet " + (index + 1);
+        addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
       });
     }
-    if (!discoveredWalletProviders.length && window.ethereum && typeof window.ethereum.request === "function") {
-      discoveredWalletProviders = [{
-        id: "injected-default",
-        provider: window.ethereum,
-        info: { name: window.ethereum.isMetaMask ? "MetaMask" : "Injected wallet" }
-      }];
+    if (window.ethereum && typeof window.ethereum.request === "function") {
+      var fallbackName = window.ethereum.isMetaMask ? "MetaMask" :
+        window.ethereum.isRabby ? "Rabby" :
+        window.ethereum.isCoinbaseWallet ? "Coinbase Wallet" :
+        window.ethereum.isTrust || window.ethereum.isTrustWallet ? "Trust Wallet" :
+        window.ethereum.isOKXWallet || window.ethereum.isOkxWallet ? "OKX Wallet" :
+        "Injected EVM wallet";
+      addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
     }
+    discoverNamedEvmProviders(discoveredWalletProviders);
     select.innerHTML = "";
     var placeholder = document.createElement("option");
     placeholder.value = "";
