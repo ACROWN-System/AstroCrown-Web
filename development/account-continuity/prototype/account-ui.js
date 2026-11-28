@@ -359,6 +359,17 @@
     "UniSat": "unisat.svg"
   };
 
+  // A compact, familiar first choice when this browser has no injected EVM wallet.
+  // These same brands are removed from More wallets while this fallback is visible.
+  var WALLET_FALLBACK_FEATURED = [
+    "metamask",
+    "trust-wallet",
+    "coinbase-wallet",
+    "phantom",
+    "okx-wallet",
+    "rabby"
+  ];
+
   function walletCatalogCardMarkup(wallet) {
     var initial = wallet.name.slice(0, 1).toUpperCase();
     var logoFile = WALLET_LOGO_ASSETS[wallet.name] || "";
@@ -384,6 +395,32 @@
       escapeHtml(group.accessibleLabel) + '">' +
       group.wallets.map(walletCatalogCardMarkup).join("") +
     '</div>';
+  }
+
+  function renderFeaturedWalletFallback(container, previewOnly) {
+    if (!container) return;
+    container.innerHTML = "";
+    WALLET_FALLBACK_FEATURED.forEach(function (walletId) {
+      var wallet = null;
+      WALLET_CATALOG_GROUPS.some(function (group) {
+        return group.wallets.some(function (candidate) {
+          if (candidate.id === walletId) { wallet = candidate; return true; }
+          return false;
+        });
+      });
+      if (!wallet) return;
+      var temporary = document.createElement("div");
+      temporary.innerHTML = walletCatalogCardMarkup(wallet);
+      var card = temporary.firstElementChild;
+      if (!card) return;
+      card.classList.add("account-wallet-featured-fallback-card", "is-not-ready");
+      var state = card.querySelector("[data-wallet-catalog-state]");
+      var badge = card.querySelector("[data-wallet-catalog-badge]");
+      if (state) state.textContent = previewOnly ? "Connect on official staging" : "Not detected in this browser";
+      if (badge) badge.textContent = previewOnly ? "Preview only" : "Not detected";
+      container.appendChild(card);
+    });
+    container.hidden = false;
   }
 
   function detectedWalletCardMarkup(entry) {
@@ -422,8 +459,12 @@
     var discoveryState = document.getElementById("account-wallet-discovery-state");
     if (!select || !detectedContainer || !catalog) return;
     if (browserPreviewMode) {
+      renderFeaturedWalletFallback(detectedContainer, true);
+      Array.prototype.forEach.call(catalog.querySelectorAll("[data-wallet-catalog-id]"), function (card) {
+        if (WALLET_FALLBACK_FEATURED.indexOf(card.dataset.walletCatalogId) !== -1) card.hidden = true;
+      });
       if (discoveryState) {
-        discoveryState.textContent = "Wallet sign-in is available on the official AstroCrown staging site.";
+        discoveryState.textContent = "Wallet detection is disabled in this read-only preview. Common wallet options are shown below.";
       }
       return;
     }
@@ -481,13 +522,17 @@
     }
 
     detectedContainer.innerHTML = "";
-    discoveredWalletProviders.forEach(function (entry) {
-      var temporary = document.createElement("div");
-      temporary.innerHTML = detectedWalletCardMarkup(entry);
-      var card = temporary.firstElementChild;
-      if (card) detectedContainer.appendChild(card);
-    });
-    detectedContainer.hidden = discoveredWalletProviders.length === 0;
+    if (discoveredWalletProviders.length) {
+      discoveredWalletProviders.forEach(function (entry) {
+        var temporary = document.createElement("div");
+        temporary.innerHTML = detectedWalletCardMarkup(entry);
+        var card = temporary.firstElementChild;
+        if (card) detectedContainer.appendChild(card);
+      });
+    } else {
+      renderFeaturedWalletFallback(detectedContainer, false);
+    }
+    detectedContainer.hidden = false;
 
     var options = ['<option value="">Choose a detected EVM wallet…</option>'];
     discoveredWalletProviders.forEach(function (entry) {
@@ -508,7 +553,8 @@
       if (!wallet) return;
 
       var providerEntry = walletCatalogProviderFor(wallet, discoveredWalletProviders);
-      card.hidden = wallet.family === "evm" && Boolean(providerEntry);
+      var fallbackFeatured = discoveredWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
+      card.hidden = fallbackFeatured || (wallet.family === "evm" && Boolean(providerEntry));
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
       var state = card.querySelector("[data-wallet-catalog-state]");
@@ -537,8 +583,8 @@
     if (discoveryState) {
       discoveryState.textContent = discoveredWalletProviders.length
         ? discoveredWalletProviders.length + " compatible browser wallet" +
-          (discoveredWalletProviders.length === 1 ? "" : "s") + " detected."
-        : "No compatible browser wallet detected. Open More wallets to see the other options.";
+          (discoveredWalletProviders.length === 1 ? "" : "s") + " detected. Select one below."
+        : "No compatible browser wallet detected. Choose a common wallet below, or open More wallets.";
     }
     var help = document.getElementById("account-wallet-selection-help");
     if (help) {
