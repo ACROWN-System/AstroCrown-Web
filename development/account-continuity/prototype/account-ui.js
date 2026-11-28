@@ -285,6 +285,7 @@
         ]},
         { title: "Ethereum and EVM", wallets: [
           { id: "metamask-extension", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
+          { id: "phantom-evm-extension", name: "Phantom (EVM)", family: "evm", match: ["phantom", "app.phantom"] },
           { id: "rabby-extension", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
           { id: "trust-extension", name: "Trust Wallet", family: "evm", match: ["trust wallet", "trustwallet", "com.trustwallet"] },
           { id: "coinbase-extension", name: "Coinbase Wallet", family: "evm", match: ["coinbase wallet", "coinbasewallet", "com.coinbase"] },
