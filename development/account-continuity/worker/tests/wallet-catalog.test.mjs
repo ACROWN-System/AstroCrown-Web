@@ -128,3 +128,10 @@ test("sign-up wallet-card clicks connect first but keep account creation behind 
   assert.match(ui, /Create account with selected wallet/);
   assert.match(ui, /if \(!selectedWalletProviderId \|\| !selectedWalletAddress\)/);
 });
+
+test("a changed wallet address list cannot silently replace a previously selected owner address", () => {
+  assert.match(ui, /var previouslySelectedAddress = requestedAddress \|\| selectedWalletAddress/);
+  assert.match(ui, /else if \(!previouslySelectedAddress && accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
+  assert.match(ui, /Your previously selected wallet address is no longer available/);
+  assert.match(ui, /AstroCrown will not silently replace your selected owner identity/);
+});
