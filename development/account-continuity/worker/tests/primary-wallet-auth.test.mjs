@@ -141,7 +141,7 @@ test("wallet-first account popup requires permanent owner-wallet acknowledgement
   assert.match(ui, /provider\.request\(\{ method: "eth_accounts" \}\)/);
   assert.match(ui, /provider\.request\(\{ method: "eth_requestAccounts" \}\)/);
   assert.match(ui, /Choose the wallet address for this AstroCrown account/);
-  assert.match(ui, /if \(preservedAddress\) accountSelect\.value = preservedAddress;[\s\S]*else if \(accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
+  assert.match(ui, /var previouslySelectedAddress = requestedAddress \|\| selectedWalletAddress;[\s\S]*if \(preservedAddress\) accountSelect\.value = preservedAddress;[\s\S]*else if \(!previouslySelectedAddress && accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
   assert.match(ui, /accountField.hidden = false/);
   assert.match(ui, /This wallet exposes more than one address/);
   assert.match(ui, /Create account with selected wallet/);
