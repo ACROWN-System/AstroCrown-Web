@@ -402,7 +402,7 @@
     if (!(bytes instanceof Uint8Array)) throw new Error("The Solana wallet returned an invalid byte array.");
     var binary = "";
     bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
-    return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   }
 
   async function refreshSolanaWalletStandardChoices() {
@@ -1201,7 +1201,7 @@
       var signedResult = await offchainFeature.signOffchainMessage({
         messageVersion: 1,
         account: account,
-        message: messageBytes,
+        message: challenge.message,
         requiredSigners: [account.publicKey]
       });
       var signedItem = Array.isArray(signedResult) ? signedResult[0] : null;
@@ -2128,7 +2128,7 @@
         : family.indexOf("bitcoin") === 0
           ? selectedName + " is listed under Bitcoin, but Bitcoin identity signing and server verification are not enabled in this staging build. No account connection or wallet permission has been requested."
           : family === "solana"
-            ? selectedName + " is listed under Solana, but the Solana wallet-signing adapter is not enabled in this staging build. No account connection or wallet permission has been requested."
+            ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
             : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
       if (catalogHelp) catalogHelp.textContent = guidance;
       return;
