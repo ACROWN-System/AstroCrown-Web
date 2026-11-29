@@ -223,7 +223,9 @@ test("server stores both versioned consent acknowledgements and does not retain 
 test("Genesis profile routes require the same authenticated AstroCrown primary-wallet account", async () => {
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const genesis = await readFile(new URL("../src/genesis.js", import.meta.url), "utf8");
-  assert.match(worker, /handleGenesisWalletApi\(request, env, config, account && primaryWallet/);
+  assert.match(worker, /handleGenesisWalletApi\(request, env, config, account && primaryWallet && network \?/);
+  assert.match(worker, /FROM auth_wallet_identity_registry/);
+  assert.match(worker, /chain_namespace === "solana" \? "solana"/);
   assert.match(genesis, /handleGenesisWalletApi\(request, env, config, accountIdentity = null\)/);
   assert.match(genesis, /identityId = accountIdentity\.accountId/);
   assert.doesNotMatch(genesis, /genesis_wallet_sessions|requestCookie|\/api\/genesis\/identity\//);
