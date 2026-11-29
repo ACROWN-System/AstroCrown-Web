@@ -14,6 +14,10 @@ const css = await readFile(
   new URL("../../prototype/account-prototype.css", import.meta.url),
   "utf8",
 );
+const homepage = await readFile(
+  new URL("../../../index.html", import.meta.url),
+  "utf8",
+);
 
 const catalogStart = ui.indexOf("var WALLET_CATALOG_GROUPS = [");
 const catalogEnd = ui.indexOf("var WALLET_LOGO_ASSETS", catalogStart);
@@ -240,3 +244,24 @@ test("a changed wallet address list cannot silently replace a previously selecte
   assert.match(ui, /AstroCrown will not silently replace your selected owner identity/);
 });
 
+
+
+test("wallet logos dominate the chooser and MetaMask follows the pointer", () => {
+  assert.ok(css.includes("min-height:154px"));
+  assert.ok(css.includes("flex:0 0 72px"));
+  assert.ok(css.includes("flex:0 0 58px"));
+  assert.ok(ui.includes("account-wallet-logo-follow"));
+  assert.ok(ui.includes("pointermove"));
+  assert.ok(ui.includes("--wallet-follow-x"));
+  assert.ok(ui.includes("prefers-reduced-motion: reduce"));
+  assert.ok(ui.includes("gif|apng|avif"), "Animated provider image types should remain supported.");
+});
+
+test("wallet cards use the same shared push/release sound controller as Market Discovery", () => {
+  assert.ok(homepage.includes('button:not(:disabled)'));
+  assert.ok(homepage.includes('playMechanicalSound("push")'));
+  assert.ok(homepage.includes('playMechanicalSound("release")'));
+  assert.ok(homepage.includes("addPrecisionClick(context, output, 0.035, 0.010, 1550)"));
+  assert.ok(homepage.includes("addPrecisionClick(context, output, 0.032, 0.011, 1900)"));
+  assert.ok(ui.includes('class="account-wallet-card account-wallet-detected-card" type="button"'));
+});
