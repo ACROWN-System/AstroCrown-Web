@@ -31,7 +31,7 @@ test("detected wallets are presented first and the remaining catalogue is progre
   assert.match(ui, /id="account-wallet-provider-grid"/);
   assert.match(ui, /function detectedWalletCardMarkup\(entry\)/);
   assert.match(ui, /detectedContainer\.appendChild\(card\)/);
-  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(\(wallet\.family === "evm" \|\| wallet\.family === "solana" \|\| wallet\.family === "bitcoin"\) && Boolean\(providerEntry\)\)/);
+  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(\(wallet\.family === "evm" \|\| wallet\.family === "solana" \|\| wallet\.family === "bitcoin" \|\| wallet\.family === "tron"\) && Boolean\(providerEntry\)\)/);
   assert.match(ui, /renderFeaturedWalletFallback\(detectedContainer, false\)/);
   assert.match(ui, /No compatible browser wallet detected\. Choose a common wallet below, or open More wallets\./);
 });
@@ -160,9 +160,11 @@ test("only wallet families with a qualified account-signature adapter are render
   assert.match(ui, /evm: true/);
   assert.match(ui, /solana: true/);
   assert.match(ui, /bitcoin: true/);
+  assert.match(ui, /tron: true/);
   assert.match(ui, /evm: true/);
   assert.match(ui, /solana: true/);
   assert.match(ui, /bitcoin: true/);
+  assert.match(ui, /tron: true/);
   assert.match(ui, /var availableWallets = group\.wallets\.filter\(function \(wallet\) \{\s*return WALLET_AUTH_ADAPTERS_READY\[wallet\.family\] === true;/);
   assert.match(ui, /if \(!availableWallets\.length\) return ""/);
   assert.match(ui, /wallet\.family !== "evm"/);
@@ -206,6 +208,36 @@ test("Bitcoin wallet sign-in is limited to directly detected UniSat, Xverse and 
   assert.match(worker, /verifyBitcoinPrimaryWalletAuthentication/);
   assert.match(worker, /verifyBitcoinBip322SimpleSignature/);
   assert.doesNotMatch(ui, /bitcoin-core.*request\(|bitcoin-core.*rpc/i);
+  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+});
+
+
+test("TronLink is selectable only through a directly detected TIP-6963 provider and its TIP-191 mainnet proof path", () => {
+  assert.match(ui, /TIP6963:announceProvider/);
+  assert.match(ui, /TIP6963:requestProvider/);
+  assert.match(ui, /info\.name !== "TronLink"/);
+  assert.match(ui, /info\.rdns !== "org\.tronlink\.www"/);
+  assert.match(ui, /announcedTronWalletProviders\.set\(info\.uuid/);
+  assert.match(ui, /function refreshTronLinkProviderChoices/);
+  assert.match(ui, /window\.tron/);
+  assert.match(ui, /eth_requestAccounts/);
+  assert.match(ui, /wallet_switchEthereumChain/);
+  assert.match(ui, /TRON_MAINNET_CHAIN_ID = "0x2b6653dc"/);
+  assert.match(ui, /trx\.signMessageV2\(challenge\.message\)/);
+  assert.match(ui, /provider\.request\(\{ method: "eth_chainId" \}\)/);
+  assert.match(ui, /provider\.request\(\{ method: "eth_accounts" \}\)/);
+  assert.match(ui, /afterSigningTronWeb\.defaultAddress\.base58 !== address/);
+  assert.match(ui, /finally \{[\s\S]*?removeListener\("chainChanged"/);
+  assert.match(ui, /finally \{[\s\S]*?removeListener\("accountsChanged"/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/tron\/options/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/tron\/verify/);
+  assert.match(ui, /primaryEntry\.family === "tron"/);
+  assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
+  assert.match(worker, /verifyTronPrimaryWalletSignature/);
+  assert.match(worker, /transactionAuthorized: false/);
+  assert.doesNotMatch(ui, /trx\.sign\s*\(/);
+  assert.doesNotMatch(ui, /transactionBuilder|sendRawTransaction/);
+  assert.doesNotMatch(ui, /tron_requestAccounts/);
   assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
 });
 
