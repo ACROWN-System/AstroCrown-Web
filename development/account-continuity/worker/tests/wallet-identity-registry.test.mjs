@@ -65,9 +65,11 @@ test("primary ownership cannot be edited, deleted or replaced by a linked wallet
   assert.match(migration, /auth_wallet_identity_active_chain_address_idx/);
 });
 
-test("account sign-in uses namespace-aware challenges and the registry but exposes only the qualified EVM proof adapter", () => {
+test("account sign-in uses namespace-aware challenges and exposes only fully qualified family proof adapters", () => {
   assert.match(worker, /PRIMARY_WALLET_AUTH_ADAPTERS/);
   assert.match(worker, /"eip155:eip191-personal-sign": "evm-eoa"/);
+  assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
+  assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
   assert.match(worker, /auth_wallet_identity_challenges/);
   assert.match(worker, /auth_wallet_identity_registry/);
   assert.match(worker, /primaryWalletAuthAdapter\(challenge\.chain_namespace, challenge\.proof_method\)/);
