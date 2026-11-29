@@ -1459,11 +1459,15 @@ async function browserRecognitionStatus(db, request) {
   const accountRecord = account ? await db.prepare(
     "SELECT 1 AS recognized FROM auth_recognized_browsers WHERE token_hash = ? AND account_id = ? AND expires_at > ? AND revoked_at IS NULL LIMIT 1"
   ).bind(tokenHash, account.account_id, now).first() : null;
+  const accountRows = await db.prepare(
+    "SELECT DISTINCT account_id FROM auth_recognized_browsers WHERE token_hash = ? AND expires_at > ? AND revoked_at IS NULL LIMIT 2"
+  ).bind(tokenHash, now).all();
   const providerRows = await db.prepare(
     "SELECT DISTINCT wallet_provider_hint FROM auth_recognized_browsers WHERE token_hash = ? AND expires_at > ? AND revoked_at IS NULL AND wallet_provider_hint <> '' ORDER BY wallet_provider_hint LIMIT 2"
   ).bind(tokenHash, now).all();
   const providerHints = providerRows.results || [];
-  const walletProviderHint = providerHints.length === 1 ? String(providerHints[0].wallet_provider_hint || "") : "";
+  const walletProviderHint = (accountRows.results || []).length === 1 && providerHints.length === 1
+    ? String(providerHints[0].wallet_provider_hint || "") : "";
   if (accountRecord) {
     await db.prepare(
       "UPDATE auth_recognized_browsers SET last_used_at = ? WHERE account_id = ? AND token_hash = ? AND revoked_at IS NULL"
