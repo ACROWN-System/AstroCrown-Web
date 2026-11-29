@@ -261,7 +261,7 @@ test("the chooser exposes only provider families with a server-qualified message
   assert.match(worker, /"eip155:eip191-personal-sign": "evm-eoa"/);
   assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
   assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
-  assert.match(worker, /primaryWalletAuthentication: "EIP-191 personal-sign"/);
+  assert.match(worker, /primaryWalletAuthentication: "EIP-191 personal_sign \(EVM\)/);
 });
 
 test("a catalogue card cannot silently choose a wallet that was not detected", () => {
