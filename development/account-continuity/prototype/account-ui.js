@@ -504,11 +504,15 @@
     var label = walletProviderLabel(entry);
     var icon = providerEntry.info && typeof providerEntry.info.icon === "string" ? entry.info.icon : "";
     var logoFile = WALLET_LOGO_ASSETS[label.name] || "";
-    var logoMarkup = logoFile
-      ? '<img src="/account-continuity/prototype/wallet-logos/' + logoFile + '" alt="" loading="lazy" decoding="async">'
-      : (/^data:image\/(?:png|jpeg|webp|gif|apng|avif|svg\+xml)(?:;base64)?,/i.test(icon)
-        ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
-        : escapeHtml(label.name.slice(0, 1).toUpperCase()));
+    var providerAnimationIcon = /^data:image\/(?:gif|apng|webp|avif|svg\+xml)(?:;base64)?,/i.test(icon);
+    var providerStaticIcon = /^data:image\/(?:png|jpeg)(?:;base64)?,/i.test(icon);
+    var logoMarkup = providerAnimationIcon
+      ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
+      : logoFile
+        ? '<img src="/account-continuity/prototype/wallet-logos/' + logoFile + '" alt="" loading="lazy" decoding="async">'
+        : (providerStaticIcon
+          ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
+          : escapeHtml(label.name.slice(0, 1).toUpperCase()));
     var followClass = /metamask/i.test(label.name + " " + (label.rdns || "")) ? " account-wallet-logo-follow" : "";
     return '<button class="account-wallet-card account-wallet-detected-card" type="button"' +
       ' data-wallet-provider-id="' + escapeHtml(entry.id) + '" aria-pressed="false">' +
