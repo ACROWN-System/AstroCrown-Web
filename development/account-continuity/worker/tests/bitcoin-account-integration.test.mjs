@@ -52,7 +52,7 @@ test("Bitcoin proof verification consumes the exact one-use challenge before com
   assert.match(implementation, /challenge\.address_format !== normalized\.addressFormat/);
   assert.match(implementation, /challenge\.proof_method !== BITCOIN_BIP322_PROOF_METHOD/);
   assert.match(implementation, /completePrimaryWalletAuthentication/);
-  assert.match(implementation, /transactionAuthorized: false/);
+  assert.match(worker, /transactionAuthorized: false/);
   assert.match(worker, /transaction_authorized=false/);
 });
 
