@@ -304,10 +304,17 @@ async function uniqueRandomName(db) {
 }
 
 async function getOrCreateIdentity(db, accountIdentity) {
-  const address = await normalizeWalletAddress("ethereum", accountIdentity.primaryWallet.address);
+  const network = String(accountIdentity.primaryWallet.network || "");
+  if (!NETWORKS.has(network)) {
+    throw error(400, "The primary AstroCrown wallet network is not enabled for Genesis identity.");
+  }
+  const address = await normalizeWalletAddress(network, accountIdentity.primaryWallet.address);
+  const proofMethod = network === "ethereum" ? "EIP-191"
+    : network === "tron" ? "TIP-191"
+      : "SOLANA_SIGN_MESSAGE";
   const existing = await db.prepare(
-    "SELECT * FROM genesis_wallet_identities WHERE primary_network='ethereum' AND primary_address_normalized=?"
-  ).bind(address.normalized).first();
+    "SELECT * FROM genesis_wallet_identities WHERE primary_network=? AND primary_address_normalized=?"
+  ).bind(network, address.normalized).first();
   if (existing) {
     if (existing.identity_status !== "ACTIVE") throw error(403, "The Genesis profile associated with this primary AstroCrown wallet is suspended or retired.");
     if (existing.astro_account_id && existing.astro_account_id !== accountIdentity.accountId) {
@@ -336,8 +343,8 @@ async function getOrCreateIdentity(db, accountIdentity) {
     return existing;
   }
   const linked = await db.prepare(
-    "SELECT identity_id,wallet_role FROM genesis_wallet_addresses WHERE network='ethereum' AND address_normalized=?"
-  ).bind(address.normalized).first();
+    "SELECT identity_id,wallet_role FROM genesis_wallet_addresses WHERE network=? AND address_normalized=?"
+  ).bind(network, address.normalized).first();
   if (linked) throw error(409, "This primary wallet is already linked to another Genesis profile. It cannot be attached to a second AstroCrown account.");
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const name = await uniqueRandomName(db);
@@ -349,18 +356,18 @@ async function getOrCreateIdentity(db, accountIdentity) {
         db.prepare(
           "INSERT INTO genesis_wallet_identities(identity_id,astro_account_id,primary_network,primary_address,primary_address_normalized," +
           "display_name,display_name_normalized,avatar_key,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)"
-        ).bind(identityId, accountIdentity.accountId, "ethereum", address.address, address.normalized, name.name, name.normalized, avatar, now, now),
+        ).bind(identityId, accountIdentity.accountId, network, address.address, address.normalized, name.name, name.normalized, avatar, now, now),
         db.prepare(
           "INSERT INTO genesis_wallet_addresses(wallet_address_id,identity_id,network,address,address_normalized,wallet_role," +
-          "ownership_verified_at,proof_method,created_at) VALUES(?,?, 'ethereum',?,?,'PRIMARY',?,'EIP-191',?)"
-        ).bind(randomId("gwa"), identityId, address.address, address.normalized, now, now)
+          "ownership_verified_at,proof_method,created_at) VALUES(?,?,?,?,?,'PRIMARY',?,?,?)"
+        ).bind(randomId("gwa"), identityId, network, address.address, address.normalized, now, proofMethod, now)
       ]);
       const created = await db.prepare("SELECT * FROM genesis_wallet_identities WHERE identity_id=?").bind(identityId).first();
       if (created) return created;
     } catch (cause) {
       const duplicateAddress = await db.prepare(
-        "SELECT * FROM genesis_wallet_identities WHERE primary_network='ethereum' AND primary_address_normalized=?"
-      ).bind(address.normalized).first();
+        "SELECT * FROM genesis_wallet_identities WHERE primary_network=? AND primary_address_normalized=?"
+      ).bind(network, address.normalized).first();
       if (duplicateAddress) {
         if (duplicateAddress.identity_status !== "ACTIVE") throw error(403, "The Genesis profile associated with this primary AstroCrown wallet is suspended or retired.");
         if (duplicateAddress.astro_account_id && duplicateAddress.astro_account_id !== accountIdentity.accountId) {
@@ -382,7 +389,6 @@ async function getOrCreateIdentity(db, accountIdentity) {
   }
   throw error(503, "The Genesis profile could not be attached safely to the existing AstroCrown account.");
 }
-
 async function nameAvailability(db, name, identityId = null) {
   const normalized = normalizeDisplayName(name);
   const existing = await db.prepare("SELECT identity_id FROM genesis_wallet_identities WHERE display_name_normalized=? LIMIT 1")
