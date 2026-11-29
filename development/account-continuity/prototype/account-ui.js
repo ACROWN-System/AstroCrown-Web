@@ -1594,7 +1594,9 @@
         method: "wallet_switchEthereumChain",
         params: [{ chainId: TRON_MAINNET_CHAIN_ID }]
       });
-      if (networkState.chainId && !isTronMainnetChainId(networkState.chainId)) {
+      var confirmedChainId = await provider.request({ method: "eth_chainId" });
+      if (!isTronMainnetChainId(confirmedChainId) ||
+          (networkState.chainId && !isTronMainnetChainId(networkState.chainId))) {
         throw new Error("TronLink did not confirm TRON mainnet. Switch to Mainnet and start again.");
       }
 
@@ -1659,11 +1661,16 @@
         throw new Error("TronLink did not return a valid 65-byte TIP-191 message signature.");
       }
 
-      if (networkState.chainId && !isTronMainnetChainId(networkState.chainId)) {
+      var confirmedChainAfterSigning = await provider.request({ method: "eth_chainId" });
+      if (!isTronMainnetChainId(confirmedChainAfterSigning) ||
+          (networkState.chainId && !isTronMainnetChainId(networkState.chainId))) {
         throw new Error("The TronLink network changed during signing. The signature was not submitted; restart on TRON mainnet.");
       }
-      if (Array.isArray(networkState.accounts) &&
-          (networkState.accounts.length !== 1 || networkState.accounts[0] !== address)) {
+      var activeAccountsAfterSigning = await provider.request({ method: "eth_accounts" });
+      if (!Array.isArray(activeAccountsAfterSigning) ||
+          activeAccountsAfterSigning.length !== 1 || activeAccountsAfterSigning[0] !== address ||
+          (Array.isArray(networkState.accounts) &&
+            (networkState.accounts.length !== 1 || networkState.accounts[0] !== address))) {
         throw new Error("The TronLink account changed during signing. The signature was not submitted; restart with the intended owner address.");
       }
       var afterSigningTronWeb = provider.tronWeb;
