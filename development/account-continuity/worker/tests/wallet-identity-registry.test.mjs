@@ -55,6 +55,7 @@ test("legacy EVM writes remain synchronized while the registry is introduced as 
 
 test("primary ownership cannot be edited, deleted or replaced by a linked wallet", () => {
   assert.match(migration, /auth_wallet_identity_registry_primary_no_update/);
+  assert.match(migration, /auth_wallet_identity_registry_role_immutable/);
   assert.match(migration, /auth_wallet_identity_registry_no_delete/);
   assert.match(migration, /auth_primary_wallets_no_update/);
   assert.match(migration, /auth_primary_wallets_no_delete/);
