@@ -68,6 +68,8 @@ test("the browser uses TronLink TIP-6963, explicit account permission and chain 
     'window.tron',
     "eth_requestAccounts",
     "wallet_switchEthereumChain",
+    "provider.request({ method: \"eth_chainId\" })",
+    "provider.request({ method: \"eth_accounts\" })",
     "TRON_MAINNET_CHAIN_ID = \"0x2b6653dc\"",
     "trx.signMessageV2(challenge.message)",
     "onChainChanged",
