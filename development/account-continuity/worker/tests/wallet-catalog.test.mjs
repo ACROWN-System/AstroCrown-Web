@@ -160,6 +160,7 @@ test("only wallet families with a qualified account-signature adapter are render
   assert.match(ui, /evm: true/);
   assert.match(ui, /solana: true/);
   assert.match(ui, /bitcoin: true/);
+  assert.match(ui, /tron: true/);
   assert.match(ui, /evm: true/);
   assert.match(ui, /solana: true/);
   assert.match(ui, /bitcoin: true/);
@@ -206,6 +207,28 @@ test("Bitcoin wallet sign-in is limited to directly detected UniSat, Xverse and 
   assert.match(worker, /verifyBitcoinPrimaryWalletAuthentication/);
   assert.match(worker, /verifyBitcoinBip322SimpleSignature/);
   assert.doesNotMatch(ui, /bitcoin-core.*request\(|bitcoin-core.*rpc/i);
+  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+});
+
+test("TronLink is selectable only through direct TIP-6963 detection and mainnet TIP-191 message signing", () => {
+  assert.match(ui, /TIP6963:announceProvider/);
+  assert.match(ui, /TIP6963:requestProvider/);
+  assert.match(ui, /org\.tronlink\.www/);
+  assert.match(ui, /window\.tron/);
+  assert.match(ui, /eth_requestAccounts/);
+  assert.match(ui, /wallet_switchEthereumChain/);
+  assert.match(ui, /0x2b6653dc/);
+  assert.match(ui, /trx\.signMessageV2\(challenge\.message\)/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/tron\/options/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/tron\/verify/);
+  assert.match(ui, /primaryEntry\.family === "tron"/);
+  assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
+  assert.match(worker, /issueTronPrimaryWalletAuthenticationChallenge/);
+  assert.match(worker, /verifyTronPrimaryWalletAuthentication/);
+  assert.match(worker, /verifyTronPrimaryWalletSignature/);
+  assert.doesNotMatch(ui, /tron_requestAccounts/);
+  assert.doesNotMatch(ui, /trx\.sign\s*\(/);
+  assert.doesNotMatch(ui, /sendRawTransaction|transactionBuilder/);
   assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
 });
 
