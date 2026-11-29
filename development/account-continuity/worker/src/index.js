@@ -3,6 +3,7 @@ import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
 import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature } from "./solana-auth.js";
 import { normalizeBitcoinMainnetAddress, createBitcoinPrimaryWalletSignInMessage, verifyBitcoinBip322SimpleSignature, BITCOIN_MAINNET_CHAIN_REFERENCE, BITCOIN_MAINNET_CHAIN_NAMESPACE, BITCOIN_BIP322_PROOF_METHOD, BITCOIN_WALLET_FAMILY } from "./bitcoin-auth.js";
+import { normalizeTronPrimaryWalletAddress, createTronPrimaryWalletSignInMessage, verifyTronPrimaryWalletSignature, TRON_MAINNET_CHAIN_REFERENCE, TRON_MAINNET_CHAIN_NAMESPACE, TRON_TIP191_PROOF_METHOD, TRON_WALLET_FAMILY, TRON_ADDRESS_FORMAT } from "./tron-auth.js";
 
 const SESSION_COOKIE = "acrown_account_session";
 const SESSION_SECONDS = 1800;
@@ -24,6 +25,7 @@ const PRIMARY_WALLET_AUTH_ADAPTERS = Object.freeze({
   "eip155:eip191-personal-sign": "evm-eoa",
   "solana:solana-ed25519-message": "solana-wallet-standard",
   "bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet",
+  "tron:tip191-message": "tronlink-browser-wallet",
   "solana:solana-offchain-message-v1": "solana-wallet-standard",
 });
 
@@ -1812,6 +1814,131 @@ async function verifyBitcoinPrimaryWalletAuthentication(db, env, request, payloa
   }, now);
 }
 
+
+async function issueTronPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
+  if (Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "address")) {
+    throw fail(400, "Provide only the exact TRON mainnet address to authenticate.");
+  }
+  let normalized;
+  try {
+    normalized = await normalizeTronPrimaryWalletAddress(payload.address);
+  } catch {
+    throw fail(400, "Choose a valid TRON mainnet Base58Check address.");
+  }
+  const chainNamespace = TRON_MAINNET_CHAIN_NAMESPACE;
+  const chainReference = TRON_MAINNET_CHAIN_REFERENCE;
+  const proofMethod = TRON_TIP191_PROOF_METHOD;
+  const walletFamily = primaryWalletAuthAdapter(chainNamespace, proofMethod);
+  await rateLimit(db, env, request, "primary-wallet-auth-options-tron", "wallet-sign-in", 20, 300);
+  const now = Math.floor(Date.now() / 1000);
+  const expires = now + CHALLENGE_SECONDS;
+  const challengeId = b64u(bytes(24));
+  const nonce = hex(bytes(16));
+  const issuedAt = new Date(now * 1000).toISOString();
+  const expiresAt = new Date(expires * 1000).toISOString();
+  const message = createTronPrimaryWalletSignInMessage(
+    config, normalized.address, challengeId, nonce, issuedAt, expiresAt,
+  );
+  await db.prepare(
+    "DELETE FROM auth_wallet_identity_challenges WHERE expires_at <= ? OR (used_at IS NOT NULL AND created_at < ?)"
+  ).bind(now, now - 86400).run();
+  await db.prepare(
+    "INSERT INTO auth_wallet_identity_challenges(challenge_id,chain_namespace,chain_reference,address,address_key,address_format,wallet_family,proof_method,message,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind(
+    challengeId, chainNamespace, chainReference, normalized.address, normalized.addressKey,
+    normalized.addressFormat, walletFamily, proofMethod, message, now, expires,
+  ).run();
+  return json(200, {
+    challengeId,
+    message,
+    address: normalized.address,
+    chainNamespace,
+    chainReference,
+    addressFormat: normalized.addressFormat,
+    expiresAt,
+    signatureOnly: true,
+    transactionAuthorized: false,
+    walletFamily,
+    proofMethod,
+    walletIdentity: {
+      chainNamespace,
+      chainReference,
+      address: normalized.address,
+      addressKey: normalized.addressKey,
+      addressFormat: normalized.addressFormat,
+      walletFamily,
+      proofMethod,
+    },
+  });
+}
+
+async function verifyTronPrimaryWalletAuthentication(db, env, request, payload, config) {
+  const allowed = new Set([
+    "challengeId", "message", "signature", "createAccount",
+    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+  ]);
+  if (Object.keys(payload).some(key => !allowed.has(key)) ||
+      typeof payload.challengeId !== "string" ||
+      !/^[A-Za-z0-9_-]{24,64}$/.test(payload.challengeId) ||
+      typeof payload.message !== "string" ||
+      typeof payload.signature !== "string" ||
+      typeof payload.createAccount !== "boolean") {
+    throw fail(400, "The TRON primary-wallet sign-in response is incomplete or contains unsupported fields.");
+  }
+  await rateLimit(db, env, request, "primary-wallet-auth-verify-tron", "wallet-sign-in", 12, 300);
+  const now = Math.floor(Date.now() / 1000);
+  const challenge = await db.prepare(
+    "SELECT * FROM auth_wallet_identity_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
+  ).bind(payload.challengeId, now).first();
+  if (!challenge || payload.message !== challenge.message) {
+    throw fail(401, "The TRON wallet sign-in request is missing, expired, already used or does not match the issued message.");
+  }
+  const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
+  if (walletFamily !== TRON_WALLET_FAMILY || challenge.wallet_family !== walletFamily ||
+      challenge.chain_namespace !== TRON_MAINNET_CHAIN_NAMESPACE ||
+      challenge.chain_reference !== TRON_MAINNET_CHAIN_REFERENCE ||
+      challenge.address_format !== TRON_ADDRESS_FORMAT ||
+      challenge.proof_method !== TRON_TIP191_PROOF_METHOD) {
+    throw fail(401, "This TRON wallet identity does not have a qualified mainnet TIP-191 proof adapter.");
+  }
+  let normalized;
+  try {
+    normalized = await normalizeTronPrimaryWalletAddress(challenge.address);
+  } catch {
+    throw fail(401, "The TRON wallet address failed canonical mainnet Base58Check validation.");
+  }
+  if (challenge.address_key !== normalized.addressKey ||
+      challenge.address_format !== normalized.addressFormat) {
+    throw fail(401, "The TRON wallet address identity failed canonical normalization.");
+  }
+  const marker = b64u(bytes(18));
+  const consumed = await db.prepare(
+    "UPDATE auth_wallet_identity_challenges SET used_at = ? " +
+    "WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ? AND message = ?"
+  ).bind(marker, payload.challengeId, now, payload.message).run();
+  if (Number(consumed?.meta?.changes || 0) !== 1) {
+    throw fail(409, "This TRON wallet sign-in request has already been used. Start again.");
+  }
+  const verified = await verifyTronPrimaryWalletSignature({
+    address: normalized.address,
+    message: challenge.message,
+    signature: payload.signature,
+  });
+  if (!verified) {
+    throw fail(401, "The TRON TIP-191 message signature did not prove control of the exact selected mainnet address.");
+  }
+  return completePrimaryWalletAuthentication(db, payload, config, {
+    chainNamespace: TRON_MAINNET_CHAIN_NAMESPACE,
+    chainReference: TRON_MAINNET_CHAIN_REFERENCE,
+    address: normalized.address,
+    addressKey: normalized.addressKey,
+    addressFormat: normalized.addressFormat,
+    walletFamily,
+    proofMethod: challenge.proof_method,
+    chainId: null,
+  }, now);
+}
+
 async function browserRecognitionStatus(db, request) {
   const token = cookie(request, BROWSER_RECOGNITION_COOKIE);
   if (!token || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
@@ -1984,6 +2111,10 @@ async function api(request, env, config) {
     const payload = await bodyJson(request);
     return issueBitcoinPrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
   }
+  if (url.pathname === "/api/account/primary-wallet/tron/options" && request.method === "POST") {
+    const payload = await bodyJson(request);
+    return issueTronPrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
+  }
   if (url.pathname === "/api/account/wallet-links/options" && request.method === "POST") {
     const payload = await bodyJson(request);
     return issueAdditionalWalletLinkChallenge(db, env, request, payload, config);
@@ -2019,6 +2150,9 @@ async function api(request, env, config) {
   }
   if (url.pathname === "/api/account/primary-wallet/bitcoin/verify") {
     return verifyBitcoinPrimaryWalletAuthentication(db, env, request, payload, config);
+  }
+  if (url.pathname === "/api/account/primary-wallet/tron/verify") {
+    return verifyTronPrimaryWalletAuthentication(db, env, request, payload, config);
   }
   if (url.pathname === "/api/admin/wallet-enrollment-challenge") return issueAdminWalletEnrollmentChallenge(db, env, request, payload, config);
   if (url.pathname === "/api/admin/wallet-enrollment-verify") return verifyAdminWalletEnrollment(db, env, request, payload);
