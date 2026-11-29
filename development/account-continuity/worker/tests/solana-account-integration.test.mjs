@@ -80,7 +80,7 @@ test("the account chooser uses Wallet Standard, exact mainnet account selection 
   assert.match(ui, /authenticateWithSolanaWallet/);
   assert.match(ui, /WALLET_AUTH_ADAPTERS_READY = Object\.freeze\(\{[\s\S]*?solana: true/);
   assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
-  assert.match(catalogueTest, /Solana Wallet Standard/);
+  assert.match(ui, /Solana Wallet Standard/);
 });
 
 test("Solana additional-wallet controls are not offered until owner proof support is qualified", () => {
