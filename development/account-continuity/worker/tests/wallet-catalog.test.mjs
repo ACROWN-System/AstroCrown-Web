@@ -31,7 +31,7 @@ test("detected wallets are presented first and the remaining catalogue is progre
   assert.match(ui, /id="account-wallet-provider-grid"/);
   assert.match(ui, /function detectedWalletCardMarkup\(entry\)/);
   assert.match(ui, /detectedContainer\.appendChild\(card\)/);
-  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(wallet\.family === "evm" && Boolean\(providerEntry\)\)/);
+  assert.match(ui, /card.hidden = fallbackFeatured \\|\\| \\(\\(wallet\\.family === "evm" \\|\\| wallet\\.family === "solana"\\) && Boolean\\(providerEntry\\)\\)/);
   assert.match(ui, /renderFeaturedWalletFallback\(detectedContainer, false\)/);
   assert.match(ui, /No compatible browser wallet detected\. Choose a common wallet below, or open More wallets\./);
 });
@@ -43,7 +43,7 @@ test("the no-detection state presents six common wallets and does not repeat the
   assert.ok(start >= 0 && end > start, "featured fallback wallet list must exist");
   const featured = [...ui.slice(start, end).matchAll(/"([a-z0-9-]+)"/g)].map(match => match[1]);
   assert.deepEqual(featured, ["metamask", "trust-wallet", "coinbase-wallet", "phantom", "okx-wallet", "rabby"]);
-  assert.match(ui, /function renderFeaturedWalletFallback\(container, previewOnly\)/);
+  assert.match(ui, /function renderFeaturedWalletFallback\\(container, previewOnly, append\\)/);
   assert.match(ui, /account-wallet-featured-fallback-card/);
   assert.match(ui, /var fallbackFeatured = discoveredWalletProviders\.length === 0 && WALLET_FALLBACK_FEATURED\.indexOf\(id\) !== -1/);
   assert.match(ui, /card\.hidden = fallbackFeatured \|\|/);
