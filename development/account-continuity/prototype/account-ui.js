@@ -1350,13 +1350,11 @@
       var genericType = metadata.type.toLowerCase();
       if (["p2pkh", "p2sh", "p2wsh", "p2wpkh", "p2tr"].indexOf(genericType) !== -1) declaredType = genericType;
     }
-    if (typeof declaredType === "string") {
+    if (declaredType !== undefined && declaredType !== null) {
+      if (typeof declaredType !== "string") return null;
       var type = declaredType.toLowerCase();
-      if (["p2wpkh", "p2tr", "p2pkh", "p2sh", "p2wsh"].indexOf(type) === -1) declaredType = "";
-      else {
-        if (type !== "p2wpkh" && type !== "p2tr") return null;
-        if ((type === "p2wpkh") !== (format === "bitcoin-p2wpkh")) return null;
-      }
+      if (type !== "p2wpkh" && type !== "p2tr") return null;
+      if ((type === "p2wpkh") !== (format === "bitcoin-p2wpkh")) return null;
     }
     return {
       address: address,
