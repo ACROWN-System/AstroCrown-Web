@@ -258,7 +258,7 @@ async function summary(db, account) {
       .bind(account.account_id).first(),
     db.prepare("SELECT notice_id,reason,created_at FROM auth_admin_revocation_notices WHERE account_id = ? AND acknowledged_at IS NULL ORDER BY created_at DESC,notice_id DESC LIMIT 1")
       .bind(account.account_id).first(),
-    db.prepare("SELECT address,chain_id,created_at FROM auth_primary_wallets WHERE account_id = ? AND active = 1 LIMIT 1")
+    db.prepare("SELECT address,chain_namespace,chain_reference,address_format,wallet_family,proof_method,created_at FROM auth_wallet_identity_registry WHERE account_id = ? AND wallet_role = 'primary' AND active = 1 LIMIT 1")
       .bind(account.account_id).first(),
     db.prepare("SELECT link_id,address,chain_id,family,linked_at,permission_authorized_at FROM auth_linked_wallets WHERE account_id = ? AND active = 1 ORDER BY linked_at,address")
       .bind(account.account_id).all(),
@@ -289,9 +289,16 @@ async function summary(db, account) {
     authMethod: "wallet",
     primaryIdentityWallet: primaryWallet ? {
       address: primaryWallet.address,
-      chainId: Number(primaryWallet.chain_id),
+      chainNamespace: primaryWallet.chain_namespace,
+      chainReference: primaryWallet.chain_reference,
+      addressFormat: primaryWallet.address_format,
+      chainId: primaryWallet.chain_namespace === "eip155" ? Number(primaryWallet.chain_reference) : null,
+      network: primaryWallet.chain_namespace === "eip155" ? "ethereum"
+        : primaryWallet.chain_namespace === "tron" ? "tron"
+          : primaryWallet.chain_namespace === "solana" ? "solana" : null,
       createdAt: primaryWallet.created_at,
-      family: "evm-eoa",
+      family: primaryWallet.wallet_family,
+      proofMethod: primaryWallet.proof_method,
       immutable: true,
     } : null,
     linkedWallets: (linkedWalletRows.results || []).map((wallet) => ({
