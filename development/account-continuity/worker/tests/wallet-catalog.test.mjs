@@ -230,7 +230,7 @@ test("TronLink is selectable only through direct TIP-6963 detection and mainnet 
   assert.doesNotMatch(ui, /trx\.sign\s*\(/);
   assert.doesNotMatch(ui, /sendRawTransaction|transactionBuilder/);
   assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
-  assert.match(ui, /"TronLink": "https:\/\/www\\.tronlink\\.org\/home\/images\/logo1\\.png"/);
+  assert.match(ui, /"TronLink": "https:\/\/www\.tronlink\.org\/home\/images\/logo1\.png"/);
 });
 
 test("the currently visible wallet brands have qualified EVM adapters and Core is categorized as an extension", () => {
