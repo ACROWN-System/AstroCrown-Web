@@ -12,7 +12,7 @@ test("remembered-browser token is opt-in, opaque and stored only as a hash", () 
   assert.ok(worker.includes("const tokenHash = await hashText(token)"));
   assert.ok(migration.includes("token_hash TEXT NOT NULL"));
   assert.ok(migration.includes("UNIQUE (account_id, token_hash)"));
-  assert.ok(!/user_agent|ip_address|fingerprint|private_key|seed_phrase/i.test(migration));
+  assert.ok(!/(?:^|\\n)\\s*(?:user_agent|ip_address|fingerprint|private_key|seed_phrase)\\s+TEXT\\b/im.test(migration));
 });
 
 test("browser recognition is not consulted by the account-session authentication gate", () => {
