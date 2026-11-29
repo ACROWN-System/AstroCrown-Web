@@ -2,7 +2,7 @@ name: Wallet-Only Account UI and Independent Case Module Tests
 
 on:
   pull_request:
-    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication]
+    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication]
     paths:
       - "development/account-continuity/**"
       - ".github/workflows/account-continuity-prototype-tests.yml"
