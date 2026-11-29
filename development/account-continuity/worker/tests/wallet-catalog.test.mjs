@@ -156,10 +156,29 @@ test("AstroWallet is not presented until its secure wallet application and signi
 
 
 test("only wallet families with a qualified account-signature adapter are rendered in the chooser", () => {
-  assert.match(ui, /var WALLET_AUTH_ADAPTERS_READY = Object\.freeze\(\{\s*evm: true\s*\}\)/);
+  assert.match(ui, /var WALLET_AUTH_ADAPTERS_READY = Object\.freeze\(\{\s*evm: true,\s*solana: true\s*\}\)/);
   assert.match(ui, /var availableWallets = group\.wallets\.filter\(function \(wallet\) \{\s*return WALLET_AUTH_ADAPTERS_READY\[wallet\.family\] === true;/);
   assert.match(ui, /if \(!availableWallets\.length\) return ""/);
   assert.match(ui, /wallet\.family !== "evm"/);
+});
+
+
+test("Solana wallet cards are enabled only for wallets discovered through direct Wallet Standard message-signing capabilities", () => {
+  assert.match(ui, /wallet-standard:register-wallet/);
+  assert.match(ui, /wallet-standard:app-ready/);
+  assert.match(ui, /standard:connect/);
+  assert.match(ui, /solana:signOffchainMessage/);
+  assert.match(ui, /solana:signMessage/);
+  assert.match(ui, /supportedMessageVersions\.indexOf\(1\)/);
+  assert.match(ui, /solanaAccountIsMainnet/);
+  assert.match(ui, /walletCatalogProviderFor\(wallet, discoveredPrimaryWalletProviders\)/);
+  assert.match(ui, /wallet\.family === "solana"/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/solana\/options/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/solana\/verify/);
+  assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
+  assert.match(worker, /"solana:solana-offchain-message-v1": "solana-wallet-standard"/);
+  assert.match(worker, /verifySolanaPrimaryWalletSignature/);
+  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
 });
 
 test("the currently visible wallet brands have qualified EVM adapters and Core is categorized as an extension", () => {
