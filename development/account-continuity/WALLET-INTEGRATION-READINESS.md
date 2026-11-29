@@ -78,7 +78,7 @@ Migration `0010_multi-chain-wallet-identity-registry.sql` introduces a namespace
 
 - Identity records distinguish the chain namespace and chain reference from the wallet brand and wallet adapter family. The initial namespaces reserved by the schema are `eip155`, `tron`, `solana` and `bip122`.
 - Existing active EVM primary-owner records and additional-wallet records are backfilled. The EVM primary and linked roles remain separate, and the current EIP-191 proof method is recorded.
-- Database triggers mirror future writes from the current EVM primary-wallet and linked-wallet tables into the registry. The registry remains a shadow model for existing EVM account creation, Genesis account binding and legacy wallet-management operations.
+- Database triggers mirror future writes from the current EVM primary-wallet and linked-wallet tables into the registry. The registry remains a shadow registry and is used as a shadow model for existing EVM account creation, Genesis account binding and legacy wallet-management operations.
 - Primary-wallet challenges are now stored in `auth_wallet_identity_challenges` (migration `0011_namespace-aware-wallet-auth-challenges.sql`) with namespace, chain reference, canonical address key, address format, wallet family and proof method. The signature is never persisted.
 - The existing EVM API request/response shape is retained. Only the `eip155:eip191-personal-sign` proof adapter is enabled, and EVM owner lookup uses the address identity across EVM chain IDs rather than treating a chain-ID change as a different owner wallet.
 - An EVM address remains one identity across EVM chain IDs. Other namespaces use a chain-specific canonical address key.
