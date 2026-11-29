@@ -42,15 +42,14 @@ test("legacy EVM primary and linked identities are backfilled with their distinc
   assert.match(migration, /auth_wallet_identity_one_primary_per_account_idx/);
 });
 
-test("legacy EVM writes remain synchronized while the registry is introduced as a shadow model", () => {
+test("legacy EVM writes remain synchronized for compatibility while the namespace registry governs authentication", () => {
   assert.match(migration, /auth_primary_wallets_registry_insert/);
   assert.match(migration, /auth_linked_wallets_registry_insert/);
   assert.match(migration, /auth_linked_wallets_registry_update/);
   assert.match(migration, /ON CONFLICT\(identity_id\) DO UPDATE/);
   assert.match(worker, /INSERT INTO auth_primary_wallets/);
   assert.match(worker, /INSERT INTO auth_linked_wallets/);
-  assert.match(readiness, /shadow registry/);
-  assert.match(readiness, /existing EVM account-authentication routes remain authoritative/);
+  assert.match(readiness, /The registry is authoritative for wallet-authentication lookups/);
 });
 
 test("primary ownership cannot be edited, deleted or replaced by a linked wallet", () => {
@@ -80,10 +79,14 @@ test("account sign-in uses namespace-aware challenges and exposes only fully qua
   assert.match(readiness, /account Worker retains the existing EVM EOA authentication contract/);
 });
 
-test("new chain namespaces do not become selectable sign-in methods merely by being registered", () => {
-  assert.match(worker, /verifyEvmPersonalSignature\(payload\.message, payload\.signature, address\)/);
-  assert.match(readiness, /must not render them as available choices/);
-  assert.match(readiness, /adapter and Worker verification are complete/);
+test("only explicitly qualified namespace and proof-method pairs become sign-in adapters", () => {
+  assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
+  assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
+  assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
+  assert.doesNotMatch(worker, /"tron:tron-transaction-sign"/);
+  assert.doesNotMatch(worker, /"tron:tronweb-transaction-sign"/);
+  assert.doesNotMatch(worker, /"bip122:bitcoin-bip137"/);
+  assert.match(readiness, /hardware, air-gapped and desktop adapters remain withheld/i);
 });
 
 
