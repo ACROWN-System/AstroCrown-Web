@@ -15,7 +15,7 @@ This is the implementation gate for wallets presented in the AstroCrown account 
 
 ## Current account sign-in capability
 
-The account Worker currently implements EVM EOA authentication using EIP-191 personal_sign. Its challenge and verification routes accept an EVM address and numeric EVM chain ID. The visible chooser is therefore deliberately gated to wallets exposing a compatible EIP-1193 provider.
+The account Worker currently qualifies only EVM EOA authentication using EIP-191 personal_sign. The public API remains backward-compatible with an EVM address and numeric EVM chain ID, while the server records the one-time challenge in a namespace-aware challenge table and resolves the signed address against the namespace-aware identity registry. The visible chooser remains deliberately gated to wallets exposing a compatible EIP-1193 provider.
 
 ### Currently eligible EVM wallets
 
@@ -78,7 +78,9 @@ Migration `0010_multi-chain-wallet-identity-registry.sql` introduces a namespace
 
 - Identity records distinguish the chain namespace and chain reference from the wallet brand and wallet adapter family. The initial namespaces reserved by the schema are `eip155`, `tron`, `solana` and `bip122`.
 - Existing active EVM primary-owner records and additional-wallet records are backfilled. The EVM primary and linked roles remain separate, and the current EIP-191 proof method is recorded.
-- Database triggers mirror future writes from the current EVM primary-wallet and linked-wallet tables into the registry. The registry is a **shadow registry** in this phase; the existing EVM account-authentication routes remain authoritative.
+- Database triggers mirror future writes from the current EVM primary-wallet and linked-wallet tables into the registry. The registry remains a shadow model for existing EVM account creation, Genesis account binding and legacy wallet-management operations.
+- Primary-wallet challenges are now stored in `auth_wallet_identity_challenges` (migration `0011_namespace-aware-wallet-auth-challenges.sql`) with namespace, chain reference, canonical address key, address format, wallet family and proof method. The signature is never persisted.
+- The existing EVM API request/response shape is retained. Only the `eip155:eip191-personal-sign` proof adapter is enabled, and EVM owner lookup uses the address identity across EVM chain IDs rather than treating a chain-ID change as a different owner wallet.
 - An EVM address remains one identity across EVM chain IDs. Other namespaces use a chain-specific canonical address key.
 - Primary-owner identity rows cannot be updated or deleted. Linked-wallet records remain separate, revocable capability links and cannot be promoted to primary.
 - The registry contains public identity metadata and proof-method labels only. It does not contain keys, seed phrases, signatures, browser fingerprints, RPC credentials or session tokens.
@@ -87,7 +89,7 @@ Migration `0010_multi-chain-wallet-identity-registry.sql` introduces a namespace
 
 ### Next adapter sequence
 
-1. Migrate the account challenge and verification flow to namespace-aware identities while retaining EVM behaviour as the regression baseline.
+1. Complete: migrate the account challenge and verification lookup to namespace-aware records while retaining the existing EVM API contract and EIP-191 verification as the only enabled adapter.
 2. Qualify Solana Wallet Standard message signing and Ed25519 verification for account sign-in, using the existing Genesis verifier only after independent account-authentication tests.
 3. Qualify Bitcoin providers separately. Bitcoin Core must never expose unrestricted local RPC credentials to the website; each supported Bitcoin wallet needs a scoped message-signing interface and address/script-type-specific proof verification.
 4. Add Tron and hardware adapters only after their own direct provider/device paths and signature formats pass the same gates.
