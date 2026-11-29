@@ -1399,14 +1399,14 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
 
   const identity = await db.prepare(
     "SELECT account_id FROM auth_wallet_identity_registry " +
-    "WHERE chain_namespace = ? AND chain_reference = ? AND address_key = ? " +
+    "WHERE chain_namespace = ? AND address_key = ? " +
     "AND wallet_role = 'primary' AND active = 1 LIMIT 1"
-  ).bind(challenge.chain_namespace, challenge.chain_reference, challenge.address_key).first();
+  ).bind(challenge.chain_namespace, challenge.address_key).first();
   const linkedIdentity = await db.prepare(
     "SELECT account_id FROM auth_wallet_identity_registry " +
-    "WHERE chain_namespace = ? AND chain_reference = ? AND address_key = ? " +
+    "WHERE chain_namespace = ? AND address_key = ? " +
     "AND wallet_role = 'linked' AND active = 1 LIMIT 1"
-  ).bind(challenge.chain_namespace, challenge.chain_reference, challenge.address_key).first();
+  ).bind(challenge.chain_namespace, challenge.address_key).first();
   if (linkedIdentity && (!identity || linkedIdentity.account_id !== identity.account_id)) {
     throw fail(409, "This wallet is linked as an additional wallet and cannot be used to sign in or create another AstroCrown account. Sign in with its permanent owner wallet first.");
   }
