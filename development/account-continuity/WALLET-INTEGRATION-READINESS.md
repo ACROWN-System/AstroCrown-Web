@@ -127,7 +127,7 @@ The staged Bitcoin adapter uses the same AstroCrown account record, account sess
 
 
 
-## TronLink browser-wallet account-authentication implementation
+## TronLink TIP-6963 browser-wallet account-authentication implementation
 
 The staged TronLink adapter uses the same AstroCrown account record, expiring session, namespace-aware owner registry and immutable primary-owner rule as EVM, Solana and Bitcoin. It does not create a separate TronLink, TRON or Genesis account.
 
