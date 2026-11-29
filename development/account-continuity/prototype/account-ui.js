@@ -1549,7 +1549,14 @@
   }
 
 
-  function additionalWalletManagerMarkup(linkedWallets) {
+  function additionalWalletManagerMarkup(linkedWallets, primaryWallet) {
+    if (!primaryWallet || primaryWallet.chainNamespace !== "eip155") {
+      return '<section class="account-dashboard-card account-linked-wallets-card">' +
+        '<h2>Additional wallets</h2>' +
+        '<span class="account-dashboard-status">Not enabled for this primary wallet family</span>' +
+        '<p>Additional-wallet linking is currently qualified only for accounts whose permanent owner is an EVM wallet. This account is owned by its selected Solana mainnet address. The Solana owner remains immutable and is the only wallet that can sign in. Additional wallets cannot replace, recover or take over this account.</p>' +
+      '</section>';
+    }
     var rows = linkedWallets.map(function (wallet) {
       var address = typeof wallet.address === "string" ? wallet.address : "";
       var chainId = Number(wallet.chainId);
@@ -1588,7 +1595,6 @@
       '<p class="account-linked-wallet-limits">This release currently supports detected EVM browser-extension providers for additional-wallet linking. Bitcoin Core, Solana, mobile, desktop/full-node, hardware and QR/air-gapped connection adapters must be qualified separately before they can be offered here as operational options.</p>' +
     '</section>';
   }
-
   function renderAccountDashboard() {
     if (!accountState || !accountState.authenticated) return;
     var identifier = escapeHtml(accountState.accountIdentifier || "AstroCrown account");
@@ -1661,11 +1667,13 @@
         '<section class="account-dashboard-card account-profile-card"><h2>Profile &amp; avatar</h2><p class="account-dashboard-value">Account created: ' + escapeHtml(accountState.createdAt || "Recorded in test state") + '</p><p>Choose from built-in AstroCrown avatars. No image upload or external image service is used.</p><div id="account-avatar-picker" class="account-avatar-picker" role="group" aria-label="Choose account avatar">' + renderAvatarChoices(accountState.avatarId) + '</div><p id="account-avatar-feedback" class="account-avatar-feedback" role="status">Your selected avatar appears here and in the circular header control.</p></section>' +
         '<section class="account-dashboard-card account-primary-wallet-card"><h2>Primary identity wallet</h2><span class="account-dashboard-status">Immutable · Sole account owner</span>' +
           '<p class="account-dashboard-value">' + (primaryAddress ? escapeHtml(primaryAddress) : "Wallet address unavailable") + '</p>' +
-          '<p>Network: ' + (chainId > 0 ? "EVM chain ID " + String(chainId) : "Not reported") + '</p>' +
+          '<p>Network: ' + (primaryWallet.chainNamespace === "eip155" && chainId > 0
+            ? "EVM chain ID " + String(chainId)
+            : primaryWallet.chainNamespace === "solana" ? "Solana mainnet" : "Not reported") + '</p>' +
           '<p>AstroCrown has no account recovery or owner-wallet replacement process. If you permanently lose access to this exact owner wallet, you permanently lose access to this AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Use only the wallet provider’s own backup tools to preserve this same wallet.</p>' +
           '<p><strong>Never share your seed phrase or private key with AstroCrown, support staff, NOVA or anyone else.</strong></p>' +
           '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Read security assurance</a></section>' +
-        additionalWalletManagerMarkup(linkedWallets) +
+        additionalWalletManagerMarkup(linkedWallets, primaryWallet) +
         '<section class="account-dashboard-card account-browser-security-card"><h2>Recognised browser</h2>' +
           (accountState.browserRecognizedForAccount === true
             ? '<p class="account-dashboard-status">This browser is remembered</p><p>AstroCrown can recognise this browser on your next visit. You must still connect and sign a fresh message with your permanent owner wallet every time you log in.</p><button class="account-secondary" type="button" id="account-browser-recognition-revoke">Stop remembering this browser</button>'
