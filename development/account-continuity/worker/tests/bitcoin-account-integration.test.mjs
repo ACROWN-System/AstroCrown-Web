@@ -77,19 +77,19 @@ test("Bitcoin owners do not silently acquire a Genesis profile on an unsupported
 
 test("Bitcoin provider adapters use documented direct wallet APIs and fail closed on unknown address metadata", () => {
   const start = ui.indexOf("function canonicalBitcoinAccount");
-  const end = ui.indexOf("\\n  async function connectBitcoinWallet", start);
+  const end = ui.indexOf("\n  async function connectBitcoinWallet", start);
   assert.ok(start >= 0 && end > start);
   const normalize = ui.slice(start, end);
   assert.match(normalize, /if \(typeof declaredType !== "string"\) return null/);
   assert.match(normalize, /if \(type !== "p2wpkh" && type !== "p2tr"\) return null/);
-  assert.match(ui, /provider\\.signMessage\(message, "bip322-simple"\)/);
-  assert.match(ui, /provider\\.request\("wallet_connect"/);
+  assert.match(ui, /provider\.signMessage\(message, "bip322-simple"\)/);
+  assert.match(ui, /provider\.request\("wallet_connect"/);
   assert.match(ui, /protocol: "BIP322"/);
-  assert.match(ui, /provider\\.request\("getAddresses"/);
+  assert.match(ui, /provider\.request\("getAddresses"/);
   assert.match(ui, /type: "bip322"/);
-  assert.match(ui, /paymentType: account\\.addressFormat === "bitcoin-p2tr-single-key" \? "p2tr" : "p2wpkh"/);
-  assert.match(ui, /if \(Array\\.isArray\(entry\\.bitcoinAccounts\)\) return entry\\.bitcoinAccounts/);
-  assert.match(ui, /typeof item\\.derivationPath !== "string"/);
+  assert.match(ui, /paymentType: account\.addressFormat === "bitcoin-p2tr-single-key" \? "p2tr" : "p2wpkh"/);
+  assert.match(ui, /if \(Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
+  assert.match(ui, /typeof item\.derivationPath !== "string"/);
 });
 
 test("public wallet diagnostics identify EVM, Solana and Bitcoin sign-in proof families without implying transaction permission", () => {
