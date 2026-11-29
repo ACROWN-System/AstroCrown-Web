@@ -2,7 +2,7 @@ name: Account Staging Worker Qualification
 
 on:
   pull_request:
-    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry], feature/solana-wallet-account-authentication
+    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
