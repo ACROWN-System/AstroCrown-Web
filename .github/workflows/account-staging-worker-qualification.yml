@@ -17,7 +17,7 @@ on:
       - ".github/workflows/cloudflare-staging-deployment.yml"
       - ".github/workflows/cloudflare-account02-readonly-preflight.yml"
   push:
-    branches: [main]
+    branches: [main, feature/bitcoin-wallet-account-authentication]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
