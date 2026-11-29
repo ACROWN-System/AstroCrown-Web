@@ -30,7 +30,10 @@
   var discoveredWalletProviders = [];
   var discoveredSolanaWalletProviders = [];
   var discoveredBitcoinWalletProviders = [];
+  var discoveredTronWalletProviders = [];
   var discoveredPrimaryWalletProviders = [];
+  var announcedTronWalletProviders = new Map();
+  var tronTip6963ListenerInstalled = false;
   var preferredWalletProviderHint = "";
   var announcedEip6963Providers = new Map();
   var eip6963ListenerInstalled = false;
@@ -414,6 +417,55 @@
     discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values());
   }
 
+  function ensureTronLinkTip6963DiscoveryListener() {
+    if (tronTip6963ListenerInstalled || typeof window.addEventListener !== "function") return;
+    window.addEventListener("TIP6963:announceProvider", function (event) {
+      var detail = event && event.detail;
+      var info = detail && detail.info;
+      var provider = detail && detail.provider;
+      if (!info || info.name !== "TronLink" || info.rdns !== "org.tronlink.www" ||
+          !provider || typeof provider.request !== "function" ||
+          typeof provider.on !== "function" || !provider.tronWeb) return;
+      var id = info.uuid || "tronlink-tip6963";
+      announcedTronWalletProviders.set(id, {
+        id: "tronlink-" + id,
+        family: "tron",
+        kind: "tronlink",
+        provider: provider,
+        info: {
+          name: "TronLink",
+          rdns: "org.tronlink.www",
+          icon: typeof info.icon === "string" ? info.icon : ""
+        }
+      });
+    });
+    tronTip6963ListenerInstalled = true;
+  }
+
+  async function refreshTronLinkProviderChoices() {
+    ensureTronLinkTip6963DiscoveryListener();
+    announcedTronWalletProviders.clear();
+    try {
+      window.dispatchEvent(new Event("TIP6963:requestProvider"));
+      await new Promise(function (resolve) { window.setTimeout(resolve, 250); });
+    } catch (_error) {
+      // The explicitly identified TronLink global fallback below remains available.
+    }
+    discoveredTronWalletProviders = Array.from(announcedTronWalletProviders.values());
+    var direct = window.tron;
+    if (direct && direct.isTronLink === true && typeof direct.request === "function" &&
+        typeof direct.on === "function" && direct.tronWeb &&
+        !discoveredTronWalletProviders.some(function (entry) { return entry.provider === direct; })) {
+      discoveredTronWalletProviders.push({
+        id: "tronlink-global",
+        family: "tron",
+        kind: "tronlink",
+        provider: direct,
+        info: { name: "TronLink", rdns: "org.tronlink.www", icon: "" }
+      });
+    }
+  }
+
   function addDirectBitcoinProvider(target, id, name, provider, kind, brandId) {
     if (!provider) return;
     if (kind === "unisat") {
@@ -462,6 +514,7 @@
         { id: "xverse", name: "Xverse", family: "bitcoin" },
         { id: "unisat", name: "UniSat", family: "bitcoin" },
         { id: "leather", name: "Leather", family: "bitcoin" },
+        { id: "tronlink", name: "TronLink", family: "tron" },
         { id: "metamask", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
         { id: "phantom", name: "Phantom", family: "evm", match: ["phantom", "app.phantom"] },
         { id: "rabby", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
@@ -557,7 +610,8 @@
   var WALLET_AUTH_ADAPTERS_READY = Object.freeze({
     evm: true,
     solana: true,
-    bitcoin: true
+    bitcoin: true,
+    tron: true
   });
 
   function walletCatalogCardMarkup(wallet) {
@@ -657,6 +711,12 @@
         return entry.family === "bitcoin" && entry.brandId === wallet.id;
       }) || null;
     }
+    if (wallet.family === "tron") {
+      return providers.find(function (entry) {
+        return entry.family === "tron" && entry.info &&
+          entry.info.rdns === "org.tronlink.www";
+      }) || null;
+    }
     if (wallet.family !== "evm" || !Array.isArray(wallet.match)) return null;
     return providers.find(function (entry) {
       if (entry.family === "solana") return false;
@@ -689,6 +749,7 @@
     discoveredWalletProviders = [];
     discoveredSolanaWalletProviders = [];
     discoveredBitcoinWalletProviders = [];
+    discoveredTronWalletProviders = [];
     discoveredPrimaryWalletProviders = [];
     selectedWalletProvider = null;
     selectedSolanaWallet = null;
@@ -731,9 +792,10 @@
     discoverNamedEvmProviders(discoveredWalletProviders);
     await refreshSolanaWalletStandardChoices();
     discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
+    await refreshTronLinkProviderChoices();
     discoveredPrimaryWalletProviders = discoveredWalletProviders.map(function (entry) {
       return Object.assign({ family: "evm" }, entry);
-    }).concat(discoveredSolanaWalletProviders, discoveredBitcoinWalletProviders);
+    }).concat(discoveredSolanaWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders);
     if (preferredWalletProviderHint) {
       discoveredPrimaryWalletProviders.sort(function (left, right) {
         return Number(isPreviouslyUsedWallet(right)) - Number(isPreviouslyUsedWallet(left));
@@ -773,7 +835,7 @@
 
       var providerEntry = walletCatalogProviderFor(wallet, discoveredPrimaryWalletProviders);
       var fallbackFeatured = discoveredWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
-      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "bitcoin") && Boolean(providerEntry));
+      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "bitcoin" || wallet.family === "tron") && Boolean(providerEntry));
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
       var state = card.querySelector("[data-wallet-catalog-state]");
@@ -788,6 +850,10 @@
         card.classList.add("is-not-ready");
       } else if (wallet.family === "bitcoin") {
         if (state) state.textContent = "Bitcoin wallet not detected";
+        if (badge) badge.textContent = "Not detected";
+        card.classList.add("is-not-ready");
+      } else if (wallet.family === "tron") {
+        if (state) state.textContent = "TronLink not detected";
         if (badge) badge.textContent = "Not detected";
         card.classList.add("is-not-ready");
       } else {
