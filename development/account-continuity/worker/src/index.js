@@ -9,6 +9,8 @@ const MAX_BODY_BYTES = 65536;
 const STAGING_NOTICE_VERSION = "2026-11-08-public-test-v1";
 const STAGING_ACK_COOKIE = "acrown_staging_notice_ack";
 const STAGING_ACK_SECONDS = 12 * 60 * 60;
+const BROWSER_RECOGNITION_COOKIE = "acrown_browser_recognition";
+const BROWSER_RECOGNITION_SECONDS = 180 * 24 * 60 * 60;
 const TERMS_VERSION = "development-terms-2026-10-31-v0.3";
 const WALLET_LOSS_NOTICE_VERSION = "wallet-loss-warning-2026-11-28-v2";
 const AVATARS = ["person", "crown", "star", "moon", "orbit", "shield"];
@@ -88,6 +90,9 @@ function sessionCookie(token, url) {
 }
 function clearCookie(url) {
   return SESSION_COOKIE + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" + (url.protocol === "https:" ? "; Secure" : "");
+}
+function browserRecognitionCookie(token, url) {
+  return BROWSER_RECOGNITION_COOKIE + "=" + token + "; Path=/; Max-Age=" + BROWSER_RECOGNITION_SECONDS + "; HttpOnly; SameSite=Strict" + (url.protocol === "https:" ? "; Secure" : "");
 }
 async function bodyJson(request) {
   const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
@@ -207,6 +212,8 @@ async function rateLimit(db, env, request, action, subject, maximum, seconds) {
   if (Number(result.meta?.changes || 0) !== 1) throw fail(429, "Too many attempts. Please try again later.");
 }
 async function activeAccount(db, request) {
+  // Browser recognition is never consulted here. Only a server session created
+  // after a fresh, verified primary-wallet signature grants account access.
   const token = cookie(request, SESSION_COOKIE);
   if (!token) return null;
   const tokenHash = await hashText(token);
@@ -1438,6 +1445,69 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
   return json(200, result, { "Set-Cookie": sessionCookie(token, new URL(config.origin)) });
 }
 
+async function browserRecognitionStatus(db, request) {
+  const token = cookie(request, BROWSER_RECOGNITION_COOKIE);
+  if (!token || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
+    return json(200, { recognized: false, recognizedForAccount: false });
+  }
+  const tokenHash = await hashText(token);
+  const now = Math.floor(Date.now() / 1000);
+  const account = await activeAccount(db, request);
+  const anyRecord = await db.prepare(
+    "SELECT 1 AS recognized FROM auth_recognized_browsers WHERE token_hash = ? AND expires_at > ? AND revoked_at IS NULL LIMIT 1"
+  ).bind(tokenHash, now).first();
+  const accountRecord = account ? await db.prepare(
+    "SELECT 1 AS recognized FROM auth_recognized_browsers WHERE token_hash = ? AND account_id = ? AND expires_at > ? AND revoked_at IS NULL LIMIT 1"
+  ).bind(tokenHash, account.account_id, now).first() : null;
+  return json(200, {
+    recognized: Boolean(anyRecord),
+    recognizedForAccount: Boolean(accountRecord),
+  });
+}
+async function enableBrowserRecognition(db, env, request, payload, config) {
+  if (Object.keys(payload).length !== 1 || payload.remember !== true) {
+    throw fail(400, "Confirm that you want AstroCrown to remember this browser.");
+  }
+  const account = await activeAccount(db, request);
+  if (!account) throw fail(401, "Sign in with your permanent owner wallet before remembering this browser.");
+  await rateLimit(db, env, request, "browser-recognition-enable", account.account_id, 5, 3600);
+  const supplied = cookie(request, BROWSER_RECOGNITION_COOKIE);
+  const token = supplied && /^[A-Za-z0-9_-]{40,64}$/.test(supplied) ? supplied : b64u(bytes(32));
+  const tokenHash = await hashText(token);
+  const now = Math.floor(Date.now() / 1000);
+  const deviceId = b64u(bytes(16));
+  await db.prepare(
+    "INSERT INTO auth_recognized_browsers(device_id,account_id,token_hash,created_at,last_used_at,expires_at,revoked_at) VALUES(?,?,?,?,?,?,NULL) " +
+    "ON CONFLICT(account_id,token_hash) DO UPDATE SET last_used_at = excluded.last_used_at, expires_at = excluded.expires_at, revoked_at = NULL"
+  ).bind(deviceId, account.account_id, tokenHash, now, now, now + BROWSER_RECOGNITION_SECONDS).run();
+  return json(200, {
+    recognized: true,
+    recognizedForAccount: true,
+    expiresAt: new Date((now + BROWSER_RECOGNITION_SECONDS) * 1000).toISOString(),
+    message: "This browser is remembered for this AstroCrown account. A fresh signature from the permanent owner wallet is still required for every login.",
+  }, { "Set-Cookie": browserRecognitionCookie(token, new URL(config.origin)) });
+}
+async function revokeBrowserRecognition(db, env, request, payload) {
+  if (Object.keys(payload).length !== 0) throw fail(400, "Browser-recognition revocation accepts no request fields.");
+  const account = await activeAccount(db, request);
+  if (!account) throw fail(401, "Sign in with your permanent owner wallet before changing browser-recognition settings.");
+  const token = cookie(request, BROWSER_RECOGNITION_COOKIE);
+  if (!token || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
+    return json(200, { revoked: false, recognizedForAccount: false, message: "This browser was not remembered for the account." });
+  }
+  await rateLimit(db, env, request, "browser-recognition-revoke", account.account_id, 5, 3600);
+  const tokenHash = await hashText(token);
+  const now = Math.floor(Date.now() / 1000);
+  const result = await db.prepare(
+    "UPDATE auth_recognized_browsers SET revoked_at = ? WHERE account_id = ? AND token_hash = ? AND revoked_at IS NULL"
+  ).bind(now, account.account_id, tokenHash).run();
+  return json(200, {
+    revoked: Number(result?.meta?.changes || 0) === 1,
+    recognizedForAccount: false,
+    message: "Browser recognition was revoked for this account. Your permanent owner wallet was not changed.",
+  });
+}
+
 async function diagnostics() {
   return {
     runtime: "cloudflare-workers",
@@ -1498,6 +1568,7 @@ async function api(request, env, config) {
   if (url.pathname.startsWith("/api/supporters/")) return json(410, { error: "Legacy member registration endpoints are retired. Genesis identity is established and recovered through the primary wallet only." });
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());
   if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request);
+  if (url.pathname === "/api/account/browser-recognition" && request.method === "GET") return browserRecognitionStatus(db, request);
   if (url.pathname === "/api/account/primary-wallet/options" && request.method === "POST") {
     const payload = await bodyJson(request);
     return issuePrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
@@ -1523,6 +1594,8 @@ async function api(request, env, config) {
   if (request.method === "GET" || request.method === "HEAD") throw fail(404, "The account endpoint does not exist.");
   if (request.method !== "POST") throw fail(405, "The account endpoint requires POST.");
   const payload = await bodyJson(request);
+  if (url.pathname === "/api/account/browser-recognition/enable") return enableBrowserRecognition(db, env, request, payload, config);
+  if (url.pathname === "/api/account/browser-recognition/revoke") return revokeBrowserRecognition(db, env, request, payload);
   if (url.pathname === "/api/staging/acknowledge") {
     await rateLimit(db, env, request, "staging-notice-acknowledgement", "public", 60, 3600);
     return createStagingAcknowledgement(env, payload, config);
