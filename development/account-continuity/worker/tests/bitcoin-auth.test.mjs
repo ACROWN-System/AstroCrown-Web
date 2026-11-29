@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ECPairFactory } from "ecpair";
 import ecc from "@bitcoinerlab/secp256k1";
 import * as bitcoin from "bitcoinjs-lib";
-import { Address, Signer } from "bip322-js";
+import { Address, Signer, Witness } from "bip322-js";
 import {
   BITCOIN_BIP322_PROOF_METHOD,
   BITCOIN_MAINNET_CHAIN_NAMESPACE,
@@ -105,8 +105,9 @@ test("BIP-322 Simple single-key Taproot key-path signatures are verified as Schn
   const otherWallet = makeWallet();
   const message = makeChallenge(wallet.p2tr);
   const signature = signMessage(wallet.pair, wallet.p2tr, message);
-  const decodedWitness = Buffer.from(signature, "base64");
-  assert.ok(decodedWitness.length === 64 || decodedWitness.length === 65);
+  const decodedWitness = Witness.deserialize(signature);
+  assert.equal(decodedWitness.length, 1);
+  assert.ok(decodedWitness[0].length === 64 || decodedWitness[0].length === 65);
 
   assert.equal(
     verifyBitcoinBip322SimpleSignature({ address: wallet.p2tr, message, signature }),
@@ -142,7 +143,7 @@ test("the BIP-322 smp wrapper is accepted but legacy BIP-137/P2PKH is not", () =
 test("Bitcoin login challenges bind the exact mainnet CAIP-2 identity and never authorize a transaction", () => {
   const wallet = makeWallet();
   const message = makeChallenge(wallet.p2wpkh);
-  assert.ok(message.startsWith(origin + " wants you to sign in with your Bitcoin account:"));
+  assert.ok(message.startsWith(new URL(origin).host + " wants you to sign in with your Bitcoin account:"));
   assert.ok(message.includes(wallet.p2wpkh));
   assert.ok(message.includes("Chain: bip122:" + BITCOIN_MAINNET_CHAIN_REFERENCE));
   assert.match(message, /BIP-322 Simple off-chain signature/i);
