@@ -65,6 +65,17 @@ test("primary ownership cannot be edited, deleted or replaced by a linked wallet
   assert.match(migration, /auth_wallet_identity_active_chain_address_idx/);
 });
 
+test("account sign-in uses namespace-aware challenges and the registry but exposes only the qualified EVM proof adapter", () => {
+  assert.match(worker, /PRIMARY_WALLET_AUTH_ADAPTERS/);
+  assert.match(worker, /"eip155:eip191-personal-sign": "evm-eoa"/);
+  assert.match(worker, /auth_wallet_identity_challenges/);
+  assert.match(worker, /auth_wallet_identity_registry/);
+  assert.match(worker, /primaryWalletAuthAdapter\(challenge\.chain_namespace, challenge\.proof_method\)/);
+  assert.match(worker, /walletFamily !== challenge\.wallet_family/);
+  assert.match(worker, /chain_namespace = \? AND address_key = \?/);
+  assert.match(worker, /walletIdentity: \{/);
+});
+
 test("new chain namespaces do not become selectable sign-in methods merely by being registered", () => {
   assert.match(worker, /verifyEvmPersonalSignature\(payload\.message, payload\.signature, address\)/);
   assert.match(readiness, /must not render them as available choices/);
