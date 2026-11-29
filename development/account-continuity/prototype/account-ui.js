@@ -1198,6 +1198,7 @@
         notice.textContent = "";
       }
     } catch (_error) {
+      preferredWalletProviderHint = "";
       notice.hidden = true;
       notice.textContent = "";
     }
