@@ -425,7 +425,7 @@
       var provider = detail && detail.provider;
       if (!info || info.name !== "TronLink" || info.rdns !== "org.tronlink.www" ||
           !provider || typeof provider.request !== "function" ||
-          typeof provider.on !== "function" || !provider.tronWeb) return;
+          typeof provider.on !== "function") return;
       var id = info.uuid || "tronlink-tip6963";
       announcedTronWalletProviders.set(id, {
         id: "tronlink-" + id,
@@ -454,7 +454,7 @@
     discoveredTronWalletProviders = Array.from(announcedTronWalletProviders.values());
     var direct = window.tron;
     if (direct && direct.isTronLink === true && typeof direct.request === "function" &&
-        typeof direct.on === "function" && direct.tronWeb &&
+        typeof direct.on === "function" &&
         !discoveredTronWalletProviders.some(function (entry) { return entry.provider === direct; })) {
       discoveredTronWalletProviders.push({
         id: "tronlink-global",
