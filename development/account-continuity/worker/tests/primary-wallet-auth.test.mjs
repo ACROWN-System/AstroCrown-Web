@@ -69,8 +69,10 @@ test("only a fully qualified namespace/proof-method pair may authenticate a prim
   assert.equal(primaryWalletAuthAdapter("solana", "solana-ed25519-message"), "solana-wallet-standard");
   assert.equal(primaryWalletAuthAdapter("solana", "solana-offchain-message-v1"), "solana-wallet-standard");
   assert.equal(primaryWalletAuthAdapter("bip122", "bitcoin-bip322-simple"), "bitcoin-browser-wallet");
+  assert.equal(primaryWalletAuthAdapter("tron", "tip191-message"), "tronlink-browser-wallet");
   for (const [namespace, proof] of [
-    ["tron", "tip191-message"],
+    ["tron", "tron-sign-transaction"],
+    ["tron", "unsupported-proof"],
     ["bip122", "bitcoin-message-signature"],
     ["bip122", "bitcoin-bip137"],
     ["solana", "unsupported-proof"],
