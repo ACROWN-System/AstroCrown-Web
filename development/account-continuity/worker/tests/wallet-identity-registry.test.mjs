@@ -76,7 +76,7 @@ test("account sign-in uses namespace-aware challenges and exposes only fully qua
   assert.match(worker, /walletFamily !== challenge\.wallet_family/);
   assert.match(worker, /chain_namespace = \? AND address_key = \?/);
   assert.match(worker, /walletIdentity: \{/);
-  assert.match(readiness, /account Worker currently qualifies only EVM EOA authentication/);
+  assert.match(readiness, /account Worker retains EVM EOA authentication using EIP-191 personal_sign/);
 });
 
 test("new chain namespaces do not become selectable sign-in methods merely by being registered", () => {
