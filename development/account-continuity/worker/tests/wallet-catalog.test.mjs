@@ -161,9 +161,6 @@ test("only wallet families with a qualified account-signature adapter are render
   assert.match(ui, /solana: true/);
   assert.match(ui, /bitcoin: true/);
   assert.match(ui, /tron: true/);
-  assert.match(ui, /evm: true/);
-  assert.match(ui, /solana: true/);
-  assert.match(ui, /bitcoin: true/);
   assert.match(ui, /var availableWallets = group\.wallets\.filter\(function \(wallet\) \{\s*return WALLET_AUTH_ADAPTERS_READY\[wallet\.family\] === true;/);
   assert.match(ui, /if \(!availableWallets\.length\) return ""/);
   assert.match(ui, /wallet\.family !== "evm"/);
