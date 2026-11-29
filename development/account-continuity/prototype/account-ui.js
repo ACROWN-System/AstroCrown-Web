@@ -436,7 +436,7 @@
     var logoMarkup = logoFile
       ? '<img src="/account-continuity/prototype/wallet-logos/' + logoFile + '" alt="" loading="lazy" decoding="async">'
       : initial;
-    var logoClass = wallet.name === "UniSat" ? " account-wallet-logo-dark" : "";
+    var logoClass = (wallet.name === "UniSat" ? " account-wallet-logo-dark" : "") + (wallet.name === "MetaMask" ? " account-wallet-logo-follow" : "");
     return '<button class="account-wallet-card account-wallet-catalog-card" type="button"' +
       ' data-wallet-catalog-id="' + wallet.id + '"' +
       ' data-wallet-family="' + wallet.family + '"' +
@@ -491,12 +491,16 @@
     var providerEntry = entry;
     var label = walletProviderLabel(entry);
     var icon = providerEntry.info && typeof providerEntry.info.icon === "string" ? entry.info.icon : "";
-    var logoMarkup = /^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;base64)?,/i.test(icon)
-      ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
-      : escapeHtml(label.name.slice(0, 1).toUpperCase());
+    var logoFile = WALLET_LOGO_ASSETS[label.name] || "";
+    var logoMarkup = logoFile
+      ? '<img src="/account-continuity/prototype/wallet-logos/' + logoFile + '" alt="" loading="lazy" decoding="async">'
+      : (/^data:image\/(?:png|jpeg|webp|gif|apng|avif|svg\+xml)(?:;base64)?,/i.test(icon)
+        ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
+        : escapeHtml(label.name.slice(0, 1).toUpperCase()));
+    var followClass = /metamask/i.test(label.name + " " + (label.rdns || "")) ? " account-wallet-logo-follow" : "";
     return '<button class="account-wallet-card account-wallet-detected-card" type="button"' +
       ' data-wallet-provider-id="' + escapeHtml(entry.id) + '" aria-pressed="false">' +
-      '<span class="account-wallet-logo' + (logoMarkup.indexOf("<img") === 0 ? "" : " account-wallet-logo-fallback") +
+      '<span class="account-wallet-logo' + (logoMarkup.indexOf("<img") === 0 ? "" : " account-wallet-logo-fallback") + followClass +
         '" aria-hidden="true">' + logoMarkup + '</span>' +
       '<span class="account-wallet-card-copy"><strong>' + escapeHtml(label.name) +
         '</strong><small>Detected in this browser</small></span>' +
@@ -1145,6 +1149,7 @@
     content.innerHTML = renderTabs("signin") + renderDevelopmentNotice() +
       '<div class="account-form">' +
         walletProviderMarkup() +
+        '<p class="account-browser-recognition" id="account-browser-recognition" role="status" aria-live="polite" hidden></p>' +
         '<p class="account-signin-help">Click a detected wallet card to connect and sign in. If it exposes multiple addresses, choose the exact address you want to use.</p>' +
         '<p class="account-signin-help">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>' +
         '<p class="account-signin-help"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a></p>' +
@@ -1157,6 +1162,25 @@
       '</details>' +
       '<p class="account-signin-feedback">Feedback and case access are not enabled in this staging qualification.</p>';
     refreshWalletProviderChoices();
+    refreshBrowserRecognition();
+  }
+
+  async function refreshBrowserRecognition() {
+    var notice = document.getElementById("account-browser-recognition");
+    if (!notice) return;
+    try {
+      var recognition = await requestJson("/api/account/browser-recognition");
+      if (recognition.recognized === true) {
+        notice.textContent = "Welcome back. This browser has been used with AstroCrown before. Connect your permanent owner wallet to continue; browser recognition never signs you in.";
+        notice.hidden = false;
+      } else {
+        notice.hidden = true;
+        notice.textContent = "";
+      }
+    } catch (_error) {
+      notice.hidden = true;
+      notice.textContent = "";
+    }
   }
 
   function renderCreate() {
@@ -1325,6 +1349,11 @@
           '<p><strong>Never share your seed phrase or private key with AstroCrown, support staff, NOVA or anyone else.</strong></p>' +
           '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Read security assurance</a></section>' +
         additionalWalletManagerMarkup(linkedWallets) +
+        '<section class="account-dashboard-card account-browser-security-card"><h2>Recognised browser</h2>' +
+          (accountState.browserRecognizedForAccount === true
+            ? '<p class="account-dashboard-status">This browser is remembered</p><p>AstroCrown can recognise this browser on your next visit. You must still connect and sign a fresh message with your permanent owner wallet every time you log in.</p><button class="account-secondary" type="button" id="account-browser-recognition-revoke">Stop remembering this browser</button>'
+            : '<p>Remember this browser to make returning visits easier. This is optional and does not grant account access. Your wallet signature will still be required for every login.</p><button class="account-secondary" type="button" id="account-browser-recognition-enable">Remember this browser</button>') +
+          '<p class="account-browser-recognition-feedback" id="account-browser-recognition-feedback" role="status" aria-live="polite"></p></section>' +
         '<section class="account-dashboard-card account-payment-safety-card"><h2>Payment and transaction safety</h2>' +
           '<span class="account-dashboard-status">Payments disabled in staging</span>' +
           '<p>Signing in proves control of your primary wallet only. It cannot move assets, approve tokens, submit transactions or authorize spending.</p>' +
@@ -1371,6 +1400,12 @@
       var first = content.querySelector("input, button");
       if (first) first.focus();
       return;
+    }
+    try {
+      var browserRecognition = await requestJson("/api/account/browser-recognition");
+      accountState.browserRecognizedForAccount = browserRecognition.recognizedForAccount === true;
+    } catch (_error) {
+      accountState.browserRecognizedForAccount = false;
     }
     mainContent.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
@@ -1825,6 +1860,29 @@
   dashboardContent.addEventListener("click", async function (event) {
     var button = event.target.closest("button");
     if (!button || busy) return;
+    if (button.id === "account-browser-recognition-enable" || button.id === "account-browser-recognition-revoke") {
+      var enablingBrowserRecognition = button.id === "account-browser-recognition-enable";
+      setBusy(true);
+      try {
+        await requestJson(
+          enablingBrowserRecognition ? "/api/account/browser-recognition/enable" : "/api/account/browser-recognition/revoke",
+          enablingBrowserRecognition ? { remember: true } : {}
+        );
+        var updatedRecognition = await requestJson("/api/account/browser-recognition");
+        accountState.browserRecognizedForAccount = updatedRecognition.recognizedForAccount === true;
+        renderAccountDashboard();
+        var recognitionFeedback = document.getElementById("account-browser-recognition-feedback");
+        if (recognitionFeedback) recognitionFeedback.textContent = enablingBrowserRecognition
+          ? "This browser is now remembered. Your permanent owner wallet is still required for every login."
+          : "This browser is no longer remembered for this account. Your owner wallet remains unchanged.";
+      } catch (error) {
+        var recognitionError = document.getElementById("account-browser-recognition-feedback");
+        if (recognitionError) recognitionError.textContent = error.message || "Browser recognition could not be updated.";
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (button.id === "open-account-communications") {
       window.location.hash = "communications";
       return;
@@ -2118,6 +2176,37 @@
   document.addEventListener("astrocrown:admin-wallet-enrolled", function () {
     pendingAdminWalletMessage = "The additional administrator wallet was enrolled successfully. For safety, the previous administrator step-up was ended; verify one of the registered wallets again when you next open the administrator console.";
   });
+
+  // The MetaMask fox gently follows pointer movement. Only its logo wrapper moves.
+  // Touch and reduced-motion users retain a stable, enlarged logo.
+  var reducedWalletMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reducedWalletMotion) {
+    document.addEventListener("pointermove", function (event) {
+      if (event.pointerType === "touch") return;
+      var element = event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement;
+      var card = element && typeof element.closest === "function" ? element.closest(".account-wallet-card") : null;
+      if (!card) return;
+      var logo = card.querySelector(".account-wallet-logo-follow");
+      if (!logo) return;
+      var rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var x = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
+      var y = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
+      logo.style.setProperty("--wallet-follow-x", (x * 5).toFixed(1) + "px");
+      logo.style.setProperty("--wallet-follow-y", (y * 4).toFixed(1) + "px");
+      logo.style.setProperty("--wallet-follow-rotate", (x * 1.8).toFixed(1) + "deg");
+    }, { passive: true });
+    document.addEventListener("pointerout", function (event) {
+      var element = event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement;
+      var card = element && typeof element.closest === "function" ? element.closest(".account-wallet-card") : null;
+      if (!card || (event.relatedTarget && card.contains(event.relatedTarget))) return;
+      var logo = card.querySelector(".account-wallet-logo-follow");
+      if (!logo) return;
+      logo.style.setProperty("--wallet-follow-x", "0px");
+      logo.style.setProperty("--wallet-follow-y", "0px");
+      logo.style.setProperty("--wallet-follow-rotate", "0deg");
+    }, true);
+  }
 
   openButton.addEventListener("click", openAccountDialog);
   if (communicationsButton) {
