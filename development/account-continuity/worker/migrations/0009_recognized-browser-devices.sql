@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS auth_recognized_browsers (
   device_id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL REFERENCES auth_accounts(account_id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL,
+  wallet_provider_hint TEXT NOT NULL DEFAULT '' CHECK (length(wallet_provider_hint) <= 64),
   created_at INTEGER NOT NULL,
   last_used_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
