@@ -1118,6 +1118,14 @@
       selectedSolanaWallet = entry.wallet;
       return entry;
     }
+    if (entry.family === "bitcoin") {
+      if (!entry.provider || !entry.kind) {
+        throw new Error("The selected Bitcoin wallet no longer exposes its direct browser signing interface.");
+      }
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      return entry;
+    }
     selectedWalletProvider = entry.provider;
     selectedSolanaWallet = null;
     return entry;
@@ -1303,6 +1311,244 @@
     return requestJson("/api/account/primary-wallet/solana/verify", requestPayload);
   }
 
+  function bitcoinAddressFormat(address) {
+    if (typeof address !== "string" || address !== address.trim() || address !== address.toLowerCase()) return "";
+    if (address.startsWith("bc1q") && address.length === 42) return "bitcoin-p2wpkh";
+    if (address.startsWith("bc1p") && address.length === 62) return "bitcoin-p2tr-single-key";
+    return "";
+  }
+
+  function unwrapBitcoinProviderResult(response, label) {
+    if (!response || typeof response !== "object") {
+      throw new Error(label + " returned an invalid response.");
+    }
+    if (response.status === "error" || response.error) {
+      var message = response.error && response.error.message;
+      throw new Error(typeof message === "string" ? message : label + " rejected the request.");
+    }
+    return Object.prototype.hasOwnProperty.call(response, "result") ? response.result : response;
+  }
+
+  function bitcoinNetworkIsMainnet(value) {
+    if (typeof value === "string") return value.toLowerCase() === "mainnet";
+    if (!value || typeof value !== "object") return false;
+    var network = value.bitcoin || value;
+    var name = network && (network.name || network.network || network.enum);
+    return typeof name === "string" && name.toLowerCase() === "mainnet";
+  }
+
+  function canonicalBitcoinAccount(address, metadata) {
+    var format = bitcoinAddressFormat(address);
+    if (!format) return null;
+    var declaredType = metadata && (metadata.addressType || metadata.type);
+    if (typeof declaredType === "string") {
+      var type = declaredType.toLowerCase();
+      if (type !== "p2wpkh" && type !== "p2tr") return null;
+      if ((type === "p2wpkh") !== (format === "bitcoin-p2wpkh")) return null;
+    }
+    return {
+      address: address,
+      addressFormat: format,
+      accountIndex: Number.isInteger(metadata && metadata.accountIndex) ? metadata.accountIndex : null,
+      purpose: metadata && metadata.purpose || ""
+    };
+  }
+
+  async function connectBitcoinWallet(entry) {
+    if (Array.isArray(entry.bitcoinAccounts)) return entry.bitcoinAccounts;
+    var provider = entry.provider;
+    var accounts = [];
+
+    if (entry.kind === "unisat") {
+      await provider.requestAccounts();
+      var chain = await provider.getChain();
+      if (!chain || chain.enum !== "BITCOIN_MAINNET") {
+        throw new Error("UniSat must be switched to Bitcoin Mainnet. AstroCrown will not accept Testnet, Signet or another Bitcoin network.");
+      }
+      var addresses = await provider.getAccounts();
+      if (!Array.isArray(addresses)) throw new Error("UniSat did not return a Bitcoin account address list.");
+      accounts = addresses.map(function (address) {
+        return canonicalBitcoinAccount(address, null);
+      }).filter(Boolean);
+    } else if (entry.kind === "sats-connect") {
+      var connectedResponse = await provider.request("wallet_connect", {
+        addresses: ["payment", "ordinals"],
+        message: "Connect to AstroCrown to select your permanent Bitcoin mainnet account identity.",
+        network: "Mainnet"
+      });
+      var connected = unwrapBitcoinProviderResult(connectedResponse, "Xverse");
+      var addressRows = Array.isArray(connected.addresses) ? connected.addresses
+        : Array.isArray(connected.addressses) ? connected.addressses : [];
+      var networkIsMainnet = bitcoinNetworkIsMainnet(connected.network);
+      accounts = addressRows.map(function (item) {
+        if (!item || (item.network && !bitcoinNetworkIsMainnet(item.network)) ||
+            (!item.network && !networkIsMainnet)) return null;
+        return canonicalBitcoinAccount(item.address, item);
+      }).filter(Boolean);
+    } else if (entry.kind === "leather") {
+      var leatherResponse = await provider.request("getAddresses", {
+        chains: ["bitcoin"],
+        network: "mainnet",
+        allowPolicyAccounts: false
+      });
+      var leather = unwrapBitcoinProviderResult(leatherResponse, "Leather");
+      var leatherRows = leather && Array.isArray(leather.addresses) ? leather.addresses : [];
+      accounts = leatherRows.map(function (item) {
+        if (!item || typeof item.derivationPath !== "string") return null;
+        var match = item.derivationPath.match(/^m\/(84|86)['h]\/0['h]\/([0-9]+)['h]\//);
+        if (!match) return null;
+        var accountIndex = Number(match[2]);
+        if (!Number.isSafeInteger(accountIndex) || accountIndex < 0) return null;
+        var normalized = canonicalBitcoinAccount(item.address, item);
+        if (!normalized) return null;
+        if ((match[1] === "84") !== (normalized.addressFormat === "bitcoin-p2wpkh")) return null;
+        normalized.accountIndex = accountIndex;
+        return normalized;
+      }).filter(Boolean);
+    } else {
+      throw new Error("This Bitcoin wallet provider has not completed direct connection qualification.");
+    }
+
+    var unique = [];
+    accounts.forEach(function (account) {
+      if (!unique.some(function (existing) { return existing.address === account.address; })) unique.push(account);
+    });
+    entry.bitcoinAccounts = unique;
+    if (!unique.length) {
+      throw new Error("The selected wallet did not expose a supported Bitcoin mainnet P2WPKH or P2TR single-key address. Legacy and script-spend addresses are not enabled for AstroCrown sign-in.");
+    }
+    return unique;
+  }
+
+  async function signBitcoinWalletMessage(entry, account, message) {
+    var provider = entry.provider;
+    if (entry.kind === "unisat") {
+      var signature = await provider.signMessage(message, "bip322-simple");
+      var chain = await provider.getChain();
+      var active = await provider.getAccounts();
+      if (!chain || chain.enum !== "BITCOIN_MAINNET" ||
+          !Array.isArray(active) || !active.includes(account.address)) {
+        throw new Error("UniSat changed the active Bitcoin account or network during signing. Start again with the intended mainnet address.");
+      }
+      if (typeof signature !== "string") throw new Error("UniSat did not return a BIP-322 Simple signature.");
+      return signature;
+    }
+    if (entry.kind === "sats-connect") {
+      var response = await provider.request("signMessage", {
+        address: account.address,
+        message: message,
+        protocol: "BIP322"
+      });
+      var result = unwrapBitcoinProviderResult(response, "Xverse");
+      if (!result || result.address !== account.address || typeof result.signature !== "string" ||
+          (typeof result.message === "string" && result.message !== message)) {
+        throw new Error("Xverse did not return a BIP-322 signature for the exact selected address and challenge.");
+      }
+      return result.signature;
+    }
+    if (entry.kind === "leather") {
+      if (!Number.isSafeInteger(account.accountIndex) || account.accountIndex < 0) {
+        throw new Error("Leather did not return a supported BIP-32 account derivation path for this address.");
+      }
+      var responseLeather = await provider.request("signMessage", {
+        message: message,
+        paymentType: account.addressFormat === "bitcoin-p2tr-single-key" ? "p2tr" : "p2wpkh",
+        type: "bip322",
+        network: "mainnet",
+        account: account.accountIndex
+      });
+      var leatherResult = unwrapBitcoinProviderResult(responseLeather, "Leather");
+      if (!leatherResult || leatherResult.address !== account.address ||
+          typeof leatherResult.signature !== "string" ||
+          (typeof leatherResult.message === "string" && leatherResult.message !== message)) {
+        throw new Error("Leather did not return a BIP-322 signature for the exact selected address and challenge.");
+      }
+      return leatherResult.signature;
+    }
+    throw new Error("The selected Bitcoin wallet has no qualified BIP-322 message-signing operation.");
+  }
+
+  async function authenticateWithBitcoinWallet(entry, createAccount, referralId, consent, connectOnly) {
+    var accountSelect = document.getElementById("account-wallet-account");
+    var accountField = accountSelect ? accountSelect.closest("label") : null;
+    if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+
+    var requestedAddress = accountSelect.value || selectedWalletAddress;
+    var accounts = await connectBitcoinWallet(entry);
+    accountSelect.innerHTML = '<option value="">Choose a Bitcoin mainnet address…</option>';
+    accounts.forEach(function (account) {
+      var option = document.createElement("option");
+      option.value = account.address;
+      option.textContent = account.address.slice(0, 9) + "…" + account.address.slice(-7) +
+        (account.addressFormat === "bitcoin-p2tr-single-key" ? " · Taproot" : " · Native SegWit");
+      accountSelect.appendChild(option);
+    });
+    var preserved = requestedAddress && accounts.find(function (account) {
+      return account.address === requestedAddress;
+    });
+    if (preserved) accountSelect.value = preserved.address;
+    else if (!requestedAddress && accounts.length === 1) accountSelect.value = accounts[0].address;
+    if (accountField) accountField.hidden = false;
+
+    if (!accountSelect.value || !accounts.some(function (account) {
+      return account.address === accountSelect.value;
+    })) {
+      selectedWalletAddress = "";
+      showFeedback(
+        requestedAddress
+          ? "Your previously selected Bitcoin address is no longer available. Choose the exact mainnet address again. AstroCrown will not silently replace your permanent owner identity."
+          : "Bitcoin wallet connected. Choose the exact mainnet address that will become your permanent AstroCrown owner identity.",
+        "info"
+      );
+      return null;
+    }
+
+    var account = accounts.find(function (candidate) { return candidate.address === accountSelect.value; });
+    selectedWalletAddress = account.address;
+    if (connectOnly === true) {
+      showFeedback(
+        "Bitcoin wallet connected. Confirm that this exact mainnet address is your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+        "success"
+      );
+      return { connected: true, address: account.address };
+    }
+
+    var challenge = await requestJson("/api/account/primary-wallet/bitcoin/options", {
+      address: account.address
+    });
+    if (challenge.signatureOnly !== true ||
+        challenge.transactionAuthorized !== false ||
+        challenge.walletFamily !== "bitcoin-browser-wallet" ||
+        challenge.proofMethod !== "bitcoin-bip322-simple" ||
+        challenge.chainNamespace !== "bip122" ||
+        challenge.chainReference !== "000000000019d6689c085ae165831e93" ||
+        challenge.address !== account.address ||
+        challenge.addressFormat !== account.addressFormat ||
+        typeof challenge.message !== "string") {
+      throw new Error("The server returned an invalid Bitcoin mainnet sign-in challenge. No account action was performed.");
+    }
+
+    showFeedback(
+      "Review the Bitcoin BIP-322 message request in your wallet. This proves control of the selected mainnet address only; it cannot authorize a transaction, PSBT or payment.",
+      "info"
+    );
+    var signature = await signBitcoinWalletMessage(entry, account, challenge.message);
+    var requestPayload = {
+      challengeId: challenge.challengeId,
+      message: challenge.message,
+      signature: signature,
+      createAccount: createAccount === true
+    };
+    if (createAccount === true) {
+      requestPayload.termsAccepted = consent && consent.termsAccepted === true;
+      requestPayload.termsVersion = termsVersion;
+      requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+      requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+      requestPayload.referralId = referralId || "";
+    }
+    return requestJson("/api/account/primary-wallet/bitcoin/verify", requestPayload);
+  }
+
   async function authenticateWithPrimaryWallet(createAccount, referralId, consent, connectOnly) {
     if (browserPreviewMode) {
       throw new Error("Wallet authentication is not available in the read-only hosted preview.");
@@ -1310,6 +1556,9 @@
     var primaryEntry = selectedPrimaryWalletEntryFromForm();
     if (primaryEntry.family === "solana") {
       return authenticateWithSolanaWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
+    }
+    if (primaryEntry.family === "bitcoin") {
+      return authenticateWithBitcoinWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
     var provider = selectedWalletProviderFromForm();
     if (walletAccessGrantedProviderId !== selectedWalletProviderId) {
@@ -2184,7 +2433,7 @@
       var guidance = family === "evm"
         ? selectedName + " was not detected in this browser. Install or enable its official extension, or open AstroCrown inside that wallet's supported browser, then reopen the wallet selector."
         : family.indexOf("bitcoin") === 0
-          ? selectedName + " is listed under Bitcoin, but Bitcoin identity signing and server verification are not enabled in this staging build. No account connection or wallet permission has been requested."
+          ? selectedName + " was not detected as a direct Bitcoin browser wallet. Open its official extension and reopen the wallet selector. AstroCrown will not use Bitcoin Core RPC credentials or a relay connection."
           : family === "solana"
             ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
             : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
