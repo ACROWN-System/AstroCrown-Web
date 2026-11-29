@@ -2,7 +2,7 @@ name: Account Staging Worker Qualification
 
 on:
   pull_request:
-    branches: [main, feature/wallet-chooser-progressive-disclosure]
+    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
