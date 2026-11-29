@@ -16,6 +16,21 @@ const WALLET_LOSS_NOTICE_VERSION = "wallet-loss-warning-2026-11-28-v2";
 const AVATARS = ["person", "crown", "star", "moon", "orbit", "shield"];
 const ADMIN_PERMISSION_NAMES = ["admin.roles.grant", "admin.roles.revoke"];
 
+// Only proof adapters that have passed the full account-authentication gate belong
+// here. Namespace records in the identity registry do not automatically enable login.
+const PRIMARY_WALLET_AUTH_ADAPTERS = Object.freeze({
+  "eip155:eip191-personal-sign": "evm-eoa",
+});
+
+function primaryWalletAuthAdapter(chainNamespace, proofMethod) {
+  if (typeof chainNamespace !== "string" || typeof proofMethod !== "string") {
+    throw fail(400, "The wallet authentication namespace or proof method is invalid.");
+  }
+  const family = PRIMARY_WALLET_AUTH_ADAPTERS[chainNamespace + ":" + proofMethod];
+  if (!family) throw fail(400, "This wallet family has not completed AstroCrown account sign-in qualification.");
+  return family;
+}
+
 function secureHeaders(headers = new Headers()) {
   const h = new Headers(headers);
   h.set("X-Content-Type-Options", "nosniff");
@@ -1295,6 +1310,12 @@ async function issuePrimaryWalletAuthenticationChallenge(db, env, request, paylo
   }
   const address = normalizeEvmAddress(payload.address);
   const chainId = validateEvmChainId(payload.chainId);
+  const chainNamespace = "eip155";
+  const chainReference = String(chainId);
+  const addressKey = address.toLowerCase();
+  const addressFormat = "evm-checksummed-hex";
+  const proofMethod = "eip191-personal-sign";
+  const walletFamily = primaryWalletAuthAdapter(chainNamespace, proofMethod);
   await rateLimit(db, env, request, "primary-wallet-auth-options", "wallet-sign-in", 20, 300);
   const now = Math.floor(Date.now() / 1000);
   const expires = now + CHALLENGE_SECONDS;
@@ -1306,11 +1327,14 @@ async function issuePrimaryWalletAuthenticationChallenge(db, env, request, paylo
     config, address, chainId, challengeId, nonce, issuedAt, expiresAt
   );
   await db.prepare(
-    "DELETE FROM auth_primary_wallet_challenges WHERE expires_at <= ? OR (used_at IS NOT NULL AND created_at < ?)"
+    "DELETE FROM auth_wallet_identity_challenges WHERE expires_at <= ? OR (used_at IS NOT NULL AND created_at < ?)"
   ).bind(now, now - 86400).run();
   await db.prepare(
-    "INSERT INTO auth_primary_wallet_challenges(challenge_id,address,chain_id,message,created_at,expires_at) VALUES(?,?,?,?,?,?)"
-  ).bind(challengeId, address, chainId, message, now, expires).run();
+    "INSERT INTO auth_wallet_identity_challenges(challenge_id,chain_namespace,chain_reference,address,address_key,address_format,wallet_family,proof_method,message,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind(
+    challengeId, chainNamespace, chainReference, address, addressKey,
+    addressFormat, walletFamily, proofMethod, message, now, expires,
+  ).run();
   return json(200, {
     challengeId,
     message,
@@ -1319,7 +1343,16 @@ async function issuePrimaryWalletAuthenticationChallenge(db, env, request, paylo
     expiresAt,
     signatureOnly: true,
     transactionAuthorized: false,
-    walletFamily: "evm-eoa",
+    walletFamily,
+    walletIdentity: {
+      chainNamespace,
+      chainReference,
+      address,
+      addressKey,
+      addressFormat,
+      walletFamily,
+      proofMethod,
+    },
   });
 }
 
@@ -1339,15 +1372,24 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
   await rateLimit(db, env, request, "primary-wallet-auth-verify", "wallet-sign-in", 12, 300);
   const now = Math.floor(Date.now() / 1000);
   const challenge = await db.prepare(
-    "SELECT * FROM auth_primary_wallet_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
+    "SELECT * FROM auth_wallet_identity_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
   ).bind(payload.challengeId, now).first();
   if (!challenge || payload.message !== challenge.message) {
     throw fail(401, "The wallet sign-in request is missing, expired, already used or does not match the issued message.");
   }
+  const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
+  if (walletFamily !== challenge.wallet_family || challenge.address_format !== "evm-checksummed-hex" ||
+      challenge.chain_namespace !== "eip155") {
+    throw fail(401, "This wallet identity does not have a qualified account sign-in proof adapter.");
+  }
   const address = normalizeEvmAddress(challenge.address);
+  const chainId = validateEvmChainId(Number(challenge.chain_reference));
+  if (challenge.address_key !== address.toLowerCase()) {
+    throw fail(401, "The wallet address identity failed canonical normalization.");
+  }
   const marker = b64u(bytes(18));
   const consumed = await db.prepare(
-    "UPDATE auth_primary_wallet_challenges SET used_at = ? " +
+    "UPDATE auth_wallet_identity_challenges SET used_at = ? " +
     "WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ? AND message = ?"
   ).bind(marker, payload.challengeId, now, payload.message).run();
   if (Number(consumed?.meta?.changes || 0) !== 1) {
@@ -1356,13 +1398,15 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
   await verifyEvmPersonalSignature(payload.message, payload.signature, address);
 
   const identity = await db.prepare(
-    "SELECT a.account_id FROM auth_primary_wallets w " +
-    "JOIN auth_accounts a ON a.account_id = w.account_id " +
-    "WHERE w.address = ? COLLATE NOCASE AND w.active = 1"
-  ).bind(address).first();
+    "SELECT account_id FROM auth_wallet_identity_registry " +
+    "WHERE chain_namespace = ? AND address_key = ? " +
+    "AND wallet_role = 'primary' AND active = 1 LIMIT 1"
+  ).bind(challenge.chain_namespace, challenge.address_key).first();
   const linkedIdentity = await db.prepare(
-    "SELECT account_id FROM auth_linked_wallets WHERE address = ? COLLATE NOCASE AND active = 1 LIMIT 1"
-  ).bind(address).first();
+    "SELECT account_id FROM auth_wallet_identity_registry " +
+    "WHERE chain_namespace = ? AND address_key = ? " +
+    "AND wallet_role = 'linked' AND active = 1 LIMIT 1"
+  ).bind(challenge.chain_namespace, challenge.address_key).first();
   if (linkedIdentity && (!identity || linkedIdentity.account_id !== identity.account_id)) {
     throw fail(409, "This wallet is linked as an additional wallet and cannot be used to sign in or create another AstroCrown account. Sign in with its permanent owner wallet first.");
   }
@@ -1400,7 +1444,7 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
         ).bind(accountPrimaryId, accountIdentifier, userHandle, created, referral, TERMS_VERSION, created, WALLET_LOSS_NOTICE_VERSION, created),
         db.prepare(
           "INSERT INTO auth_primary_wallets(wallet_id,account_id,address,chain_id,created_at,active,proof_type) VALUES(?,?,?,?,?,1,'eip191-personal-sign')"
-        ).bind(walletId, accountPrimaryId, address, Number(challenge.chain_id), created),
+        ).bind(walletId, accountPrimaryId, address, chainId, created),
         db.prepare(
           "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
         ).bind(tokenHash, accountPrimaryId, sessionRef, now, expires),
@@ -1664,6 +1708,7 @@ export {
   createPrimaryWalletSignInMessage,
   createAdditionalWalletLinkMessage,
   verifyEvmPersonalSignature,
+  primaryWalletAuthAdapter,
   verifyEvmPersonalSignature as verifyAdminSiweSignature,
   diagnostics,
 };
