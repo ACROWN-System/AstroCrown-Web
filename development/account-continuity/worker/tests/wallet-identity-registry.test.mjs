@@ -74,6 +74,7 @@ test("account sign-in uses namespace-aware challenges and the registry but expos
   assert.match(worker, /walletFamily !== challenge\.wallet_family/);
   assert.match(worker, /chain_namespace = \? AND address_key = \?/);
   assert.match(worker, /walletIdentity: \{/);
+  assert.match(readiness, /account Worker currently qualifies only EVM EOA authentication/);
 });
 
 test("new chain namespaces do not become selectable sign-in methods merely by being registered", () => {
