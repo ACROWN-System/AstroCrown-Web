@@ -1087,6 +1087,172 @@
     return selectedWalletProvider;
   }
 
+  async function authenticateWithSolanaWallet(entry, createAccount, referralId, consent, connectOnly) {
+    var wallet = entry && entry.wallet;
+    var connectFeature = wallet && wallet.features && wallet.features["standard:connect"];
+    if (!connectFeature || typeof connectFeature.connect !== "function") {
+      throw new Error("The selected Solana wallet no longer exposes the Wallet Standard connection feature.");
+    }
+    var accountSelect = document.getElementById("account-wallet-account");
+    var accountField = accountSelect ? accountSelect.closest("label") : null;
+    if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+
+    var requestedAddress = accountSelect.value || selectedWalletAddress;
+    var connected = await connectFeature.connect({ silent: Boolean(requestedAddress) });
+    var accounts = connected && Array.isArray(connected.accounts) ? connected.accounts : [];
+    accounts = accounts.filter(function (account) {
+      return typeof account.address === "string" &&
+        solanaAccountIsMainnet(account) &&
+        account.publicKey instanceof Uint8Array &&
+        account.publicKey.length === 32;
+    });
+    if (!accounts.length) {
+      throw new Error("The selected Solana wallet did not expose a mainnet account with a canonical public key and supported message-signing feature.");
+    }
+
+    accountSelect.innerHTML = '<option value="">Choose an address…</option>';
+    accounts.forEach(function (account) {
+      var option = document.createElement("option");
+      option.value = account.address;
+      option.textContent = account.address.slice(0, 8) + "…" + account.address.slice(-6);
+      accountSelect.appendChild(option);
+    });
+    var preserved = requestedAddress && accounts.find(function (account) {
+      return account.address === requestedAddress;
+    });
+    if (preserved) accountSelect.value = preserved.address;
+    else if (!requestedAddress && accounts.length === 1) accountSelect.value = accounts[0].address;
+    if (accountField) accountField.hidden = false;
+
+    if (!accountSelect.value || !accounts.some(function (account) {
+      return account.address === accountSelect.value;
+    })) {
+      selectedWalletAddress = "";
+      showFeedback(
+        requestedAddress
+          ? "Your previously selected Solana address is no longer available. Review the current addresses and explicitly choose one again. AstroCrown will not silently replace your selected owner identity."
+          : connectOnly === true
+            ? "Solana wallet connected. Choose the exact mainnet address you want as your permanent AstroCrown owner identity."
+            : "This Solana wallet exposes more than one mainnet address. Choose the exact address to continue sign-in.",
+        "info"
+      );
+      return null;
+    }
+
+    var address = accountSelect.value;
+    var account = accounts.find(function (candidate) { return candidate.address === address; });
+    selectedWalletAddress = address;
+    if (connectOnly === true) {
+      showFeedback(
+        "Solana wallet connected. Confirm that this exact mainnet address is your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+        "success"
+      );
+      return { connected: true, address: address };
+    }
+
+    var offchainFeature = wallet.features["solana:signOffchainMessage"];
+    var rawFeature = wallet.features["solana:signMessage"];
+    var accountFeatures = Array.isArray(account.features) ? account.features : [];
+    var supportsOffchainV1 = Boolean(
+      offchainFeature &&
+      typeof offchainFeature.signOffchainMessage === "function" &&
+      Array.isArray(offchainFeature.supportedMessageVersions) &&
+      offchainFeature.supportedMessageVersions.indexOf(1) !== -1 &&
+      accountFeatures.indexOf("solana:signOffchainMessage") !== -1
+    );
+    var supportsRawMessage = Boolean(
+      rawFeature &&
+      typeof rawFeature.signMessage === "function" &&
+      accountFeatures.indexOf("solana:signMessage") !== -1
+    );
+    var proofMethod = supportsOffchainV1
+      ? "solana-offchain-message-v1"
+      : supportsRawMessage
+        ? "solana-ed25519-message"
+        : "";
+    if (!proofMethod) {
+      throw new Error("This Solana wallet does not expose a supported off-chain message-signing method for the selected account. No transaction or permission was requested.");
+    }
+
+    var challenge = await requestJson("/api/account/primary-wallet/solana/options", {
+      address: address,
+      chainReference: "mainnet",
+      proofMethod: proofMethod
+    });
+    if (challenge.signatureOnly !== true ||
+        challenge.transactionAuthorized !== false ||
+        challenge.walletFamily !== "solana-wallet-standard" ||
+        challenge.chainNamespace !== "solana" ||
+        challenge.chainReference !== "mainnet" ||
+        challenge.proofMethod !== proofMethod ||
+        challenge.address !== address ||
+        typeof challenge.message !== "string") {
+      throw new Error("The server returned an invalid Solana wallet sign-in challenge. No account action was performed.");
+    }
+
+    showFeedback(
+      "Review the message in your Solana wallet. This is an off-chain signature only; it cannot move assets, approve a contract or authorize a payment.",
+      "info"
+    );
+    var messageBytes = new TextEncoder().encode(challenge.message);
+    var signatureBytes;
+    var signedOffchainMessage;
+    if (supportsOffchainV1) {
+      var signedResult = await offchainFeature.signOffchainMessage({
+        messageVersion: 1,
+        account: account,
+        message: messageBytes,
+        requiredSigners: [account.publicKey]
+      });
+      var signedItem = Array.isArray(signedResult) ? signedResult[0] : null;
+      if (!signedItem || !(signedItem.signature instanceof Uint8Array) ||
+          !(signedItem.signedOffchainMessage instanceof Uint8Array)) {
+        throw new Error("The Solana wallet did not return a valid version-1 off-chain message envelope.");
+      }
+      signatureBytes = signedItem.signature;
+      signedOffchainMessage = walletStandardBase64url(signedItem.signedOffchainMessage);
+    } else {
+      var rawResult = await rawFeature.signMessage({
+        account: account,
+        message: messageBytes
+      });
+      var rawItem = Array.isArray(rawResult) ? rawResult[0] : null;
+      if (!rawItem || !(rawItem.signature instanceof Uint8Array)) {
+        throw new Error("The Solana wallet did not return a valid Ed25519 message signature.");
+      }
+      signatureBytes = rawItem.signature;
+    }
+    if (signatureBytes.length !== 64) {
+      throw new Error("The Solana wallet returned a signature with an invalid length.");
+    }
+
+    var afterSign = await connectFeature.connect({ silent: true });
+    var accountsAfterSign = afterSign && Array.isArray(afterSign.accounts) ? afterSign.accounts : [];
+    var addressStillSelected = accountsAfterSign.some(function (candidate) {
+      return candidate.address === address && solanaAccountIsMainnet(candidate) &&
+        candidate.publicKey instanceof Uint8Array && candidate.publicKey.length === 32;
+    });
+    if (!addressStillSelected) {
+      throw new Error("The Solana wallet account or network changed during signing. The authorization was not submitted; restart the sign-in process.");
+    }
+
+    var requestPayload = {
+      challengeId: challenge.challengeId,
+      message: challenge.message,
+      signature: walletStandardBase64url(signatureBytes),
+      createAccount: createAccount === true
+    };
+    if (signedOffchainMessage) requestPayload.signedOffchainMessage = signedOffchainMessage;
+    if (createAccount === true) {
+      requestPayload.termsAccepted = consent && consent.termsAccepted === true;
+      requestPayload.termsVersion = termsVersion;
+      requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+      requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+      requestPayload.referralId = referralId || "";
+    }
+    return requestJson("/api/account/primary-wallet/solana/verify", requestPayload);
+  }
+
   async function authenticateWithPrimaryWallet(createAccount, referralId, consent, connectOnly) {
     if (browserPreviewMode) {
       throw new Error("Wallet authentication is not available in the read-only hosted preview.");
