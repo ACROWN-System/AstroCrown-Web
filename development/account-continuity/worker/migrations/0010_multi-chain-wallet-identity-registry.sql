@@ -157,6 +157,16 @@ BEGIN
   SELECT RAISE(ABORT, 'The permanent primary wallet identity is immutable.');
 END;
 
+
+CREATE TRIGGER IF NOT EXISTS auth_wallet_identity_registry_role_immutable
+BEFORE UPDATE OF identity_id, account_id, wallet_role ON auth_wallet_identity_registry
+WHEN OLD.identity_id <> NEW.identity_id
+  OR OLD.account_id <> NEW.account_id
+  OR OLD.wallet_role <> NEW.wallet_role
+BEGIN
+  SELECT RAISE(ABORT, 'A wallet identity cannot be moved to another account or promoted to primary.');
+END;
+
 CREATE TRIGGER IF NOT EXISTS auth_wallet_identity_registry_no_delete
 BEFORE DELETE ON auth_wallet_identity_registry
 BEGIN
