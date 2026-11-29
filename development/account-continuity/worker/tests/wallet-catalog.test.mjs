@@ -255,6 +255,7 @@ test("wallet logos dominate the chooser and MetaMask follows the pointer", () =>
   assert.ok(ui.includes("--wallet-follow-x"));
   assert.ok(ui.includes("prefers-reduced-motion: reduce"));
   assert.ok(ui.includes("gif|apng|avif"), "Animated provider image types should remain supported.");
+  assert.ok(ui.indexOf("var providerAnimationIcon") < ui.indexOf("var logoMarkup = providerAnimationIcon"), "Provider SVG and animated image sources take precedence over static bundled logos.");
 });
 
 test("wallet cards use the same shared push/release sound controller as Market Discovery", () => {
