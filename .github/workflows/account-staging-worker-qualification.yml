@@ -148,6 +148,40 @@ jobs:
           assert.ok(challenge.message.includes(new URL(base).origin));
           assert.ok(challenge.message.includes("does not authorize a blockchain transaction"));
 
+          const bitcoinChallengeResponse = await fetch(base + "/api/account/primary-wallet/bitcoin/options", {
+            method: "POST",
+            headers: {
+              Origin: base,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              address: "bc1q9vza2e8x573nczrlzms0wvx3gsqjx7vavgkx0l",
+            }),
+          });
+          assert.equal(bitcoinChallengeResponse.status, 200);
+          const bitcoinChallenge = await bitcoinChallengeResponse.json();
+          assert.equal(bitcoinChallenge.signatureOnly, true);
+          assert.equal(bitcoinChallenge.transactionAuthorized, false);
+          assert.equal(bitcoinChallenge.walletFamily, "bitcoin-browser-wallet");
+          assert.equal(bitcoinChallenge.proofMethod, "bitcoin-bip322-simple");
+          assert.equal(bitcoinChallenge.chainNamespace, "bip122");
+          assert.equal(bitcoinChallenge.chainReference, "000000000019d6689c085ae165831e93");
+          assert.equal(bitcoinChallenge.addressFormat, "bitcoin-p2wpkh");
+          assert.ok(bitcoinChallenge.message.includes("Chain: bip122:000000000019d6689c085ae165831e93"));
+          assert.ok(bitcoinChallenge.message.includes("does not authorize a Bitcoin transaction"));
+
+          const unsupportedBitcoinAddress = await fetch(base + "/api/account/primary-wallet/bitcoin/options", {
+            method: "POST",
+            headers: {
+              Origin: base,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              address: "37qyp7jQAzqb2rCBpMvVtLDuuzKAUCVnJb",
+            }),
+          });
+          assert.equal(unsupportedBitcoinAddress.status, 400);
+
           const wrongOriginResponse = await fetch(base + "/api/account/primary-wallet/options", {
             method: "POST",
             headers: {
