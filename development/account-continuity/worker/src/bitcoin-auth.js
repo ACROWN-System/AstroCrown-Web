@@ -74,10 +74,12 @@ function decodeBip322SimpleSignature(value) {
   // BIP-322 specifies the 'smp' variant prefix. Some deployed wallet APIs
   // return the same Simple witness stack without that prefix; both forms are
   // accepted, but legacy ECDSA/BIP-137 signatures are never accepted here.
-  const encoded = value.startsWith("smp") ? value.slice(3) : value;
-  if (!encoded || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) {
+  const supplied = value.startsWith("smp") ? value.slice(3) : value;
+  if (!supplied || !/^[A-Za-z0-9+/]+={0,2}$/.test(supplied) ||
+      supplied.includes("=") && supplied.length % 4 !== 0) {
     throw new Error("The Bitcoin BIP-322 Simple signature encoding is invalid.");
   }
+  const encoded = supplied + "=".repeat((4 - supplied.length % 4) % 4);
   const binary = atob(encoded);
   if (btoa(binary) !== encoded) throw new Error("The Bitcoin BIP-322 signature is not canonical Base64.");
   const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
