@@ -127,7 +127,7 @@ jobs:
           assert.equal(diagnosticResponse.status, 200);
           const diagnostics = await diagnosticResponse.json();
           assert.equal(diagnostics.primaryWalletAuthentication, "EIP-191 personal_sign (EVM); Ed25519 or OCMS v1 message proof (Solana mainnet); BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR); TIP-191 off-chain message proof (TRON mainnet, TronLink)");
-          assert.deepEqual(diagnostics.walletAuthFamilies, ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet"]);
+          assert.deepEqual(diagnostics.walletAuthFamilies, ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet"]);
           assert.equal(diagnostics.signInAuthorizesTransaction, false);
           assert.equal(diagnostics.paymentAcceptanceEnabled, false);
 
