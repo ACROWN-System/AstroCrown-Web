@@ -228,6 +228,31 @@ async function verifyWalletSignature(challenge, signature) {
   return false;
 }
 
+export async function normalizeTronMainnetAddress(address) {
+  const normalized = await normalizeWalletAddress("tron", address);
+  return {
+    address: normalized.address,
+    addressKey: normalized.normalized,
+    addressFormat: "tron-base58check-41",
+  };
+}
+
+export async function verifyTronTIP191Signature({ address, message, signature }) {
+  try {
+    const normalized = await normalizeTronMainnetAddress(address);
+    if (normalized.address !== address || typeof message !== "string" ||
+        message.length < 1 || message.length > 8192) return false;
+    return await verifyWalletSignature({
+      network: "tron",
+      address,
+      address_normalized: normalized.addressKey,
+      message,
+    }, signature);
+  } catch {
+    return false;
+  }
+}
+
 export async function supporterStatusResponse(env) {
   const db = env?.SUPPORTERS_DB;
   if (!db) {
