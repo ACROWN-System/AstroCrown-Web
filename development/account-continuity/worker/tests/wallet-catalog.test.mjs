@@ -31,7 +31,7 @@ test("detected wallets are presented first and the remaining catalogue is progre
   assert.match(ui, /id="account-wallet-provider-grid"/);
   assert.match(ui, /function detectedWalletCardMarkup\(entry\)/);
   assert.match(ui, /detectedContainer\.appendChild\(card\)/);
-  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(\(wallet\.family === "evm" \|\| wallet\.family === "solana"\) && Boolean\(providerEntry\)\)/);
+  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(\(wallet\.family === "evm" \|\| wallet\.family === "solana" \|\| wallet\.family === "bitcoin"\) && Boolean\(providerEntry\)\)/);
   assert.match(ui, /renderFeaturedWalletFallback\(detectedContainer, false\)/);
   assert.match(ui, /No compatible browser wallet detected\. Choose a common wallet below, or open More wallets\./);
 });
@@ -156,7 +156,7 @@ test("AstroWallet is not presented until its secure wallet application and signi
 
 
 test("only wallet families with a qualified account-signature adapter are rendered in the chooser", () => {
-  assert.match(ui, /WALLET_AUTH_ADAPTERS_READY = Object\\.freeze/);
+  assert.match(ui, /WALLET_AUTH_ADAPTERS_READY = Object\.freeze/);
   assert.match(ui, /evm: true/);
   assert.match(ui, /solana: true/);
   assert.match(ui, /bitcoin: true/);
