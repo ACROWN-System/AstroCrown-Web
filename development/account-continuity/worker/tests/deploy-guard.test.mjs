@@ -56,7 +56,7 @@ test("remote wallet-only smoke checks are not represented as full account qualif
   assert.match(deployScript, /REMOTE STAGING DEPLOYED — INITIAL SMOKE CHECKS PASSED/);
   assert.match(deployScript, /not full remote account qualification/);
   assert.match(deployScript, /primary-wallet challenge/);
-  assert.match(deployScript, /wallet-only sign-in entry point/);
+  assert.match(deployScript, /every qualified wallet-only sign-in family/);
   assert.match(deployScript, /existing AstroCrown account session/);
   assert.match(deployScript, /retired passkey endpoint is still reachable/);
   assert.match(deployScript, /both consents/);
