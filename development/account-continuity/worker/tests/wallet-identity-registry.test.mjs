@@ -71,7 +71,6 @@ test("account sign-in uses namespace-aware challenges and exposes only fully qua
   assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
   assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
   assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
-  assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
   assert.match(worker, /auth_wallet_identity_challenges/);
   assert.match(worker, /auth_wallet_identity_registry/);
   assert.match(worker, /primaryWalletAuthAdapter\(challenge\.chain_namespace, challenge\.proof_method\)/);
