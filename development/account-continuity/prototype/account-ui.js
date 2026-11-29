@@ -29,6 +29,7 @@
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
   var discoveredWalletProviders = [];
   var discoveredSolanaWalletProviders = [];
+  var discoveredBitcoinWalletProviders = [];
   var discoveredPrimaryWalletProviders = [];
   var preferredWalletProviderHint = "";
   var announcedEip6963Providers = new Map();
@@ -413,6 +414,43 @@
     discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values());
   }
 
+  function addDirectBitcoinProvider(target, id, name, provider, kind, brandId) {
+    if (!provider) return;
+    if (kind === "unisat") {
+      if (typeof provider.requestAccounts !== "function" ||
+          typeof provider.getAccounts !== "function" ||
+          typeof provider.getChain !== "function" ||
+          typeof provider.signMessage !== "function") return;
+    } else if (!provider || typeof provider.request !== "function") {
+      return;
+    }
+    if (target.some(function (entry) { return entry.provider === provider; })) return;
+    var icon = typeof provider.icon === "string" ? provider.icon
+      : provider.info && typeof provider.info.icon === "string" ? provider.info.icon : "";
+    target.push({
+      id: id,
+      family: "bitcoin",
+      provider: provider,
+      kind: kind,
+      brandId: brandId,
+      bitcoinAccounts: null,
+      info: { name: name, rdns: "", icon: icon }
+    });
+  }
+
+  function discoverNamedBitcoinProviders(target) {
+    addDirectBitcoinProvider(
+      target, "bitcoin-unisat", "UniSat", window.unisat, "unisat", "unisat"
+    );
+    var xverseProvider = window.XverseProviders && window.XverseProviders.BitcoinProvider;
+    addDirectBitcoinProvider(
+      target, "bitcoin-xverse", "Xverse", xverseProvider, "sats-connect", "xverse"
+    );
+    addDirectBitcoinProvider(
+      target, "bitcoin-leather", "Leather", window.LeatherProvider, "leather", "leather"
+    );
+  }
+
   // The expanded list is grouped by connection method, with one visible entry
   // per wallet brand. Group labels remain available to assistive technology but
   // are intentionally not printed as headings in the visual catalogue.
@@ -516,7 +554,8 @@
   // Other catalogue families remain defined for future adapters but are not rendered.
   var WALLET_AUTH_ADAPTERS_READY = Object.freeze({
     evm: true,
-    solana: true
+    solana: true,
+    bitcoin: true
   });
 
   function walletCatalogCardMarkup(wallet) {
@@ -608,6 +647,11 @@
           walletProviderLabel(entry).name.toLowerCase() === wallet.name.toLowerCase();
       }) || null;
     }
+    if (wallet.family === "bitcoin") {
+      return providers.find(function (entry) {
+        return entry.family === "bitcoin" && entry.brandId === wallet.id;
+      }) || null;
+    }
     if (wallet.family !== "evm" || !Array.isArray(wallet.match)) return null;
     return providers.find(function (entry) {
       if (entry.family === "solana") return false;
@@ -639,6 +683,7 @@
 
     discoveredWalletProviders = [];
     discoveredSolanaWalletProviders = [];
+    discoveredBitcoinWalletProviders = [];
     discoveredPrimaryWalletProviders = [];
     selectedWalletProvider = null;
     selectedSolanaWallet = null;
@@ -680,9 +725,10 @@
     }
     discoverNamedEvmProviders(discoveredWalletProviders);
     await refreshSolanaWalletStandardChoices();
+    discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
     discoveredPrimaryWalletProviders = discoveredWalletProviders.map(function (entry) {
       return Object.assign({ family: "evm" }, entry);
-    }).concat(discoveredSolanaWalletProviders);
+    }).concat(discoveredSolanaWalletProviders, discoveredBitcoinWalletProviders);
     if (preferredWalletProviderHint) {
       discoveredPrimaryWalletProviders.sort(function (left, right) {
         return Number(isPreviouslyUsedWallet(right)) - Number(isPreviouslyUsedWallet(left));
@@ -722,7 +768,7 @@
 
       var providerEntry = walletCatalogProviderFor(wallet, discoveredPrimaryWalletProviders);
       var fallbackFeatured = discoveredWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
-      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana") && Boolean(providerEntry));
+      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "bitcoin") && Boolean(providerEntry));
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
       var state = card.querySelector("[data-wallet-catalog-state]");
@@ -733,6 +779,10 @@
         card.classList.add("is-not-ready");
       } else if (wallet.family === "solana") {
         if (state) state.textContent = "Solana wallet not detected";
+        if (badge) badge.textContent = "Not detected";
+        card.classList.add("is-not-ready");
+      } else if (wallet.family === "bitcoin") {
+        if (state) state.textContent = "Bitcoin wallet not detected";
         if (badge) badge.textContent = "Not detected";
         card.classList.add("is-not-ready");
       } else {
