@@ -6,6 +6,7 @@ import {
   normalizeEvmAddress,
   validateEvmChainId,
   verifyEvmPersonalSignature,
+  primaryWalletAuthAdapter,
 } from "../src/index.js";
 import { privateKeyToAccount } from "viem/accounts";
 
@@ -63,6 +64,35 @@ test("primary-wallet EIP-191 proof accepts only the expected externally owned ac
   );
 });
 
+test("only a fully qualified namespace/proof-method pair may authenticate a primary account", () => {
+  assert.equal(primaryWalletAuthAdapter("eip155", "eip191-personal-sign"), "evm-eoa");
+  for (const [namespace, proof] of [
+    ["solana", "solana-ed25519-message"],
+    ["tron", "tip191-message"],
+    ["bip122", "bip322-message"],
+    ["eip155", "unsupported-proof"],
+  ]) {
+    assert.throws(
+      () => primaryWalletAuthAdapter(namespace, proof),
+      error => error.status === 400,
+    );
+  }
+});
+
+test("the namespace-aware challenge schema carries public proof metadata only", async () => {
+  const migration = await readFile(
+    new URL("../migrations/0011_namespace-aware-wallet-auth-challenges.sql", import.meta.url),
+    "utf8",
+  );
+  for (const field of [
+    "chain_namespace", "chain_reference", "address_key", "address_format",
+    "wallet_family", "proof_method", "message", "expires_at", "used_at",
+  ]) assert.ok(migration.includes(field), field + " challenge field is missing");
+  assert.match(migration, /auth_wallet_identity_challenges_expiry_idx/);
+  assert.match(migration, /auth_wallet_identity_challenges_identity_idx/);
+  assert.doesNotMatch(migration, /signature TEXT|private_key|seed_phrase|mnemonic|secret_words/i);
+});
+
 test("primary-wallet input validation rejects malformed addresses and chain IDs", () => {
   const wallet = privateKeyToAccount("0x" + "99".repeat(32));
   assert.equal(normalizeEvmAddress(wallet.address.toLowerCase()), wallet.address);
@@ -93,9 +123,12 @@ test("primary-wallet API verifies one-use challenges and never treats a wallet c
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(worker, /\/api\/account\/primary-wallet\/options/);
   assert.match(worker, /\/api\/account\/primary-wallet\/verify/);
-  assert.match(worker, /auth_primary_wallet_challenges WHERE challenge_id = \? AND used_at IS NULL AND expires_at > \?/);
-  assert.match(worker, /UPDATE auth_primary_wallet_challenges SET used_at = \?/);
+  assert.match(worker, /auth_wallet_identity_challenges WHERE challenge_id = \? AND used_at IS NULL AND expires_at > \?/);
+  assert.match(worker, /UPDATE auth_wallet_identity_challenges SET used_at = \?/);
+  assert.match(worker, /primaryWalletAuthAdapter\(challenge\.chain_namespace, challenge\.proof_method\)/);
   assert.match(worker, /await verifyEvmPersonalSignature\(payload\.message, payload\.signature, address\)/);
+  assert.match(worker, /FROM auth_wallet_identity_registry/);
+  assert.match(worker, /chain_namespace = \? AND address_key = \?/);
   assert.match(worker, /transactionAuthorized: false/);
   assert.match(worker, /walletAccountCreated/);
 });
@@ -206,4 +239,48 @@ test("wallet-only account cleanup preserves immutable governance and administrat
   assert.match(migration, /DROP TABLE IF EXISTS auth_passkeys/);
   assert.match(migration, /DROP TABLE IF EXISTS auth_recovery_keys/);
   assert.match(migration, /DROP COLUMN authenticated_credential_id/);
+});
+
+
+test("the namespace-aware challenge migration enforces chain and canonical-address constraints in SQLite", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const migration = await readFile(
+    new URL("../migrations/0011_namespace-aware-wallet-auth-challenges.sql", import.meta.url),
+    "utf8",
+  );
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(migration);
+    const insert = db.prepare(
+      "INSERT INTO auth_wallet_identity_challenges(challenge_id,chain_namespace,chain_reference,address,address_key,address_format,wallet_family,proof_method,message,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    );
+    insert.run(
+      "valid-evm", "eip155", "1", "0x1111111111111111111111111111111111111111",
+      "0x1111111111111111111111111111111111111111", "evm-checksummed-hex", "evm-eoa",
+      "eip191-personal-sign", "domain-bound one-time proof", 100, 400,
+    );
+    insert.run(
+      "future-solana", "solana", "mainnet", "11111111111111111111111111111111",
+      "11111111111111111111111111111111", "solana-base58-32", "solana-standard",
+      "solana-ed25519-message", "domain-bound one-time proof", 100, 400,
+    );
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM auth_wallet_identity_challenges").get().count, 2);
+    assert.throws(() => insert.run(
+      "bad-eip155", "eip155", "not-a-chain", "0x2222222222222222222222222222222222222222",
+      "0x2222222222222222222222222222222222222222", "evm-checksummed-hex", "evm-eoa",
+      "eip191-personal-sign", "bad chain reference", 100, 400,
+    ), /CHECK constraint failed/i);
+    assert.throws(() => insert.run(
+      "bad-address-key", "eip155", "1", "0x3333333333333333333333333333333333333333",
+      "0x3333333333333333333333333333333333333334", "evm-checksummed-hex", "evm-eoa",
+      "eip191-personal-sign", "bad canonical address", 100, 400,
+    ), /CHECK constraint failed/i);
+    assert.throws(() => insert.run(
+      "bad-expiry", "eip155", "1", "0x4444444444444444444444444444444444444444",
+      "0x4444444444444444444444444444444444444444", "evm-checksummed-hex", "evm-eoa",
+      "eip191-personal-sign", "bad expiry", 400, 100,
+    ), /CHECK constraint failed/i);
+  } finally {
+    db.close();
+  }
 });
