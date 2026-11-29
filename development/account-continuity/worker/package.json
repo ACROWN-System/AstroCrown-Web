@@ -11,9 +11,13 @@
   },
   "dependencies": {
     "viem": "2.57.14",
-    "@solana/offchain-messages": "8.6.0"
+    "@solana/offchain-messages": "8.6.0",
+    "bip322-js": "4.0.1",
+    "bitcoinjs-lib": "7.0.1",
+    "@bitcoinerlab/secp256k1": "1.2.0"
   },
   "devDependencies": {
-    "wrangler": "4.156.2"
+    "wrangler": "4.156.2",
+    "ecpair": "3.0.1"
   }
 }
