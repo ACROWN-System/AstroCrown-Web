@@ -38,7 +38,7 @@ The Core entry refers to the browser extension. Core Mobile does not expose an i
 
 ## Catalogue families withheld pending full account integration
 
-These entries may remain in the source catalogue for future work, but the account chooser must not render them as available choices until their family adapter and Worker verification are complete.
+Entries with no qualified direct provider and server-side verifier remain unavailable. Solana, Bitcoin and Tron adapters are present in separate draft implementation branches, but must not be described as released until their latest-head qualification and review are complete.
 
 | Wallets | Required connection and proof work |
 |---|---|
@@ -79,9 +79,9 @@ Migration `0010_multi-chain-wallet-identity-registry.sql` introduces a namespace
 
 - Identity records distinguish the chain namespace and chain reference from the wallet brand and wallet adapter family. The initial namespaces reserved by the schema are `eip155`, `tron`, `solana` and `bip122`.
 - Existing active EVM primary-owner records and additional-wallet records are backfilled. The EVM primary and linked roles remain separate, and the current EIP-191 proof method is recorded.
-- Database triggers mirror future writes from the current EVM primary-wallet and linked-wallet tables into the registry. The registry remains a **shadow registry**; existing EVM account-authentication routes remain authoritative, while legacy account creation, Genesis binding and wallet-management operations continue to be mirrored.
+- Database triggers mirror future writes from the current EVM primary-wallet and linked-wallet tables into the registry. The registry is authoritative for wallet-authentication lookups; the legacy tables remain write-compatibility records for existing EVM account creation and wallet-management operations, with their changes mirrored into the registry.
 - Primary-wallet challenges are now stored in `auth_wallet_identity_challenges` (migration `0011_namespace-aware-wallet-auth-challenges.sql`) with namespace, chain reference, canonical address key, address format, wallet family and proof method. The signature is never persisted.
-- The existing EVM API request/response shape is retained. Only the `eip155:eip191-personal-sign` proof adapter is enabled, and EVM owner lookup uses the address identity across EVM chain IDs rather than treating a chain-ID change as a different owner wallet.
+- The existing EVM API request/response shape is retained. The proof allowlist includes `eip155:eip191-personal-sign`, `solana:solana-ed25519-message` / `solana:solana-offchain-message-v1`, `bip122:bitcoin-bip322-simple`, and `tron:tip191-message`. The latter three adapters are staged in separate draft PRs and remain gated on qualification and review. EVM owner lookup uses the address identity across EVM chain IDs rather than treating a chain-ID change as a different owner wallet.
 - An EVM address remains one identity across EVM chain IDs. Other namespaces use a chain-specific canonical address key.
 - Primary-owner identity rows cannot be updated or deleted. Linked-wallet records remain separate, revocable capability links and cannot be promoted to primary.
 - The registry contains public identity metadata and proof-method labels only. It does not contain keys, seed phrases, signatures, browser fingerprints, RPC credentials or session tokens.
