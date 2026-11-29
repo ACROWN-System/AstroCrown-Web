@@ -49,7 +49,7 @@ test("legacy EVM writes remain synchronized for compatibility while the namespac
   assert.match(migration, /ON CONFLICT\(identity_id\) DO UPDATE/);
   assert.match(worker, /INSERT INTO auth_primary_wallets/);
   assert.match(worker, /INSERT INTO auth_linked_wallets/);
-  assert.match(readiness, /The registry is authoritative for wallet-authentication lookups/);
+  assert.match(readiness, /The registry is authoritative for primary-wallet authentication lookups/);
 });
 
 test("primary ownership cannot be edited, deleted or replaced by a linked wallet", () => {
