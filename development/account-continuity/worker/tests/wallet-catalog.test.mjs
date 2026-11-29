@@ -156,7 +156,7 @@ test("AstroWallet is not presented until its secure wallet application and signi
 
 
 test("only wallet families with a qualified account-signature adapter are rendered in the chooser", () => {
-  assert.match(ui, /var WALLET_AUTH_ADAPTERS_READY = Object\.freeze\(\{\s*evm: true,\s*solana: true\s*\}\)/);
+  assert.match(ui, /var WALLET_AUTH_ADAPTERS_READY = Object\\.freeze\\(\\{[\\s\\S]*?evm: true,[\\s\\S]*?solana: true,[\\s\\S]*?bitcoin: true[\\s\\S]*?\\}\\)/);
   assert.match(ui, /var availableWallets = group\.wallets\.filter\(function \(wallet\) \{\s*return WALLET_AUTH_ADAPTERS_READY\[wallet\.family\] === true;/);
   assert.match(ui, /if \(!availableWallets\.length\) return ""/);
   assert.match(ui, /wallet\.family !== "evm"/);
@@ -243,14 +243,18 @@ test("EIP-6963 discovery listener remains installed and direct EVM provider alia
   assert.match(ui, /target\.some\(function \(entry\) \{ return entry\.provider === provider; \}\)/);
 });
 
-test("only detected EVM injected providers can be selected for the current sign-in backend", () => {
+test("the chooser exposes only provider families with a server-qualified message-proof adapter", () => {
   assert.match(ui, /wallet\.family !== "evm"/);
   assert.match(ui, /window\.addEventListener\("eip6963:announceProvider"/);
   assert.match(ui, /window\.dispatchEvent\(new Event\("eip6963:requestProvider"\)\)/);
   assert.match(ui, /discoverNamedEvmProviders\(discoveredWalletProviders\)/);
   assert.match(ui, /Not available for AstroCrown sign-in yet/);
-  assert.match(ui, /No account connection or wallet permission has been requested/);
-  assert.match(worker, /walletAuthFamily: "evm-eoa"/);
+  assert.match(ui, /wallet-standard:register-wallet/);
+  assert.match(ui, /discoverNamedBitcoinProviders\(discoveredBitcoinWalletProviders\)/);
+  assert.match(ui, /primaryEntry\.family === "bitcoin"/);
+  assert.match(worker, /"eip155:eip191-personal-sign": "evm-eoa"/);
+  assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
+  assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
   assert.match(worker, /primaryWalletAuthentication: "EIP-191 personal-sign"/);
 });
 
