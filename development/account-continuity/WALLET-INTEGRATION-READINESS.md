@@ -93,3 +93,16 @@ Migration `0010_multi-chain-wallet-identity-registry.sql` introduces a namespace
 2. Qualify Solana Wallet Standard message signing and Ed25519 verification for account sign-in, using the existing Genesis verifier only after independent account-authentication tests.
 3. Qualify Bitcoin providers separately. Bitcoin Core must never expose unrestricted local RPC credentials to the website; each supported Bitcoin wallet needs a scoped message-signing interface and address/script-type-specific proof verification.
 4. Add Tron and hardware adapters only after their own direct provider/device paths and signature formats pass the same gates.
+
+## Solana Wallet Standard account-authentication implementation
+
+The staged Solana account adapter is being introduced in the dedicated Solana PR. It does not create a second account system: it uses the same AstroCrown account record, session cookie, terms acceptance and permanent-owner rule as EVM.
+
+- Discovery uses the Wallet Standard `wallet-standard:register-wallet` and `wallet-standard:app-ready` handshake. No wallet-specific global, WalletConnect or relay is required.
+- The user explicitly selects a detected wallet and exact Solana mainnet address. The browser checks that the account remains on mainnet and still matches the selected address after signing.
+- The browser prefers `solana:signOffchainMessage` with OCMS version 1 when the account advertises that feature. Otherwise it uses `solana:signMessage` and signs the exact server-issued UTF-8 challenge.
+- The Worker validates the canonical 32-byte base58 public address, consumes a namespace-aware one-use challenge, and verifies either the OCMS envelope or raw Ed25519 signature locally. It does not use RPC, submit a transaction or accept a transaction signature as a sign-in proof.
+- A Solana owner is stored as a `solana:mainnet` primary identity in the same registry. Genesis profile creation receives that same primary address and AstroCrown account ID.
+- Additional-wallet linking remains disabled for Solana-owned accounts until the owner-proof and capability-link lifecycle is generalized and independently tested.
+
+**Qualification status:** implementation and new cryptographic/route tests are in PR #227 and remain pending the complete Worker and UI test workflows. Do not describe Solana account sign-in as released until those workflows pass and the PR is reviewed and accepted. The existing EVM path remains the regression baseline.
