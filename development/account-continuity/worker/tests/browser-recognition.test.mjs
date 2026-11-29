@@ -32,6 +32,7 @@ test("pre-login recognition reveals no account identifier and reports only a gen
   const status = worker.slice(start, end);
   assert.ok(status.includes("recognized: Boolean(anyRecord)"));
   assert.ok(status.includes("recognizedForAccount: Boolean(accountRecord)"));
+  assert.ok(status.includes("accountRows.results || []).length === 1"), "A preferred wallet is only disclosed as a hint when this browser maps to one account.");
   assert.ok(!status.includes("account_identifier"));
   assert.ok(!status.includes("address"));
   assert.ok(ui.includes("This browser has been used with AstroCrown before"));
