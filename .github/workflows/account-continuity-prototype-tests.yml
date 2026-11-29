@@ -2,7 +2,7 @@ name: Wallet-Only Account UI and Independent Case Module Tests
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/wallet-chooser-progressive-disclosure]
     paths:
       - "development/account-continuity/**"
       - ".github/workflows/account-continuity-prototype-tests.yml"
