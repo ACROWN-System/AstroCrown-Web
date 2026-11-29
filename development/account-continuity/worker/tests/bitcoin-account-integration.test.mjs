@@ -107,6 +107,8 @@ test("Bitcoin browser wallet providers require direct message-signing interfaces
     "window.LeatherProvider",
     "getChain()",
     'chain.enum !== "BITCOIN_MAINNET"',
+    "active.length !== 1",
+    "active[0] !== account.address",
     'provider.signMessage(message, "bip322-simple")',
     'provider.request("wallet_connect"',
     'protocol: "BIP322"',
