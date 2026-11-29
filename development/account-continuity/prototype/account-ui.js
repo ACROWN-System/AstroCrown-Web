@@ -28,10 +28,16 @@
   var termsVersion = "development-terms-2026-10-31-v0.3";
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
   var discoveredWalletProviders = [];
+  var discoveredSolanaWalletProviders = [];
+  var discoveredPrimaryWalletProviders = [];
   var preferredWalletProviderHint = "";
   var announcedEip6963Providers = new Map();
   var eip6963ListenerInstalled = false;
+  var walletStandardListenerInstalled = false;
+  var walletStandardWallets = new Map();
+  var walletStandardSequence = 0;
   var selectedWalletProvider = null;
+  var selectedSolanaWallet = null;
   var selectedWalletProviderId = "";
   var walletAccessGrantedProviderId = "";
   var selectedWalletAddress = "";
@@ -337,6 +343,76 @@
     );
   }
 
+  function walletHasSolanaMessageSigning(wallet) {
+    var features = wallet && wallet.features || {};
+    var offchain = features["solana:signOffchainMessage"];
+    var raw = features["solana:signMessage"];
+    return Boolean(
+      (offchain && typeof offchain.signOffchainMessage === "function") ||
+      (raw && typeof raw.signMessage === "function")
+    );
+  }
+
+  function registerSolanaWalletStandardWallets() {
+    var incoming = Array.prototype.slice.call(arguments);
+    incoming.forEach(function (wallet) {
+      if (!wallet || typeof wallet.name !== "string" ||
+          !wallet.features || !wallet.features["standard:connect"] ||
+          typeof wallet.features["standard:connect"].connect !== "function" ||
+          !walletHasSolanaMessageSigning(wallet)) return;
+      var existing = Array.from(walletStandardWallets.values()).find(function (entry) {
+        return entry.wallet === wallet;
+      });
+      if (existing) return;
+      var id = "solana-standard-" + (++walletStandardSequence);
+      walletStandardWallets.set(id, {
+        id: id,
+        family: "solana",
+        wallet: wallet,
+        provider: null,
+        info: {
+          name: wallet.name.slice(0, 64),
+          rdns: "",
+          icon: typeof wallet.icon === "string" ? wallet.icon : ""
+        }
+      });
+    });
+  }
+
+  function ensureWalletStandardDiscoveryListener() {
+    if (walletStandardListenerInstalled || typeof window.addEventListener !== "function") return;
+    var api = Object.freeze({ register: registerSolanaWalletStandardWallets });
+    window.addEventListener("wallet-standard:register-wallet", function (event) {
+      if (event && typeof event.detail === "function") event.detail(api);
+    });
+    var readyEvent = new Event("wallet-standard:app-ready");
+    Object.defineProperty(readyEvent, "detail", { value: api, enumerable: true });
+    window.dispatchEvent(readyEvent);
+    walletStandardListenerInstalled = true;
+  }
+
+  function solanaAccountIsMainnet(account) {
+    return Boolean(account && Array.isArray(account.chains) &&
+      account.chains.some(function (chain) {
+        return chain === "solana:mainnet" || chain === "solana:mainnet-beta";
+      }));
+  }
+
+  function walletStandardBase64url(bytes) {
+    if (!(bytes instanceof Uint8Array)) throw new Error("The Solana wallet returned an invalid byte array.");
+    var binary = "";
+    bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
+    return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  }
+
+  async function refreshSolanaWalletStandardChoices() {
+    ensureWalletStandardDiscoveryListener();
+    // Wallet Standard's app-ready handshake registers wallets already present in
+    // this page; a short yield also permits asynchronous browser-extension events.
+    await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
+    discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values());
+  }
+
   // The expanded list is grouped by connection method, with one visible entry
   // per wallet brand. Group labels remain available to assistive technology but
   // are intentionally not printed as headings in the visual catalogue.
@@ -439,7 +515,8 @@
   // path may be displayed as selectable account sign-in choices.
   // Other catalogue families remain defined for future adapters but are not rendered.
   var WALLET_AUTH_ADAPTERS_READY = Object.freeze({
-    evm: true
+    evm: true,
+    solana: true
   });
 
   function walletCatalogCardMarkup(wallet) {
@@ -473,9 +550,9 @@
     '</div>';
   }
 
-  function renderFeaturedWalletFallback(container, previewOnly) {
+  function renderFeaturedWalletFallback(container, previewOnly, append) {
     if (!container) return;
-    container.innerHTML = "";
+    if (append !== true) container.innerHTML = "";
     WALLET_FALLBACK_FEATURED.forEach(function (walletId) {
       var wallet = null;
       WALLET_CATALOG_GROUPS.some(function (group) {
@@ -525,8 +602,15 @@
   }
 
   function walletCatalogProviderFor(wallet, providers) {
+    if (wallet.family === "solana") {
+      return providers.find(function (entry) {
+        return entry.family === "solana" &&
+          walletProviderLabel(entry).name.toLowerCase() === wallet.name.toLowerCase();
+      }) || null;
+    }
     if (wallet.family !== "evm" || !Array.isArray(wallet.match)) return null;
     return providers.find(function (entry) {
+      if (entry.family === "solana") return false;
       var label = walletProviderLabel(entry);
       var identity = (label.name + " " + label.rdns).toLowerCase();
       return wallet.match.some(function (alias) {
@@ -554,7 +638,10 @@
     }
 
     discoveredWalletProviders = [];
+    discoveredSolanaWalletProviders = [];
+    discoveredPrimaryWalletProviders = [];
     selectedWalletProvider = null;
+    selectedSolanaWallet = null;
     selectedWalletProviderId = "";
     walletAccessGrantedProviderId = "";
     ensureEip6963WalletDiscoveryListener();
@@ -592,27 +679,31 @@
       addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
     }
     discoverNamedEvmProviders(discoveredWalletProviders);
+    await refreshSolanaWalletStandardChoices();
+    discoveredPrimaryWalletProviders = discoveredWalletProviders.map(function (entry) {
+      return Object.assign({ family: "evm" }, entry);
+    }).concat(discoveredSolanaWalletProviders);
     if (preferredWalletProviderHint) {
-      discoveredWalletProviders.sort(function (left, right) {
+      discoveredPrimaryWalletProviders.sort(function (left, right) {
         return Number(isPreviouslyUsedWallet(right)) - Number(isPreviouslyUsedWallet(left));
       });
     }
 
     detectedContainer.innerHTML = "";
-    if (discoveredWalletProviders.length) {
-      discoveredWalletProviders.forEach(function (entry) {
-        var temporary = document.createElement("div");
-        temporary.innerHTML = detectedWalletCardMarkup(entry);
-        var card = temporary.firstElementChild;
-        if (card) detectedContainer.appendChild(card);
-      });
-    } else {
-      renderFeaturedWalletFallback(detectedContainer, false);
+    discoveredPrimaryWalletProviders.forEach(function (entry) {
+      var temporary = document.createElement("div");
+      temporary.innerHTML = detectedWalletCardMarkup(entry);
+      var card = temporary.firstElementChild;
+      if (card) detectedContainer.appendChild(card);
+    });
+    if (!discoveredWalletProviders.length) {
+      renderFeaturedWalletFallback(detectedContainer, false, discoveredPrimaryWalletProviders.length > 0);
     }
+    if (!discoveredPrimaryWalletProviders.length) renderFeaturedWalletFallback(detectedContainer, false);
     detectedContainer.hidden = false;
 
-    var options = ['<option value="">Choose a detected EVM wallet…</option>'];
-    discoveredWalletProviders.forEach(function (entry) {
+    var options = ['<option value="">Choose a detected wallet…</option>'];
+    discoveredPrimaryWalletProviders.forEach(function (entry) {
       var label = walletProviderLabel(entry);
       options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
     });
@@ -629,15 +720,19 @@
       });
       if (!wallet) return;
 
-      var providerEntry = walletCatalogProviderFor(wallet, discoveredWalletProviders);
+      var providerEntry = walletCatalogProviderFor(wallet, discoveredPrimaryWalletProviders);
       var fallbackFeatured = discoveredWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
-      card.hidden = fallbackFeatured || (wallet.family === "evm" && Boolean(providerEntry));
+      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana") && Boolean(providerEntry));
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
       var state = card.querySelector("[data-wallet-catalog-state]");
       var badge = card.querySelector("[data-wallet-catalog-badge]");
       if (wallet.family === "evm") {
         if (state) state.textContent = "Not detected in this browser";
+        if (badge) badge.textContent = "Not detected";
+        card.classList.add("is-not-ready");
+      } else if (wallet.family === "solana") {
+        if (state) state.textContent = "Solana wallet not detected";
         if (badge) badge.textContent = "Not detected";
         card.classList.add("is-not-ready");
       } else {
@@ -649,18 +744,21 @@
 
     select.innerHTML = options.join("");
     var previous = select.dataset.lastSelectedProvider || "";
-    if (previous && discoveredWalletProviders.some(function (entry) { return entry.id === previous; })) {
+    var previousEntry = discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === previous; });
+    if (previousEntry) {
       select.value = previous;
-      selectedWalletProvider = discoveredWalletProviders.find(function (entry) { return entry.id === previous; }).provider;
+      selectedWalletProvider = previousEntry.provider || null;
+      selectedSolanaWallet = previousEntry.wallet || null;
     } else {
       select.value = "";
       selectedWalletProvider = null;
+      selectedSolanaWallet = null;
     }
 
     if (discoveryState) {
-      discoveryState.textContent = discoveredWalletProviders.length
-        ? discoveredWalletProviders.length + " compatible browser wallet" +
-          (discoveredWalletProviders.length === 1 ? "" : "s") + " detected. Select one below."
+      discoveryState.textContent = discoveredPrimaryWalletProviders.length
+        ? discoveredPrimaryWalletProviders.length + " compatible browser wallet" +
+          (discoveredPrimaryWalletProviders.length === 1 ? "" : "s") + " detected. Select one below."
         : "No compatible browser wallet detected. Choose a common wallet below, or open More wallets.";
     }
     var help = document.getElementById("account-wallet-selection-help");
@@ -951,6 +1049,30 @@
     showLinkedWalletFeedback(verified.message || "The additional wallet was unlinked and its AstroCrown permission revoked.", "success");
   }
 
+  function selectedPrimaryWalletEntryFromForm() {
+    var select = document.getElementById("account-wallet-provider");
+    var id = select ? select.value : "";
+    var entry = id ? discoveredPrimaryWalletProviders.find(function (candidate) { return candidate.id === id; }) : null;
+    if (!entry) {
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      selectedWalletProviderId = "";
+      throw new Error("Select a detected wallet card before continuing. AstroCrown will not choose a provider for you.");
+    }
+    selectedWalletProviderId = id;
+    if (entry.family === "solana") {
+      if (!entry.wallet || !walletHasSolanaMessageSigning(entry.wallet)) {
+        throw new Error("The selected Solana wallet does not expose a compatible off-chain message-signing feature.");
+      }
+      selectedWalletProvider = null;
+      selectedSolanaWallet = entry.wallet;
+      return entry;
+    }
+    selectedWalletProvider = entry.provider;
+    selectedSolanaWallet = null;
+    return entry;
+  }
+
   function selectedWalletProviderFromForm() {
     var select = document.getElementById("account-wallet-provider");
     var id = select ? select.value : "";
@@ -968,6 +1090,10 @@
   async function authenticateWithPrimaryWallet(createAccount, referralId, consent, connectOnly) {
     if (browserPreviewMode) {
       throw new Error("Wallet authentication is not available in the read-only hosted preview.");
+    }
+    var primaryEntry = selectedPrimaryWalletEntryFromForm();
+    if (primaryEntry.family === "solana") {
+      return authenticateWithSolanaWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
     var provider = selectedWalletProviderFromForm();
     if (walletAccessGrantedProviderId !== selectedWalletProviderId) {
@@ -1801,8 +1927,9 @@
       event.target.dataset.lastSelectedProvider = selectedId;
       if (selectedWalletProviderId !== selectedId) walletAccessGrantedProviderId = "";
       selectedWalletProviderId = selectedId;
-      var selectedEntry = discoveredWalletProviders.find(function (entry) { return entry.id === selectedId; });
-      selectedWalletProvider = selectedEntry ? selectedEntry.provider : null;
+      var selectedEntry = discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === selectedId; });
+      selectedWalletProvider = selectedEntry && selectedEntry.family === "evm" ? selectedEntry.provider : null;
+      selectedSolanaWallet = selectedEntry && selectedEntry.family === "solana" ? selectedEntry.wallet : null;
       var accountField = document.getElementById("account-wallet-account");
       var accountLabel = accountField ? accountField.closest("label") : null;
       if (accountField) accountField.innerHTML = '<option value="">Connect your wallet first</option>';
@@ -1891,7 +2018,7 @@
       try {
         await requestJson(
           enablingBrowserRecognition ? "/api/account/browser-recognition/enable" : "/api/account/browser-recognition/revoke",
-          enablingBrowserRecognition ? { remember: true, walletProviderHint: (discoveredWalletProviders.find(function (entry) { return entry.id === selectedWalletProviderId; }) ? walletProviderPreferenceHint(discoveredWalletProviders.find(function (entry) { return entry.id === selectedWalletProviderId; })) : "") } : {}
+          enablingBrowserRecognition ? { remember: true, walletProviderHint: (discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === selectedWalletProviderId; }) ? walletProviderPreferenceHint(discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === selectedWalletProviderId; })) : "") } : {}
         );
         var updatedRecognition = await requestJson("/api/account/browser-recognition");
         accountState.browserRecognizedForAccount = updatedRecognition.recognizedForAccount === true;
