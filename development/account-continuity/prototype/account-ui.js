@@ -30,6 +30,9 @@
   var discoveredWalletProviders = [];
   var discoveredSolanaWalletProviders = [];
   var discoveredBitcoinWalletProviders = [];
+  var discoveredTronWalletProviders = [];
+  var announcedTronWalletProviders = new Map();
+  var tronTip6963ListenerInstalled = false;
   var discoveredPrimaryWalletProviders = [];
   var preferredWalletProviderHint = "";
   var announcedEip6963Providers = new Map();
@@ -414,6 +417,60 @@
     discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values());
   }
 
+
+  function ensureTronLinkTip6963DiscoveryListener() {
+    if (tronTip6963ListenerInstalled || typeof window.addEventListener !== "function") return;
+    window.addEventListener("TIP6963:announceProvider", function (event) {
+      var detail = event && event.detail;
+      var info = detail && detail.info;
+      var provider = detail && detail.provider;
+      if (!info || info.name !== "TronLink" || info.rdns !== "org.tronlink.www" ||
+          typeof info.uuid !== "string" || !info.uuid ||
+          !provider || typeof provider.request !== "function" ||
+          typeof provider.on !== "function" ||
+          typeof provider.removeListener !== "function") return;
+      announcedTronWalletProviders.set(info.uuid, {
+        id: "tronlink-" + info.uuid,
+        family: "tron",
+        kind: "tronlink",
+        provider: provider,
+        info: {
+          name: "TronLink",
+          rdns: "org.tronlink.www",
+          icon: typeof info.icon === "string" && info.icon.length <= 100000 ? info.icon : ""
+        }
+      });
+    });
+    tronTip6963ListenerInstalled = true;
+  }
+
+  async function refreshTronLinkProviderChoices() {
+    ensureTronLinkTip6963DiscoveryListener();
+    try {
+      // Keep the page-lifetime listener and cache intact. Late announcements
+      // remain available for the next chooser refresh.
+      window.dispatchEvent(new Event("TIP6963:requestProvider"));
+      await new Promise(function (resolve) { window.setTimeout(resolve, 250); });
+    } catch (_error) {
+      // The identified direct provider fallback below remains available.
+    }
+    discoveredTronWalletProviders = Array.from(announcedTronWalletProviders.values());
+    var direct = window.tron;
+    if (direct && direct.isTronLink === true &&
+        typeof direct.request === "function" &&
+        typeof direct.on === "function" &&
+        typeof direct.removeListener === "function" &&
+        !discoveredTronWalletProviders.some(function (entry) { return entry.provider === direct; })) {
+      discoveredTronWalletProviders.push({
+        id: "tronlink-global",
+        family: "tron",
+        kind: "tronlink",
+        provider: direct,
+        info: { name: "TronLink", rdns: "org.tronlink.www", icon: "" }
+      });
+    }
+  }
+
   function addDirectBitcoinProvider(target, id, name, provider, kind, brandId) {
     if (!provider) return;
     if (kind === "unisat") {
@@ -462,6 +519,7 @@
         { id: "xverse", name: "Xverse", family: "bitcoin" },
         { id: "unisat", name: "UniSat", family: "bitcoin" },
         { id: "leather", name: "Leather", family: "bitcoin" },
+        { id: "tronlink", name: "TronLink", family: "tron" },
         { id: "metamask", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
         { id: "phantom", name: "Phantom", family: "evm", match: ["phantom", "app.phantom"] },
         { id: "rabby", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
@@ -557,7 +615,8 @@
   var WALLET_AUTH_ADAPTERS_READY = Object.freeze({
     evm: true,
     solana: true,
-    bitcoin: true
+    bitcoin: true,
+    tron: true
   });
 
   function walletCatalogCardMarkup(wallet) {
@@ -657,6 +716,12 @@
         return entry.family === "bitcoin" && entry.brandId === wallet.id;
       }) || null;
     }
+    if (wallet.family === "tron") {
+      return providers.find(function (entry) {
+        return entry.family === "tron" && entry.info &&
+          entry.info.rdns === "org.tronlink.www";
+      }) || null;
+    }
     if (wallet.family !== "evm" || !Array.isArray(wallet.match)) return null;
     return providers.find(function (entry) {
       if (entry.family === "solana") return false;
@@ -689,6 +754,7 @@
     discoveredWalletProviders = [];
     discoveredSolanaWalletProviders = [];
     discoveredBitcoinWalletProviders = [];
+    discoveredTronWalletProviders = [];
     discoveredPrimaryWalletProviders = [];
     selectedWalletProvider = null;
     selectedSolanaWallet = null;
@@ -731,9 +797,10 @@
     discoverNamedEvmProviders(discoveredWalletProviders);
     await refreshSolanaWalletStandardChoices();
     discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
+    await refreshTronLinkProviderChoices();
     discoveredPrimaryWalletProviders = discoveredWalletProviders.map(function (entry) {
       return Object.assign({ family: "evm" }, entry);
-    }).concat(discoveredSolanaWalletProviders, discoveredBitcoinWalletProviders);
+    }).concat(discoveredSolanaWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders);
     if (preferredWalletProviderHint) {
       discoveredPrimaryWalletProviders.sort(function (left, right) {
         return Number(isPreviouslyUsedWallet(right)) - Number(isPreviouslyUsedWallet(left));
@@ -773,7 +840,7 @@
 
       var providerEntry = walletCatalogProviderFor(wallet, discoveredPrimaryWalletProviders);
       var fallbackFeatured = discoveredWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
-      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "bitcoin") && Boolean(providerEntry));
+      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "bitcoin" || wallet.family === "tron") && Boolean(providerEntry));
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
       var state = card.querySelector("[data-wallet-catalog-state]");
@@ -788,6 +855,10 @@
         card.classList.add("is-not-ready");
       } else if (wallet.family === "bitcoin") {
         if (state) state.textContent = "Bitcoin wallet not detected";
+        if (badge) badge.textContent = "Not detected";
+        card.classList.add("is-not-ready");
+      } else if (wallet.family === "tron") {
+        if (state) state.textContent = "TronLink not detected in this browser";
         if (badge) badge.textContent = "Not detected";
         card.classList.add("is-not-ready");
       } else {
@@ -1126,6 +1197,17 @@
     if (entry.family === "bitcoin") {
       if (!entry.provider || !entry.kind) {
         throw new Error("The selected Bitcoin wallet no longer exposes its direct browser signing interface.");
+      }
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      return entry;
+    }
+    if (entry.family === "tron") {
+      if (entry.kind !== "tronlink" || !entry.provider ||
+          typeof entry.provider.request !== "function" ||
+          typeof entry.provider.on !== "function" ||
+          typeof entry.provider.removeListener !== "function") {
+        throw new Error("The selected TronLink provider no longer exposes the required direct TIP-1193 interface.");
       }
       selectedWalletProvider = null;
       selectedSolanaWallet = null;
@@ -1559,6 +1641,152 @@
     return requestJson("/api/account/primary-wallet/bitcoin/verify", requestPayload);
   }
 
+
+  var TRON_MAINNET_CHAIN_ID = "0x2b6653dc";
+
+  function isTronMainnetChainId(value) {
+    return typeof value === "string" && value === TRON_MAINNET_CHAIN_ID;
+  }
+
+  async function authenticateWithTronWallet(entry, createAccount, referralId, consent, connectOnly) {
+    var provider = entry && entry.provider;
+    if (!provider || typeof provider.request !== "function" ||
+        typeof provider.on !== "function" || typeof provider.removeListener !== "function") {
+      throw new Error("The selected TronLink provider is unavailable. Reopen the wallet selector and try again.");
+    }
+    var networkState = { chainId: null, accounts: null };
+    var chainListenerAttached = false;
+    var accountsListenerAttached = false;
+    var onChainChanged = function (value) {
+      if (typeof value === "string") networkState.chainId = value;
+      else if (value && typeof value.chainId === "string") networkState.chainId = value.chainId;
+    };
+    var onAccountsChanged = function (accounts) {
+      networkState.accounts = Array.isArray(accounts) ? accounts.slice() : [];
+    };
+
+    try {
+      provider.on("chainChanged", onChainChanged);
+      chainListenerAttached = true;
+      provider.on("accountsChanged", onAccountsChanged);
+      accountsListenerAttached = true;
+
+      var accounts = await provider.request({ method: "eth_requestAccounts" });
+      if (!Array.isArray(accounts) || accounts.length !== 1 ||
+          typeof accounts[0] !== "string" || !/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(accounts[0])) {
+        throw new Error("TronLink did not return exactly one TRON account. AstroCrown will validate its complete Base58Check address.");
+      }
+      var address = accounts[0];
+
+      // TIP-3326 only selects the intended network; no transaction is built.
+      await provider.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: TRON_MAINNET_CHAIN_ID }]
+      });
+      var confirmedChainId = await provider.request({ method: "eth_chainId" });
+      if (!isTronMainnetChainId(confirmedChainId) ||
+          (networkState.chainId !== null && !isTronMainnetChainId(networkState.chainId))) {
+        throw new Error("TronLink did not confirm TRON mainnet. Switch to Mainnet and start again.");
+      }
+
+      var tronWeb = provider.tronWeb;
+      if (!tronWeb || tronWeb.ready !== true || !tronWeb.trx ||
+          typeof tronWeb.trx.signMessageV2 !== "function" ||
+          !tronWeb.defaultAddress || tronWeb.defaultAddress.base58 !== address) {
+        throw new Error("TronLink has not exposed the connected TRON account and TIP-191 message-signing method.");
+      }
+
+      var accountSelect = document.getElementById("account-wallet-account");
+      var accountField = accountSelect ? accountSelect.closest("label") : null;
+      if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+      var requestedAddress = accountSelect.value || selectedWalletAddress;
+      accountSelect.innerHTML = '<option value="">Choose your TRON mainnet address…</option>';
+      var option = document.createElement("option");
+      option.value = address;
+      option.textContent = address.slice(0, 8) + "…" + address.slice(-6) + " · TRON mainnet";
+      accountSelect.appendChild(option);
+      if (!requestedAddress || requestedAddress === address) accountSelect.value = address;
+      if (accountField) accountField.hidden = false;
+
+      if (accountSelect.value !== address) {
+        selectedWalletAddress = "";
+        showFeedback(
+          "TronLink returned a different address from the one previously selected. Review the exact mainnet address before continuing; AstroCrown will not silently replace your permanent owner wallet.",
+          "info"
+        );
+        return null;
+      }
+      selectedWalletAddress = address;
+      if (connectOnly === true) {
+        showFeedback(
+          "TronLink connected on TRON mainnet. Confirm this exact address as your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+          "success"
+        );
+        return { connected: true, address: address };
+      }
+
+      var challenge = await requestJson("/api/account/primary-wallet/tron/options", { address: address });
+      if (challenge.signatureOnly !== true ||
+          challenge.transactionAuthorized !== false ||
+          challenge.walletFamily !== "tronlink-browser-wallet" ||
+          challenge.proofMethod !== "tip191-message" ||
+          challenge.chainNamespace !== "tron" ||
+          challenge.chainReference !== TRON_MAINNET_CHAIN_ID ||
+          challenge.addressFormat !== "tron-base58check-41" ||
+          challenge.address !== address ||
+          typeof challenge.message !== "string" || !challenge.message) {
+        throw new Error("The server returned an invalid TRON mainnet sign-in challenge. No account action was performed.");
+      }
+
+      showFeedback(
+        "Review the exact TIP-191 message in TronLink. This is an off-chain signature only; it cannot authorize a transaction, contract call, token approval or payment.",
+        "info"
+      );
+      // TIP-191 signs the original UTF-8 challenge. Never transform it.
+      var signature = await tronWeb.trx.signMessageV2(challenge.message);
+      if (typeof signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(signature)) {
+        throw new Error("TronLink did not return a valid 65-byte TIP-191 message signature.");
+      }
+
+      var confirmedChainAfterSigning = await provider.request({ method: "eth_chainId" });
+      if (!isTronMainnetChainId(confirmedChainAfterSigning) ||
+          (networkState.chainId !== null && !isTronMainnetChainId(networkState.chainId))) {
+        throw new Error("The TronLink network changed during signing. The signature was not submitted; restart on TRON mainnet.");
+      }
+      var activeAccountsAfterSigning = await provider.request({ method: "eth_accounts" });
+      if (!Array.isArray(activeAccountsAfterSigning) ||
+          activeAccountsAfterSigning.length !== 1 || activeAccountsAfterSigning[0] !== address ||
+          (Array.isArray(networkState.accounts) &&
+            (networkState.accounts.length !== 1 || networkState.accounts[0] !== address))) {
+        throw new Error("The TronLink account changed during signing. The signature was not submitted; restart with the intended owner address.");
+      }
+      var afterSigningTronWeb = provider.tronWeb;
+      if (!afterSigningTronWeb || afterSigningTronWeb.ready !== true ||
+          !afterSigningTronWeb.defaultAddress ||
+          afterSigningTronWeb.defaultAddress.base58 !== address) {
+        throw new Error("The TronLink owner address or wallet connection changed during signing. The signature was not submitted.");
+      }
+
+      var requestPayload = {
+        challengeId: challenge.challengeId,
+        message: challenge.message,
+        signature: signature,
+        createAccount: createAccount === true
+      };
+      if (createAccount === true) {
+        requestPayload.termsAccepted = consent && consent.termsAccepted === true;
+        requestPayload.termsVersion = termsVersion;
+        requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+        requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+        requestPayload.referralId = referralId || "";
+      }
+      return requestJson("/api/account/primary-wallet/tron/verify", requestPayload);
+    } finally {
+      if (chainListenerAttached) provider.removeListener("chainChanged", onChainChanged);
+      if (accountsListenerAttached) provider.removeListener("accountsChanged", onAccountsChanged);
+    }
+  }
+
   async function authenticateWithPrimaryWallet(createAccount, referralId, consent, connectOnly) {
     if (browserPreviewMode) {
       throw new Error("Wallet authentication is not available in the read-only hosted preview.");
@@ -1569,6 +1797,9 @@
     }
     if (primaryEntry.family === "bitcoin") {
       return authenticateWithBitcoinWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
+    }
+    if (primaryEntry.family === "tron") {
+      return authenticateWithTronWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
     var provider = selectedWalletProviderFromForm();
     if (walletAccessGrantedProviderId !== selectedWalletProviderId) {
