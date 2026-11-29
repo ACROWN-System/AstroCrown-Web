@@ -181,6 +181,28 @@ test("Solana wallet cards are enabled only for wallets discovered through direct
   assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
 });
 
+test("Bitcoin wallet sign-in is limited to directly detected UniSat, Xverse and Leather mainnet message-signing providers", () => {
+  assert.match(ui, /window\.unisat/);
+  assert.match(ui, /window\.XverseProviders && window\.XverseProviders\.BitcoinProvider/);
+  assert.match(ui, /window\.LeatherProvider/);
+  assert.match(ui, /provider\.getChain\(\)/);
+  assert.match(ui, /chain\.enum !== "BITCOIN_MAINNET"/);
+  assert.match(ui, /provider\.signMessage\(message, "bip322-simple"\)/);
+  assert.match(ui, /provider\.request\("wallet_connect"/);
+  assert.match(ui, /protocol: "BIP322"/);
+  assert.match(ui, /type: "bip322"/);
+  assert.match(ui, /network: "mainnet"/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/bitcoin\/options/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/bitcoin\/verify/);
+  assert.match(ui, /primaryEntry\.family === "bitcoin"/);
+  assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
+  assert.match(worker, /issueBitcoinPrimaryWalletAuthenticationChallenge/);
+  assert.match(worker, /verifyBitcoinPrimaryWalletAuthentication/);
+  assert.match(worker, /verifyBitcoinBip322SimpleSignature/);
+  assert.doesNotMatch(ui, /bitcoin-core.*request\(|bitcoin-core.*rpc/i);
+  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+});
+
 test("the currently visible wallet brands have qualified EVM adapters and Core is categorized as an extension", () => {
   const evmWallets = [...catalog.matchAll(/name: "([^"]+)", family: "evm"/g)].map(match => match[1]);
   assert.deepEqual(evmWallets, [
