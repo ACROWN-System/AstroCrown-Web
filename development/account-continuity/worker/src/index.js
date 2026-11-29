@@ -1120,7 +1120,15 @@ async function issueAdditionalWalletLinkChallenge(db, env, request, payload, con
   const owner = await db.prepare(
     "SELECT address,chain_id FROM auth_primary_wallets WHERE account_id = ? AND active = 1 LIMIT 1"
   ).bind(account.account_id).first();
-  if (!owner) throw fail(403, "This account has no active owner wallet. Additional wallets cannot replace account ownership.");
+  if (!owner) {
+    const primary = await db.prepare(
+      "SELECT chain_namespace FROM auth_wallet_identity_registry WHERE account_id=? AND wallet_role='primary' AND active=1 LIMIT 1"
+    ).bind(account.account_id).first();
+    if (primary?.chain_namespace !== "eip155") {
+      throw fail(403, "Additional-wallet linking for this primary wallet family is not enabled yet. Your permanent primary wallet remains the only account identity.");
+    }
+    throw fail(403, "This account has no active owner wallet. Additional wallets cannot replace account ownership.");
+  }
   const address = normalizeEvmAddress(payload.address);
   const chainId = validateEvmChainId(payload.chainId);
   const ownerAddress = normalizeEvmAddress(owner.address);
@@ -1817,8 +1825,21 @@ async function api(request, env, config) {
   if ((url.pathname === "/api/genesis/status" || url.pathname === "/api/supporters/status") && request.method === "GET") return supporterStatusResponse(env);
   if (url.pathname === "/api/genesis/directory" || url.pathname.startsWith("/api/genesis/")) {
     const account = await activeAccount(db, request);
-    const primaryWallet = account ? await db.prepare("SELECT address,chain_id FROM auth_primary_wallets WHERE account_id=? AND active=1 LIMIT 1").bind(account.account_id).first() : null;
-    return handleGenesisWalletApi(request, env, config, account && primaryWallet ? { accountId: account.account_id, primaryWallet } : null);
+    const primaryWallet = account ? await db.prepare(
+      "SELECT address,chain_namespace,chain_reference,proof_method FROM auth_wallet_identity_registry " +
+      "WHERE account_id=? AND wallet_role='primary' AND active=1 LIMIT 1"
+    ).bind(account.account_id).first() : null;
+    const network = primaryWallet?.chain_namespace === "eip155" ? "ethereum"
+      : primaryWallet?.chain_namespace === "tron" ? "tron"
+        : primaryWallet?.chain_namespace === "solana" ? "solana" : null;
+    return handleGenesisWalletApi(request, env, config, account && primaryWallet && network ? {
+      accountId: account.account_id,
+      primaryWallet: {
+        address: primaryWallet.address,
+        network,
+        proofMethod: primaryWallet.proof_method,
+      },
+    } : null);
   }
   if (url.pathname.startsWith("/api/supporters/")) return json(410, { error: "Legacy member registration endpoints are retired. Genesis identity is established and recovered through the primary wallet only." });
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());
@@ -1827,6 +1848,10 @@ async function api(request, env, config) {
   if (url.pathname === "/api/account/primary-wallet/options" && request.method === "POST") {
     const payload = await bodyJson(request);
     return issuePrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
+  }
+  if (url.pathname === "/api/account/primary-wallet/solana/options" && request.method === "POST") {
+    const payload = await bodyJson(request);
+    return issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
   }
   if (url.pathname === "/api/account/wallet-links/options" && request.method === "POST") {
     const payload = await bodyJson(request);
@@ -1857,6 +1882,9 @@ async function api(request, env, config) {
   }
   if (url.pathname === "/api/account/primary-wallet/verify") {
     return verifyPrimaryWalletAuthentication(db, env, request, payload, config);
+  }
+  if (url.pathname === "/api/account/primary-wallet/solana/verify") {
+    return verifySolanaPrimaryWalletAuthentication(db, env, request, payload, config);
   }
   if (url.pathname === "/api/admin/wallet-enrollment-challenge") return issueAdminWalletEnrollmentChallenge(db, env, request, payload, config);
   if (url.pathname === "/api/admin/wallet-enrollment-verify") return verifyAdminWalletEnrollment(db, env, request, payload);
