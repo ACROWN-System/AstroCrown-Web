@@ -71,6 +71,7 @@ test("account sign-in uses namespace-aware challenges and exposes only fully qua
   assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
   assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
   assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
+  assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
   assert.match(worker, /auth_wallet_identity_challenges/);
   assert.match(worker, /auth_wallet_identity_registry/);
   assert.match(worker, /primaryWalletAuthAdapter\(challenge\.chain_namespace, challenge\.proof_method\)/);
@@ -80,10 +81,12 @@ test("account sign-in uses namespace-aware challenges and exposes only fully qua
   assert.match(readiness, /account Worker retains EVM EOA authentication using EIP-191 personal_sign/);
 });
 
-test("new chain namespaces do not become selectable sign-in methods merely by being registered", () => {
-  assert.match(worker, /verifyEvmPersonalSignature\(payload\.message, payload\.signature, address\)/);
-  assert.match(readiness, /must not render them as available choices/);
-  assert.match(readiness, /adapter and Worker verification are complete/);
+test("unqualified proof methods remain excluded even when their chain namespaces exist", () => {
+  assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
+  assert.doesNotMatch(worker, /"tron:tron-transaction-sign"/);
+  assert.doesNotMatch(worker, /"tron:tronweb-transaction-sign"/);
+  assert.doesNotMatch(worker, /"bip122:bitcoin-bip137"/);
+  assert.match(readiness, /hardware, air-gapped and desktop wallets remain withheld/i);
 });
 
 
