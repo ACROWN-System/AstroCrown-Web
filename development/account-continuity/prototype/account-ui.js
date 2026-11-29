@@ -1969,8 +1969,8 @@
     if (browserPreviewMode) return "";
     var noticeMode = workerStagingMode ? "worker-staging-wallet-test" : "local-wallet-test";
     var noticeText = workerStagingMode
-      ? "LIVE STAGING WALLET TEST — Use only a disposable EVM test wallet and invented account details. Never use a wallet holding real assets, reveal seed words, or sign a transaction or approval. This is not the production service."
-      : "LOCAL WALLET TEST — Primary-wallet sign-in uses an EVM personal-sign challenge. No transaction is submitted. Use a disposable test wallet only.";
+      ? "LIVE STAGING WALLET TEST — Use only a disposable wallet on the selected mainnet and invented account details. Never use a wallet holding real assets, reveal seed words, or sign a transaction or approval. This is not the production service."
+      : "LOCAL WALLET TEST — Primary-wallet sign-in uses a fresh off-chain message-signature challenge for the selected wallet network and address. No transaction is submitted. Use a disposable test wallet only.";
     return '<p class="account-demo-notice" id="account-demo-notice" data-mode="' + noticeMode + '">' +
       noticeText + '</p>';
   }
