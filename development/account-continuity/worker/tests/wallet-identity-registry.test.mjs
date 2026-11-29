@@ -70,6 +70,7 @@ test("account sign-in uses namespace-aware challenges and exposes only fully qua
   assert.match(worker, /"eip155:eip191-personal-sign": "evm-eoa"/);
   assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
   assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
+  assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
   assert.match(worker, /auth_wallet_identity_challenges/);
   assert.match(worker, /auth_wallet_identity_registry/);
   assert.match(worker, /primaryWalletAuthAdapter\(challenge\.chain_namespace, challenge\.proof_method\)/);
@@ -77,6 +78,7 @@ test("account sign-in uses namespace-aware challenges and exposes only fully qua
   assert.match(worker, /chain_namespace = \? AND address_key = \?/);
   assert.match(worker, /walletIdentity: \{/);
   assert.match(readiness, /account Worker retains the existing EVM EOA authentication contract/);
+  assert.match(readiness, /TronLink TIP-6963/);
 });
 
 test("new chain namespaces do not become selectable sign-in methods merely by being registered", () => {
