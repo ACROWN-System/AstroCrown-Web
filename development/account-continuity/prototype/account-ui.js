@@ -589,6 +589,7 @@
     "TokenPocket": "token-pocket.svg",
     "Trezor": "trezor.svg",
     "Trust Wallet": "trust.svg",
+    "TronLink": "https://www.tronlink.org/home/images/logo1.png",
     "UniSat": "unisat.svg",
     "Xverse": "https://cdn.prod.website-files.com/624b08d53d7ac60ccfc11d8d/6afc600b0104ebc87cdc8d9d_xverseLogo.webp"
   };
