@@ -28,7 +28,20 @@
   var termsVersion = "development-terms-2026-10-31-v0.3";
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
   var discoveredWalletProviders = [];
+  var discoveredSolanaWalletProviders = [];
+  var discoveredBitcoinWalletProviders = [];
+  var discoveredTronWalletProviders = [];
+  var announcedTronWalletProviders = new Map();
+  var tronTip6963ListenerInstalled = false;
+  var discoveredPrimaryWalletProviders = [];
+  var preferredWalletProviderHint = "";
+  var announcedEip6963Providers = new Map();
+  var eip6963ListenerInstalled = false;
+  var walletStandardListenerInstalled = false;
+  var walletStandardWallets = new Map();
+  var walletStandardSequence = 0;
   var selectedWalletProvider = null;
+  var selectedSolanaWallet = null;
   var selectedWalletProviderId = "";
   var walletAccessGrantedProviderId = "";
   var selectedWalletAddress = "";
@@ -269,126 +282,292 @@
     return { name: name || "Browser wallet", rdns: rdns };
   }
 
+  function walletProviderPreferenceHint(entry) {
+    return walletProviderLabel(entry).name.slice(0, 64);
+  }
 
-  // The catalogue is organized by how a wallet connects, then by network.
-  // Only EVM entries can currently become selectable, and only after an
-  // EIP-6963/EIP-1193 provider is detected. Other entries remain visible but
-  // deliberately non-connectable until their own signing + server-verification
-  // adapter has passed qualification.
-  var WALLET_CONNECTION_GROUPS = [
+  function isPreviouslyUsedWallet(entry) {
+    if (!preferredWalletProviderHint) return false;
+    var label = walletProviderLabel(entry);
+    return label.name.toLowerCase() === preferredWalletProviderHint.toLowerCase() ||
+      Boolean(label.rdns && label.rdns.toLowerCase() === preferredWalletProviderHint.toLowerCase());
+  }
+
+
+  function ensureEip6963WalletDiscoveryListener() {
+    if (eip6963ListenerInstalled || typeof window.addEventListener !== "function") return;
+    window.addEventListener("eip6963:announceProvider", function (event) {
+      var detail = event && event.detail;
+      if (!detail || !detail.provider || typeof detail.provider.request !== "function" ||
+          !detail.info || typeof detail.info.uuid !== "string") return;
+      announcedEip6963Providers.set(detail.info.uuid, {
+        id: detail.info.uuid,
+        provider: detail.provider,
+        info: detail.info
+      });
+    });
+    eip6963ListenerInstalled = true;
+  }
+
+  function addDirectEvmProvider(target, id, name, rdns, provider) {
+    if (!provider || typeof provider.request !== "function") return;
+    if (target.some(function (entry) { return entry.provider === provider; })) return;
+    target.push({
+      id: id,
+      provider: provider,
+      info: { name: name, rdns: rdns || "" }
+    });
+  }
+
+  function discoverNamedEvmProviders(target) {
+    addDirectEvmProvider(
+      target, "phantom-ethereum", "Phantom", "app.phantom",
+      window.phantom && window.phantom.ethereum
+    );
+    addDirectEvmProvider(
+      target, "core-wallet", "Core Extension (Ava Labs)", "app.core.extension",
+      window.avalanche
+    );
+    addDirectEvmProvider(
+      target, "okx-wallet", "OKX Wallet", "com.okx.wallet",
+      window.okxwallet && (window.okxwallet.ethereum ||
+        (typeof window.okxwallet.request === "function" ? window.okxwallet : null))
+    );
+    addDirectEvmProvider(
+      target, "bitget-wallet", "Bitget Wallet", "com.bitget.web3",
+      window.bitkeep && window.bitkeep.ethereum
+    );
+    addDirectEvmProvider(
+      target, "tokenpocket", "TokenPocket", "io.tokenpocket",
+      window.tokenpocket && window.tokenpocket.ethereum
+    );
+    addDirectEvmProvider(
+      target, "coin98", "Coin98", "com.coin98",
+      window.coin98 && window.coin98.provider
+    );
+  }
+
+  function walletHasSolanaMessageSigning(wallet) {
+    var features = wallet && wallet.features || {};
+    var offchain = features["solana:signOffchainMessage"];
+    var raw = features["solana:signMessage"];
+    return Boolean(
+      (offchain && typeof offchain.signOffchainMessage === "function") ||
+      (raw && typeof raw.signMessage === "function")
+    );
+  }
+
+  function registerSolanaWalletStandardWallets() {
+    var incoming = Array.prototype.slice.call(arguments);
+    incoming.forEach(function (wallet) {
+      if (!wallet || typeof wallet.name !== "string" ||
+          !wallet.features || !wallet.features["standard:connect"] ||
+          typeof wallet.features["standard:connect"].connect !== "function" ||
+          !walletHasSolanaMessageSigning(wallet)) return;
+      var existing = Array.from(walletStandardWallets.values()).find(function (entry) {
+        return entry.wallet === wallet;
+      });
+      if (existing) return;
+      var id = "solana-standard-" + (++walletStandardSequence);
+      walletStandardWallets.set(id, {
+        id: id,
+        family: "solana",
+        wallet: wallet,
+        provider: null,
+        info: {
+          name: wallet.name.slice(0, 64),
+          rdns: "",
+          icon: typeof wallet.icon === "string" ? wallet.icon : ""
+        }
+      });
+    });
+  }
+
+  function ensureWalletStandardDiscoveryListener() {
+    if (walletStandardListenerInstalled || typeof window.addEventListener !== "function") return;
+    var api = Object.freeze({ register: registerSolanaWalletStandardWallets });
+    window.addEventListener("wallet-standard:register-wallet", function (event) {
+      if (event && typeof event.detail === "function") event.detail(api);
+    });
+    var readyEvent = new Event("wallet-standard:app-ready");
+    Object.defineProperty(readyEvent, "detail", { value: api, enumerable: true });
+    window.dispatchEvent(readyEvent);
+    walletStandardListenerInstalled = true;
+  }
+
+  function solanaAccountIsMainnet(account) {
+    return Boolean(account && Array.isArray(account.chains) &&
+      account.chains.some(function (chain) {
+        return chain === "solana:mainnet" || chain === "solana:mainnet-beta";
+      }));
+  }
+
+  function walletStandardBase64url(bytes) {
+    if (!(bytes instanceof Uint8Array)) throw new Error("The Solana wallet returned an invalid byte array.");
+    var binary = "";
+    bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  async function refreshSolanaWalletStandardChoices() {
+    ensureWalletStandardDiscoveryListener();
+    // Wallet Standard's app-ready handshake registers wallets already present in
+    // this page; a short yield also permits asynchronous browser-extension events.
+    await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
+    discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values());
+  }
+
+
+  function ensureTronLinkTip6963DiscoveryListener() {
+    if (tronTip6963ListenerInstalled || typeof window.addEventListener !== "function") return;
+    window.addEventListener("TIP6963:announceProvider", function (event) {
+      var detail = event && event.detail;
+      var info = detail && detail.info;
+      var provider = detail && detail.provider;
+      if (!info || info.name !== "TronLink" || info.rdns !== "org.tronlink.www" ||
+          typeof info.uuid !== "string" || !info.uuid ||
+          !provider || typeof provider.request !== "function" ||
+          typeof provider.on !== "function" ||
+          typeof provider.removeListener !== "function") return;
+      announcedTronWalletProviders.set(info.uuid, {
+        id: "tronlink-" + info.uuid,
+        family: "tron",
+        kind: "tronlink",
+        provider: provider,
+        info: {
+          name: "TronLink",
+          rdns: "org.tronlink.www",
+          icon: typeof info.icon === "string" && info.icon.length <= 100000 ? info.icon : ""
+        }
+      });
+    });
+    tronTip6963ListenerInstalled = true;
+  }
+
+  async function refreshTronLinkProviderChoices() {
+    ensureTronLinkTip6963DiscoveryListener();
+    try {
+      // Keep the page-lifetime listener and cache intact. Late announcements
+      // remain available for the next chooser refresh.
+      window.dispatchEvent(new Event("TIP6963:requestProvider"));
+      await new Promise(function (resolve) { window.setTimeout(resolve, 250); });
+    } catch (_error) {
+      // The identified direct provider fallback below remains available.
+    }
+    discoveredTronWalletProviders = Array.from(announcedTronWalletProviders.values());
+    var direct = window.tron;
+    if (direct && direct.isTronLink === true &&
+        typeof direct.request === "function" &&
+        typeof direct.on === "function" &&
+        typeof direct.removeListener === "function" &&
+        !discoveredTronWalletProviders.some(function (entry) { return entry.provider === direct; })) {
+      discoveredTronWalletProviders.push({
+        id: "tronlink-global",
+        family: "tron",
+        kind: "tronlink",
+        provider: direct,
+        info: { name: "TronLink", rdns: "org.tronlink.www", icon: "" }
+      });
+    }
+  }
+
+  function addDirectBitcoinProvider(target, id, name, provider, kind, brandId) {
+    if (!provider) return;
+    if (kind === "unisat") {
+      if (typeof provider.requestAccounts !== "function" ||
+          typeof provider.getAccounts !== "function" ||
+          typeof provider.getChain !== "function" ||
+          typeof provider.signMessage !== "function") return;
+    } else if (!provider || typeof provider.request !== "function") {
+      return;
+    }
+    if (target.some(function (entry) { return entry.provider === provider; })) return;
+    var icon = typeof provider.icon === "string" ? provider.icon
+      : provider.info && typeof provider.info.icon === "string" ? provider.info.icon : "";
+    target.push({
+      id: id,
+      family: "bitcoin",
+      provider: provider,
+      kind: kind,
+      brandId: brandId,
+      bitcoinAccounts: null,
+      info: { name: name, rdns: "", icon: icon }
+    });
+  }
+
+  function discoverNamedBitcoinProviders(target) {
+    addDirectBitcoinProvider(
+      target, "bitcoin-unisat", "UniSat", window.unisat, "unisat", "unisat"
+    );
+    var xverseProvider = window.XverseProviders && window.XverseProviders.BitcoinProvider;
+    addDirectBitcoinProvider(
+      target, "bitcoin-xverse", "Xverse", xverseProvider, "sats-connect", "xverse"
+    );
+    addDirectBitcoinProvider(
+      target, "bitcoin-leather", "Leather", window.LeatherProvider, "leather", "leather"
+    );
+  }
+
+  // The expanded list is grouped by connection method, with one visible entry
+  // per wallet brand. Group labels remain available to assistive technology but
+  // are intentionally not printed as headings in the visual catalogue.
+  var WALLET_CATALOG_GROUPS = [
     {
-      title: "Browser extensions",
-      open: true,
-      networks: [
-        { title: "Bitcoin", wallets: [
-          { id: "xverse-extension", name: "Xverse", family: "bitcoin" },
-          { id: "unisat-extension", name: "UniSat", family: "bitcoin" },
-          { id: "leather-extension", name: "Leather", family: "bitcoin" }
-        ]},
-        { title: "Ethereum and EVM", wallets: [
-          { id: "metamask-extension", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
-          { id: "phantom-evm-extension", name: "Phantom (EVM)", family: "evm", match: ["phantom", "app.phantom"] },
-          { id: "rabby-extension", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
-          { id: "trust-extension", name: "Trust Wallet", family: "evm", match: ["trust wallet", "trustwallet", "com.trustwallet"] },
-          { id: "coinbase-extension", name: "Coinbase Wallet", family: "evm", match: ["coinbase wallet", "coinbasewallet", "com.coinbase"] },
-          { id: "okx-extension", name: "OKX Wallet", family: "evm", match: ["okx", "okex", "com.okex"] },
-          { id: "bitget-extension", name: "Bitget Wallet", family: "evm", match: ["bitget", "com.bitget"] },
-          { id: "core-extension", name: "Core Wallet (Ava Labs)", family: "evm", match: ["core wallet", "ava labs", "com.avax"] },
-          { id: "tokenpocket-extension", name: "TokenPocket", family: "evm", match: ["tokenpocket", "token pocket"] },
-          { id: "coin98-extension", name: "Coin98", family: "evm", match: ["coin98", "coin 98"] }
-        ]},
-        { title: "Solana", wallets: [
-          { id: "phantom-extension", name: "Phantom", family: "solana" },
-          { id: "solflare-extension", name: "Solflare", family: "solana" },
-          { id: "backpack-extension", name: "Backpack", family: "solana" }
-        ]}
+      type: "browser",
+      accessibleLabel: "Browser wallet options",
+      wallets: [
+        { id: "xverse", name: "Xverse", family: "bitcoin" },
+        { id: "unisat", name: "UniSat", family: "bitcoin" },
+        { id: "leather", name: "Leather", family: "bitcoin" },
+        { id: "tronlink", name: "TronLink", family: "tron" },
+        { id: "metamask", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
+        { id: "phantom", name: "Phantom", family: "evm", match: ["phantom", "app.phantom"] },
+        { id: "rabby", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
+        { id: "core-wallet", name: "Core Extension (Ava Labs)", family: "evm", match: ["core extension", "core wallet", "ava labs", "app.core.extension"] },
+        { id: "solflare", name: "Solflare", family: "solana" },
+        { id: "backpack", name: "Backpack", family: "solana" }
       ]
     },
     {
-      title: "Mobile wallet applications",
-      open: false,
-      networks: [
-        { title: "Bitcoin", wallets: [
-          { id: "xverse-mobile", name: "Xverse", family: "bitcoin" },
-          { id: "trust-mobile-btc", name: "Trust Wallet", family: "bitcoin" }
-        ]},
-        { title: "Ethereum and EVM", wallets: [
-          { id: "metamask-mobile", name: "MetaMask", family: "evm", match: ["metamask", "io.metamask"] },
-          { id: "trust-mobile-evm", name: "Trust Wallet", family: "evm", match: ["trust wallet", "trustwallet", "com.trustwallet"] },
-          { id: "coinbase-mobile", name: "Coinbase Wallet", family: "evm", match: ["coinbase wallet", "coinbasewallet", "com.coinbase"] },
-          { id: "okx-mobile", name: "OKX Wallet", family: "evm", match: ["okx", "okex", "com.okex"] },
-          { id: "bitget-mobile", name: "Bitget Wallet", family: "evm", match: ["bitget", "com.bitget"] }
-        ]},
-        { title: "Solana", wallets: [
-          { id: "phantom-mobile", name: "Phantom", family: "solana" },
-          { id: "solflare-mobile", name: "Solflare", family: "solana" },
-          { id: "backpack-mobile", name: "Backpack", family: "solana" }
-        ]},
-        { title: "Multi-chain", wallets: [
-          { id: "tokenpocket-mobile", name: "TokenPocket", family: "evm", match: ["tokenpocket", "token pocket"] },
-          { id: "coin98-mobile", name: "Coin98", family: "evm", match: ["coin98", "coin 98"] },
-          { id: "core-mobile", name: "Core Wallet (Ava Labs)", family: "evm", match: ["core wallet", "ava labs", "com.avax"] }
-        ]}
+      type: "mobile",
+      accessibleLabel: "Mobile wallet application options",
+      wallets: [
+        { id: "trust-wallet", name: "Trust Wallet", family: "evm", match: ["trust wallet", "trustwallet", "com.trustwallet"] },
+        { id: "coinbase-wallet", name: "Coinbase Wallet", family: "evm", match: ["coinbase wallet", "coinbasewallet", "com.coinbase"] },
+        { id: "okx-wallet", name: "OKX Wallet", family: "evm", match: ["okx", "okex", "com.okex"] },
+        { id: "bitget-wallet", name: "Bitget Wallet", family: "evm", match: ["bitget", "com.bitget"] },
+        { id: "tokenpocket", name: "TokenPocket", family: "evm", match: ["tokenpocket", "token pocket"] },
+        { id: "coin98", name: "Coin98", family: "evm", match: ["coin98", "coin 98"] }
       ]
     },
     {
-      title: "Desktop applications and full nodes",
-      open: false,
-      networks: [
-        { title: "Bitcoin", wallets: [
-          { id: "bitcoin-core-desktop", name: "Bitcoin Core", family: "bitcoin-desktop" },
-          { id: "electrum-desktop", name: "Electrum", family: "bitcoin-desktop" },
-          { id: "sparrow-desktop", name: "Sparrow Wallet", family: "bitcoin-desktop" }
-        ]},
-        { title: "Multi-chain", wallets: [
-          { id: "exodus-desktop", name: "Exodus", family: "desktop" }
-        ]}
+      type: "desktop",
+      accessibleLabel: "Desktop wallet and full-node options",
+      wallets: [
+        { id: "bitcoin-core", name: "Bitcoin Core", family: "bitcoin-desktop" },
+        { id: "electrum", name: "Electrum", family: "bitcoin-desktop" },
+        { id: "sparrow", name: "Sparrow Wallet", family: "bitcoin-desktop" },
+        { id: "exodus", name: "Exodus", family: "desktop" }
       ]
     },
     {
-      title: "Hardware wallets",
-      open: false,
-      networks: [
-        { title: "Bitcoin", wallets: [
-          { id: "ledger-hw-btc", name: "Ledger", family: "hardware" },
-          { id: "trezor-hw-btc", name: "Trezor", family: "hardware" },
-          { id: "keystone-hw-btc", name: "Keystone", family: "hardware" },
-          { id: "bitbox-hw-btc", name: "BitBox02", family: "hardware" },
-          { id: "coldcard-hw-btc", name: "Coldcard", family: "hardware" },
-          { id: "passport-hw-btc", name: "Passport", family: "hardware" }
-        ]},
-        { title: "Ethereum and EVM", wallets: [
-          { id: "ledger-hw-evm", name: "Ledger", family: "hardware" },
-          { id: "trezor-hw-evm", name: "Trezor", family: "hardware" },
-          { id: "keystone-hw-evm", name: "Keystone", family: "hardware" },
-          { id: "safepal-hw-evm", name: "SafePal", family: "hardware" }
-        ]},
-        { title: "Solana", wallets: [
-          { id: "ledger-hw-solana", name: "Ledger", family: "hardware" },
-          { id: "trezor-hw-solana", name: "Trezor", family: "hardware" },
-          { id: "keystone-hw-solana", name: "Keystone", family: "hardware" }
-        ]}
+      type: "hardware",
+      accessibleLabel: "Hardware wallet options",
+      wallets: [
+        { id: "ledger", name: "Ledger", family: "hardware" },
+        { id: "trezor", name: "Trezor", family: "hardware" },
+        { id: "keystone", name: "Keystone", family: "hardware" },
+        { id: "bitbox", name: "BitBox02", family: "hardware" },
+        { id: "coldcard", name: "Coldcard", family: "hardware" },
+        { id: "passport", name: "Passport", family: "hardware" },
+        { id: "safepal", name: "SafePal", family: "hardware" }
       ]
     },
     {
-      title: "QR-code and air-gapped connections",
-      open: false,
-      networks: [
-        { title: "Bitcoin", wallets: [
-          { id: "keystone-qr-btc", name: "Keystone", family: "airgapped" },
-          { id: "passport-qr-btc", name: "Passport", family: "airgapped" },
-          { id: "seedsigner-qr-btc", name: "SeedSigner", family: "airgapped" },
-          { id: "coldcard-psbt-btc", name: "Coldcard (PSBT)", family: "airgapped" }
-        ]},
-        { title: "Ethereum and EVM", wallets: [
-          { id: "keystone-qr-evm", name: "Keystone", family: "airgapped" }
-        ]},
-        { title: "Solana", wallets: [
-          { id: "keystone-qr-solana", name: "Keystone", family: "airgapped" }
-        ]},
-        { title: "Multi-chain", wallets: [
-          { id: "walletconnect-qr", name: "WalletConnect QR connection", family: "walletconnect" }
-        ]}
+      type: "airgapped",
+      accessibleLabel: "Air-gapped wallet options",
+      wallets: [
+        { id: "seedsigner", name: "SeedSigner", family: "airgapped" }
       ]
     }
   ];
@@ -403,30 +582,53 @@
     "Electrum": "electrum.svg",
     "Keystone": "keystone-device.svg",
     "Coldcard": "coldcard.svg",
-    "Coldcard (PSBT)": "coldcard.svg",
     "Passport": "passport.svg",
     "SeedSigner": "seedsigner.svg",
     "Ledger": "ledger.svg",
+    "Leather": "leather.png",
     "MetaMask": "metamask.svg",
     "OKX Wallet": "okx.svg",
     "Phantom": "phantom.svg",
-    "Phantom (EVM)": "phantom.svg",
     "Rabby": "rabby.svg",
     "Solflare": "solflare.svg",
     "TokenPocket": "token-pocket.svg",
     "Trezor": "trezor.svg",
     "Trust Wallet": "trust.svg",
-    "WalletConnect QR connection": "wallet-connect.svg",
-    "UniSat": "unisat.svg"
+    "UniSat": "unisat.svg",
+    "Xverse": "https://cdn.prod.website-files.com/624b08d53d7ac60ccfc11d8d/6afc600b0104ebc87cdc8d9d_xverseLogo.webp"
   };
+
+  // A compact, familiar first choice when this browser has no injected EVM wallet.
+  // These same brands are removed from More wallets while this fallback is visible.
+  var WALLET_FALLBACK_FEATURED = [
+    "metamask",
+    "trust-wallet",
+    "coinbase-wallet",
+    "phantom",
+    "okx-wallet",
+    "rabby"
+  ];
+
+  // Only wallet families with a complete connection + signature-verification
+  // path may be displayed as selectable account sign-in choices.
+  // Other catalogue families remain defined for future adapters but are not rendered.
+  var WALLET_AUTH_ADAPTERS_READY = Object.freeze({
+    evm: true,
+    solana: true,
+    bitcoin: true,
+    tron: true
+  });
 
   function walletCatalogCardMarkup(wallet) {
     var initial = wallet.name.slice(0, 1).toUpperCase();
     var logoFile = WALLET_LOGO_ASSETS[wallet.name] || "";
+    var logoSource = /^https:\/\//i.test(logoFile)
+      ? logoFile
+      : "/account-continuity/prototype/wallet-logos/" + logoFile;
     var logoMarkup = logoFile
-      ? '<img src="/account-continuity/prototype/wallet-logos/' + logoFile + '" alt="" loading="lazy" decoding="async">'
+      ? '<img src="' + escapeHtml(logoSource) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
       : initial;
-    var logoClass = wallet.name === "UniSat" ? " account-wallet-logo-dark" : "";
+    var logoClass = (wallet.name === "UniSat" ? " account-wallet-logo-dark" : "") + (wallet.name === "MetaMask" ? " account-wallet-logo-follow" : "");
     return '<button class="account-wallet-card account-wallet-catalog-card" type="button"' +
       ' data-wallet-catalog-id="' + wallet.id + '"' +
       ' data-wallet-family="' + wallet.family + '"' +
@@ -434,30 +636,95 @@
       '<span class="account-wallet-logo account-wallet-logo-fallback' + logoClass + '" aria-hidden="true">' + logoMarkup + '</span>' +
       '<span class="account-wallet-card-copy">' +
         '<strong>' + wallet.name + '</strong>' +
-        '<small data-wallet-catalog-state>Checking connection availability…</small>' +
+        '<small data-wallet-catalog-state>Checking availability…</small>' +
       '</span>' +
       '<span class="account-wallet-catalog-status" data-wallet-catalog-badge>Checking</span>' +
     '</button>';
   }
 
-  function walletConnectionGroupMarkup(group) {
-    var networks = group.networks.map(function (network) {
-      return '<section class="account-wallet-network-section">' +
-        '<h4>' + network.title + '</h4>' +
-        '<div class="account-wallet-provider-grid">' +
-          network.wallets.map(walletCatalogCardMarkup).join("") +
-        '</div>' +
-      '</section>';
-    }).join("");
-    return '<details class="account-wallet-connection-group"' + (group.open ? ' open' : '') + '>' +
-      '<summary>' + group.title + '</summary>' +
-      '<div class="account-wallet-connection-content">' + networks + '</div>' +
-    '</details>';
+  function walletCatalogGroupMarkup(group) {
+    var availableWallets = group.wallets.filter(function (wallet) {
+      return WALLET_AUTH_ADAPTERS_READY[wallet.family] === true;
+    });
+    if (!availableWallets.length) return "";
+    return '<div class="account-wallet-catalog-cluster" role="group" aria-label="' +
+      escapeHtml(group.accessibleLabel) + '">' +
+      availableWallets.map(walletCatalogCardMarkup).join("") +
+    '</div>';
+  }
+
+  function renderFeaturedWalletFallback(container, previewOnly, append) {
+    if (!container) return;
+    if (append !== true) container.innerHTML = "";
+    WALLET_FALLBACK_FEATURED.forEach(function (walletId) {
+      var wallet = null;
+      WALLET_CATALOG_GROUPS.some(function (group) {
+        return group.wallets.some(function (candidate) {
+          if (candidate.id === walletId) { wallet = candidate; return true; }
+          return false;
+        });
+      });
+      if (!wallet) return;
+      var temporary = document.createElement("div");
+      temporary.innerHTML = walletCatalogCardMarkup(wallet);
+      var card = temporary.firstElementChild;
+      if (!card) return;
+      card.classList.add("account-wallet-featured-fallback-card", "is-not-ready");
+      var state = card.querySelector("[data-wallet-catalog-state]");
+      var badge = card.querySelector("[data-wallet-catalog-badge]");
+      if (state) state.textContent = previewOnly ? "Connect on official staging" : "Not detected in this browser";
+      if (badge) badge.textContent = previewOnly ? "Preview only" : "Not detected";
+      container.appendChild(card);
+    });
+    container.hidden = false;
+  }
+
+  function detectedWalletCardMarkup(entry) {
+    var providerEntry = entry;
+    var label = walletProviderLabel(entry);
+    var icon = providerEntry.info && typeof providerEntry.info.icon === "string" ? entry.info.icon : "";
+    var logoFile = WALLET_LOGO_ASSETS[label.name] || "";
+    var providerAnimationIcon = /^data:image\/(?:gif|apng|webp|avif|svg\+xml)(?:;base64)?,/i.test(icon);
+    var providerStaticIcon = /^data:image\/(?:png|jpeg)(?:;base64)?,/i.test(icon);
+    var logoMarkup = providerAnimationIcon
+      ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
+      : logoFile
+        ? '<img src="' + escapeHtml(/^https:\/\//i.test(logoFile) ? logoFile : "/account-continuity/prototype/wallet-logos/" + logoFile) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+        : (providerStaticIcon
+          ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
+          : escapeHtml(label.name.slice(0, 1).toUpperCase()));
+    var followClass = /metamask/i.test(label.name + " " + (label.rdns || "")) ? " account-wallet-logo-follow" : "";
+    return '<button class="account-wallet-card account-wallet-detected-card" type="button"' +
+      ' data-wallet-provider-id="' + escapeHtml(entry.id) + '" aria-pressed="false">' +
+      '<span class="account-wallet-logo' + (logoMarkup.indexOf("<img") === 0 ? "" : " account-wallet-logo-fallback") + followClass +
+        '" aria-hidden="true">' + logoMarkup + '</span>' +
+      '<span class="account-wallet-card-copy"><strong>' + escapeHtml(label.name) +
+        '</strong><small>' + (isPreviouslyUsedWallet(entry) ? "Previously used on this browser" : "Detected in this browser") + '</small></span>' +
+      '<span class="account-wallet-catalog-status account-wallet-detected-status">' + (isPreviouslyUsedWallet(entry) ? "Previous wallet" : "Detected") + '</span>' +
+    '</button>';
   }
 
   function walletCatalogProviderFor(wallet, providers) {
+    if (wallet.family === "solana") {
+      return providers.find(function (entry) {
+        return entry.family === "solana" &&
+          walletProviderLabel(entry).name.toLowerCase() === wallet.name.toLowerCase();
+      }) || null;
+    }
+    if (wallet.family === "bitcoin") {
+      return providers.find(function (entry) {
+        return entry.family === "bitcoin" && entry.brandId === wallet.id;
+      }) || null;
+    }
+    if (wallet.family === "tron") {
+      return providers.find(function (entry) {
+        return entry.family === "tron" && entry.info &&
+          entry.info.rdns === "org.tronlink.www";
+      }) || null;
+    }
     if (wallet.family !== "evm" || !Array.isArray(wallet.match)) return null;
     return providers.find(function (entry) {
+      if (entry.family === "solana") return false;
       var label = walletProviderLabel(entry);
       var identity = (label.name + " " + label.rdns).toLowerCase();
       return wallet.match.some(function (alias) {
@@ -469,234 +736,198 @@
 
   async function refreshWalletProviderChoices() {
     var select = document.getElementById("account-wallet-provider");
+    var detectedContainer = document.getElementById("account-wallet-detected-grid");
     var catalog = document.getElementById("account-wallet-provider-grid");
     var discoveryState = document.getElementById("account-wallet-discovery-state");
-    if (!select || !catalog || browserPreviewMode) return;
+    if (!select || !detectedContainer || !catalog) return;
+    if (browserPreviewMode) {
+      renderFeaturedWalletFallback(detectedContainer, true);
+      Array.prototype.forEach.call(catalog.querySelectorAll("[data-wallet-catalog-id]"), function (card) {
+        if (WALLET_FALLBACK_FEATURED.indexOf(card.dataset.walletCatalogId) !== -1) card.hidden = true;
+      });
+      if (discoveryState) {
+        discoveryState.textContent = "Wallet detection is disabled in this read-only preview. Common wallet options are shown below.";
+      }
+      return;
+    }
 
     discoveredWalletProviders = [];
+    discoveredSolanaWalletProviders = [];
+    discoveredBitcoinWalletProviders = [];
+    discoveredTronWalletProviders = [];
+    discoveredPrimaryWalletProviders = [];
     selectedWalletProvider = null;
+    selectedSolanaWallet = null;
     selectedWalletProviderId = "";
     walletAccessGrantedProviderId = "";
-    var announced = new Map();
-    function onAnnounce(event) {
-      var detail = event && event.detail;
-      if (!detail || !detail.provider || typeof detail.provider.request !== "function" ||
-          !detail.info || typeof detail.info.uuid !== "string") return;
-      announced.set(detail.info.uuid, {
-        id: detail.info.uuid,
-        provider: detail.provider,
-        info: detail.info
-      });
-    }
-
-    window.addEventListener("eip6963:announceProvider", onAnnounce);
+    ensureEip6963WalletDiscoveryListener();
+    announcedEip6963Providers.clear();
     try {
       window.dispatchEvent(new Event("eip6963:requestProvider"));
-      await new Promise(function (resolve) { window.setTimeout(resolve, 1000); });
-    } finally {
-      window.removeEventListener("eip6963:announceProvider", onAnnounce);
+      await new Promise(function (resolve) { window.setTimeout(resolve, 900); });
+    } catch (_error) {
+      // Direct named-provider discovery below remains available when a browser
+      // does not implement CustomEvent-based EIP-6963 discovery.
     }
 
-    discoveredWalletProviders = Array.from(announced.values());
-    if (!discoveredWalletProviders.length && window.ethereum && Array.isArray(window.ethereum.providers)) {
-      discoveredWalletProviders = window.ethereum.providers
+    discoveredWalletProviders = Array.from(announcedEip6963Providers.values());
+    if (window.ethereum && Array.isArray(window.ethereum.providers)) {
+      window.ethereum.providers
         .filter(function (provider) { return provider && typeof provider.request === "function"; })
-        .map(function (provider, index) {
+        .forEach(function (provider, index) {
           var name = provider.isMetaMask ? "MetaMask" :
             provider.isRabby ? "Rabby" :
             provider.isCoinbaseWallet ? "Coinbase Wallet" :
-            provider.isTrust ? "Trust Wallet" :
-            provider.isOKXWallet ? "OKX Wallet" :
-            provider.isBitKeep ? "Bitget Wallet" :
+            provider.isTrust || provider.isTrustWallet ? "Trust Wallet" :
+            provider.isOKXWallet || provider.isOkxWallet ? "OKX Wallet" :
+            provider.isBitKeep || provider.isBitgetWallet ? "Bitget Wallet" :
             "Browser wallet " + (index + 1);
-          return { id: "injected-" + index, provider: provider, info: { name: name, rdns: "" } };
+          addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
         });
     }
-    if (!discoveredWalletProviders.length && window.ethereum && typeof window.ethereum.request === "function") {
+    if (window.ethereum && typeof window.ethereum.request === "function") {
       var fallbackName = window.ethereum.isMetaMask ? "MetaMask" :
         window.ethereum.isCoinbaseWallet ? "Coinbase Wallet" :
         window.ethereum.isRabby ? "Rabby" :
-        window.ethereum.isTrust ? "Trust Wallet" :
-        window.ethereum.isOKXWallet ? "OKX Wallet" : "Injected EVM wallet";
-      discoveredWalletProviders = [{
-        id: "injected-default",
-        provider: window.ethereum,
-        info: { name: fallbackName, rdns: "" }
-      }];
+        window.ethereum.isTrust || window.ethereum.isTrustWallet ? "Trust Wallet" :
+        window.ethereum.isOKXWallet || window.ethereum.isOkxWallet ? "OKX Wallet" :
+        "Injected EVM wallet";
+      addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
+    }
+    discoverNamedEvmProviders(discoveredWalletProviders);
+    await refreshSolanaWalletStandardChoices();
+    discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
+    await refreshTronLinkProviderChoices();
+    discoveredPrimaryWalletProviders = discoveredWalletProviders.map(function (entry) {
+      return Object.assign({ family: "evm" }, entry);
+    }).concat(discoveredSolanaWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders);
+    if (preferredWalletProviderHint) {
+      discoveredPrimaryWalletProviders.sort(function (left, right) {
+        return Number(isPreviouslyUsedWallet(right)) - Number(isPreviouslyUsedWallet(left));
+      });
     }
 
-    var matchedProviderIds = new Set();
-    var addedOptionIds = new Set();
-    var options = ['<option value="">Choose a detected EVM wallet…</option>'];
-    var otherContainer = document.getElementById("account-wallet-other-providers");
-    if (otherContainer) otherContainer.innerHTML = "";
+    detectedContainer.innerHTML = "";
+    discoveredPrimaryWalletProviders.forEach(function (entry) {
+      var temporary = document.createElement("div");
+      temporary.innerHTML = detectedWalletCardMarkup(entry);
+      var card = temporary.firstElementChild;
+      if (card) detectedContainer.appendChild(card);
+    });
+    if (!discoveredWalletProviders.length) {
+      renderFeaturedWalletFallback(detectedContainer, false, discoveredPrimaryWalletProviders.length > 0);
+    }
+    if (!discoveredPrimaryWalletProviders.length) renderFeaturedWalletFallback(detectedContainer, false);
+    detectedContainer.hidden = false;
+
+    var options = ['<option value="">Choose a detected wallet…</option>'];
+    discoveredPrimaryWalletProviders.forEach(function (entry) {
+      var label = walletProviderLabel(entry);
+      options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
+    });
+
     var catalogCards = Array.prototype.slice.call(catalog.querySelectorAll("[data-wallet-catalog-id]"));
     catalogCards.forEach(function (card) {
       var id = card.dataset.walletCatalogId;
       var wallet = null;
-      WALLET_CONNECTION_GROUPS.some(function (group) {
-        return group.networks.some(function (network) {
-          return network.wallets.some(function (candidate) {
-            if (candidate.id === id) { wallet = candidate; return true; }
-            return false;
-          });
+      WALLET_CATALOG_GROUPS.some(function (group) {
+        return group.wallets.some(function (candidate) {
+          if (candidate.id === id) { wallet = candidate; return true; }
+          return false;
         });
       });
       if (!wallet) return;
 
-      card.removeAttribute("data-wallet-provider-id");
+      var providerEntry = walletCatalogProviderFor(wallet, discoveredPrimaryWalletProviders);
+      var fallbackFeatured = discoveredWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
+      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "bitcoin" || wallet.family === "tron") && Boolean(providerEntry));
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
       var state = card.querySelector("[data-wallet-catalog-state]");
       var badge = card.querySelector("[data-wallet-catalog-badge]");
-      var logo = card.querySelector(".account-wallet-logo");
-      var providerEntry = walletCatalogProviderFor(wallet, discoveredWalletProviders);
-
-      if (wallet.family === "evm" && providerEntry) {
-        card.dataset.walletProviderId = providerEntry.id;
-        matchedProviderIds.add(providerEntry.id);
-        var label = walletProviderLabel(providerEntry);
-        if (state) state.textContent = "Detected in this browser";
-        if (badge) badge.textContent = "Detected";
-        card.classList.add("is-detected");
-        if (logo && providerEntry.info && typeof providerEntry.info.icon === "string" &&
-            /^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;base64)?,/i.test(providerEntry.info.icon)) {
-          logo.textContent = "";
-          var image = document.createElement("img");
-          image.src = providerEntry.info.icon;
-          image.alt = "";
-          image.referrerPolicy = "no-referrer";
-          logo.appendChild(image);
-          logo.classList.remove("account-wallet-logo-fallback");
-        } else if (logo && !logo.querySelector("img")) {
-          logo.textContent = label.name.slice(0, 1).toUpperCase();
-        }
-      } else if (wallet.family === "evm") {
+      if (wallet.family === "evm") {
         if (state) state.textContent = "Not detected in this browser";
         if (badge) badge.textContent = "Not detected";
         card.classList.add("is-not-ready");
+      } else if (wallet.family === "solana") {
+        if (state) state.textContent = "Solana wallet not detected";
+        if (badge) badge.textContent = "Not detected";
+        card.classList.add("is-not-ready");
+      } else if (wallet.family === "bitcoin") {
+        if (state) state.textContent = "Bitcoin wallet not detected";
+        if (badge) badge.textContent = "Not detected";
+        card.classList.add("is-not-ready");
+      } else if (wallet.family === "tron") {
+        if (state) state.textContent = "TronLink not detected in this browser";
+        if (badge) badge.textContent = "Not detected";
+        card.classList.add("is-not-ready");
       } else {
-        if (state) state.textContent = "Connection and sign-in integration not enabled yet";
+        if (state) state.textContent = "Not available for AstroCrown sign-in yet";
         if (badge) badge.textContent = "Not enabled";
         card.classList.add("is-not-ready");
       }
     });
 
-    discoveredWalletProviders.forEach(function (entry) {
-      var label = walletProviderLabel(entry);
-      if (!addedOptionIds.has(entry.id)) {
-        options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
-        addedOptionIds.add(entry.id);
-      }
-      if (matchedProviderIds.has(entry.id)) return;
-      var other = document.createElement("button");
-      other.type = "button";
-      other.className = "account-wallet-card account-wallet-catalog-card is-detected";
-      other.dataset.walletProviderId = entry.id;
-      other.setAttribute("aria-pressed", "false");
-      var logo = document.createElement("span");
-      logo.className = "account-wallet-logo account-wallet-logo-fallback";
-      logo.setAttribute("aria-hidden", "true");
-      var icon = entry.info && typeof entry.info.icon === "string" ? entry.info.icon : "";
-      if (/^data:image\/(?:png|jpeg|webp|svg\+xml)(?:;base64)?,/i.test(icon)) {
-        logo.classList.remove("account-wallet-logo-fallback");
-        var image = document.createElement("img");
-        image.src = icon;
-        image.alt = "";
-        image.referrerPolicy = "no-referrer";
-        logo.appendChild(image);
-      } else {
-        logo.textContent = label.name.slice(0, 1).toUpperCase();
-      }
-      var copy = document.createElement("span");
-      copy.className = "account-wallet-card-copy";
-      var name = document.createElement("strong");
-      name.textContent = label.name;
-      var detail = document.createElement("small");
-      detail.textContent = "Detected EVM browser provider";
-      copy.appendChild(name);
-      copy.appendChild(detail);
-      var badge = document.createElement("span");
-      badge.className = "account-wallet-catalog-status";
-      badge.textContent = "Detected";
-      other.appendChild(logo);
-      other.appendChild(copy);
-      other.appendChild(badge);
-      var otherContainer = document.getElementById("account-wallet-other-providers");
-      if (otherContainer) otherContainer.appendChild(other);
-      if (!addedOptionIds.has(entry.id)) {
-        options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
-        addedOptionIds.add(entry.id);
-      }
-    });
-
     select.innerHTML = options.join("");
     var previous = select.dataset.lastSelectedProvider || "";
-    if (previous && discoveredWalletProviders.some(function (entry) { return entry.id === previous; })) {
+    var previousEntry = discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === previous; });
+    if (previousEntry) {
       select.value = previous;
-      selectedWalletProvider = discoveredWalletProviders.find(function (entry) { return entry.id === previous; }).provider;
+      selectedWalletProvider = previousEntry.provider || null;
+      selectedSolanaWallet = previousEntry.wallet || null;
     } else {
       select.value = "";
       selectedWalletProvider = null;
+      selectedSolanaWallet = null;
     }
 
     if (discoveryState) {
-      discoveryState.textContent = discoveredWalletProviders.length
-        ? discoveredWalletProviders.length + " EVM browser wallet provider(s) detected. Click a detected wallet card to connect. Other connection types are shown below with their current integration status."
-        : "No EVM browser wallet was detected. You can still review the full wallet catalogue below. Bitcoin, Solana, desktop/full-node, hardware and QR connections are not yet enabled for account authentication in this staging build.";
+      discoveryState.textContent = discoveredPrimaryWalletProviders.length
+        ? discoveredPrimaryWalletProviders.length + " compatible browser wallet" +
+          (discoveredPrimaryWalletProviders.length === 1 ? "" : "s") + " detected. Select one below."
+        : "No compatible browser wallet detected. Choose a common wallet below, or open More wallets.";
     }
     var help = document.getElementById("account-wallet-selection-help");
     if (help) {
-      help.textContent = discoveredWalletProviders.length
-        ? "Click a card marked Detected to open that wallet. AstroCrown requests address access only. On Log In, the wallet then displays an off-chain sign-in message. On Sign Up, choose the exact owner address, review the permanent-owner warning and accept the terms before creating the account. No transaction, token approval or payment is authorized."
-        : "The current staging sign-in can use detected EVM browser providers only. Other connection methods are listed for clarity but must not be selected as working authentication methods until their adapters are qualified.";
+      help.textContent = "Connecting a wallet requests address access only. Signing in uses an off-chain personal message; it does not authorize a transaction, token approval or payment.";
     }
-    var otherSection = document.getElementById("account-wallet-other-section");
-    if (otherSection) otherSection.hidden = discoveredWalletProviders.every(function (entry) {
-      return matchedProviderIds.has(entry.id);
-    });
   }
 
 
   async function discoverAdditionalWalletProviders() {
     var select = document.getElementById("account-linked-wallet-provider");
     if (!select || browserPreviewMode) return;
-    discoveredWalletProviders = [];
-    var announced = new Map();
-    function onAnnounce(event) {
-      var detail = event && event.detail;
-      if (!detail || !detail.provider || typeof detail.provider.request !== "function" ||
-          !detail.info || typeof detail.info.uuid !== "string") return;
-      announced.set(detail.info.uuid, {
-        id: detail.info.uuid,
-        provider: detail.provider,
-        info: detail.info
-      });
-    }
-    window.addEventListener("eip6963:announceProvider", onAnnounce);
+    ensureEip6963WalletDiscoveryListener();
+    announcedEip6963Providers.clear();
     try {
       window.dispatchEvent(new Event("eip6963:requestProvider"));
-      await new Promise(function (resolve) { window.setTimeout(resolve, 1000); });
-    } finally {
-      window.removeEventListener("eip6963:announceProvider", onAnnounce);
+      await new Promise(function (resolve) { window.setTimeout(resolve, 900); });
+    } catch (_error) {
+      // Continue with directly injected wallet providers when EIP-6963 is absent.
     }
-    discoveredWalletProviders = Array.from(announced.values());
-    if (!discoveredWalletProviders.length && window.ethereum && Array.isArray(window.ethereum.providers)) {
-      discoveredWalletProviders = window.ethereum.providers.map(function (provider, index) {
-        return {
-          id: "injected-" + index,
-          provider: provider,
-          info: { name: provider.isMetaMask ? "MetaMask" : provider.isRabby ? "Rabby" : "Browser wallet " + (index + 1) }
-        };
+    discoveredWalletProviders = Array.from(announcedEip6963Providers.values());
+    if (window.ethereum && Array.isArray(window.ethereum.providers)) {
+      window.ethereum.providers.forEach(function (provider, index) {
+        var name = provider && provider.isMetaMask ? "MetaMask" :
+          provider && provider.isRabby ? "Rabby" :
+          provider && provider.isCoinbaseWallet ? "Coinbase Wallet" :
+          provider && (provider.isTrust || provider.isTrustWallet) ? "Trust Wallet" :
+          provider && (provider.isOKXWallet || provider.isOkxWallet) ? "OKX Wallet" :
+          provider && (provider.isBitKeep || provider.isBitgetWallet) ? "Bitget Wallet" :
+          "Browser wallet " + (index + 1);
+        addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
       });
     }
-    if (!discoveredWalletProviders.length && window.ethereum && typeof window.ethereum.request === "function") {
-      discoveredWalletProviders = [{
-        id: "injected-default",
-        provider: window.ethereum,
-        info: { name: window.ethereum.isMetaMask ? "MetaMask" : "Injected wallet" }
-      }];
+    if (window.ethereum && typeof window.ethereum.request === "function") {
+      var fallbackName = window.ethereum.isMetaMask ? "MetaMask" :
+        window.ethereum.isRabby ? "Rabby" :
+        window.ethereum.isCoinbaseWallet ? "Coinbase Wallet" :
+        window.ethereum.isTrust || window.ethereum.isTrustWallet ? "Trust Wallet" :
+        window.ethereum.isOKXWallet || window.ethereum.isOkxWallet ? "OKX Wallet" :
+        "Injected EVM wallet";
+      addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
     }
+    discoverNamedEvmProviders(discoveredWalletProviders);
     select.innerHTML = "";
     var placeholder = document.createElement("option");
     placeholder.value = "";
@@ -944,6 +1175,49 @@
     showLinkedWalletFeedback(verified.message || "The additional wallet was unlinked and its AstroCrown permission revoked.", "success");
   }
 
+  function selectedPrimaryWalletEntryFromForm() {
+    var select = document.getElementById("account-wallet-provider");
+    var id = select ? select.value : "";
+    var entry = id ? discoveredPrimaryWalletProviders.find(function (candidate) { return candidate.id === id; }) : null;
+    if (!entry) {
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      selectedWalletProviderId = "";
+      throw new Error("Select a detected wallet card before continuing. AstroCrown will not choose a provider for you.");
+    }
+    selectedWalletProviderId = id;
+    if (entry.family === "solana") {
+      if (!entry.wallet || !walletHasSolanaMessageSigning(entry.wallet)) {
+        throw new Error("The selected Solana wallet does not expose a compatible off-chain message-signing feature.");
+      }
+      selectedWalletProvider = null;
+      selectedSolanaWallet = entry.wallet;
+      return entry;
+    }
+    if (entry.family === "bitcoin") {
+      if (!entry.provider || !entry.kind) {
+        throw new Error("The selected Bitcoin wallet no longer exposes its direct browser signing interface.");
+      }
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      return entry;
+    }
+    if (entry.family === "tron") {
+      if (entry.kind !== "tronlink" || !entry.provider ||
+          typeof entry.provider.request !== "function" ||
+          typeof entry.provider.on !== "function" ||
+          typeof entry.provider.removeListener !== "function") {
+        throw new Error("The selected TronLink provider no longer exposes the required direct TIP-1193 interface.");
+      }
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      return entry;
+    }
+    selectedWalletProvider = entry.provider;
+    selectedSolanaWallet = null;
+    return entry;
+  }
+
   function selectedWalletProviderFromForm() {
     var select = document.getElementById("account-wallet-provider");
     var id = select ? select.value : "";
@@ -958,9 +1232,574 @@
     return selectedWalletProvider;
   }
 
+  async function authenticateWithSolanaWallet(entry, createAccount, referralId, consent, connectOnly) {
+    var wallet = entry && entry.wallet;
+    var connectFeature = wallet && wallet.features && wallet.features["standard:connect"];
+    if (!connectFeature || typeof connectFeature.connect !== "function") {
+      throw new Error("The selected Solana wallet no longer exposes the Wallet Standard connection feature.");
+    }
+    var accountSelect = document.getElementById("account-wallet-account");
+    var accountField = accountSelect ? accountSelect.closest("label") : null;
+    if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+
+    var requestedAddress = accountSelect.value || selectedWalletAddress;
+    var connected = await connectFeature.connect({ silent: Boolean(requestedAddress) });
+    var accounts = connected && Array.isArray(connected.accounts) ? connected.accounts : [];
+    accounts = accounts.filter(function (account) {
+      return typeof account.address === "string" &&
+        solanaAccountIsMainnet(account) &&
+        account.publicKey instanceof Uint8Array &&
+        account.publicKey.length === 32;
+    });
+    if (!accounts.length) {
+      throw new Error("The selected Solana wallet did not expose a mainnet account with a canonical public key and supported message-signing feature.");
+    }
+
+    accountSelect.innerHTML = '<option value="">Choose an address…</option>';
+    accounts.forEach(function (account) {
+      var option = document.createElement("option");
+      option.value = account.address;
+      option.textContent = account.address.slice(0, 8) + "…" + account.address.slice(-6);
+      accountSelect.appendChild(option);
+    });
+    var preserved = requestedAddress && accounts.find(function (account) {
+      return account.address === requestedAddress;
+    });
+    if (preserved) accountSelect.value = preserved.address;
+    else if (!requestedAddress && accounts.length === 1) accountSelect.value = accounts[0].address;
+    if (accountField) accountField.hidden = false;
+
+    if (!accountSelect.value || !accounts.some(function (account) {
+      return account.address === accountSelect.value;
+    })) {
+      selectedWalletAddress = "";
+      showFeedback(
+        requestedAddress
+          ? "Your previously selected Solana address is no longer available. Review the current addresses and explicitly choose one again. AstroCrown will not silently replace your selected owner identity."
+          : connectOnly === true
+            ? "Solana wallet connected. Choose the exact mainnet address you want as your permanent AstroCrown owner identity."
+            : "This Solana wallet exposes more than one mainnet address. Choose the exact address to continue sign-in.",
+        "info"
+      );
+      return null;
+    }
+
+    var address = accountSelect.value;
+    var account = accounts.find(function (candidate) { return candidate.address === address; });
+    selectedWalletAddress = address;
+    if (connectOnly === true) {
+      showFeedback(
+        "Solana wallet connected. Confirm that this exact mainnet address is your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+        "success"
+      );
+      return { connected: true, address: address };
+    }
+
+    var offchainFeature = wallet.features["solana:signOffchainMessage"];
+    var rawFeature = wallet.features["solana:signMessage"];
+    var accountFeatures = Array.isArray(account.features) ? account.features : [];
+    var supportsOffchainV1 = Boolean(
+      offchainFeature &&
+      typeof offchainFeature.signOffchainMessage === "function" &&
+      Array.isArray(offchainFeature.supportedMessageVersions) &&
+      offchainFeature.supportedMessageVersions.indexOf(1) !== -1 &&
+      accountFeatures.indexOf("solana:signOffchainMessage") !== -1
+    );
+    var supportsRawMessage = Boolean(
+      rawFeature &&
+      typeof rawFeature.signMessage === "function" &&
+      accountFeatures.indexOf("solana:signMessage") !== -1
+    );
+    var proofMethod = supportsOffchainV1
+      ? "solana-offchain-message-v1"
+      : supportsRawMessage
+        ? "solana-ed25519-message"
+        : "";
+    if (!proofMethod) {
+      throw new Error("This Solana wallet does not expose a supported off-chain message-signing method for the selected account. No transaction or permission was requested.");
+    }
+
+    var challenge = await requestJson("/api/account/primary-wallet/solana/options", {
+      address: address,
+      chainReference: "mainnet",
+      proofMethod: proofMethod
+    });
+    if (challenge.signatureOnly !== true ||
+        challenge.transactionAuthorized !== false ||
+        challenge.walletFamily !== "solana-wallet-standard" ||
+        challenge.chainNamespace !== "solana" ||
+        challenge.chainReference !== "mainnet" ||
+        challenge.proofMethod !== proofMethod ||
+        challenge.address !== address ||
+        typeof challenge.message !== "string") {
+      throw new Error("The server returned an invalid Solana wallet sign-in challenge. No account action was performed.");
+    }
+
+    showFeedback(
+      "Review the message in your Solana wallet. This is an off-chain signature only; it cannot move assets, approve a contract or authorize a payment.",
+      "info"
+    );
+    var messageBytes = new TextEncoder().encode(challenge.message);
+    var signatureBytes;
+    var signedOffchainMessage;
+    if (supportsOffchainV1) {
+      var signedResult = await offchainFeature.signOffchainMessage({
+        messageVersion: 1,
+        account: account,
+        message: challenge.message,
+        requiredSigners: [account.publicKey]
+      });
+      var signedItem = Array.isArray(signedResult) ? signedResult[0] : null;
+      if (!signedItem || !(signedItem.signature instanceof Uint8Array) ||
+          !(signedItem.signedOffchainMessage instanceof Uint8Array)) {
+        throw new Error("The Solana wallet did not return a valid version-1 off-chain message envelope.");
+      }
+      signatureBytes = signedItem.signature;
+      signedOffchainMessage = walletStandardBase64url(signedItem.signedOffchainMessage);
+    } else {
+      var rawResult = await rawFeature.signMessage({
+        account: account,
+        message: messageBytes
+      });
+      var rawItem = Array.isArray(rawResult) ? rawResult[0] : null;
+      if (!rawItem || !(rawItem.signature instanceof Uint8Array)) {
+        throw new Error("The Solana wallet did not return a valid Ed25519 message signature.");
+      }
+      signatureBytes = rawItem.signature;
+    }
+    if (signatureBytes.length !== 64) {
+      throw new Error("The Solana wallet returned a signature with an invalid length.");
+    }
+
+    var afterSign = await connectFeature.connect({ silent: true });
+    var accountsAfterSign = afterSign && Array.isArray(afterSign.accounts) ? afterSign.accounts : [];
+    var addressStillSelected = accountsAfterSign.some(function (candidate) {
+      return candidate.address === address && solanaAccountIsMainnet(candidate) &&
+        candidate.publicKey instanceof Uint8Array && candidate.publicKey.length === 32;
+    });
+    if (!addressStillSelected) {
+      throw new Error("The Solana wallet account or network changed during signing. The authorization was not submitted; restart the sign-in process.");
+    }
+
+    var requestPayload = {
+      challengeId: challenge.challengeId,
+      message: challenge.message,
+      signature: walletStandardBase64url(signatureBytes),
+      createAccount: createAccount === true
+    };
+    if (signedOffchainMessage) requestPayload.signedOffchainMessage = signedOffchainMessage;
+    if (createAccount === true) {
+      requestPayload.termsAccepted = consent && consent.termsAccepted === true;
+      requestPayload.termsVersion = termsVersion;
+      requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+      requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+      requestPayload.referralId = referralId || "";
+    }
+    return requestJson("/api/account/primary-wallet/solana/verify", requestPayload);
+  }
+
+  function bitcoinAddressFormat(address) {
+    if (typeof address !== "string" || address !== address.trim() || address !== address.toLowerCase()) return "";
+    if (address.startsWith("bc1q") && address.length === 42) return "bitcoin-p2wpkh";
+    if (address.startsWith("bc1p") && address.length === 62) return "bitcoin-p2tr-single-key";
+    return "";
+  }
+
+  function unwrapBitcoinProviderResult(response, label) {
+    if (!response || typeof response !== "object") {
+      throw new Error(label + " returned an invalid response.");
+    }
+    if (response.status === "error" || response.error) {
+      var message = response.error && response.error.message;
+      throw new Error(typeof message === "string" ? message : label + " rejected the request.");
+    }
+    return Object.prototype.hasOwnProperty.call(response, "result") ? response.result : response;
+  }
+
+  function bitcoinNetworkIsMainnet(value) {
+    if (typeof value === "string") return value.toLowerCase() === "mainnet";
+    if (!value || typeof value !== "object") return false;
+    var network = value.bitcoin || value;
+    var name = network && (network.name || network.network || network.enum);
+    return typeof name === "string" && name.toLowerCase() === "mainnet";
+  }
+
+  function canonicalBitcoinAccount(address, metadata) {
+    var format = bitcoinAddressFormat(address);
+    if (!format) return null;
+    var declaredType = metadata && metadata.addressType;
+    if (typeof declaredType !== "string" && metadata && typeof metadata.type === "string") {
+      var genericType = metadata.type.toLowerCase();
+      if (["p2pkh", "p2sh", "p2wsh", "p2wpkh", "p2tr"].indexOf(genericType) !== -1) declaredType = genericType;
+    }
+    if (declaredType !== undefined && declaredType !== null) {
+      if (typeof declaredType !== "string") return null;
+      var type = declaredType.toLowerCase();
+      if (type !== "p2wpkh" && type !== "p2tr") return null;
+      if ((type === "p2wpkh") !== (format === "bitcoin-p2wpkh")) return null;
+    }
+    return {
+      address: address,
+      addressFormat: format,
+      accountIndex: Number.isInteger(metadata && metadata.accountIndex) ? metadata.accountIndex : null,
+      purpose: metadata && metadata.purpose || ""
+    };
+  }
+
+  async function connectBitcoinWallet(entry) {
+    if (Array.isArray(entry.bitcoinAccounts)) return entry.bitcoinAccounts;
+    var provider = entry.provider;
+    var accounts = [];
+
+    if (entry.kind === "unisat") {
+      await provider.requestAccounts();
+      var chain = await provider.getChain();
+      if (!chain || chain.enum !== "BITCOIN_MAINNET") {
+        throw new Error("UniSat must be switched to Bitcoin Mainnet. AstroCrown will not accept Testnet, Signet or another Bitcoin network.");
+      }
+      var addresses = await provider.getAccounts();
+      if (!Array.isArray(addresses)) throw new Error("UniSat did not return a Bitcoin account address list.");
+      accounts = addresses.map(function (address) {
+        return canonicalBitcoinAccount(address, null);
+      }).filter(Boolean);
+    } else if (entry.kind === "sats-connect") {
+      var connectedResponse = await provider.request("wallet_connect", {
+        addresses: ["payment", "ordinals"],
+        message: "Connect to AstroCrown to select your permanent Bitcoin mainnet account identity.",
+        network: "Mainnet"
+      });
+      var connected = unwrapBitcoinProviderResult(connectedResponse, "Xverse");
+      var addressRows = Array.isArray(connected.addresses) ? connected.addresses
+        : Array.isArray(connected.addressses) ? connected.addressses : [];
+      var networkIsMainnet = bitcoinNetworkIsMainnet(connected.network);
+      accounts = addressRows.map(function (item) {
+        if (!item || (item.network && !bitcoinNetworkIsMainnet(item.network)) ||
+            (!item.network && !networkIsMainnet)) return null;
+        return canonicalBitcoinAccount(item.address, item);
+      }).filter(Boolean);
+    } else if (entry.kind === "leather") {
+      var leatherResponse = await provider.request("getAddresses", {
+        chains: ["bitcoin"],
+        network: "mainnet",
+        allowPolicyAccounts: false
+      });
+      var leather = unwrapBitcoinProviderResult(leatherResponse, "Leather");
+      var leatherRows = leather && Array.isArray(leather.addresses) ? leather.addresses : [];
+      accounts = leatherRows.map(function (item) {
+        if (!item || typeof item.derivationPath !== "string") return null;
+        var match = item.derivationPath.match(/^m\/(84|86)['h]\/0['h]\/([0-9]+)['h]\//);
+        if (!match) return null;
+        var accountIndex = Number(match[2]);
+        if (!Number.isSafeInteger(accountIndex) || accountIndex < 0) return null;
+        var normalized = canonicalBitcoinAccount(item.address, item);
+        if (!normalized) return null;
+        if ((match[1] === "84") !== (normalized.addressFormat === "bitcoin-p2wpkh")) return null;
+        normalized.accountIndex = accountIndex;
+        return normalized;
+      }).filter(Boolean);
+    } else {
+      throw new Error("This Bitcoin wallet provider has not completed direct connection qualification.");
+    }
+
+    var unique = [];
+    accounts.forEach(function (account) {
+      if (!unique.some(function (existing) { return existing.address === account.address; })) unique.push(account);
+    });
+    entry.bitcoinAccounts = unique;
+    if (!unique.length) {
+      throw new Error("The selected wallet did not expose a supported Bitcoin mainnet P2WPKH or P2TR single-key address. Legacy and script-spend addresses are not enabled for AstroCrown sign-in.");
+    }
+    return unique;
+  }
+
+  async function signBitcoinWalletMessage(entry, account, message) {
+    var provider = entry.provider;
+    if (entry.kind === "unisat") {
+      var signature = await provider.signMessage(message, "bip322-simple");
+      var chain = await provider.getChain();
+      var active = await provider.getAccounts();
+      if (!chain || chain.enum !== "BITCOIN_MAINNET" ||
+          !Array.isArray(active) || active.length !== 1 || active[0] !== account.address) {
+        throw new Error("UniSat changed the active Bitcoin account or network during signing. Start again with the intended mainnet address.");
+      }
+      if (typeof signature !== "string") throw new Error("UniSat did not return a BIP-322 Simple signature.");
+      return signature;
+    }
+    if (entry.kind === "sats-connect") {
+      var response = await provider.request("signMessage", {
+        address: account.address,
+        message: message,
+        protocol: "BIP322"
+      });
+      var result = unwrapBitcoinProviderResult(response, "Xverse");
+      if (!result || result.address !== account.address || typeof result.signature !== "string" ||
+          (typeof result.message === "string" && result.message !== message)) {
+        throw new Error("Xverse did not return a BIP-322 signature for the exact selected address and challenge.");
+      }
+      return result.signature;
+    }
+    if (entry.kind === "leather") {
+      if (!Number.isSafeInteger(account.accountIndex) || account.accountIndex < 0) {
+        throw new Error("Leather did not return a supported BIP-32 account derivation path for this address.");
+      }
+      var responseLeather = await provider.request("signMessage", {
+        message: message,
+        paymentType: account.addressFormat === "bitcoin-p2tr-single-key" ? "p2tr" : "p2wpkh",
+        type: "bip322",
+        network: "mainnet",
+        account: account.accountIndex
+      });
+      var leatherResult = unwrapBitcoinProviderResult(responseLeather, "Leather");
+      if (!leatherResult || leatherResult.address !== account.address ||
+          typeof leatherResult.signature !== "string" ||
+          (typeof leatherResult.message === "string" && leatherResult.message !== message)) {
+        throw new Error("Leather did not return a BIP-322 signature for the exact selected address and challenge.");
+      }
+      return leatherResult.signature;
+    }
+    throw new Error("The selected Bitcoin wallet has no qualified BIP-322 message-signing operation.");
+  }
+
+  async function authenticateWithBitcoinWallet(entry, createAccount, referralId, consent, connectOnly) {
+    var accountSelect = document.getElementById("account-wallet-account");
+    var accountField = accountSelect ? accountSelect.closest("label") : null;
+    if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+
+    var requestedAddress = accountSelect.value || selectedWalletAddress;
+    var accounts = await connectBitcoinWallet(entry);
+    accountSelect.innerHTML = '<option value="">Choose a Bitcoin mainnet address…</option>';
+    accounts.forEach(function (account) {
+      var option = document.createElement("option");
+      option.value = account.address;
+      option.textContent = account.address.slice(0, 9) + "…" + account.address.slice(-7) +
+        (account.addressFormat === "bitcoin-p2tr-single-key" ? " · Taproot" : " · Native SegWit");
+      accountSelect.appendChild(option);
+    });
+    var preserved = requestedAddress && accounts.find(function (account) {
+      return account.address === requestedAddress;
+    });
+    if (preserved) accountSelect.value = preserved.address;
+    else if (!requestedAddress && accounts.length === 1) accountSelect.value = accounts[0].address;
+    if (accountField) accountField.hidden = false;
+
+    if (!accountSelect.value || !accounts.some(function (account) {
+      return account.address === accountSelect.value;
+    })) {
+      selectedWalletAddress = "";
+      showFeedback(
+        requestedAddress
+          ? "Your previously selected Bitcoin address is no longer available. Choose the exact mainnet address again. AstroCrown will not silently replace your permanent owner identity."
+          : "Bitcoin wallet connected. Choose the exact mainnet address that will become your permanent AstroCrown owner identity.",
+        "info"
+      );
+      return null;
+    }
+
+    var account = accounts.find(function (candidate) { return candidate.address === accountSelect.value; });
+    selectedWalletAddress = account.address;
+    if (connectOnly === true) {
+      showFeedback(
+        "Bitcoin wallet connected. Confirm that this exact mainnet address is your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+        "success"
+      );
+      return { connected: true, address: account.address };
+    }
+
+    var challenge = await requestJson("/api/account/primary-wallet/bitcoin/options", {
+      address: account.address
+    });
+    if (challenge.signatureOnly !== true ||
+        challenge.transactionAuthorized !== false ||
+        challenge.walletFamily !== "bitcoin-browser-wallet" ||
+        challenge.proofMethod !== "bitcoin-bip322-simple" ||
+        challenge.chainNamespace !== "bip122" ||
+        challenge.chainReference !== "000000000019d6689c085ae165831e93" ||
+        challenge.address !== account.address ||
+        challenge.addressFormat !== account.addressFormat ||
+        typeof challenge.message !== "string") {
+      throw new Error("The server returned an invalid Bitcoin mainnet sign-in challenge. No account action was performed.");
+    }
+
+    showFeedback(
+      "Review the Bitcoin BIP-322 message request in your wallet. This proves control of the selected mainnet address only; it cannot authorize a transaction, PSBT or payment.",
+      "info"
+    );
+    var signature = await signBitcoinWalletMessage(entry, account, challenge.message);
+    var requestPayload = {
+      challengeId: challenge.challengeId,
+      message: challenge.message,
+      signature: signature,
+      createAccount: createAccount === true
+    };
+    if (createAccount === true) {
+      requestPayload.termsAccepted = consent && consent.termsAccepted === true;
+      requestPayload.termsVersion = termsVersion;
+      requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+      requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+      requestPayload.referralId = referralId || "";
+    }
+    return requestJson("/api/account/primary-wallet/bitcoin/verify", requestPayload);
+  }
+
+
+  var TRON_MAINNET_CHAIN_ID = "0x2b6653dc";
+
+  function isTronMainnetChainId(value) {
+    return typeof value === "string" && value === TRON_MAINNET_CHAIN_ID;
+  }
+
+  async function authenticateWithTronWallet(entry, createAccount, referralId, consent, connectOnly) {
+    var provider = entry && entry.provider;
+    if (!provider || typeof provider.request !== "function" ||
+        typeof provider.on !== "function" || typeof provider.removeListener !== "function") {
+      throw new Error("The selected TronLink provider is unavailable. Reopen the wallet selector and try again.");
+    }
+    var networkState = { chainId: null, accounts: null };
+    var chainListenerAttached = false;
+    var accountsListenerAttached = false;
+    var onChainChanged = function (value) {
+      if (typeof value === "string") networkState.chainId = value;
+      else if (value && typeof value.chainId === "string") networkState.chainId = value.chainId;
+    };
+    var onAccountsChanged = function (accounts) {
+      networkState.accounts = Array.isArray(accounts) ? accounts.slice() : [];
+    };
+
+    try {
+      provider.on("chainChanged", onChainChanged);
+      chainListenerAttached = true;
+      provider.on("accountsChanged", onAccountsChanged);
+      accountsListenerAttached = true;
+
+      var accounts = await provider.request({ method: "eth_requestAccounts" });
+      if (!Array.isArray(accounts) || accounts.length !== 1 ||
+          typeof accounts[0] !== "string" || !/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(accounts[0])) {
+        throw new Error("TronLink did not return exactly one TRON account. AstroCrown will validate its complete Base58Check address.");
+      }
+      var address = accounts[0];
+
+      // TIP-3326 only selects the intended network; no transaction is built.
+      await provider.request({
+        method: "wallet_switchEthereumChain",
+        params: [{ chainId: TRON_MAINNET_CHAIN_ID }]
+      });
+      var confirmedChainId = await provider.request({ method: "eth_chainId" });
+      if (!isTronMainnetChainId(confirmedChainId) ||
+          (networkState.chainId !== null && !isTronMainnetChainId(networkState.chainId))) {
+        throw new Error("TronLink did not confirm TRON mainnet. Switch to Mainnet and start again.");
+      }
+
+      var tronWeb = provider.tronWeb;
+      if (!tronWeb || tronWeb.ready !== true || !tronWeb.trx ||
+          typeof tronWeb.trx.signMessageV2 !== "function" ||
+          !tronWeb.defaultAddress || tronWeb.defaultAddress.base58 !== address) {
+        throw new Error("TronLink has not exposed the connected TRON account and TIP-191 message-signing method.");
+      }
+
+      var accountSelect = document.getElementById("account-wallet-account");
+      var accountField = accountSelect ? accountSelect.closest("label") : null;
+      if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+      var requestedAddress = accountSelect.value || selectedWalletAddress;
+      accountSelect.innerHTML = '<option value="">Choose your TRON mainnet address…</option>';
+      var option = document.createElement("option");
+      option.value = address;
+      option.textContent = address.slice(0, 8) + "…" + address.slice(-6) + " · TRON mainnet";
+      accountSelect.appendChild(option);
+      if (!requestedAddress || requestedAddress === address) accountSelect.value = address;
+      if (accountField) accountField.hidden = false;
+
+      if (accountSelect.value !== address) {
+        selectedWalletAddress = "";
+        showFeedback(
+          "TronLink returned a different address from the one previously selected. Review the exact mainnet address before continuing; AstroCrown will not silently replace your permanent owner wallet.",
+          "info"
+        );
+        return null;
+      }
+      selectedWalletAddress = address;
+      if (connectOnly === true) {
+        showFeedback(
+          "TronLink connected on TRON mainnet. Confirm this exact address as your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+          "success"
+        );
+        return { connected: true, address: address };
+      }
+
+      var challenge = await requestJson("/api/account/primary-wallet/tron/options", { address: address });
+      if (challenge.signatureOnly !== true ||
+          challenge.transactionAuthorized !== false ||
+          challenge.walletFamily !== "tronlink-browser-wallet" ||
+          challenge.proofMethod !== "tip191-message" ||
+          challenge.chainNamespace !== "tron" ||
+          challenge.chainReference !== TRON_MAINNET_CHAIN_ID ||
+          challenge.addressFormat !== "tron-base58check-41" ||
+          challenge.address !== address ||
+          typeof challenge.message !== "string" || !challenge.message) {
+        throw new Error("The server returned an invalid TRON mainnet sign-in challenge. No account action was performed.");
+      }
+
+      showFeedback(
+        "Review the exact TIP-191 message in TronLink. This is an off-chain signature only; it cannot authorize a transaction, contract call, token approval or payment.",
+        "info"
+      );
+      // TIP-191 signs the original UTF-8 challenge. Never transform it.
+      var signature = await tronWeb.trx.signMessageV2(challenge.message);
+      if (typeof signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(signature)) {
+        throw new Error("TronLink did not return a valid 65-byte TIP-191 message signature.");
+      }
+
+      var confirmedChainAfterSigning = await provider.request({ method: "eth_chainId" });
+      if (!isTronMainnetChainId(confirmedChainAfterSigning) ||
+          (networkState.chainId !== null && !isTronMainnetChainId(networkState.chainId))) {
+        throw new Error("The TronLink network changed during signing. The signature was not submitted; restart on TRON mainnet.");
+      }
+      var activeAccountsAfterSigning = await provider.request({ method: "eth_accounts" });
+      if (!Array.isArray(activeAccountsAfterSigning) ||
+          activeAccountsAfterSigning.length !== 1 || activeAccountsAfterSigning[0] !== address ||
+          (Array.isArray(networkState.accounts) &&
+            (networkState.accounts.length !== 1 || networkState.accounts[0] !== address))) {
+        throw new Error("The TronLink account changed during signing. The signature was not submitted; restart with the intended owner address.");
+      }
+      var afterSigningTronWeb = provider.tronWeb;
+      if (!afterSigningTronWeb || afterSigningTronWeb.ready !== true ||
+          !afterSigningTronWeb.defaultAddress ||
+          afterSigningTronWeb.defaultAddress.base58 !== address) {
+        throw new Error("The TronLink owner address or wallet connection changed during signing. The signature was not submitted.");
+      }
+
+      var requestPayload = {
+        challengeId: challenge.challengeId,
+        message: challenge.message,
+        signature: signature,
+        createAccount: createAccount === true
+      };
+      if (createAccount === true) {
+        requestPayload.termsAccepted = consent && consent.termsAccepted === true;
+        requestPayload.termsVersion = termsVersion;
+        requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+        requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+        requestPayload.referralId = referralId || "";
+      }
+      return requestJson("/api/account/primary-wallet/tron/verify", requestPayload);
+    } finally {
+      if (chainListenerAttached) provider.removeListener("chainChanged", onChainChanged);
+      if (accountsListenerAttached) provider.removeListener("accountsChanged", onAccountsChanged);
+    }
+  }
+
   async function authenticateWithPrimaryWallet(createAccount, referralId, consent, connectOnly) {
     if (browserPreviewMode) {
       throw new Error("Wallet authentication is not available in the read-only hosted preview.");
+    }
+    var primaryEntry = selectedPrimaryWalletEntryFromForm();
+    if (primaryEntry.family === "solana") {
+      return authenticateWithSolanaWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
+    }
+    if (primaryEntry.family === "bitcoin") {
+      return authenticateWithBitcoinWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
+    }
+    if (primaryEntry.family === "tron") {
+      return authenticateWithTronWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
     var provider = selectedWalletProviderFromForm();
     if (walletAccessGrantedProviderId !== selectedWalletProviderId) {
@@ -1130,32 +1969,25 @@
     if (browserPreviewMode) return "";
     var noticeMode = workerStagingMode ? "worker-staging-wallet-test" : "local-wallet-test";
     var noticeText = workerStagingMode
-      ? "LIVE STAGING WALLET TEST — Use only a disposable EVM test wallet and invented account details. Never use a wallet holding real assets, reveal seed words, or sign a transaction or approval. This is not the production service."
-      : "LOCAL WALLET TEST — Primary-wallet sign-in uses an EVM personal-sign challenge. No transaction is submitted. Use a disposable test wallet only.";
+      ? "LIVE STAGING WALLET TEST — Use only a disposable wallet on the selected mainnet and invented account details. Never use a wallet holding real assets, reveal seed words, or sign a transaction or approval. This is not the production service."
+      : "LOCAL WALLET TEST — Primary-wallet sign-in uses a fresh off-chain message-signature challenge for the selected wallet network and address. No transaction is submitted. Use a disposable test wallet only.";
     return '<p class="account-demo-notice" id="account-demo-notice" data-mode="' + noticeMode + '">' +
       noticeText + '</p>';
   }
 
   function walletProviderMarkup() {
-    return '<section class="account-wallet-picker" aria-label="Choose your wallet provider">' +
+    return '<section class="account-wallet-picker" aria-label="Choose your AstroCrown wallet">' +
       '<h3 class="account-wallet-picker-heading">Choose your wallet</h3>' +
-      '<button class="account-wallet-card account-wallet-card-featured" type="button" disabled aria-disabled="true">' +
-        '<span class="account-wallet-logo account-wallet-logo-astro" aria-hidden="true">A</span>' +
-        '<span class="account-wallet-card-copy"><strong>AstroWallet</strong><small>First-party wallet · Coming soon</small></span>' +
-        '<span class="account-wallet-coming-soon">Coming soon</span>' +
-      '</button>' +
-      '<p class="account-wallet-discovery-state" id="account-wallet-discovery-state">Detecting supported browser wallet providers…</p>' +
-      '<div class="account-wallet-connection-groups" id="account-wallet-provider-grid">' +
-        WALLET_CONNECTION_GROUPS.map(walletConnectionGroupMarkup).join("") +
-        '<details class="account-wallet-connection-group" id="account-wallet-other-section" hidden>' +
-          '<summary>Other detected EVM browser wallets</summary>' +
-          '<div class="account-wallet-connection-content">' +
-            '<section class="account-wallet-network-section"><h4>Ethereum and EVM</h4>' +
-              '<div class="account-wallet-provider-grid" id="account-wallet-other-providers"></div>' +
-            '</section>' +
+      '<div class="account-wallet-detected-grid" id="account-wallet-detected-grid" hidden></div>' +
+      '<p class="account-wallet-discovery-state" id="account-wallet-discovery-state" role="status" aria-live="polite">Checking for compatible wallets…</p>' +
+      '<details class="account-wallet-more">' +
+        '<summary><span>More wallets</span></summary>' +
+        '<div class="account-wallet-more-content">' +
+          '<div class="account-wallet-catalog" id="account-wallet-provider-grid">' +
+            WALLET_CATALOG_GROUPS.map(walletCatalogGroupMarkup).join("") +
           '</div>' +
-        '</details>' +
-      '</div>' +
+        '</div>' +
+      '</details>' +
       '<select id="account-wallet-provider" name="walletProvider" required aria-label="Selected wallet provider" class="account-wallet-provider-native">' +
         '<option value="">Choose a detected EVM wallet…</option>' +
       '</select>' +
@@ -1163,13 +1995,14 @@
       '<label class="account-field account-wallet-account-field" for="account-wallet-account" hidden>Choose the wallet address for this AstroCrown account' +
       '<select id="account-wallet-account" name="walletAccount"><option value="">Connect your wallet first</option></select>' +
       '</label>' +
-      '<p class="account-provider-note" id="account-wallet-selection-help">Wallet connection availability is checked automatically. AstroCrown will never ask for a seed phrase or private key.</p>';
+      '<p class="account-provider-note" id="account-wallet-selection-help">AstroCrown never asks for a seed phrase or private key.</p>';
   }
 
   function renderSignIn() {
     content.innerHTML = renderTabs("signin") + renderDevelopmentNotice() +
       '<div class="account-form">' +
         walletProviderMarkup() +
+        '<p class="account-browser-recognition" id="account-browser-recognition" role="status" aria-live="polite" hidden></p>' +
         '<p class="account-signin-help">Click a detected wallet card to connect and sign in. If it exposes multiple addresses, choose the exact address you want to use.</p>' +
         '<p class="account-signin-help">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>' +
         '<p class="account-signin-help"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a></p>' +
@@ -1181,7 +2014,30 @@
         '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
       '</details>' +
       '<p class="account-signin-feedback">Feedback and case access are not enabled in this staging qualification.</p>';
-    refreshWalletProviderChoices();
+    refreshBrowserRecognition().then(function () { refreshWalletProviderChoices(); });
+  }
+
+  async function refreshBrowserRecognition() {
+    var notice = document.getElementById("account-browser-recognition");
+    if (!notice) return;
+    try {
+      var recognition = await requestJson("/api/account/browser-recognition");
+      if (recognition.recognized === true) {
+        preferredWalletProviderHint = typeof recognition.walletProviderHint === "string" ? recognition.walletProviderHint : "";
+        notice.textContent = "Welcome back. This browser has been used with AstroCrown before." +
+          (preferredWalletProviderHint ? " Your previously used wallet was " + preferredWalletProviderHint + "." : "") +
+          " Connect your permanent owner wallet to continue; browser recognition never signs you in.";
+        notice.hidden = false;
+      } else {
+        preferredWalletProviderHint = "";
+        notice.hidden = true;
+        notice.textContent = "";
+      }
+    } catch (_error) {
+      preferredWalletProviderHint = "";
+      notice.hidden = true;
+      notice.textContent = "";
+    }
   }
 
   function renderCreate() {
@@ -1233,7 +2089,18 @@
   }
 
 
-  function additionalWalletManagerMarkup(linkedWallets) {
+  function additionalWalletManagerMarkup(linkedWallets, primaryWallet) {
+    if (!primaryWallet || primaryWallet.chainNamespace !== "eip155") {
+      var ownerNetworkLabel = primaryWallet && primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
+        : primaryWallet && primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
+          : primaryWallet && primaryWallet.chainNamespace === "tron" ? "TRON mainnet"
+          : "the selected wallet network";
+      return '<section class="account-dashboard-card account-linked-wallets-card">' +
+        '<h2>Additional wallets</h2>' +
+        '<span class="account-dashboard-status">Not enabled for this primary wallet family</span>' +
+        '<p>Additional-wallet linking is currently qualified only for accounts whose permanent owner is an EVM wallet. This account is owned by its selected ' + escapeHtml(ownerNetworkLabel) + ' address. That owner wallet remains immutable and is the only wallet that can sign in. Additional wallets cannot replace, recover or take over this account.</p>' +
+      '</section>';
+    }
     var rows = linkedWallets.map(function (wallet) {
       var address = typeof wallet.address === "string" ? wallet.address : "";
       var chainId = Number(wallet.chainId);
@@ -1272,7 +2139,6 @@
       '<p class="account-linked-wallet-limits">This release currently supports detected EVM browser-extension providers for additional-wallet linking. Bitcoin Core, Solana, mobile, desktop/full-node, hardware and QR/air-gapped connection adapters must be qualified separately before they can be offered here as operational options.</p>' +
     '</section>';
   }
-
   function renderAccountDashboard() {
     if (!accountState || !accountState.authenticated) return;
     var identifier = escapeHtml(accountState.accountIdentifier || "AstroCrown account");
@@ -1345,11 +2211,20 @@
         '<section class="account-dashboard-card account-profile-card"><h2>Profile &amp; avatar</h2><p class="account-dashboard-value">Account created: ' + escapeHtml(accountState.createdAt || "Recorded in test state") + '</p><p>Choose from built-in AstroCrown avatars. No image upload or external image service is used.</p><div id="account-avatar-picker" class="account-avatar-picker" role="group" aria-label="Choose account avatar">' + renderAvatarChoices(accountState.avatarId) + '</div><p id="account-avatar-feedback" class="account-avatar-feedback" role="status">Your selected avatar appears here and in the circular header control.</p></section>' +
         '<section class="account-dashboard-card account-primary-wallet-card"><h2>Primary identity wallet</h2><span class="account-dashboard-status">Immutable · Sole account owner</span>' +
           '<p class="account-dashboard-value">' + (primaryAddress ? escapeHtml(primaryAddress) : "Wallet address unavailable") + '</p>' +
-          '<p>Network: ' + (chainId > 0 ? "EVM chain ID " + String(chainId) : "Not reported") + '</p>' +
+          '<p>Network: ' + (primaryWallet.chainNamespace === "eip155" && chainId > 0
+            ? "EVM chain ID " + String(chainId)
+            : primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
+              : primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
+                : primaryWallet.chainNamespace === "tron" ? "TRON mainnet" : "Not reported") + '</p>' +
           '<p>AstroCrown has no account recovery or owner-wallet replacement process. If you permanently lose access to this exact owner wallet, you permanently lose access to this AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Use only the wallet provider’s own backup tools to preserve this same wallet.</p>' +
           '<p><strong>Never share your seed phrase or private key with AstroCrown, support staff, NOVA or anyone else.</strong></p>' +
           '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Read security assurance</a></section>' +
-        additionalWalletManagerMarkup(linkedWallets) +
+        additionalWalletManagerMarkup(linkedWallets, primaryWallet) +
+        '<section class="account-dashboard-card account-browser-security-card"><h2>Recognised browser</h2>' +
+          (accountState.browserRecognizedForAccount === true
+            ? '<p class="account-dashboard-status">This browser is remembered</p><p>AstroCrown can recognise this browser on your next visit. You must still connect and sign a fresh message with your permanent owner wallet every time you log in.</p><button class="account-secondary" type="button" id="account-browser-recognition-revoke">Stop remembering this browser</button>'
+            : '<p>Remember this browser to make returning visits easier. This is optional and does not grant account access. Your wallet signature will still be required for every login.</p><button class="account-secondary" type="button" id="account-browser-recognition-enable">Remember this browser</button>') +
+          '<p class="account-browser-recognition-feedback" id="account-browser-recognition-feedback" role="status" aria-live="polite"></p></section>' +
         '<section class="account-dashboard-card account-payment-safety-card"><h2>Payment and transaction safety</h2>' +
           '<span class="account-dashboard-status">Payments disabled in staging</span>' +
           '<p>Signing in proves control of your primary wallet only. It cannot move assets, approve tokens, submit transactions or authorize spending.</p>' +
@@ -1396,6 +2271,12 @@
       var first = content.querySelector("input, button");
       if (first) first.focus();
       return;
+    }
+    try {
+      var browserRecognition = await requestJson("/api/account/browser-recognition");
+      accountState.browserRecognizedForAccount = browserRecognition.recognizedForAccount === true;
+    } catch (_error) {
+      accountState.browserRecognizedForAccount = false;
     }
     mainContent.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
@@ -1766,8 +2647,9 @@
       event.target.dataset.lastSelectedProvider = selectedId;
       if (selectedWalletProviderId !== selectedId) walletAccessGrantedProviderId = "";
       selectedWalletProviderId = selectedId;
-      var selectedEntry = discoveredWalletProviders.find(function (entry) { return entry.id === selectedId; });
-      selectedWalletProvider = selectedEntry ? selectedEntry.provider : null;
+      var selectedEntry = discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === selectedId; });
+      selectedWalletProvider = selectedEntry && selectedEntry.family === "evm" ? selectedEntry.provider : null;
+      selectedSolanaWallet = selectedEntry && selectedEntry.family === "solana" ? selectedEntry.wallet : null;
       var accountField = document.getElementById("account-wallet-account");
       var accountLabel = accountField ? accountField.closest("label") : null;
       if (accountField) accountField.innerHTML = '<option value="">Connect your wallet first</option>';
@@ -1798,9 +2680,9 @@
       var guidance = family === "evm"
         ? selectedName + " was not detected in this browser. Install or enable its official extension, or open AstroCrown inside that wallet's supported browser, then reopen the wallet selector."
         : family.indexOf("bitcoin") === 0
-          ? selectedName + " is listed under Bitcoin, but Bitcoin identity signing and server verification are not enabled in this staging build. No account connection or wallet permission has been requested."
+          ? selectedName + " was not detected as a direct Bitcoin browser wallet. Open its official extension and reopen the wallet selector. AstroCrown will not use Bitcoin Core RPC credentials or a relay connection."
           : family === "solana"
-            ? selectedName + " is listed under Solana, but the Solana wallet-signing adapter is not enabled in this staging build. No account connection or wallet permission has been requested."
+            ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
             : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
       if (catalogHelp) catalogHelp.textContent = guidance;
       return;
@@ -1850,6 +2732,29 @@
   dashboardContent.addEventListener("click", async function (event) {
     var button = event.target.closest("button");
     if (!button || busy) return;
+    if (button.id === "account-browser-recognition-enable" || button.id === "account-browser-recognition-revoke") {
+      var enablingBrowserRecognition = button.id === "account-browser-recognition-enable";
+      setBusy(true);
+      try {
+        await requestJson(
+          enablingBrowserRecognition ? "/api/account/browser-recognition/enable" : "/api/account/browser-recognition/revoke",
+          enablingBrowserRecognition ? { remember: true, walletProviderHint: (discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === selectedWalletProviderId; }) ? walletProviderPreferenceHint(discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === selectedWalletProviderId; })) : "") } : {}
+        );
+        var updatedRecognition = await requestJson("/api/account/browser-recognition");
+        accountState.browserRecognizedForAccount = updatedRecognition.recognizedForAccount === true;
+        renderAccountDashboard();
+        var recognitionFeedback = document.getElementById("account-browser-recognition-feedback");
+        if (recognitionFeedback) recognitionFeedback.textContent = enablingBrowserRecognition
+          ? "This browser is now remembered. Your permanent owner wallet is still required for every login."
+          : "This browser is no longer remembered for this account. Your owner wallet remains unchanged.";
+      } catch (error) {
+        var recognitionError = document.getElementById("account-browser-recognition-feedback");
+        if (recognitionError) recognitionError.textContent = error.message || "Browser recognition could not be updated.";
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (button.id === "open-account-communications") {
       window.location.hash = "communications";
       return;
@@ -2144,6 +3049,37 @@
     pendingAdminWalletMessage = "The additional administrator wallet was enrolled successfully. For safety, the previous administrator step-up was ended; verify one of the registered wallets again when you next open the administrator console.";
   });
 
+  // The MetaMask fox gently follows pointer movement. Only its logo wrapper moves.
+  // Touch and reduced-motion users retain a stable, enlarged logo.
+  var reducedWalletMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reducedWalletMotion) {
+    document.addEventListener("pointermove", function (event) {
+      if (event.pointerType === "touch") return;
+      var element = event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement;
+      var card = element && typeof element.closest === "function" ? element.closest(".account-wallet-card") : null;
+      if (!card) return;
+      var logo = card.querySelector(".account-wallet-logo-follow");
+      if (!logo) return;
+      var rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var x = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
+      var y = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
+      logo.style.setProperty("--wallet-follow-x", (x * 5).toFixed(1) + "px");
+      logo.style.setProperty("--wallet-follow-y", (y * 4).toFixed(1) + "px");
+      logo.style.setProperty("--wallet-follow-rotate", (x * 1.8).toFixed(1) + "deg");
+    }, { passive: true });
+    document.addEventListener("pointerout", function (event) {
+      var element = event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement;
+      var card = element && typeof element.closest === "function" ? element.closest(".account-wallet-card") : null;
+      if (!card || (event.relatedTarget && card.contains(event.relatedTarget))) return;
+      var logo = card.querySelector(".account-wallet-logo-follow");
+      if (!logo) return;
+      logo.style.setProperty("--wallet-follow-x", "0px");
+      logo.style.setProperty("--wallet-follow-y", "0px");
+      logo.style.setProperty("--wallet-follow-rotate", "0deg");
+    }, true);
+  }
+
   openButton.addEventListener("click", openAccountDialog);
   if (communicationsButton) {
     communicationsButton.addEventListener("click", function () {
@@ -2178,3 +3114,4 @@
     }
   });
 }());
+

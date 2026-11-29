@@ -42,7 +42,6 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
     "token-pocket.svg",
     "trezor.svg",
     "trust.svg",
-    "wallet-connect.svg",
     "unisat.svg",
   ];
   for (const fileName of logoFiles) {

@@ -2,7 +2,7 @@ name: Account Staging Worker Qualification
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
@@ -17,7 +17,7 @@ on:
       - ".github/workflows/cloudflare-staging-deployment.yml"
       - ".github/workflows/cloudflare-account02-readonly-preflight.yml"
   push:
-    branches: [main]
+    branches: [main, feature/bitcoin-wallet-account-authentication]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
@@ -74,6 +74,7 @@ jobs:
       - name: Validate Worker and deployment scripts without deploying
         run: |
           node --check src/index.js
+          node --check src/tron-auth.js
           node --check src/genesis.js
           node --check src/supporters.js
           node --check scripts/build-staging-site.mjs
@@ -116,7 +117,8 @@ jobs:
           const status = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
           assert.equal(status.authenticated, false);
           assert.equal(status.walletSignInAvailable, true);
-          assert.equal(status.walletAuthFamily, "evm-eoa");
+          assert.equal(status.walletAuthFamily, "qualified-multi-family");
+          assert.deepEqual(status.walletAuthFamilies, ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet"]);
           assert.equal(status.scope, "staging-test-account-only");
           assert.equal("passkeyAvailable" in status, false);
           assert.equal("legacyPasskeySignInAvailable" in status, false);
@@ -124,7 +126,8 @@ jobs:
           const diagnosticResponse = await fetch(base + "/api/diagnostics/runtime");
           assert.equal(diagnosticResponse.status, 200);
           const diagnostics = await diagnosticResponse.json();
-          assert.equal(diagnostics.primaryWalletAuthentication, "EIP-191 personal-sign");
+          assert.equal(diagnostics.primaryWalletAuthentication, "EIP-191 personal_sign (EVM); Ed25519 or OCMS v1 message proof (Solana mainnet); BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR); TIP-191 off-chain message proof (TRON mainnet, TronLink)");
+          assert.deepEqual(diagnostics.walletAuthFamilies, ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet"]);
           assert.equal(diagnostics.signInAuthorizesTransaction, false);
           assert.equal(diagnostics.paymentAcceptanceEnabled, false);
 
@@ -147,6 +150,73 @@ jobs:
           assert.equal(challenge.chainId, 1);
           assert.ok(challenge.message.includes(new URL(base).origin));
           assert.ok(challenge.message.includes("does not authorize a blockchain transaction"));
+
+          const bitcoinChallengeResponse = await fetch(base + "/api/account/primary-wallet/bitcoin/options", {
+            method: "POST",
+            headers: {
+              Origin: base,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              address: "bc1q9vza2e8x573nczrlzms0wvx3gsqjx7vavgkx0l",
+            }),
+          });
+          assert.equal(bitcoinChallengeResponse.status, 200);
+          const bitcoinChallenge = await bitcoinChallengeResponse.json();
+          assert.equal(bitcoinChallenge.signatureOnly, true);
+          assert.equal(bitcoinChallenge.transactionAuthorized, false);
+          assert.equal(bitcoinChallenge.walletFamily, "bitcoin-browser-wallet");
+          assert.equal(bitcoinChallenge.proofMethod, "bitcoin-bip322-simple");
+          assert.equal(bitcoinChallenge.chainNamespace, "bip122");
+          assert.equal(bitcoinChallenge.chainReference, "000000000019d6689c085ae165831e93");
+          assert.equal(bitcoinChallenge.addressFormat, "bitcoin-p2wpkh");
+          assert.ok(bitcoinChallenge.message.includes("Chain: bip122:000000000019d6689c085ae165831e93"));
+          assert.ok(bitcoinChallenge.message.includes("does not authorize a Bitcoin transaction"));
+
+          const unsupportedBitcoinAddress = await fetch(base + "/api/account/primary-wallet/bitcoin/options", {
+            method: "POST",
+            headers: {
+              Origin: base,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              address: "37qyp7jQAzqb2rCBpMvVtLDuuzKAUCVnJb",
+            }),
+          });
+          assert.equal(unsupportedBitcoinAddress.status, 400);
+
+
+          const tronChallengeResponse = await fetch(base + "/api/account/primary-wallet/tron/options", {
+            method: "POST",
+            headers: {
+              Origin: base,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              address: "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+            }),
+          });
+          assert.equal(tronChallengeResponse.status, 200);
+          const tronChallenge = await tronChallengeResponse.json();
+          assert.equal(tronChallenge.signatureOnly, true);
+          assert.equal(tronChallenge.transactionAuthorized, false);
+          assert.equal(tronChallenge.walletFamily, "tronlink-browser-wallet");
+          assert.equal(tronChallenge.proofMethod, "tip191-message");
+          assert.equal(tronChallenge.chainNamespace, "tron");
+          assert.equal(tronChallenge.chainReference, "0x2b6653dc");
+          assert.equal(tronChallenge.addressFormat, "tron-base58check-41");
+          assert.ok(tronChallenge.message.includes("Chain: tron:0x2b6653dc"));
+          assert.ok(tronChallenge.message.includes("does not authorize a blockchain transaction"));
+
+          const unsupportedTronAddress = await fetch(base + "/api/account/primary-wallet/tron/options", {
+            method: "POST",
+            headers: {
+              Origin: base,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ address: "not-a-tron-address" }),
+          });
+          assert.equal(unsupportedTronAddress.status, 400);
 
           const wrongOriginResponse = await fetch(base + "/api/account/primary-wallet/options", {
             method: "POST",

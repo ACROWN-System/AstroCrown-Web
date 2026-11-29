@@ -10,35 +10,91 @@ const worker = await readFile(
   new URL("../src/index.js", import.meta.url),
   "utf8",
 );
+const css = await readFile(
+  new URL("../../prototype/account-prototype.css", import.meta.url),
+  "utf8",
+);
+const homepage = await readFile(
+  new URL("../../../index.html", import.meta.url),
+  "utf8",
+);
 
-test("wallet chooser is organized by connection type with network subsections", () => {
-  for (const connectionType of [
-    "Browser extensions",
-    "Mobile wallet applications",
-    "Desktop applications and full nodes",
-    "Hardware wallets",
-    "QR-code and air-gapped connections",
-  ]) {
-    assert.ok(ui.includes('title: "' + connectionType + '"'), connectionType + " section is missing");
-  }
-  for (const network of ["Bitcoin", "Ethereum and EVM", "Solana", "Multi-chain"]) {
-    assert.ok(ui.includes('title: "' + network + '"'), network + " subsection is missing");
-  }
+const catalogStart = ui.indexOf("var WALLET_CATALOG_GROUPS = [");
+const catalogEnd = ui.indexOf("var WALLET_LOGO_ASSETS", catalogStart);
+assert.ok(catalogStart >= 0 && catalogEnd > catalogStart, "wallet catalogue data must exist");
+const catalog = ui.slice(catalogStart, catalogEnd);
+
+test("detected wallets are presented first and the remaining catalogue is progressively disclosed", () => {
+  assert.match(ui, /id="account-wallet-detected-grid"/);
+  assert.match(ui, /<details class="account-wallet-more"/);
+  assert.match(ui, /<summary><span>More wallets<\/span><\/summary>/);
+  assert.match(ui, /id="account-wallet-provider-grid"/);
+  assert.match(ui, /function detectedWalletCardMarkup\(entry\)/);
+  assert.match(ui, /detectedContainer\.appendChild\(card\)/);
+  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(\(wallet\.family === "evm" \|\| wallet\.family === "solana" \|\| wallet\.family === "bitcoin" \|\| wallet\.family === "tron"\) && Boolean\(providerEntry\)\)/);
+  assert.match(ui, /renderFeaturedWalletFallback\(detectedContainer, false\)/);
+  assert.match(ui, /No compatible browser wallet detected\. Choose a common wallet below, or open More wallets\./);
 });
 
-test("catalogue includes the agreed broad wallet choices", () => {
+
+test("the no-detection state presents six common wallets and does not repeat them inside More wallets", () => {
+  const start = ui.indexOf("var WALLET_FALLBACK_FEATURED = [");
+  const end = ui.indexOf("];", start);
+  assert.ok(start >= 0 && end > start, "featured fallback wallet list must exist");
+  const featured = [...ui.slice(start, end).matchAll(/"([a-z0-9-]+)"/g)].map(match => match[1]);
+  assert.deepEqual(featured, ["metamask", "trust-wallet", "coinbase-wallet", "phantom", "okx-wallet", "rabby"]);
+  assert.match(ui, /function renderFeaturedWalletFallback\(container, previewOnly, append\)/);
+  assert.match(ui, /account-wallet-featured-fallback-card/);
+  assert.match(ui, /var fallbackFeatured = discoveredWalletProviders\.length === 0 && WALLET_FALLBACK_FEATURED\.indexOf\(id\) !== -1/);
+  assert.match(ui, /card\.hidden = fallbackFeatured \|\|/);
+});
+
+test("the chooser alone is white while the account dialog remains blue, with centered logos and a tinted disclosure row", () => {
+  const dialogStyleStart = css.indexOf(".account-dialog {");
+  const dialogStyleEnd = css.indexOf(".account-dialog::backdrop", dialogStyleStart);
+  const finalWalletStyleStart = css.lastIndexOf("/* Wallet chooser refinement: keep the surrounding account dialog blue.");
+  assert.ok(dialogStyleStart >= 0 && dialogStyleEnd > dialogStyleStart);
+  assert.ok(finalWalletStyleStart >= 0, "final wallet presentation overrides must exist");
+  const dialogStyles = css.slice(dialogStyleStart, dialogStyleEnd);
+  const finalWalletStyles = css.slice(finalWalletStyleStart);
+  assert.match(dialogStyles, /linear-gradient\(145deg, rgba\(15,31,52/);
+  assert.match(finalWalletStyles, /\.account-wallet-picker \{[\s\S]*?background:#fff/);
+  assert.match(finalWalletStyles, /border-color:rgba\(198,157,42,\.55\)/);
+  assert.match(finalWalletStyles, /\.account-wallet-detected-card,[\s\S]*?flex-direction:column/);
+  assert.match(finalWalletStyles, /\.account-wallet-more > summary[\s\S]*?background:#f8f4e9/);
+  assert.match(css, /transform:rotate\(45deg\)/);
+});
+
+test("WalletConnect is not offered as a connection method or wallet catalogue entry", () => {
+  assert.doesNotMatch(ui, /name: "WalletConnect QR connection"|walletconnect-qr|wallet-connect\.svg/);
+  assert.match(ui, /accessibleLabel: "Air-gapped wallet options"/);
+  assert.match(catalog, /name: "SeedSigner"/);
+});
+
+test("the catalogue groups connection methods without visible category headings or network subheadings", () => {
+  for (const type of ["browser", "mobile", "desktop", "hardware", "airgapped"]) {
+    assert.ok(catalog.includes('type: "' + type + '"'), type + " grouping is missing");
+  }
+  assert.doesNotMatch(catalog, /title:\s*"/);
+  assert.doesNotMatch(ui, /account-wallet-connection-group/);
+  assert.match(ui, /role="group" aria-label=/);
+});
+
+test("each wallet brand appears only once in the expanded catalogue", () => {
+  const names = [...catalog.matchAll(/name: "([^"]+)"/g)].map(match => match[1]);
+  assert.ok(names.length > 20, "the agreed broad wallet catalogue must remain available");
+  assert.equal(new Set(names).size, names.length, "wallet names must not be repeated across connection methods");
   for (const wallet of [
     "MetaMask",
     "Trust Wallet",
     "Phantom",
-    "Phantom (EVM)",
     "Coinbase Wallet",
     "Rabby",
     "OKX Wallet",
     "Bitget Wallet",
     "TokenPocket",
     "Coin98",
-    "Core Wallet (Ava Labs)",
+    "Core Extension (Ava Labs)",
     "Bitcoin Core",
     "Xverse",
     "UniSat",
@@ -54,9 +110,12 @@ test("catalogue includes the agreed broad wallet choices", () => {
     "SeedSigner",
     "Solflare",
     "Backpack",
+    "SafePal",
+    "Exodus",
   ]) {
-    assert.ok(ui.includes('name: "' + wallet + '"'), wallet + " is missing");
+    assert.ok(catalog.includes('name: "' + wallet + '"'), wallet + " is missing");
   }
+  assert.doesNotMatch(catalog, /Phantom \(EVM\)|Coldcard \(PSBT\)/);
 });
 
 test("common catalogue wallets use locally bundled brand logos", () => {
@@ -81,7 +140,6 @@ test("common catalogue wallets use locally bundled brand logos", () => {
     "token-pocket.svg",
     "trezor.svg",
     "trust.svg",
-    "wallet-connect.svg",
     "unisat.svg",
   ]) {
     assert.ok(ui.includes('"' + asset + '"'), asset + " is not mapped to the catalogue");
@@ -92,17 +150,150 @@ test("common catalogue wallets use locally bundled brand logos", () => {
   assert.match(ui, /entry\.info\.icon/);
 });
 
-test("AstroWallet remains featured, coming soon and inactive", () => {
-  assert.match(ui, /account-wallet-card-featured[\s\S]*?disabled aria-disabled="true"[\s\S]*?AstroWallet[\s\S]*?Coming soon/);
+test("AstroWallet is not presented until its secure wallet application and signing integration are operational", () => {
+  assert.doesNotMatch(ui, /AstroWallet|account-wallet-card-featured|Coming soon/);
 });
 
-test("only detected EVM injected providers can be selected for the current sign-in backend", () => {
+
+test("only wallet families with a qualified account-signature adapter are rendered in the chooser", () => {
+  assert.match(ui, /WALLET_AUTH_ADAPTERS_READY = Object\.freeze/);
+  assert.match(ui, /evm: true/);
+  assert.match(ui, /solana: true/);
+  assert.match(ui, /bitcoin: true/);
+  assert.match(ui, /tron: true/);
+  assert.match(ui, /evm: true/);
+  assert.match(ui, /solana: true/);
+  assert.match(ui, /bitcoin: true/);
+  assert.match(ui, /tron: true/);
+  assert.match(ui, /var availableWallets = group\.wallets\.filter\(function \(wallet\) \{\s*return WALLET_AUTH_ADAPTERS_READY\[wallet\.family\] === true;/);
+  assert.match(ui, /if \(!availableWallets\.length\) return ""/);
   assert.match(ui, /wallet\.family !== "evm"/);
-  assert.match(ui, /EIP-6963\/EIP-1193 provider is detected/);
-  assert.match(ui, /Connection and sign-in integration not enabled yet/);
-  assert.match(ui, /No account connection or wallet permission has been requested/);
-  assert.match(worker, /walletAuthFamily: "evm-eoa"/);
-  assert.match(worker, /primaryWalletAuthentication: "EIP-191 personal-sign"/);
+});
+
+
+test("Solana wallet cards are enabled only for wallets discovered through direct Wallet Standard message-signing capabilities", () => {
+  assert.match(ui, /wallet-standard:register-wallet/);
+  assert.match(ui, /wallet-standard:app-ready/);
+  assert.match(ui, /standard:connect/);
+  assert.match(ui, /solana:signOffchainMessage/);
+  assert.match(ui, /solana:signMessage/);
+  assert.match(ui, /supportedMessageVersions\.indexOf\(1\)/);
+  assert.match(ui, /solanaAccountIsMainnet/);
+  assert.match(ui, /walletCatalogProviderFor\(wallet, discoveredPrimaryWalletProviders\)/);
+  assert.match(ui, /wallet\.family === "solana"/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/solana\/options/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/solana\/verify/);
+  assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
+  assert.match(worker, /"solana:solana-offchain-message-v1": "solana-wallet-standard"/);
+  assert.match(worker, /verifySolanaPrimaryWalletSignature/);
+  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+});
+
+test("Bitcoin wallet sign-in is limited to directly detected UniSat, Xverse and Leather mainnet message-signing providers", () => {
+  assert.match(ui, /window\.unisat/);
+  assert.match(ui, /window\.XverseProviders && window\.XverseProviders\.BitcoinProvider/);
+  assert.match(ui, /window\.LeatherProvider/);
+  assert.match(ui, /provider\.getChain\(\)/);
+  assert.match(ui, /chain\.enum !== "BITCOIN_MAINNET"/);
+  assert.match(ui, /provider\.signMessage\(message, "bip322-simple"\)/);
+  assert.match(ui, /provider\.request\("wallet_connect"/);
+  assert.match(ui, /protocol: "BIP322"/);
+  assert.match(ui, /type: "bip322"/);
+  assert.match(ui, /network: "mainnet"/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/bitcoin\/options/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/bitcoin\/verify/);
+  assert.match(ui, /primaryEntry\.family === "bitcoin"/);
+  assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
+  assert.match(worker, /issueBitcoinPrimaryWalletAuthenticationChallenge/);
+  assert.match(worker, /verifyBitcoinPrimaryWalletAuthentication/);
+  assert.match(worker, /verifyBitcoinBip322SimpleSignature/);
+  assert.doesNotMatch(ui, /bitcoin-core.*request\(|bitcoin-core.*rpc/i);
+  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+});
+
+
+test("TronLink is selectable only through a directly detected TIP-6963 provider and its TIP-191 mainnet proof path", () => {
+  assert.match(ui, /TIP6963:announceProvider/);
+  assert.match(ui, /TIP6963:requestProvider/);
+  assert.match(ui, /info\.name !== "TronLink"/);
+  assert.match(ui, /info\.rdns !== "org\.tronlink\.www"/);
+  assert.match(ui, /announcedTronWalletProviders\.set\(info\.uuid/);
+  assert.match(ui, /function refreshTronLinkProviderChoices/);
+  assert.match(ui, /window\.tron/);
+  assert.match(ui, /eth_requestAccounts/);
+  assert.match(ui, /wallet_switchEthereumChain/);
+  assert.match(ui, /TRON_MAINNET_CHAIN_ID = "0x2b6653dc"/);
+  assert.match(ui, /trx\.signMessageV2\(challenge\.message\)/);
+  assert.match(ui, /provider\.request\(\{ method: "eth_chainId" \}\)/);
+  assert.match(ui, /provider\.request\(\{ method: "eth_accounts" \}\)/);
+  assert.match(ui, /afterSigningTronWeb\.defaultAddress\.base58 !== address/);
+  assert.match(ui, /finally \{[\s\S]*?removeListener\("chainChanged"/);
+  assert.match(ui, /finally \{[\s\S]*?removeListener\("accountsChanged"/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/tron\/options/);
+  assert.match(ui, /\/api\/account\/primary-wallet\/tron\/verify/);
+  assert.match(ui, /primaryEntry\.family === "tron"/);
+  assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
+  assert.match(worker, /verifyTronPrimaryWalletSignature/);
+  assert.match(worker, /transactionAuthorized: false/);
+  assert.doesNotMatch(ui, /trx\.sign\s*\(/);
+  assert.doesNotMatch(ui, /transactionBuilder|sendRawTransaction/);
+  assert.doesNotMatch(ui, /tron_requestAccounts/);
+  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+});
+
+test("the currently visible wallet brands have qualified EVM adapters and Core is categorized as an extension", () => {
+  const evmWallets = [...catalog.matchAll(/name: "([^"]+)", family: "evm"/g)].map(match => match[1]);
+  assert.deepEqual(evmWallets, [
+    "MetaMask",
+    "Phantom",
+    "Rabby",
+    "Core Extension (Ava Labs)",
+    "Trust Wallet",
+    "Coinbase Wallet",
+    "OKX Wallet",
+    "Bitget Wallet",
+    "TokenPocket",
+    "Coin98",
+  ]);
+  const browserStart = catalog.indexOf('type: "browser"');
+  const mobileStart = catalog.indexOf('type: "mobile"');
+  const desktopStart = catalog.indexOf('type: "desktop"');
+  assert.ok(browserStart >= 0 && mobileStart > browserStart && desktopStart > mobileStart);
+  assert.match(catalog.slice(browserStart, mobileStart), /id: "core-wallet"/);
+  assert.doesNotMatch(catalog.slice(mobileStart, desktopStart), /id: "core-wallet"/);
+});
+
+test("EIP-6963 discovery listener remains installed and direct EVM provider aliases are discovered without relays", () => {
+  assert.match(ui, /function ensureEip6963WalletDiscoveryListener\(\)/);
+  assert.match(ui, /window\.addEventListener\("eip6963:announceProvider"/);
+  assert.doesNotMatch(ui, /removeEventListener\("eip6963:announceProvider"/);
+  assert.match(ui, /window\.dispatchEvent\(new Event\("eip6963:requestProvider"\)\)/);
+  for (const expression of [
+    "window.phantom && window.phantom.ethereum",
+    "window.avalanche",
+    "window.okxwallet &&",
+    "window.bitkeep && window.bitkeep.ethereum",
+    "window.tokenpocket && window.tokenpocket.ethereum",
+    "window.coin98 && window.coin98.provider",
+  ]) {
+    assert.ok(ui.includes(expression), expression + " direct provider is missing");
+  }
+  assert.match(ui, /target\.some\(function \(entry\) \{ return entry\.provider === provider; \}\)/);
+});
+
+test("the chooser exposes only provider families with a server-qualified message-proof adapter", () => {
+  assert.match(ui, /wallet\.family !== "evm"/);
+  assert.match(ui, /window\.addEventListener\("eip6963:announceProvider"/);
+  assert.match(ui, /window\.dispatchEvent\(new Event\("eip6963:requestProvider"\)\)/);
+  assert.match(ui, /discoverNamedEvmProviders\(discoveredWalletProviders\)/);
+  assert.match(ui, /Not available for AstroCrown sign-in yet/);
+  assert.match(ui, /wallet-standard:register-wallet/);
+  assert.match(ui, /discoverNamedBitcoinProviders\(discoveredBitcoinWalletProviders\)/);
+  assert.match(ui, /primaryEntry\.family === "bitcoin"/);
+  assert.match(worker, /"eip155:eip191-personal-sign": "evm-eoa"/);
+  assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
+  assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
+  assert.match(worker, /primaryWalletAuthentication: "EIP-191 personal_sign \(EVM\)/);
 });
 
 test("a catalogue card cannot silently choose a wallet that was not detected", () => {
@@ -134,4 +325,27 @@ test("a changed wallet address list cannot silently replace a previously selecte
   assert.match(ui, /else if \(!previouslySelectedAddress && accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
   assert.match(ui, /Your previously selected wallet address is no longer available/);
   assert.match(ui, /AstroCrown will not silently replace your selected owner identity/);
+});
+
+
+
+test("wallet logos dominate the chooser and MetaMask follows the pointer", () => {
+  assert.ok(css.includes("min-height:154px"));
+  assert.ok(css.includes("flex:0 0 72px"));
+  assert.ok(css.includes("flex:0 0 58px"));
+  assert.ok(ui.includes("account-wallet-logo-follow"));
+  assert.ok(ui.includes("pointermove"));
+  assert.ok(ui.includes("--wallet-follow-x"));
+  assert.ok(ui.includes("prefers-reduced-motion: reduce"));
+  assert.ok(ui.includes("gif|apng|webp|avif"), "Animated provider image types should remain supported.");
+  assert.ok(ui.indexOf("var providerAnimationIcon") < ui.indexOf("var logoMarkup = providerAnimationIcon"), "Provider SVG and animated image sources take precedence over static bundled logos.");
+});
+
+test("wallet cards use the same shared push/release sound controller as Market Discovery", () => {
+  assert.ok(homepage.includes('button:not(:disabled)'));
+  assert.ok(homepage.includes('playMechanicalSound("push")'));
+  assert.ok(homepage.includes('playMechanicalSound("release")'));
+  assert.ok(homepage.includes("addPrecisionClick(context, output, 0.035, 0.010, 1550)"));
+  assert.ok(homepage.includes("addPrecisionClick(context, output, 0.032, 0.011, 1900)"));
+  assert.ok(ui.includes('class="account-wallet-card account-wallet-detected-card" type="button"'));
 });

@@ -86,7 +86,8 @@ test("unlink revokes only AstroCrown permission and re-link requires fresh walle
 
 test("an additional wallet cannot become an alternate owner or sign-in identity", async () => {
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-  assert.match(worker, /const linkedIdentity = await db\.prepare\(/);
+  assert.match(worker, /const linkedQuery = identityData\.chainNamespace === "eip155"/);
+  assert.match(worker, /wallet_role = 'linked' AND active = 1/);
   assert.match(worker, /This wallet is linked as an additional wallet and cannot be used to sign in or create another AstroCrown account/);
   assert.match(worker, /The permanent owner wallet cannot be linked or unlinked as an additional wallet/);
   assert.match(worker, /immutable owner wallet and cannot be linked as an additional wallet/);

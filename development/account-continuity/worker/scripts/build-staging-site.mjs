@@ -131,7 +131,6 @@ const walletLogoFiles = [
   "token-pocket.svg",
   "trezor.svg",
   "trust.svg",
-  "wallet-connect.svg",
   "unisat.svg",
 ];
 
