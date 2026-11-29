@@ -1850,10 +1850,13 @@
 
   function additionalWalletManagerMarkup(linkedWallets, primaryWallet) {
     if (!primaryWallet || primaryWallet.chainNamespace !== "eip155") {
+      var ownerNetworkLabel = primaryWallet && primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
+        : primaryWallet && primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
+          : "the selected wallet network";
       return '<section class="account-dashboard-card account-linked-wallets-card">' +
         '<h2>Additional wallets</h2>' +
         '<span class="account-dashboard-status">Not enabled for this primary wallet family</span>' +
-        '<p>Additional-wallet linking is currently qualified only for accounts whose permanent owner is an EVM wallet. This account is owned by its selected Solana mainnet address. The Solana owner remains immutable and is the only wallet that can sign in. Additional wallets cannot replace, recover or take over this account.</p>' +
+        '<p>Additional-wallet linking is currently qualified only for accounts whose permanent owner is an EVM wallet. This account is owned by its selected ' + escapeHtml(ownerNetworkLabel) + ' address. That owner wallet remains immutable and is the only wallet that can sign in. Additional wallets cannot replace, recover or take over this account.</p>' +
       '</section>';
     }
     var rows = linkedWallets.map(function (wallet) {
@@ -1968,7 +1971,8 @@
           '<p class="account-dashboard-value">' + (primaryAddress ? escapeHtml(primaryAddress) : "Wallet address unavailable") + '</p>' +
           '<p>Network: ' + (primaryWallet.chainNamespace === "eip155" && chainId > 0
             ? "EVM chain ID " + String(chainId)
-            : primaryWallet.chainNamespace === "solana" ? "Solana mainnet" : "Not reported") + '</p>' +
+            : primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
+              : primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet" : "Not reported") + '</p>' +
           '<p>AstroCrown has no account recovery or owner-wallet replacement process. If you permanently lose access to this exact owner wallet, you permanently lose access to this AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Use only the wallet provider’s own backup tools to preserve this same wallet.</p>' +
           '<p><strong>Never share your seed phrase or private key with AstroCrown, support staff, NOVA or anyone else.</strong></p>' +
           '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Read security assurance</a></section>' +
