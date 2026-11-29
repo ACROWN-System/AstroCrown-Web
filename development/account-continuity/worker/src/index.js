@@ -1459,14 +1459,33 @@ async function browserRecognitionStatus(db, request) {
   const accountRecord = account ? await db.prepare(
     "SELECT 1 AS recognized FROM auth_recognized_browsers WHERE token_hash = ? AND account_id = ? AND expires_at > ? AND revoked_at IS NULL LIMIT 1"
   ).bind(tokenHash, account.account_id, now).first() : null;
+  const providerRows = await db.prepare(
+    "SELECT DISTINCT wallet_provider_hint FROM auth_recognized_browsers WHERE token_hash = ? AND expires_at > ? AND revoked_at IS NULL AND wallet_provider_hint <> '' ORDER BY wallet_provider_hint LIMIT 2"
+  ).bind(tokenHash, now).all();
+  const providerHints = providerRows.results || [];
+  const walletProviderHint = providerHints.length === 1 ? String(providerHints[0].wallet_provider_hint || "") : "";
+  if (accountRecord) {
+    await db.prepare(
+      "UPDATE auth_recognized_browsers SET last_used_at = ? WHERE account_id = ? AND token_hash = ? AND revoked_at IS NULL"
+    ).bind(now, account.account_id, tokenHash).run();
+  }
   return json(200, {
     recognized: Boolean(anyRecord),
     recognizedForAccount: Boolean(accountRecord),
+    walletProviderHint: walletProviderHint,
   });
 }
 async function enableBrowserRecognition(db, env, request, payload, config) {
-  if (Object.keys(payload).length !== 1 || payload.remember !== true) {
+  const allowedKeys = ["remember", "walletProviderHint"];
+  if (Object.keys(payload).some((key) => !allowedKeys.includes(key)) ||
+      !Object.prototype.hasOwnProperty.call(payload, "remember") ||
+      payload.remember !== true) {
     throw fail(400, "Confirm that you want AstroCrown to remember this browser.");
+  }
+  const walletProviderHint = payload.walletProviderHint === undefined ? "" : payload.walletProviderHint;
+  if (typeof walletProviderHint !== "string" || walletProviderHint.length > 64 ||
+      (walletProviderHint && !/^[A-Za-z0-9 ._-]+$/.test(walletProviderHint))) {
+    throw fail(400, "The remembered wallet preference is not valid.");
   }
   const account = await activeAccount(db, request);
   if (!account) throw fail(401, "Sign in with your permanent owner wallet before remembering this browser.");
@@ -1477,9 +1496,9 @@ async function enableBrowserRecognition(db, env, request, payload, config) {
   const now = Math.floor(Date.now() / 1000);
   const deviceId = b64u(bytes(16));
   await db.prepare(
-    "INSERT INTO auth_recognized_browsers(device_id,account_id,token_hash,created_at,last_used_at,expires_at,revoked_at) VALUES(?,?,?,?,?,?,NULL) " +
-    "ON CONFLICT(account_id,token_hash) DO UPDATE SET last_used_at = excluded.last_used_at, expires_at = excluded.expires_at, revoked_at = NULL"
-  ).bind(deviceId, account.account_id, tokenHash, now, now, now + BROWSER_RECOGNITION_SECONDS).run();
+    "INSERT INTO auth_recognized_browsers(device_id,account_id,token_hash,wallet_provider_hint,created_at,last_used_at,expires_at,revoked_at) VALUES(?,?,?,?,?,?,?,NULL) " +
+    "ON CONFLICT(account_id,token_hash) DO UPDATE SET wallet_provider_hint = CASE WHEN excluded.wallet_provider_hint <> '' THEN excluded.wallet_provider_hint ELSE auth_recognized_browsers.wallet_provider_hint END, last_used_at = excluded.last_used_at, expires_at = excluded.expires_at, revoked_at = NULL"
+  ).bind(deviceId, account.account_id, tokenHash, walletProviderHint, now, now, now + BROWSER_RECOGNITION_SECONDS).run();
   return json(200, {
     recognized: true,
     recognizedForAccount: true,
