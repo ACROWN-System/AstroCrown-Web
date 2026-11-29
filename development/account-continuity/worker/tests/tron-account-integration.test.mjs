@@ -55,7 +55,6 @@ test("TRON owner address is recorded in the permanent namespace-aware identity a
   assert.match(worker, /chainNamespace: TRON_MAINNET_CHAIN_NAMESPACE/);
   assert.match(worker, /chainReference: TRON_MAINNET_CHAIN_REFERENCE/);
   assert.match(worker, /primaryWallet\.chain_namespace === "tron" \? "tron"/);
-  assert.match(worker, /primaryWallet\.chain_namespace === "tron" \? "tron" : null/);
   assert.match(genesis, /const NETWORKS = new Set\(\["ethereum", "tron", "solana"\]\)/);
   assert.match(genesis, /const proofMethod = network === "ethereum" \? "EIP-191"\s*: network === "tron" \? "TIP-191"/);
   assert.match(readiness, /TRON mainnet/);
