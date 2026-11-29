@@ -1366,6 +1366,134 @@ async function issuePrimaryWalletAuthenticationChallenge(db, env, request, paylo
   });
 }
 
+async function completePrimaryWalletAuthentication(db, payload, config, identityData, now) {
+  const identityQuery = identityData.chainNamespace === "eip155"
+    ? db.prepare(
+      "SELECT account_id FROM auth_wallet_identity_registry " +
+      "WHERE chain_namespace = ? AND address_key = ? " +
+      "AND wallet_role = 'primary' AND active = 1 LIMIT 1"
+    ).bind(identityData.chainNamespace, identityData.addressKey)
+    : db.prepare(
+      "SELECT account_id FROM auth_wallet_identity_registry " +
+      "WHERE chain_namespace = ? AND chain_reference = ? AND address_key = ? " +
+      "AND wallet_role = 'primary' AND active = 1 LIMIT 1"
+    ).bind(identityData.chainNamespace, identityData.chainReference, identityData.addressKey);
+  const linkedQuery = identityData.chainNamespace === "eip155"
+    ? db.prepare(
+      "SELECT account_id FROM auth_wallet_identity_registry " +
+      "WHERE chain_namespace = ? AND address_key = ? " +
+      "AND wallet_role = 'linked' AND active = 1 LIMIT 1"
+    ).bind(identityData.chainNamespace, identityData.addressKey)
+    : db.prepare(
+      "SELECT account_id FROM auth_wallet_identity_registry " +
+      "WHERE chain_namespace = ? AND chain_reference = ? AND address_key = ? " +
+      "AND wallet_role = 'linked' AND active = 1 LIMIT 1"
+    ).bind(identityData.chainNamespace, identityData.chainReference, identityData.addressKey);
+  const [identity, linkedIdentity] = await Promise.all([identityQuery.first(), linkedQuery.first()]);
+  if (linkedIdentity && (!identity || linkedIdentity.account_id !== identity.account_id)) {
+    throw fail(409, "This wallet is linked as an additional wallet and cannot be used to sign in or create another AstroCrown account. Sign in with its permanent owner wallet first.");
+  }
+
+  let accountRecord;
+  if (!identity) {
+    if (payload.createAccount !== true) {
+      throw fail(404, "No AstroCrown account is linked to this wallet yet. Choose Sign Up to create one.");
+    }
+    if (payload.termsAccepted !== true || payload.termsVersion !== TERMS_VERSION) {
+      throw fail(400, "Accept the current Terms of Use and Privacy Policy before creating an account.");
+    }
+    if (payload.walletLossAcknowledged !== true || payload.walletLossNoticeVersion !== WALLET_LOSS_NOTICE_VERSION) {
+      throw fail(400, "Read and acknowledge the primary-wallet loss and recovery notice before creating an account.");
+    }
+    const referral = payload.referralId == null ? "" : String(payload.referralId).trim();
+    if (referral && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(referral)) {
+      throw fail(400, "Enter a valid Referral ID or leave the field blank.");
+    }
+    const accountIdentifier = "AC-" + hex(bytes(5)).toUpperCase();
+    const accountPrimaryId = b64u(bytes(16));
+    const userHandle = b64u(bytes(16));
+    const walletId = hex(bytes(16));
+    const token = b64u(bytes(32));
+    const tokenHash = await hashText(token);
+    const sessionRef = hex(bytes(16));
+    const created = new Date().toISOString();
+    const expires = now + SESSION_SECONDS;
+    const walletInsert = identityData.chainNamespace === "eip155"
+      ? db.prepare(
+        "INSERT INTO auth_primary_wallets(wallet_id,account_id,address,chain_id,created_at,active,proof_type) VALUES(?,?,?,?,?,1,'eip191-personal-sign')"
+      ).bind(walletId, accountPrimaryId, identityData.address, identityData.chainId, created)
+      : db.prepare(
+        "INSERT INTO auth_wallet_identity_registry(identity_id,account_id,wallet_role,chain_namespace,chain_reference,address,address_key,address_format,wallet_family,proof_method,created_at,active,permission_scope,permission_authorized_at) " +
+        "VALUES(?,?,'primary',?,?,?,?,?,?,?, ?,1,NULL,NULL)"
+      ).bind(
+        "primary:" + walletId,
+        accountPrimaryId,
+        identityData.chainNamespace,
+        identityData.chainReference,
+        identityData.address,
+        identityData.addressKey,
+        identityData.addressFormat,
+        identityData.walletFamily,
+        identityData.proofMethod,
+        created,
+      );
+    const auditDetail = "wallet_signature_verified=true;wallet_namespace=" + identityData.chainNamespace +
+      ";wallet_family=" + identityData.walletFamily + ";proof_method=" + identityData.proofMethod +
+      ";transaction_authorized=false";
+    try {
+      await db.batch([
+        db.prepare(
+          "INSERT INTO auth_accounts(account_id,account_identifier,user_handle,created_at,avatar_id,referral_id,terms_version,terms_accepted_at,wallet_loss_notice_version,wallet_loss_accepted_at,role) " +
+          "VALUES(?,?,?,?,'person',?,?,?,?,?,'user')"
+        ).bind(accountPrimaryId, accountIdentifier, userHandle, created, referral, TERMS_VERSION, created, WALLET_LOSS_NOTICE_VERSION, created),
+        walletInsert,
+        db.prepare(
+          "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
+        ).bind(tokenHash, accountPrimaryId, sessionRef, now, expires),
+        db.prepare(
+          "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'account_created_with_primary_wallet',?,?)"
+        ).bind(b64u(bytes(16)), accountPrimaryId, created, auditDetail),
+      ]);
+    } catch {
+      throw fail(409, "This wallet could not be registered as a new AstroCrown identity. It may already be linked to an account; try signing in again.");
+    }
+    const syntheticRequest = new Request(config.origin, {
+      headers: { Cookie: SESSION_COOKIE + "=" + token },
+    });
+    accountRecord = await activeAccount(db, syntheticRequest);
+    if (!accountRecord) throw fail(500, "The new wallet account session could not be initialized.");
+    const result = await summary(db, accountRecord);
+    result.walletAccountCreated = true;
+    result.message = "Your AstroCrown account was created with your primary wallet. AstroCrown never receives your wallet's private key or recovery phrase.";
+    return json(200, result, { "Set-Cookie": sessionCookie(token, new URL(config.origin)) });
+  }
+
+  const token = b64u(bytes(32));
+  const tokenHash = await hashText(token);
+  const sessionRef = hex(bytes(16));
+  const expires = now + SESSION_SECONDS;
+  const timestamp = new Date().toISOString();
+  const auditDetail = "wallet_signature_verified=true;wallet_namespace=" + identityData.chainNamespace +
+    ";wallet_family=" + identityData.walletFamily + ";proof_method=" + identityData.proofMethod +
+    ";transaction_authorized=false";
+  await db.batch([
+    db.prepare(
+      "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
+    ).bind(tokenHash, identity.account_id, sessionRef, now, expires),
+    db.prepare(
+      "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'primary_wallet_sign_in',?,?)"
+    ).bind(b64u(bytes(16)), identity.account_id, timestamp, auditDetail),
+  ]);
+  accountRecord = await activeAccount(db, new Request(config.origin, {
+    headers: { Cookie: SESSION_COOKIE + "=" + token },
+  }));
+  if (!accountRecord) throw fail(401, "Wallet sign-in could not be completed. Start again.");
+  const result = await summary(db, accountRecord);
+  result.walletAccountCreated = false;
+  result.message = "You are signed in to AstroCrown with your primary identity wallet.";
+  return json(200, result, { "Set-Cookie": sessionCookie(token, new URL(config.origin)) });
+}
+
 async function verifyPrimaryWalletAuthentication(db, env, request, payload, config) {
   const allowed = new Set([
     "challengeId", "message", "signature", "createAccount",
@@ -1406,97 +1534,147 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
     throw fail(409, "This wallet sign-in request has already been used. Start again.");
   }
   await verifyEvmPersonalSignature(payload.message, payload.signature, address);
+  return completePrimaryWalletAuthentication(db, payload, config, {
+    chainNamespace: "eip155",
+    chainReference: String(chainId),
+    address,
+    addressKey: address.toLowerCase(),
+    addressFormat: challenge.address_format,
+    walletFamily,
+    proofMethod: challenge.proof_method,
+    chainId,
+  }, now);
+}
 
-  const identity = await db.prepare(
-    "SELECT account_id FROM auth_wallet_identity_registry " +
-    "WHERE chain_namespace = ? AND address_key = ? " +
-    "AND wallet_role = 'primary' AND active = 1 LIMIT 1"
-  ).bind(challenge.chain_namespace, challenge.address_key).first();
-  const linkedIdentity = await db.prepare(
-    "SELECT account_id FROM auth_wallet_identity_registry " +
-    "WHERE chain_namespace = ? AND address_key = ? " +
-    "AND wallet_role = 'linked' AND active = 1 LIMIT 1"
-  ).bind(challenge.chain_namespace, challenge.address_key).first();
-  if (linkedIdentity && (!identity || linkedIdentity.account_id !== identity.account_id)) {
-    throw fail(409, "This wallet is linked as an additional wallet and cannot be used to sign in or create another AstroCrown account. Sign in with its permanent owner wallet first.");
+async function issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
+  const keys = Object.keys(payload).sort();
+  if (keys.length !== 3 || keys.join(",") !== "address,chainReference,proofMethod" ||
+      payload.chainReference !== "mainnet" ||
+      !["solana-ed25519-message", "solana-offchain-message-v1"].includes(payload.proofMethod)) {
+    throw fail(400, "Provide only a canonical Solana mainnet address, mainnet chain reference and supported message proof method.");
   }
-
-  let accountRecord;
-  let walletAccountCreated = false;
-  if (!identity) {
-    if (payload.createAccount !== true) {
-      throw fail(404, "No AstroCrown account is linked to this wallet yet. Choose Sign Up to create one.");
-    }
-    if (payload.termsAccepted !== true || payload.termsVersion !== TERMS_VERSION) {
-      throw fail(400, "Accept the current Terms of Use and Privacy Policy before creating an account.");
-    }
-    if (payload.walletLossAcknowledged !== true || payload.walletLossNoticeVersion !== WALLET_LOSS_NOTICE_VERSION) {
-      throw fail(400, "Read and acknowledge the primary-wallet loss and recovery notice before creating an account.");
-    }
-    const referral = payload.referralId == null ? "" : String(payload.referralId).trim();
-    if (referral && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(referral)) {
-      throw fail(400, "Enter a valid Referral ID or leave the field blank.");
-    }
-    const accountIdentifier = "AC-" + hex(bytes(5)).toUpperCase();
-    const accountPrimaryId = b64u(bytes(16));
-    const userHandle = b64u(bytes(16));
-    const walletId = hex(bytes(16));
-    const token = b64u(bytes(32));
-    const tokenHash = await hashText(token);
-    const sessionRef = hex(bytes(16));
-    const created = new Date().toISOString();
-    const expires = now + SESSION_SECONDS;
-    try {
-      await db.batch([
-        db.prepare(
-          "INSERT INTO auth_accounts(account_id,account_identifier,user_handle,created_at,avatar_id,referral_id,terms_version,terms_accepted_at,wallet_loss_notice_version,wallet_loss_accepted_at,role) " +
-          "VALUES(?,?,?,?,'person',?,?,?,?,?,'user')"
-        ).bind(accountPrimaryId, accountIdentifier, userHandle, created, referral, TERMS_VERSION, created, WALLET_LOSS_NOTICE_VERSION, created),
-        db.prepare(
-          "INSERT INTO auth_primary_wallets(wallet_id,account_id,address,chain_id,created_at,active,proof_type) VALUES(?,?,?,?,?,1,'eip191-personal-sign')"
-        ).bind(walletId, accountPrimaryId, address, chainId, created),
-        db.prepare(
-          "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
-        ).bind(tokenHash, accountPrimaryId, sessionRef, now, expires),
-        db.prepare(
-          "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'account_created_with_primary_wallet',?,'wallet_signature_verified=true;transaction_authorized=false')"
-        ).bind(b64u(bytes(16)), accountPrimaryId, created),
-      ]);
-    } catch {
-      throw fail(409, "This wallet could not be registered as a new AstroCrown identity. It may already be linked to an account; try signing in again.");
-    }
-    const syntheticRequest = new Request(config.origin, {
-      headers: { Cookie: SESSION_COOKIE + "=" + token },
-    });
-    accountRecord = await activeAccount(db, syntheticRequest);
-    if (!accountRecord) throw fail(500, "The new wallet account session could not be initialized.");
-    const result = await summary(db, accountRecord);
-    result.walletAccountCreated = true;
-    result.message = "Your AstroCrown account was created with your primary wallet. AstroCrown never receives your wallet's private key or recovery phrase.";
-    return json(200, result, { "Set-Cookie": sessionCookie(token, new URL(config.origin)) });
+  let normalized;
+  try {
+    normalized = normalizeSolanaAddress(payload.address);
+  } catch {
+    throw fail(400, "The selected Solana wallet address is not a canonical 32-byte public key.");
   }
+  const chainNamespace = "solana";
+  const chainReference = "mainnet";
+  const addressFormat = "solana-base58-32";
+  const proofMethod = payload.proofMethod;
+  const walletFamily = primaryWalletAuthAdapter(chainNamespace, proofMethod);
+  await rateLimit(db, env, request, "primary-wallet-auth-options-solana", "wallet-sign-in", 20, 300);
+  const now = Math.floor(Date.now() / 1000);
+  const expires = now + CHALLENGE_SECONDS;
+  const challengeId = b64u(bytes(24));
+  const nonce = hex(bytes(16));
+  const issuedAt = new Date(now * 1000).toISOString();
+  const expiresAt = new Date(expires * 1000).toISOString();
+  const message = createSolanaPrimaryWalletSignInMessage(
+    config, normalized.address, challengeId, nonce, issuedAt, expiresAt,
+  );
+  await db.prepare(
+    "DELETE FROM auth_wallet_identity_challenges WHERE expires_at <= ? OR (used_at IS NOT NULL AND created_at < ?)"
+  ).bind(now, now - 86400).run();
+  await db.prepare(
+    "INSERT INTO auth_wallet_identity_challenges(challenge_id,chain_namespace,chain_reference,address,address_key,address_format,wallet_family,proof_method,message,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind(
+    challengeId, chainNamespace, chainReference, normalized.address, normalized.addressKey,
+    addressFormat, walletFamily, proofMethod, message, now, expires,
+  ).run();
+  return json(200, {
+    challengeId,
+    message,
+    address: normalized.address,
+    chainNamespace,
+    chainReference,
+    expiresAt,
+    signatureOnly: true,
+    transactionAuthorized: false,
+    walletFamily,
+    proofMethod,
+    walletIdentity: {
+      chainNamespace,
+      chainReference,
+      address: normalized.address,
+      addressKey: normalized.addressKey,
+      addressFormat,
+      walletFamily,
+      proofMethod,
+    },
+  });
+}
 
-  const token = b64u(bytes(32));
-  const tokenHash = await hashText(token);
-  const sessionRef = hex(bytes(16));
-  const expires = now + SESSION_SECONDS;
-  const timestamp = new Date().toISOString();
-  await db.batch([
-    db.prepare(
-      "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
-    ).bind(tokenHash, identity.account_id, sessionRef, now, expires),
-    db.prepare(
-      "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'primary_wallet_sign_in',?,'wallet_signature_verified=true;transaction_authorized=false')"
-    ).bind(b64u(bytes(16)), identity.account_id, timestamp),
+async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload, config) {
+  const allowed = new Set([
+    "challengeId", "message", "signature", "signedOffchainMessage", "createAccount",
+    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
   ]);
-  accountRecord = await activeAccount(db, new Request(config.origin, {
-    headers: { Cookie: SESSION_COOKIE + "=" + token },
-  }));
-  if (!accountRecord) throw fail(401, "Wallet sign-in could not be completed. Start again.");
-  const result = await summary(db, accountRecord);
-  result.walletAccountCreated = false;
-  result.message = "You are signed in to AstroCrown with your primary identity wallet.";
-  return json(200, result, { "Set-Cookie": sessionCookie(token, new URL(config.origin)) });
+  if (Object.keys(payload).some((key) => !allowed.has(key)) ||
+      typeof payload.challengeId !== "string" ||
+      !/^[A-Za-z0-9_-]{24,64}$/.test(payload.challengeId) ||
+      typeof payload.message !== "string" ||
+      typeof payload.signature !== "string" ||
+      typeof payload.createAccount !== "boolean") {
+    throw fail(400, "The Solana primary-wallet sign-in response is incomplete or contains unsupported fields.");
+  }
+  await rateLimit(db, env, request, "primary-wallet-auth-verify-solana", "wallet-sign-in", 12, 300);
+  const now = Math.floor(Date.now() / 1000);
+  const challenge = await db.prepare(
+    "SELECT * FROM auth_wallet_identity_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
+  ).bind(payload.challengeId, now).first();
+  if (!challenge || payload.message !== challenge.message) {
+    throw fail(401, "The Solana wallet sign-in request is missing, expired, already used or does not match the issued message.");
+  }
+  const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
+  if (walletFamily !== "solana-wallet-standard" || challenge.wallet_family !== walletFamily ||
+      challenge.chain_namespace !== "solana" || challenge.chain_reference !== "mainnet" ||
+      challenge.address_format !== "solana-base58-32") {
+    throw fail(401, "This Solana wallet identity does not have a qualified account sign-in proof adapter.");
+  }
+  let normalized;
+  try {
+    normalized = normalizeSolanaAddress(challenge.address);
+  } catch {
+    throw fail(401, "The Solana wallet address failed canonical normalization.");
+  }
+  if (challenge.address_key !== normalized.addressKey) {
+    throw fail(401, "The Solana wallet address identity failed canonical normalization.");
+  }
+  if (challenge.proof_method === "solana-ed25519-message" && payload.signedOffchainMessage !== undefined) {
+    throw fail(400, "A raw Solana message proof cannot include an off-chain message envelope.");
+  }
+  if (challenge.proof_method === "solana-offchain-message-v1" &&
+      typeof payload.signedOffchainMessage !== "string") {
+    throw fail(400, "The Solana off-chain proof must include the exact version-1 message bytes signed by the wallet.");
+  }
+  const marker = b64u(bytes(18));
+  const consumed = await db.prepare(
+    "UPDATE auth_wallet_identity_challenges SET used_at = ? " +
+    "WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ? AND message = ?"
+  ).bind(marker, payload.challengeId, now, payload.message).run();
+  if (Number(consumed?.meta?.changes || 0) !== 1) {
+    throw fail(409, "This Solana wallet sign-in request has already been used. Start again.");
+  }
+  const verified = await verifySolanaPrimaryWalletSignature({
+    address: normalized.address,
+    message: challenge.message,
+    signature: payload.signature,
+    proofMethod: challenge.proof_method,
+    signedOffchainMessage: payload.signedOffchainMessage,
+  });
+  if (!verified) throw fail(401, "The Solana wallet signature or the exact signed message could not be verified.");
+  return completePrimaryWalletAuthentication(db, payload, config, {
+    chainNamespace: "solana",
+    chainReference: "mainnet",
+    address: normalized.address,
+    addressKey: normalized.addressKey,
+    addressFormat: challenge.address_format,
+    walletFamily,
+    proofMethod: challenge.proof_method,
+    chainId: null,
+  }, now);
 }
 
 async function browserRecognitionStatus(db, request) {
