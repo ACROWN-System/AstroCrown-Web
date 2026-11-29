@@ -527,6 +527,7 @@
     "Passport": "passport.svg",
     "SeedSigner": "seedsigner.svg",
     "Ledger": "ledger.svg",
+    "Leather": "leather.png",
     "MetaMask": "metamask.svg",
     "OKX Wallet": "okx.svg",
     "Phantom": "phantom.svg",
@@ -535,7 +536,8 @@
     "TokenPocket": "token-pocket.svg",
     "Trezor": "trezor.svg",
     "Trust Wallet": "trust.svg",
-    "UniSat": "unisat.svg"
+    "UniSat": "unisat.svg",
+    "Xverse": "https://cdn.prod.website-files.com/624b08d53d7ac60ccfc11d8d/6afc600b0104ebc87cdc8d9d_xverseLogo.webp"
   };
 
   // A compact, familiar first choice when this browser has no injected EVM wallet.
@@ -561,8 +563,11 @@
   function walletCatalogCardMarkup(wallet) {
     var initial = wallet.name.slice(0, 1).toUpperCase();
     var logoFile = WALLET_LOGO_ASSETS[wallet.name] || "";
+    var logoSource = /^https:\/\//i.test(logoFile)
+      ? logoFile
+      : "/account-continuity/prototype/wallet-logos/" + logoFile;
     var logoMarkup = logoFile
-      ? '<img src="/account-continuity/prototype/wallet-logos/' + logoFile + '" alt="" loading="lazy" decoding="async">'
+      ? '<img src="' + escapeHtml(logoSource) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
       : initial;
     var logoClass = (wallet.name === "UniSat" ? " account-wallet-logo-dark" : "") + (wallet.name === "MetaMask" ? " account-wallet-logo-follow" : "");
     return '<button class="account-wallet-card account-wallet-catalog-card" type="button"' +
@@ -625,7 +630,7 @@
     var logoMarkup = providerAnimationIcon
       ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
       : logoFile
-        ? '<img src="/account-continuity/prototype/wallet-logos/' + logoFile + '" alt="" loading="lazy" decoding="async">'
+        ? '<img src="' + escapeHtml(/^https:\/\//i.test(logoFile) ? logoFile : "/account-continuity/prototype/wallet-logos/" + logoFile) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
         : (providerStaticIcon
           ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
           : escapeHtml(label.name.slice(0, 1).toUpperCase()));
