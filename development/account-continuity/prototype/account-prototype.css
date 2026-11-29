@@ -1102,15 +1102,28 @@
   border-top:1px solid #edf0f4;
 }
 .account-wallet-picker .account-wallet-catalog-card {
-  min-height:58px;
-  padding:8px;
+  min-height:116px;
+  padding:10px 7px;
+  flex-direction:column;
+  justify-content:center;
+  gap:7px;
+  text-align:center;
+}
+.account-wallet-picker .account-wallet-catalog-cluster {
+  grid-template-columns:repeat(auto-fit,minmax(102px,1fr));
+  gap:8px;
 }
 .account-wallet-picker .account-wallet-catalog-card .account-wallet-logo {
-  flex-basis:34px;
-  width:34px;
-  height:34px;
+  flex:0 0 58px;
+  width:58px;
+  height:58px;
+  border-radius:14px;
 }
-.account-wallet-picker .account-wallet-catalog-card .account-wallet-logo img { padding:3px; }
+.account-wallet-picker .account-wallet-catalog-card .account-wallet-logo img { padding:4px; }
+.account-wallet-picker .account-wallet-catalog-card .account-wallet-card-copy { justify-items:center; width:100%; }
+.account-wallet-picker .account-wallet-catalog-card .account-wallet-card-copy strong { font-size:10px; text-align:center; }
+.account-wallet-picker .account-wallet-catalog-card .account-wallet-card-copy small { text-align:center; }
+.account-wallet-picker .account-wallet-catalog-card .account-wallet-catalog-status { max-width:100%; text-align:center; }
 .account-wallet-picker .account-wallet-catalog-card .account-wallet-card-copy strong {
   white-space:normal;
   overflow-wrap:anywhere;
@@ -1159,17 +1172,19 @@
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:7px;
-  min-height:116px;
-  padding:10px 8px;
+  gap:8px;
+  min-height:154px;
+  padding:13px 9px 11px;
   text-align:center;
 }
 .account-wallet-picker .account-wallet-detected-card .account-wallet-logo,
 .account-wallet-picker .account-wallet-featured-fallback-card .account-wallet-logo {
-  flex:0 0 46px;
-  width:46px;
-  height:46px;
+  flex:0 0 72px;
+  width:72px;
+  height:72px;
   margin:0 auto;
+  border-radius:17px;
+  box-shadow:0 5px 14px rgba(23,36,58,.10);
 }
 .account-wallet-picker .account-wallet-detected-card .account-wallet-logo img,
 .account-wallet-picker .account-wallet-featured-fallback-card .account-wallet-logo img {
@@ -1188,6 +1203,7 @@
   white-space:normal;
   overflow-wrap:anywhere;
   text-align:center;
+  font-size:11px;
 }
 .account-wallet-picker .account-wallet-detected-card .account-wallet-card-copy small,
 .account-wallet-picker .account-wallet-featured-fallback-card .account-wallet-card-copy small {
@@ -1227,11 +1243,56 @@
 .account-wallet-picker .account-wallet-more-content {
   padding-top:11px;
 }
+.account-wallet-picker .account-wallet-card .account-wallet-logo {
+  transform:translate3d(var(--wallet-follow-x,0px),var(--wallet-follow-y,0px),0) rotate(var(--wallet-follow-rotate,0deg));
+  transition:transform 150ms cubic-bezier(.2,.75,.25,1),scale 135ms cubic-bezier(.2,.75,.25,1),filter 135ms ease;
+  will-change:transform;
+}
+@media (hover:hover) and (pointer:fine) {
+  .account-wallet-picker .account-wallet-card:hover .account-wallet-logo { scale:1.10; filter:brightness(1.035); }
+}
+.account-wallet-picker .account-wallet-card:active .account-wallet-logo,
+.account-wallet-picker .account-wallet-card.astro-tactile-pressed .account-wallet-logo { scale:.94; filter:brightness(.98); }
+.account-wallet-picker .account-wallet-logo-follow { transform:translate3d(var(--wallet-follow-x,0px),var(--wallet-follow-y,0px),0) rotate(var(--wallet-follow-rotate,0deg)); }
+.account-browser-recognition {
+  margin:0;
+  padding:10px 12px;
+  border:1px solid rgba(255,215,0,.24);
+  border-radius:9px;
+  background:rgba(255,215,0,.055);
+  color:#f0dfa0;
+  font-size:10px;
+  line-height:1.55;
+}
+.account-browser-security-card { grid-column:1/-1; }
+.account-browser-security-card .account-browser-recognition-feedback {
+  min-height:1.4em;
+  margin:6px 0 0;
+  color:#91cfae;
+  font-size:10px;
+  line-height:1.5;
+}
+.account-browser-security-card button { margin-top:7px; }
+@media(prefers-reduced-motion:reduce) {
+  .account-wallet-picker .account-wallet-card .account-wallet-logo {
+    transition:none!important;
+    transform:none!important;
+    will-change:auto;
+  }
+  .account-wallet-picker .account-wallet-card:hover .account-wallet-logo,
+  .account-wallet-picker .account-wallet-card:active .account-wallet-logo,
+  .account-wallet-picker .account-wallet-card.astro-tactile-pressed .account-wallet-logo { scale:1!important; filter:none!important; }
+}
 @media(max-width:520px) {
   .account-wallet-detected-grid {
     grid-template-columns:repeat(2,minmax(0,1fr));
     justify-content:stretch;
   }
+  .account-wallet-picker .account-wallet-catalog-cluster { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .account-wallet-picker .account-wallet-detected-card,
+  .account-wallet-picker .account-wallet-featured-fallback-card { min-height:144px; }
+  .account-wallet-picker .account-wallet-detected-card .account-wallet-logo,
+  .account-wallet-picker .account-wallet-featured-fallback-card .account-wallet-logo { flex-basis:64px; width:64px; height:64px; }
 }
 @media(max-width:340px) {
   .account-wallet-detected-grid {
