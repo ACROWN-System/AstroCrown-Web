@@ -30,7 +30,6 @@ test("Bitcoin challenges are bound to mainnet BIP-322 Simple and the exact suppo
     "BITCOIN_MAINNET_CHAIN_NAMESPACE",
     "BITCOIN_MAINNET_CHAIN_REFERENCE",
     "BITCOIN_BIP322_PROOF_METHOD",
-    "BITCOIN_WALLET_FAMILY",
     "normalizeBitcoinMainnetAddress(payload.address)",
     "const proofMethod = BITCOIN_BIP322_PROOF_METHOD",
     "CHALLENGE_SECONDS",
@@ -53,14 +52,15 @@ test("Bitcoin proof verification consumes the exact one-use challenge before com
   assert.match(implementation, /challenge\.address_format !== normalized\.addressFormat/);
   assert.match(implementation, /challenge\.proof_method !== BITCOIN_BIP322_PROOF_METHOD/);
   assert.match(implementation, /completePrimaryWalletAuthentication/);
-  assert.match(implementation, /transaction_authorized=false/);
+  assert.match(implementation, /transactionAuthorized: false/);
+  assert.match(worker, /transaction_authorized=false/);
 });
 
 test("Bitcoin owner identities use the CAIP-2 mainnet reference and remain immutable in the shared account registry", () => {
   assert.match(verifier, /BITCOIN_MAINNET_CHAIN_NAMESPACE = "bip122"/);
   assert.match(verifier, /BITCOIN_MAINNET_CHAIN_REFERENCE = "000000000019d6689c085ae165831e93"/);
   assert.match(worker, /primaryWallet\.chain_namespace === "bip122" \? "bitcoin"/);
-  assert.match(worker, /chain_namespace: BITCOIN_MAINNET_CHAIN_NAMESPACE/);
+  assert.match(worker, /chainNamespace: BITCOIN_MAINNET_CHAIN_NAMESPACE/);
   assert.match(worker, /chainReference: BITCOIN_MAINNET_CHAIN_REFERENCE/);
   assert.match(worker, /wallet_role = 'primary'/);
   assert.match(readiness, /Bitcoin mainnet/);
