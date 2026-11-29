@@ -1901,7 +1901,8 @@ async function revokeBrowserRecognition(db, env, request, payload) {
 async function diagnostics() {
   return {
     runtime: "cloudflare-workers",
-    primaryWalletAuthentication: "EIP-191 personal-sign",
+    primaryWalletAuthentication: "EIP-191 personal_sign (EVM); Ed25519 or OCMS v1 message proof (Solana mainnet); BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR)",
+    walletAuthFamilies: ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet"],
     accountRecovery: "none; losing the permanent owner wallet permanently ends account access; only the same owner wallet can sign in",
     signInAuthorizesTransaction: false,
     paymentAcceptanceEnabled: false,
@@ -1922,7 +1923,8 @@ async function status(db, request) {
     adminWalletAddress: null,
     adminSessionExpiresAt: null,
     walletSignInAvailable: true,
-    walletAuthFamily: "evm-eoa",
+    walletAuthFamily: "qualified-multi-family",
+    walletAuthFamilies: ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet"],
     emailVerificationDeliveryAvailable: false,
     passwordResetAvailable: false,
     activeSessionCount: 0,
