@@ -66,10 +66,12 @@ test("primary-wallet EIP-191 proof accepts only the expected externally owned ac
 
 test("only a fully qualified namespace/proof-method pair may authenticate a primary account", () => {
   assert.equal(primaryWalletAuthAdapter("eip155", "eip191-personal-sign"), "evm-eoa");
+  assert.equal(primaryWalletAuthAdapter("solana", "solana-ed25519-message"), "solana-wallet-standard");
+  assert.equal(primaryWalletAuthAdapter("solana", "solana-offchain-message-v1"), "solana-wallet-standard");
   for (const [namespace, proof] of [
-    ["solana", "solana-ed25519-message"],
     ["tron", "tip191-message"],
     ["bip122", "bip322-message"],
+    ["solana", "unsupported-proof"],
     ["eip155", "unsupported-proof"],
   ]) {
     assert.throws(
@@ -91,6 +93,23 @@ test("the namespace-aware challenge schema carries public proof metadata only", 
   assert.match(migration, /auth_wallet_identity_challenges_expiry_idx/);
   assert.match(migration, /auth_wallet_identity_challenges_identity_idx/);
   assert.doesNotMatch(migration, /signature TEXT|private_key|seed_phrase|mnemonic|secret_words/i);
+});
+
+
+test("Solana primary-wallet challenge and verification use the same one-use owner-account lifecycle", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /\/api\/account\/primary-wallet\/solana\/options/);
+  assert.match(worker, /\/api\/account\/primary-wallet\/solana\/verify/);
+  assert.match(worker, /issueSolanaPrimaryWalletAuthenticationChallenge/);
+  assert.match(worker, /verifySolanaPrimaryWalletAuthentication/);
+  assert.match(worker, /auth_wallet_identity_challenges WHERE challenge_id = \? AND used_at IS NULL AND expires_at > \?/);
+  assert.match(worker, /UPDATE auth_wallet_identity_challenges SET used_at = \?/);
+  assert.match(worker, /verifySolanaPrimaryWalletSignature/);
+  assert.match(worker, /completePrimaryWalletAuthentication/);
+  assert.match(worker, /walletLossAcknowledged !== true/);
+  assert.match(worker, /termsAccepted !== true/);
+  assert.match(worker, /transaction_authorized=false/);
+  assert.match(worker, /spendingAuthorized: false/);
 });
 
 test("primary-wallet input validation rejects malformed addresses and chain IDs", () => {
