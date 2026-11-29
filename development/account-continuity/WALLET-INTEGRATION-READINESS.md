@@ -15,7 +15,7 @@ This is the implementation gate for wallets presented in the AstroCrown account 
 
 ## Current account sign-in capability
 
-The account Worker retains EVM EOA authentication using EIP-191 personal_sign and now contains staged Solana Wallet Standard and Bitcoin BIP-322 Simple proof adapters on the namespace-aware identity registry. The public EVM API request/response contract is retained. Each family has its own server allowlist entry, chain namespace/reference, canonical address validation and signature verifier. These adapters remain draft work until their corresponding account Worker, UI and cryptographic test suites pass on the latest commit and the PRs are reviewed.
+The account Worker retains the existing EVM EOA authentication contract and stages Solana Wallet Standard, Bitcoin BIP-322 Simple and TronLink TIP-191 account-signature adapters on the shared namespace-aware identity registry. Each family has its own allowlisted proof method, chain namespace/reference, canonical address validation and server-side signature verifier. Each family remains in a draft PR until its account Worker, UI, cryptographic and local API qualification all pass on the latest commit and the PR is reviewed.
 
 ### Currently eligible EVM wallets
 
@@ -43,7 +43,8 @@ These entries may remain in the source catalogue for future work, but the accoun
 | Wallets | Required connection and proof work |
 |---|---|
 | Xverse, UniSat, Leather | A direct browser adapter is staged in PR #228. It is limited to Bitcoin mainnet native SegWit P2WPKH and single-key Taproot P2TR, with BIP-322 Simple proofs only. Legacy BIP-137, P2PKH, P2SH, P2WSH and script-spend Taproot are rejected. This draft remains pending full qualification; it does not enable Bitcoin Core or desktop wallets. |
-| Solflare, Backpack, Phantom (Solana) | Solana Wallet Standard discovery, exact account and cluster selection, solana:signMessage, and Ed25519 signature verification in the Worker. The repository already contains a Genesis-preview Solana provider adapter that can be reviewed and reused, but that does not make account sign-in Solana-ready. |
+| TronLink | A direct TIP-6963 provider adapter is staged in PR #229. It uses `eth_requestAccounts`, requires the TRON mainnet chain ID `0x2b6653dc`, signs only the exact server challenge with `tronWeb.trx.signMessageV2` (TIP-191), and verifies the recovered Base58Check address in the Worker. No transaction-signing API is used. Release remains gated on review and acceptance. |
+| Solflare, Backpack, Phantom (Solana) | A direct Solana Wallet Standard account adapter is staged in PR #227, with exact mainnet account selection, OCMS v1 / raw Ed25519 message signing and Worker verification. Release remains gated on review and acceptance. |
 | Bitcoin Core, Electrum, Sparrow Wallet, Exodus | Verify a supported, secure application connection surface for each product. Never expose Bitcoin Core/Electrum RPC credentials or unrestricted local RPC to a public web page. An integration must be explicitly user-authorized, scoped to message signing, and tested on supported operating systems. |
 | Ledger | A direct hardware-wallet adapter with account derivation/address confirmation and off-chain message signing. Ledger's current browser provider uses WebHID/WebBluetooth; mobile browser support is not available, and the SDK requires partner configuration. |
 | Trezor | A browser-compatible Trezor Connect adapter with exact derivation path/address confirmation and off-chain message signing; qualify supported browsers and device models. |
@@ -85,14 +86,15 @@ Migration `0010_multi-chain-wallet-identity-registry.sql` introduces a namespace
 - Primary-owner identity rows cannot be updated or deleted. Linked-wallet records remain separate, revocable capability links and cannot be promoted to primary.
 - The registry contains public identity metadata and proof-method labels only. It does not contain keys, seed phrases, signatures, browser fingerprints, RPC credentials or session tokens.
 
-**Readiness boundary:** this migration does not enable Tron, Solana, Bitcoin, hardware or desktop wallets for account sign-in. The chooser's adapter gate remains EVM-only until each family has a complete direct connection path, exact-address selection, fresh one-time challenge, server-side proof verification and the full acceptance test matrix. Genesis payment-proof support is reusable technical groundwork, not account-authentication qualification.
+**Readiness boundary:** the migration itself does not enable a wallet family. Solana, Bitcoin and Tron account adapters are implemented in separate draft PRs and must pass their own latest-head qualification and review before release. Hardware, air-gapped and desktop wallets remain withheld. Genesis payment-proof code is reusable technical groundwork, not account-authentication qualification.
 
 ### Adapter sequence
 
 1. Complete: migrate the account challenge and owner lookup to namespace-aware records while retaining the existing EVM API contract.
 2. Implemented in draft PR #227: Solana Wallet Standard message signing, exact mainnet account selection and Worker-side Ed25519 / OCMS v1 verification. Release remains gated on review and acceptance.
 3. Staged in draft PR #228: UniSat, Xverse and Leather direct browser connections with BIP-322 Simple verification for mainnet P2WPKH and single-key P2TR only. Release remains gated on review and acceptance.
-4. Qualify Tron, desktop wallets and hardware/air-gapped adapters separately. Bitcoin Core must never expose unrestricted local RPC credentials to the website.
+4. Staged in draft PR #229: TronLink direct TIP-6963 discovery, explicit TRON mainnet selection and TIP-191 message-signature verification. Release remains gated on review and acceptance.
+5. Qualify desktop wallets and hardware/air-gapped adapters separately. Bitcoin Core must never expose unrestricted local RPC credentials to the website.
 
 ## Solana Wallet Standard account-authentication implementation
 
@@ -122,3 +124,19 @@ The staged Bitcoin adapter uses the same AstroCrown account record, account sess
 - Bitcoin Core, Electrum, Sparrow, hardware devices and air-gapped wallets remain unavailable as account sign-in options. In particular, Bitcoin Core RPC credentials must never be exposed to AstroCrown's public website.
 
 **Qualification status:** implementation and generated-key P2WPKH / P2TR signature tests are in draft PR #228. Do not describe this adapter as released until Worker, UI and local API qualification pass on the exact latest commit and the PR is reviewed and accepted.
+
+
+## TronLink account-authentication implementation
+
+The staged TronLink adapter uses the same AstroCrown account record, one-time challenge, session cookie, Terms of Use acknowledgement and immutable primary-owner rule as EVM, Solana and Bitcoin. It does not create another account system.
+
+- Provider discovery uses TronLink's TIP-6963 `TIP6963:requestProvider` / `TIP6963:announceProvider` handshake and confirms the provider identity `org.tronlink.www`. The explicitly identified `window.tron` provider is a compatibility fallback.
+- The user authorizes account exposure through `eth_requestAccounts`. TronLink must return exactly one selected TRON address.
+- The browser requests TRON mainnet through TIP-3326 `wallet_switchEthereumChain` with chain ID `0x2b6653dc`. Account and network change events are monitored through the signing operation.
+- The authentication challenge uses namespace `tron`, mainnet chain reference `0x2b6653dc`, canonical Base58Check address format `tron-base58check-41`, and proof method `tip191-message`.
+- The browser invokes only `tronWeb.trx.signMessageV2` with the exact server-issued UTF-8 message. The Worker verifies the TIP-191 message prefix and signature and recovers the exact selected Base58Check address using the same canonical verifier as Genesis.
+- The challenge is short-lived and single-use. The signature proves control of the exact TRON mainnet address only. It does not authorize a transaction, contract call, token approval, transfer, payment or spending.
+- TRON-owned accounts use the existing TRON Genesis identity path. The same primary address and AstroCrown account ID are bound; no separate Genesis owner or recovery path is introduced.
+- Additional-wallet linking remains disabled for TRON-owned accounts until its owner-proof and capability-link lifecycle is separately generalized and tested.
+
+**Qualification status:** implementation and generated-key TIP-191 / Base58Check tests are in draft PR #229. Do not describe TronLink account sign-in as released until the Worker, UI, Genesis schema and local API qualification pass on the latest commit and the PR is reviewed and accepted.
