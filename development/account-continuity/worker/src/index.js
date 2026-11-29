@@ -1827,7 +1827,10 @@ async function issueTronPrimaryWalletAuthenticationChallenge(db, env, request, p
   const chainNamespace = TRON_MAINNET_CHAIN_NAMESPACE;
   const chainReference = TRON_MAINNET_CHAIN_REFERENCE;
   const proofMethod = TRON_TIP191_PROOF_METHOD;
-  const walletFamily = primaryWalletAuthAdapter(chainNamespace, proofMethod);
+  const walletFamily = TRON_WALLET_FAMILY;
+  if (primaryWalletAuthAdapter(chainNamespace, proofMethod) !== walletFamily) {
+    throw fail(400, "The TRON TIP-191 wallet proof adapter is not enabled.");
+  }
   await rateLimit(db, env, request, "primary-wallet-auth-options-tron", "wallet-sign-in", 20, 300);
   const now = Math.floor(Date.now() / 1000);
   const expires = now + CHALLENGE_SECONDS;
