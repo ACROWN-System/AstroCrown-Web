@@ -10,7 +10,8 @@
     "deploy:staging": "node scripts/deploy-staging.mjs"
   },
   "dependencies": {
-    "viem": "2.57.14"
+    "viem": "2.57.14",
+    "@solana/offchain-messages": "8.6.0"
   },
   "devDependencies": {
     "wrangler": "4.156.2"
