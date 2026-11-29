@@ -6,6 +6,7 @@ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8
 const verifier = await readFile(new URL("../src/bitcoin-auth.js", import.meta.url), "utf8");
 const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
 const genesis = await readFile(new URL("../src/genesis.js", import.meta.url), "utf8");
+const supporters = await readFile(new URL("../src/supporters.js", import.meta.url), "utf8");
 const readiness = await readFile(new URL("../../WALLET-INTEGRATION-READINESS.md", import.meta.url), "utf8");
 
 test("Bitcoin BIP-322 mainnet endpoints route through the shared primary-wallet account service", () => {
@@ -66,14 +67,11 @@ test("Bitcoin owner identities use the CAIP-2 mainnet reference and remain immut
 });
 
 test("Bitcoin owners do not silently acquire a Genesis profile on an unsupported Genesis network", () => {
-  const genesisRoute = worker.slice(
-    worker.indexOf('if (url.pathname === "/api/genesis/directory"'),
-    worker.indexOf('if (url.pathname.startsWith("/api/supporters/"))'),
-  );
-  assert.match(genesisRoute, /primaryWallet\.chain_namespace === "solana" \? "solana"/);
-  assert.doesNotMatch(genesisRoute, /primaryWallet\.chain_namespace === "bip122"/);
-  assert.match(genesisRoute, /account && primaryWallet && network \?/);
-  assert.match(genesis, /Only Ethereum, Tron and Solana mainnet wallets are supported/);
+  assert.match(worker, /primaryWallet\?\.chain_namespace === "solana" \? "solana" : null/);
+  assert.doesNotMatch(worker, /primaryWallet\?\.chain_namespace === "bip122"/);
+  assert.match(worker, /account && primaryWallet && network \?/);
+  assert.match(genesis, /const network = String\(accountIdentity\.primaryWallet\.network \|\| ""\)/);
+  assert.match(supporters, /Only Ethereum, Tron and Solana mainnet wallets are supported/);
 });
 
 test("Bitcoin browser wallet providers require direct message-signing interfaces and exact mainnet address selection", () => {
