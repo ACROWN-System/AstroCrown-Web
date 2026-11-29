@@ -2080,7 +2080,8 @@
     if (!primaryWallet || primaryWallet.chainNamespace !== "eip155") {
       var ownerNetworkLabel = primaryWallet && primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
         : primaryWallet && primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
-          : "the selected wallet network";
+          : primaryWallet && primaryWallet.chainNamespace === "tron" ? "TRON mainnet"
+            : "the selected wallet network";
       return '<section class="account-dashboard-card account-linked-wallets-card">' +
         '<h2>Additional wallets</h2>' +
         '<span class="account-dashboard-status">Not enabled for this primary wallet family</span>' +
@@ -2200,7 +2201,8 @@
           '<p>Network: ' + (primaryWallet.chainNamespace === "eip155" && chainId > 0
             ? "EVM chain ID " + String(chainId)
             : primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
-              : primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet" : "Not reported") + '</p>' +
+              : primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
+                : primaryWallet.chainNamespace === "tron" ? "TRON mainnet" : "Not reported") + '</p>' +
           '<p>AstroCrown has no account recovery or owner-wallet replacement process. If you permanently lose access to this exact owner wallet, you permanently lose access to this AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Use only the wallet provider’s own backup tools to preserve this same wallet.</p>' +
           '<p><strong>Never share your seed phrase or private key with AstroCrown, support staff, NOVA or anyone else.</strong></p>' +
           '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Read security assurance</a></section>' +
@@ -2668,7 +2670,9 @@
           ? selectedName + " was not detected as a direct Bitcoin browser wallet. Open its official extension and reopen the wallet selector. AstroCrown will not use Bitcoin Core RPC credentials or a relay connection."
           : family === "solana"
             ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
-            : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
+            : family === "tron"
+              ? selectedName + " was not detected through TronLink TIP-6963. Open its official browser extension and reopen the wallet selector. AstroCrown uses TIP-191 message signing only."
+              : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
       if (catalogHelp) catalogHelp.textContent = guidance;
       return;
     }
