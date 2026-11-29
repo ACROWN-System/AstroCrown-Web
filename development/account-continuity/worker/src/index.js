@@ -1,6 +1,7 @@
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
+import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature } from "./solana-auth.js";
 
 const SESSION_COOKIE = "acrown_account_session";
 const SESSION_SECONDS = 1800;
@@ -20,6 +21,8 @@ const ADMIN_PERMISSION_NAMES = ["admin.roles.grant", "admin.roles.revoke"];
 // here. Namespace records in the identity registry do not automatically enable login.
 const PRIMARY_WALLET_AUTH_ADAPTERS = Object.freeze({
   "eip155:eip191-personal-sign": "evm-eoa",
+  "solana:solana-ed25519-message": "solana-wallet-standard",
+  "solana:solana-offchain-message-v1": "solana-wallet-standard",
 });
 
 function primaryWalletAuthAdapter(chainNamespace, proofMethod) {
