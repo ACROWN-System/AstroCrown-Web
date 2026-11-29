@@ -1437,7 +1437,7 @@
       var chain = await provider.getChain();
       var active = await provider.getAccounts();
       if (!chain || chain.enum !== "BITCOIN_MAINNET" ||
-          !Array.isArray(active) || !active.includes(account.address)) {
+          !Array.isArray(active) || active.length !== 1 || active[0] !== account.address) {
         throw new Error("UniSat changed the active Bitcoin account or network during signing. Start again with the intended mainnet address.");
       }
       if (typeof signature !== "string") throw new Error("UniSat did not return a BIP-322 Simple signature.");
