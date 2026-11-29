@@ -116,7 +116,8 @@ jobs:
           const status = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
           assert.equal(status.authenticated, false);
           assert.equal(status.walletSignInAvailable, true);
-          assert.equal(status.walletAuthFamily, "evm-eoa");
+          assert.equal(status.walletAuthFamily, "qualified-multi-family");
+assert.deepEqual(status.walletAuthFamilies, ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet"]);
           assert.equal(status.scope, "staging-test-account-only");
           assert.equal("passkeyAvailable" in status, false);
           assert.equal("legacyPasskeySignInAvailable" in status, false);
