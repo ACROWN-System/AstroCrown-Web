@@ -15,7 +15,7 @@ This is the implementation gate for wallets presented in the AstroCrown account 
 
 ## Current account sign-in capability
 
-The account Worker retains EVM EOA authentication using EIP-191 personal_sign and now contains staged Solana Wallet Standard and Bitcoin BIP-322 Simple proof adapters on the namespace-aware identity registry. The public EVM API request/response contract is retained. Each family has its own server allowlist entry, chain namespace/reference, canonical address validation and signature verifier. These adapters remain draft work until their corresponding account Worker, UI and cryptographic test suites pass on the latest commit and the PRs are reviewed.
+The account Worker retains the existing EVM EOA authentication contract and now contains separate Solana Wallet Standard and Bitcoin BIP-322 Simple sign-in adapters on the namespace-aware identity registry. Each family has its own server allowlist entry, chain namespace/reference, canonical address validation and signature verifier. Qualification status is tracked on draft PRs #227 and #228. Passing CI is not release approval: each PR remains open and unmerged pending review and acceptance.
 
 ### Currently eligible EVM wallets
 
@@ -105,7 +105,7 @@ The staged Solana account adapter is being introduced in the dedicated Solana PR
 - A Solana owner is stored as a `solana:mainnet` primary identity in the same registry. Genesis profile creation receives that same primary address and AstroCrown account ID.
 - Additional-wallet linking remains disabled for Solana-owned accounts until the owner-proof and capability-link lifecycle is generalized and independently tested.
 
-**Qualification status:** implementation and new cryptographic/route tests are in PR #227 and remain pending the complete Worker and UI test workflows. Do not describe Solana account sign-in as released until those workflows pass and the PR is reviewed and accepted. The existing EVM path remains the regression baseline.
+**Qualification status:** PR #227's Account Staging Worker Qualification, Wallet-Only Account UI tests and NOVA RSI Engine CI passed on its latest head when checked on 29 November 2026. PR #227 remains a draft and is not released until it is reviewed and accepted. The existing EVM path remains the regression baseline.
 
 
 ## Bitcoin browser-wallet account-authentication implementation
@@ -116,9 +116,17 @@ The staged Bitcoin adapter uses the same AstroCrown account record, account sess
 - Direct provider discovery is limited to UniSat (`window.unisat`), Xverse (`window.XverseProviders.BitcoinProvider`) and Leather (`window.LeatherProvider`). The user explicitly connects the provider and chooses the exact address.
 - UniSat is required to report `BITCOIN_MAINNET`; Xverse must confirm Mainnet and return the selected address; Leather is requested for Bitcoin mainnet and the derivation path is checked to match the address type.
 - The sign-in message is signed using BIP-322 Simple only. The Worker independently checks the exact address script and witness. It does not trust a wallet's own verify function or an RPC call.
+- UniSat uses `signMessage(message, "bip322-simple")` and must report `BITCOIN_MAINNET` both when its account is connected and after signing. Xverse uses `wallet_connect` for explicit address permission and `signMessage` with `protocol: "BIP322"`; the returned address is matched to the selected address. Leather uses `getAddresses` once during the user's explicit connect action, then retains that response for the chooser session; its `signMessage` request specifies `type: "bip322"`, the selected `paymentType`, `network: "mainnet"` and the exact account index. Returned addresses without a supported BIP-84/BIP-86 derivation path (including vault responses) are not selectable in this first adapter.
 - The first adapter accepts only native SegWit P2WPKH and single-key Taproot P2TR key-path addresses. Testnet, Signet, Regtest, P2PKH, P2SH, P2WSH, legacy BIP-137 and Taproot script-spend proofs are not accepted.
 - No transaction, PSBT, payment, transfer, token approval or spending authorization is requested. A BIP-322 message signature only proves control of the exact selected mainnet address.
 - Bitcoin-owned accounts are not currently mapped to a Genesis profile or Genesis programme wallet. Genesis profile storage supports Ethereum, Tron and Solana only. Bitcoin account ownership does not imply Genesis registration, payment qualification or ACROWN delivery eligibility.
 - Bitcoin Core, Electrum, Sparrow, hardware devices and air-gapped wallets remain unavailable as account sign-in options. In particular, Bitcoin Core RPC credentials must never be exposed to AstroCrown's public website.
 
-**Qualification status:** implementation and generated-key P2WPKH / P2TR signature tests are in draft PR #228. Do not describe this adapter as released until Worker, UI and local API qualification pass on the exact latest commit and the PR is reviewed and accepted.
+**Qualification status:** PR #228's last confirmed CI head passed all three required workflows on 29 November 2026, including 186 Worker invariant tests and generated-key P2WPKH / P2TR cryptographic tests. Further source or test changes trigger a fresh qualification run; use the live PR head checks as the source of truth. PR #228 remains a draft and must not be described as released until it is reviewed and accepted.
+
+
+### Official provider references
+
+- UniSat: [Sign Message](https://github.com/unisat-wallet/unisat-dev-docs/blob/master/wallet-api/api-docs/sign-message.md) · [Manage Networks](https://github.com/unisat-wallet/unisat-dev-docs/blob/master/wallet-api/api-docs/manage-networks.md)
+- Xverse: [Connect to Xverse](https://docs.xverse.app/sats-connect/connecting-to-the-wallet/connect-to-xverse-wallet) · [getAddresses](https://docs.xverse.app/sats-connect/bitcoin-methods/getaddresses) · [signMessage](https://docs.xverse.app/sats-connect/bitcoin-methods/signmessage)
+- Leather: [getAddresses](https://docs.leather.io/developers/methods/getaddresses) · [signMessage](https://docs.leather.io/developers/bitcoin-methods/signmessage)
