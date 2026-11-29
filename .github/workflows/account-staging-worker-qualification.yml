@@ -182,6 +182,41 @@ jobs:
           });
           assert.equal(unsupportedBitcoinAddress.status, 400);
 
+          const tronChallengeResponse = await fetch(base + "/api/account/primary-wallet/tron/options", {
+            method: "POST",
+            headers: {
+              Origin: base,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              address: "TMVQGm1qAQYVdetCeGRRkTWYYrLXuHK2HC",
+            }),
+          });
+          assert.equal(tronChallengeResponse.status, 200);
+          const tronChallenge = await tronChallengeResponse.json();
+          assert.equal(tronChallenge.signatureOnly, true);
+          assert.equal(tronChallenge.transactionAuthorized, false);
+          assert.equal(tronChallenge.walletFamily, "tronlink-browser-wallet");
+          assert.equal(tronChallenge.proofMethod, "tip191-message");
+          assert.equal(tronChallenge.chainNamespace, "tron");
+          assert.equal(tronChallenge.chainReference, "0x2b6653dc");
+          assert.equal(tronChallenge.addressFormat, "tron-base58check-41");
+          assert.equal(tronChallenge.address, "TMVQGm1qAQYVdetCeGRRkTWYYrLXuHK2HC");
+          assert.ok(tronChallenge.message.includes("Chain: tron:0x2b6653dc"));
+          assert.ok(tronChallenge.message.includes("does not authorize a blockchain transaction"));
+
+          const invalidTronAddress = await fetch(base + "/api/account/primary-wallet/tron/options", {
+            method: "POST",
+            headers: {
+              Origin: base,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              address: "T1111111111111111111111111111111111",
+            }),
+          });
+          assert.equal(invalidTronAddress.status, 400);
+
           const wrongOriginResponse = await fetch(base + "/api/account/primary-wallet/options", {
             method: "POST",
             headers: {
