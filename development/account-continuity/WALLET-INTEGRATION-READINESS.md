@@ -15,7 +15,7 @@ This is the implementation gate for wallets presented in the AstroCrown account 
 
 ## Current account sign-in capability
 
-The account Worker currently qualifies only EVM EOA authentication using EIP-191 personal_sign. The public API remains backward-compatible with an EVM address and numeric EVM chain ID, while the server records the one-time challenge in a namespace-aware challenge table and resolves the signed address against the namespace-aware identity registry. The visible chooser remains deliberately gated to wallets exposing a compatible EIP-1193 provider.
+The account Worker retains EVM EOA authentication using EIP-191 personal_sign and now contains staged Solana Wallet Standard and Bitcoin BIP-322 Simple proof adapters on the namespace-aware identity registry. The public EVM API request/response contract is retained. Each family has its own server allowlist entry, chain namespace/reference, canonical address validation and signature verifier. These adapters remain draft work until their corresponding account Worker, UI and cryptographic test suites pass on the latest commit and the PRs are reviewed.
 
 ### Currently eligible EVM wallets
 
@@ -42,7 +42,7 @@ These entries may remain in the source catalogue for future work, but the accoun
 
 | Wallets | Required connection and proof work |
 |---|---|
-| Xverse, UniSat, Leather | Bitcoin provider discovery and address selection; support the wallet-specific message-signing capabilities; implement server verification for each supported Bitcoin script/address type, including the appropriate BIP-322 or legacy message proof. Sats Connect currently documents Xverse extension/in-app browser and UniSat extension providers; Leather needs a separately qualified provider path. |
+| Xverse, UniSat, Leather | A direct browser adapter is staged in PR #228. It is limited to Bitcoin mainnet native SegWit P2WPKH and single-key Taproot P2TR, with BIP-322 Simple proofs only. Legacy BIP-137, P2PKH, P2SH, P2WSH and script-spend Taproot are rejected. This draft remains pending full qualification; it does not enable Bitcoin Core or desktop wallets. |
 | Solflare, Backpack, Phantom (Solana) | Solana Wallet Standard discovery, exact account and cluster selection, solana:signMessage, and Ed25519 signature verification in the Worker. The repository already contains a Genesis-preview Solana provider adapter that can be reviewed and reused, but that does not make account sign-in Solana-ready. |
 | Bitcoin Core, Electrum, Sparrow Wallet, Exodus | Verify a supported, secure application connection surface for each product. Never expose Bitcoin Core/Electrum RPC credentials or unrestricted local RPC to a public web page. An integration must be explicitly user-authorized, scoped to message signing, and tested on supported operating systems. |
 | Ledger | A direct hardware-wallet adapter with account derivation/address confirmation and off-chain message signing. Ledger's current browser provider uses WebHID/WebBluetooth; mobile browser support is not available, and the SDK requires partner configuration. |
@@ -87,12 +87,12 @@ Migration `0010_multi-chain-wallet-identity-registry.sql` introduces a namespace
 
 **Readiness boundary:** this migration does not enable Tron, Solana, Bitcoin, hardware or desktop wallets for account sign-in. The chooser's adapter gate remains EVM-only until each family has a complete direct connection path, exact-address selection, fresh one-time challenge, server-side proof verification and the full acceptance test matrix. Genesis payment-proof support is reusable technical groundwork, not account-authentication qualification.
 
-### Next adapter sequence
+### Adapter sequence
 
-1. Complete: migrate the account challenge and verification lookup to namespace-aware records while retaining the existing EVM API contract and EIP-191 verification as the only enabled adapter.
-2. Qualify Solana Wallet Standard message signing and Ed25519 verification for account sign-in, using the existing Genesis verifier only after independent account-authentication tests.
-3. Qualify Bitcoin providers separately. Bitcoin Core must never expose unrestricted local RPC credentials to the website; each supported Bitcoin wallet needs a scoped message-signing interface and address/script-type-specific proof verification.
-4. Add Tron and hardware adapters only after their own direct provider/device paths and signature formats pass the same gates.
+1. Complete: migrate the account challenge and owner lookup to namespace-aware records while retaining the existing EVM API contract.
+2. Implemented in draft PR #227: Solana Wallet Standard message signing, exact mainnet account selection and Worker-side Ed25519 / OCMS v1 verification. Release remains gated on review and acceptance.
+3. Staged in draft PR #228: UniSat, Xverse and Leather direct browser connections with BIP-322 Simple verification for mainnet P2WPKH and single-key P2TR only. Release remains gated on review and acceptance.
+4. Qualify Tron, desktop wallets and hardware/air-gapped adapters separately. Bitcoin Core must never expose unrestricted local RPC credentials to the website.
 
 ## Solana Wallet Standard account-authentication implementation
 
@@ -106,3 +106,19 @@ The staged Solana account adapter is being introduced in the dedicated Solana PR
 - Additional-wallet linking remains disabled for Solana-owned accounts until the owner-proof and capability-link lifecycle is generalized and independently tested.
 
 **Qualification status:** implementation and new cryptographic/route tests are in PR #227 and remain pending the complete Worker and UI test workflows. Do not describe Solana account sign-in as released until those workflows pass and the PR is reviewed and accepted. The existing EVM path remains the regression baseline.
+
+
+## Bitcoin browser-wallet account-authentication implementation
+
+The staged Bitcoin adapter uses the same AstroCrown account record, account session, immutable owner rule and one-time challenge lifecycle as EVM and Solana. It does not create a separate Bitcoin or Genesis account.
+
+- The Bitcoin identity namespace is `bip122`, with the Bitcoin mainnet genesis hash `000000000019d6689c085ae165831e93` as its chain reference.
+- Direct provider discovery is limited to UniSat (`window.unisat`), Xverse (`window.XverseProviders.BitcoinProvider`) and Leather (`window.LeatherProvider`). The user explicitly connects the provider and chooses the exact address.
+- UniSat is required to report `BITCOIN_MAINNET`; Xverse must confirm Mainnet and return the selected address; Leather is requested for Bitcoin mainnet and the derivation path is checked to match the address type.
+- The sign-in message is signed using BIP-322 Simple only. The Worker independently checks the exact address script and witness. It does not trust a wallet's own verify function or an RPC call.
+- The first adapter accepts only native SegWit P2WPKH and single-key Taproot P2TR key-path addresses. Testnet, Signet, Regtest, P2PKH, P2SH, P2WSH, legacy BIP-137 and Taproot script-spend proofs are not accepted.
+- No transaction, PSBT, payment, transfer, token approval or spending authorization is requested. A BIP-322 message signature only proves control of the exact selected mainnet address.
+- Bitcoin-owned accounts are not currently mapped to a Genesis profile or Genesis programme wallet. Genesis profile storage supports Ethereum, Tron and Solana only. Bitcoin account ownership does not imply Genesis registration, payment qualification or ACROWN delivery eligibility.
+- Bitcoin Core, Electrum, Sparrow, hardware devices and air-gapped wallets remain unavailable as account sign-in options. In particular, Bitcoin Core RPC credentials must never be exposed to AstroCrown's public website.
+
+**Qualification status:** implementation and generated-key P2WPKH / P2TR signature tests are in draft PR #228. Do not describe this adapter as released until Worker, UI and local API qualification pass on the exact latest commit and the PR is reviewed and accepted.
