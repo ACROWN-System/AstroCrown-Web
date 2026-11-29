@@ -12,7 +12,8 @@ test("remembered-browser token is opt-in, opaque and stored only as a hash", () 
   assert.ok(worker.includes("const tokenHash = await hashText(token)"));
   assert.ok(migration.includes("token_hash TEXT NOT NULL"));
   assert.ok(migration.includes("UNIQUE (account_id, token_hash)"));
-  assert.ok(!/(?:^|\\n)\\s*(?:user_agent|ip_address|fingerprint|private_key|seed_phrase)\\s+TEXT\\b/im.test(migration));
+  assert.ok(migration.includes("wallet_provider_hint TEXT NOT NULL DEFAULT"));
+  assert.ok(!["user_agent TEXT", "ip_address TEXT", "fingerprint TEXT", "private_key TEXT", "seed_phrase TEXT"].some((column) => migration.toLowerCase().includes(column)));
 });
 
 test("browser recognition is not consulted by the account-session authentication gate", () => {
@@ -35,6 +36,9 @@ test("pre-login recognition reveals no account identifier and reports only a gen
   assert.ok(!status.includes("address"));
   assert.ok(ui.includes("This browser has been used with AstroCrown before"));
   assert.ok(ui.includes("Connect your permanent owner wallet to continue"));
+  assert.ok(ui.includes("Previously used on this browser"));
+  assert.ok(ui.includes("sort(function (left, right)"));
+  assert.ok(ui.includes("walletProviderHint:"));
 });
 
 test("remembering a browser requires an authenticated account and explicit opt-in; revocation is account-scoped", () => {
