@@ -2,6 +2,7 @@ import { getAddress, isAddress, recoverMessageAddress } from "viem";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
 import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature } from "./solana-auth.js";
+import { normalizeBitcoinMainnetAddress, createBitcoinPrimaryWalletSignInMessage, verifyBitcoinBip322SimpleSignature, BITCOIN_MAINNET_CHAIN_REFERENCE, BITCOIN_MAINNET_CHAIN_NAMESPACE, BITCOIN_BIP322_PROOF_METHOD, BITCOIN_WALLET_FAMILY } from "./bitcoin-auth.js";
 
 const SESSION_COOKIE = "acrown_account_session";
 const SESSION_SECONDS = 1800;
@@ -22,6 +23,7 @@ const ADMIN_PERMISSION_NAMES = ["admin.roles.grant", "admin.roles.revoke"];
 const PRIMARY_WALLET_AUTH_ADAPTERS = Object.freeze({
   "eip155:eip191-personal-sign": "evm-eoa",
   "solana:solana-ed25519-message": "solana-wallet-standard",
+  "bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet",
   "solana:solana-offchain-message-v1": "solana-wallet-standard",
 });
 
@@ -295,7 +297,8 @@ async function summary(db, account) {
       chainId: primaryWallet.chain_namespace === "eip155" ? Number(primaryWallet.chain_reference) : null,
       network: primaryWallet.chain_namespace === "eip155" ? "ethereum"
         : primaryWallet.chain_namespace === "tron" ? "tron"
-          : primaryWallet.chain_namespace === "solana" ? "solana" : null,
+          : primaryWallet.chain_namespace === "solana" ? "solana"
+            : primaryWallet.chain_namespace === "bip122" ? "bitcoin" : null,
       createdAt: primaryWallet.created_at,
       family: primaryWallet.wallet_family,
       proofMethod: primaryWallet.proof_method,
@@ -1685,6 +1688,130 @@ async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload
   }, now);
 }
 
+
+async function issueBitcoinPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
+  if (Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "address")) {
+    throw fail(400, "Provide only the exact Bitcoin mainnet address to authenticate.");
+  }
+  let normalized;
+  try {
+    normalized = normalizeBitcoinMainnetAddress(payload.address);
+  } catch {
+    throw fail(400, "Choose a supported Bitcoin mainnet native SegWit or single-key Taproot address.");
+  }
+  const chainNamespace = BITCOIN_MAINNET_CHAIN_NAMESPACE;
+  const chainReference = BITCOIN_MAINNET_CHAIN_REFERENCE;
+  const proofMethod = BITCOIN_BIP322_PROOF_METHOD;
+  const walletFamily = primaryWalletAuthAdapter(chainNamespace, proofMethod);
+  await rateLimit(db, env, request, "primary-wallet-auth-options-bitcoin", "wallet-sign-in", 20, 300);
+  const now = Math.floor(Date.now() / 1000);
+  const expires = now + CHALLENGE_SECONDS;
+  const challengeId = b64u(bytes(24));
+  const nonce = hex(bytes(16));
+  const issuedAt = new Date(now * 1000).toISOString();
+  const expiresAt = new Date(expires * 1000).toISOString();
+  const message = createBitcoinPrimaryWalletSignInMessage(
+    config, normalized.address, challengeId, nonce, issuedAt, expiresAt,
+  );
+  await db.prepare(
+    "DELETE FROM auth_wallet_identity_challenges WHERE expires_at <= ? OR (used_at IS NOT NULL AND created_at < ?)"
+  ).bind(now, now - 86400).run();
+  await db.prepare(
+    "INSERT INTO auth_wallet_identity_challenges(challenge_id,chain_namespace,chain_reference,address,address_key,address_format,wallet_family,proof_method,message,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind(
+    challengeId, chainNamespace, chainReference, normalized.address, normalized.addressKey,
+    normalized.addressFormat, walletFamily, proofMethod, message, now, expires,
+  ).run();
+  return json(200, {
+    challengeId,
+    message,
+    address: normalized.address,
+    chainNamespace,
+    chainReference,
+    addressFormat: normalized.addressFormat,
+    expiresAt,
+    signatureOnly: true,
+    transactionAuthorized: false,
+    walletFamily,
+    proofMethod,
+    walletIdentity: {
+      chainNamespace,
+      chainReference,
+      address: normalized.address,
+      addressKey: normalized.addressKey,
+      addressFormat: normalized.addressFormat,
+      walletFamily,
+      proofMethod,
+    },
+  });
+}
+
+async function verifyBitcoinPrimaryWalletAuthentication(db, env, request, payload, config) {
+  const allowed = new Set([
+    "challengeId", "message", "signature", "createAccount",
+    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+  ]);
+  if (Object.keys(payload).some(key => !allowed.has(key)) ||
+      typeof payload.challengeId !== "string" ||
+      !/^[A-Za-z0-9_-]{24,64}$/.test(payload.challengeId) ||
+      typeof payload.message !== "string" ||
+      typeof payload.signature !== "string" ||
+      typeof payload.createAccount !== "boolean") {
+    throw fail(400, "The Bitcoin primary-wallet sign-in response is incomplete or contains unsupported fields.");
+  }
+  await rateLimit(db, env, request, "primary-wallet-auth-verify-bitcoin", "wallet-sign-in", 12, 300);
+  const now = Math.floor(Date.now() / 1000);
+  const challenge = await db.prepare(
+    "SELECT * FROM auth_wallet_identity_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
+  ).bind(payload.challengeId, now).first();
+  if (!challenge || payload.message !== challenge.message) {
+    throw fail(401, "The Bitcoin wallet sign-in request is missing, expired, already used or does not match the issued message.");
+  }
+  const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
+  if (walletFamily !== BITCOIN_WALLET_FAMILY || challenge.wallet_family !== walletFamily ||
+      challenge.chain_namespace !== BITCOIN_MAINNET_CHAIN_NAMESPACE ||
+      challenge.chain_reference !== BITCOIN_MAINNET_CHAIN_REFERENCE ||
+      challenge.proof_method !== BITCOIN_BIP322_PROOF_METHOD) {
+    throw fail(401, "This Bitcoin wallet identity does not have a qualified mainnet proof adapter.");
+  }
+  let normalized;
+  try {
+    normalized = normalizeBitcoinMainnetAddress(challenge.address);
+  } catch {
+    throw fail(401, "The Bitcoin wallet address failed canonical mainnet normalization.");
+  }
+  if (challenge.address_key !== normalized.addressKey ||
+      challenge.address_format !== normalized.addressFormat) {
+    throw fail(401, "The Bitcoin wallet address identity failed canonical script-type validation.");
+  }
+  const marker = b64u(bytes(18));
+  const consumed = await db.prepare(
+    "UPDATE auth_wallet_identity_challenges SET used_at = ? " +
+    "WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ? AND message = ?"
+  ).bind(marker, payload.challengeId, now, payload.message).run();
+  if (Number(consumed?.meta?.changes || 0) !== 1) {
+    throw fail(409, "This Bitcoin wallet sign-in request has already been used. Start again.");
+  }
+  const verified = verifyBitcoinBip322SimpleSignature({
+    address: normalized.address,
+    message: challenge.message,
+    signature: payload.signature,
+  });
+  if (!verified) {
+    throw fail(401, "The Bitcoin BIP-322 Simple signature did not prove control of the exact selected mainnet address.");
+  }
+  return completePrimaryWalletAuthentication(db, payload, config, {
+    chainNamespace: BITCOIN_MAINNET_CHAIN_NAMESPACE,
+    chainReference: BITCOIN_MAINNET_CHAIN_REFERENCE,
+    address: normalized.address,
+    addressKey: normalized.addressKey,
+    addressFormat: normalized.addressFormat,
+    walletFamily,
+    proofMethod: challenge.proof_method,
+    chainId: null,
+  }, now);
+}
+
 async function browserRecognitionStatus(db, request) {
   const token = cookie(request, BROWSER_RECOGNITION_COOKIE);
   if (!token || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
@@ -1853,6 +1980,10 @@ async function api(request, env, config) {
     const payload = await bodyJson(request);
     return issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
   }
+  if (url.pathname === "/api/account/primary-wallet/bitcoin/options" && request.method === "POST") {
+    const payload = await bodyJson(request);
+    return issueBitcoinPrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
+  }
   if (url.pathname === "/api/account/wallet-links/options" && request.method === "POST") {
     const payload = await bodyJson(request);
     return issueAdditionalWalletLinkChallenge(db, env, request, payload, config);
@@ -1885,6 +2016,9 @@ async function api(request, env, config) {
   }
   if (url.pathname === "/api/account/primary-wallet/solana/verify") {
     return verifySolanaPrimaryWalletAuthentication(db, env, request, payload, config);
+  }
+  if (url.pathname === "/api/account/primary-wallet/bitcoin/verify") {
+    return verifyBitcoinPrimaryWalletAuthentication(db, env, request, payload, config);
   }
   if (url.pathname === "/api/admin/wallet-enrollment-challenge") return issueAdminWalletEnrollmentChallenge(db, env, request, payload, config);
   if (url.pathname === "/api/admin/wallet-enrollment-verify") return verifyAdminWalletEnrollment(db, env, request, payload);
