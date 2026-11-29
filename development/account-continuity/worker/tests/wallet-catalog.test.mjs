@@ -211,24 +211,26 @@ test("Bitcoin wallet sign-in is limited to directly detected UniSat, Xverse and 
 });
 
 test("TronLink is selectable only through direct TIP-6963 discovery and mainnet TIP-191 signing", () => {
-  assert.match(ui, /TIP6963:announceProvider/);
-  assert.match(ui, /TIP6963:requestProvider/);
-  assert.match(ui, /org\\.tronlink\\.www/);
-  assert.match(ui, /window\\.tron/);
-  assert.match(ui, /eth_requestAccounts/);
-  assert.match(ui, /wallet_switchEthereumChain/);
-  assert.match(ui, /0x2b6653dc/);
-  assert.match(ui, /trx\\.signMessageV2\\(challenge\\.message\\)/);
-  assert.match(ui, /\\/api\\/account\\/primary-wallet\\/tron\\/options/);
-  assert.match(ui, /\\/api\\/account\\/primary-wallet\\/tron\\/verify/);
-  assert.match(ui, /primaryEntry\\.family === "tron"/);
+  for (const expected of [
+    "TIP6963:announceProvider",
+    "TIP6963:requestProvider",
+    'info.rdns !== "org.tronlink.www"',
+    "window.tron",
+    "eth_requestAccounts",
+    "wallet_switchEthereumChain",
+    "0x2b6653dc",
+    "trx.signMessageV2(challenge.message)",
+    "/api/account/primary-wallet/tron/options",
+    "/api/account/primary-wallet/tron/verify",
+    'primaryEntry.family === "tron"',
+    '"TronLink": "https://www.tronlink.org/home/images/logo1.png"',
+  ]) assert.ok(ui.includes(expected), expected + " TronLink UI adapter requirement is missing");
   assert.match(worker, /"tron:tip191-message": "tronlink-browser-wallet"/);
   assert.match(worker, /issueTronPrimaryWalletAuthenticationChallenge/);
   assert.match(worker, /verifyTronPrimaryWalletAuthentication/);
   assert.match(worker, /verifyTronPrimaryWalletSignature/);
-  assert.match(ui, /"TronLink": "https:\\/\\/www\\.tronlink\\.org\\/home\\/images\\/logo1\\.png"/);
   assert.doesNotMatch(ui, /tron_requestAccounts/);
-  assert.doesNotMatch(ui, /trx\\.sign\\s*\\(/);
+  assert.doesNotMatch(ui, /trx\.sign\s*\(/);
   assert.doesNotMatch(ui, /sendRawTransaction|transactionBuilder/);
   assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
 });
