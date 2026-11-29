@@ -156,7 +156,10 @@ test("AstroWallet is not presented until its secure wallet application and signi
 
 
 test("only wallet families with a qualified account-signature adapter are rendered in the chooser", () => {
-  assert.match(ui, /var WALLET_AUTH_ADAPTERS_READY = Object\.freeze\(/);
+  assert.match(ui, /WALLET_AUTH_ADAPTERS_READY = Object\\.freeze/);
+  assert.match(ui, /evm: true/);
+  assert.match(ui, /solana: true/);
+  assert.match(ui, /bitcoin: true/);
   assert.match(ui, /evm: true/);
   assert.match(ui, /solana: true/);
   assert.match(ui, /bitcoin: true/);
