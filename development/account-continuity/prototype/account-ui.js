@@ -1572,7 +1572,8 @@
 
     var networkState = { chainId: null, accounts: null };
     var onChainChanged = function (value) {
-      if (value && typeof value.chainId === "string") networkState.chainId = value.chainId;
+      if (typeof value === "string") networkState.chainId = value;
+      else if (value && typeof value.chainId === "string") networkState.chainId = value.chainId;
     };
     var onAccountsChanged = function (accounts) {
       networkState.accounts = Array.isArray(accounts) ? accounts.slice() : [];
