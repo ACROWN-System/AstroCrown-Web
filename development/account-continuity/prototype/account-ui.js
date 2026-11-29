@@ -28,6 +28,7 @@
   var termsVersion = "development-terms-2026-10-31-v0.3";
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
   var discoveredWalletProviders = [];
+  var preferredWalletProviderHint = "";
   var announcedEip6963Providers = new Map();
   var eip6963ListenerInstalled = false;
   var selectedWalletProvider = null;
@@ -271,6 +272,17 @@
     return { name: name || "Browser wallet", rdns: rdns };
   }
 
+  function walletProviderPreferenceHint(entry) {
+    return walletProviderLabel(entry).name.slice(0, 64);
+  }
+
+  function isPreviouslyUsedWallet(entry) {
+    if (!preferredWalletProviderHint) return false;
+    var label = walletProviderLabel(entry);
+    return label.name.toLowerCase() === preferredWalletProviderHint.toLowerCase() ||
+      Boolean(label.rdns && label.rdns.toLowerCase() === preferredWalletProviderHint.toLowerCase());
+  }
+
 
   function ensureEip6963WalletDiscoveryListener() {
     if (eip6963ListenerInstalled || typeof window.addEventListener !== "function") return;
@@ -503,8 +515,8 @@
       '<span class="account-wallet-logo' + (logoMarkup.indexOf("<img") === 0 ? "" : " account-wallet-logo-fallback") + followClass +
         '" aria-hidden="true">' + logoMarkup + '</span>' +
       '<span class="account-wallet-card-copy"><strong>' + escapeHtml(label.name) +
-        '</strong><small>Detected in this browser</small></span>' +
-      '<span class="account-wallet-catalog-status account-wallet-detected-status">Detected</span>' +
+        '</strong><small>' + (isPreviouslyUsedWallet(entry) ? "Previously used on this browser" : "Detected in this browser") + '</small></span>' +
+      '<span class="account-wallet-catalog-status account-wallet-detected-status">' + (isPreviouslyUsedWallet(entry) ? "Previous wallet" : "Detected") + '</span>' +
     '</button>';
   }
 
@@ -576,6 +588,11 @@
       addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
     }
     discoverNamedEvmProviders(discoveredWalletProviders);
+    if (preferredWalletProviderHint) {
+      discoveredWalletProviders.sort(function (left, right) {
+        return Number(isPreviouslyUsedWallet(right)) - Number(isPreviouslyUsedWallet(left));
+      });
+    }
 
     detectedContainer.innerHTML = "";
     if (discoveredWalletProviders.length) {
@@ -1161,8 +1178,7 @@
         '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
       '</details>' +
       '<p class="account-signin-feedback">Feedback and case access are not enabled in this staging qualification.</p>';
-    refreshWalletProviderChoices();
-    refreshBrowserRecognition();
+    refreshBrowserRecognition().then(function () { refreshWalletProviderChoices(); });
   }
 
   async function refreshBrowserRecognition() {
@@ -1171,9 +1187,13 @@
     try {
       var recognition = await requestJson("/api/account/browser-recognition");
       if (recognition.recognized === true) {
-        notice.textContent = "Welcome back. This browser has been used with AstroCrown before. Connect your permanent owner wallet to continue; browser recognition never signs you in.";
+        preferredWalletProviderHint = typeof recognition.walletProviderHint === "string" ? recognition.walletProviderHint : "";
+        notice.textContent = "Welcome back. This browser has been used with AstroCrown before." +
+          (preferredWalletProviderHint ? " Your previously used wallet was " + preferredWalletProviderHint + "." : "") +
+          " Connect your permanent owner wallet to continue; browser recognition never signs you in.";
         notice.hidden = false;
       } else {
+        preferredWalletProviderHint = "";
         notice.hidden = true;
         notice.textContent = "";
       }
@@ -1866,7 +1886,7 @@
       try {
         await requestJson(
           enablingBrowserRecognition ? "/api/account/browser-recognition/enable" : "/api/account/browser-recognition/revoke",
-          enablingBrowserRecognition ? { remember: true } : {}
+          enablingBrowserRecognition ? { remember: true, walletProviderHint: (discoveredWalletProviders.find(function (entry) { return entry.id === selectedWalletProviderId; }) ? walletProviderPreferenceHint(discoveredWalletProviders.find(function (entry) { return entry.id === selectedWalletProviderId; })) : "") } : {}
         );
         var updatedRecognition = await requestJson("/api/account/browser-recognition");
         accountState.browserRecognizedForAccount = updatedRecognition.recognizedForAccount === true;
