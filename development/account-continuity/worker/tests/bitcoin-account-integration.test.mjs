@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+const verifier = await readFile(new URL("../src/bitcoin-auth.js", import.meta.url), "utf8");
+const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
+const genesis = await readFile(new URL("../src/genesis.js", import.meta.url), "utf8");
+const readiness = await readFile(new URL("../../WALLET-INTEGRATION-READINESS.md", import.meta.url), "utf8");
+
+test("Bitcoin BIP-322 mainnet endpoints route through the shared primary-wallet account service", () => {
+  assert.match(worker, /\/api\/account\/primary-wallet\/bitcoin\/options/);
+  assert.match(worker, /issueBitcoinPrimaryWalletAuthenticationChallenge\(db, env, request, payload, config\)/);
+  assert.match(worker, /\/api\/account\/primary-wallet\/bitcoin\/verify/);
+  assert.match(worker, /verifyBitcoinPrimaryWalletAuthentication\(db, env, request, payload, config\)/);
+  assert.match(worker, /"bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet"/);
+  assert.match(worker, /completePrimaryWalletAuthentication/);
+  assert.match(worker, /auth_wallet_identity_challenges/);
+  assert.match(worker, /walletLossAcknowledged !== true/);
+  assert.match(worker, /termsAccepted !== true/);
+});
+
+test("Bitcoin challenges are bound to mainnet BIP-322 Simple and the exact supported script type", () => {
+  const start = worker.indexOf("async function issueBitcoinPrimaryWalletAuthenticationChallenge");
+  const end = worker.indexOf("\nasync function verifyBitcoinPrimaryWalletAuthentication", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = worker.slice(start, end);
+  for (const expected of [
+    "BITCOIN_MAINNET_CHAIN_NAMESPACE",
+    "BITCOIN_MAINNET_CHAIN_REFERENCE",
+    "BITCOIN_BIP322_PROOF_METHOD",
+    "BITCOIN_WALLET_FAMILY",
+    "normalizeBitcoinMainnetAddress(payload.address)",
+    "const proofMethod = BITCOIN_BIP322_PROOF_METHOD",
+    "CHALLENGE_SECONDS",
+    "auth_wallet_identity_challenges",
+    "signatureOnly: true",
+    "transactionAuthorized: false",
+  ]) assert.ok(implementation.includes(expected), expected + " Bitcoin challenge invariant is missing");
+});
+
+test("Bitcoin proof verification consumes the exact one-use challenge before completing the shared account session", () => {
+  const start = worker.indexOf("async function verifyBitcoinPrimaryWalletAuthentication");
+  const end = worker.indexOf("\nasync function browserRecognitionStatus", start);
+  assert.ok(start >= 0 && end > start);
+  const implementation = worker.slice(start, end);
+  assert.ok(implementation.indexOf("UPDATE auth_wallet_identity_challenges SET used_at") <
+    implementation.indexOf("verifyBitcoinBip322SimpleSignature"));
+  assert.match(implementation, /challenge\.chain_namespace !== BITCOIN_MAINNET_CHAIN_NAMESPACE/);
+  assert.match(implementation, /challenge\.chain_reference !== BITCOIN_MAINNET_CHAIN_REFERENCE/);
+  assert.match(implementation, /challenge\.address_key !== normalized\.addressKey/);
+  assert.match(implementation, /challenge\.address_format !== normalized\.addressFormat/);
+  assert.match(implementation, /challenge\.proof_method !== BITCOIN_BIP322_PROOF_METHOD/);
+  assert.match(implementation, /completePrimaryWalletAuthentication/);
+  assert.match(implementation, /transaction_authorized=false/);
+});
+
+test("Bitcoin owner identities use the CAIP-2 mainnet reference and remain immutable in the shared account registry", () => {
+  assert.match(verifier, /BITCOIN_MAINNET_CHAIN_NAMESPACE = "bip122"/);
+  assert.match(verifier, /BITCOIN_MAINNET_CHAIN_REFERENCE = "000000000019d6689c085ae165831e93"/);
+  assert.match(worker, /primaryWallet\.chain_namespace === "bip122" \? "bitcoin"/);
+  assert.match(worker, /chain_namespace: BITCOIN_MAINNET_CHAIN_NAMESPACE/);
+  assert.match(worker, /chainReference: BITCOIN_MAINNET_CHAIN_REFERENCE/);
+  assert.match(worker, /wallet_role = 'primary'/);
+  assert.match(readiness, /Bitcoin mainnet/);
+});
+
+test("Bitcoin owners do not silently acquire a Genesis profile on an unsupported Genesis network", () => {
+  const genesisRoute = worker.slice(
+    worker.indexOf('if (url.pathname === "/api/genesis/directory"'),
+    worker.indexOf('if (url.pathname.startsWith("/api/supporters/"))'),
+  );
+  assert.match(genesisRoute, /primaryWallet\.chain_namespace === "solana" \? "solana"/);
+  assert.doesNotMatch(genesisRoute, /primaryWallet\.chain_namespace === "bip122"/);
+  assert.match(genesisRoute, /account && primaryWallet && network \?/);
+  assert.match(genesis, /Only Ethereum, Tron and Solana mainnet wallets are supported/);
+});
+
+test("Bitcoin browser wallet providers require direct message-signing interfaces and exact mainnet address selection", () => {
+  for (const expected of [
+    "function discoverNamedBitcoinProviders",
+    "window.unisat",
+    "window.XverseProviders.BitcoinProvider",
+    "window.LeatherProvider",
+    "getChain()",
+    'chain.enum !== "BITCOIN_MAINNET"',
+    'provider.signMessage(message, "bip322-simple")',
+    'provider.request("wallet_connect"',
+    'protocol: "BIP322"',
+    'type: "bip322"',
+    'network: "mainnet"',
+    "entry.bitcoinAccounts",
+    "authenticateWithBitcoinWallet",
+    "bitcoinAddressFormat",
+    "Your previously selected Bitcoin address is no longer available",
+    "/api/account/primary-wallet/bitcoin/options",
+    "/api/account/primary-wallet/bitcoin/verify",
+  ]) assert.ok(ui.includes(expected), expected + " Bitcoin provider invariant is missing");
+  assert.match(ui, /primaryEntry\.family === "bitcoin"/);
+  assert.match(ui, /selectedPrimaryWalletEntryFromForm/);
+  assert.match(ui, /primaryWallet\.chainNamespace === "bip122" \? "Bitcoin mainnet"/);
+  assert.doesNotMatch(ui, /window\.bitcoinCore|bitcoin-core-rpc|bitcoin-cli|rpcpassword|rpcuser/i);
+  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+});
+
+test("Bitcoin hardware, air-gapped and desktop-node catalogue entries are not enabled by the browser BIP-322 adapter", () => {
+  assert.match(ui, /wallets: \[[\s\S]*?id: "bitcoin-core", name: "Bitcoin Core", family: "bitcoin-desktop"/);
+  assert.match(ui, /id: "electrum", name: "Electrum", family: "bitcoin-desktop"/);
+  assert.match(ui, /id: "sparrow", name: "Sparrow Wallet", family: "bitcoin-desktop"/);
+  assert.match(ui, /id: "ledger", name: "Ledger", family: "hardware"/);
+  assert.match(ui, /id: "seedsigner", name: "SeedSigner", family: "airgapped"/);
+  assert.match(readiness, /Bitcoin Core must never expose unrestricted local RPC credentials/);
+});
