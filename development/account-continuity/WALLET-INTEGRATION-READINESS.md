@@ -15,7 +15,7 @@ This is the implementation gate for wallets presented in the AstroCrown account 
 
 ## Current account sign-in capability
 
-The account Worker retains the existing EVM EOA authentication contract and now contains separate Solana Wallet Standard and Bitcoin BIP-322 Simple sign-in adapters on the namespace-aware identity registry. Each family has its own server allowlist entry, chain namespace/reference, canonical address validation and signature verifier. Qualification status is tracked on draft PRs #227 and #228. Passing CI is not release approval: each PR remains open and unmerged pending review and acceptance.
+The account Worker retains the existing EVM EOA authentication contract and now contains separate Solana Wallet Standard, Bitcoin BIP-322 Simple and TronLink TIP-191 sign-in adapters on the namespace-aware identity registry. Each family has its own server allowlist entry, chain namespace/reference, canonical address validation and signature verifier. Qualification status is tracked on draft PRs #227, #228 and the dedicated TronLink integration PR. Passing CI is not release approval: each PR remains open and unmerged pending review and acceptance.
 
 ### Currently eligible EVM wallets
 
@@ -85,14 +85,15 @@ Migration `0010_multi-chain-wallet-identity-registry.sql` introduces a namespace
 - Primary-owner identity rows cannot be updated or deleted. Linked-wallet records remain separate, revocable capability links and cannot be promoted to primary.
 - The registry contains public identity metadata and proof-method labels only. It does not contain keys, seed phrases, signatures, browser fingerprints, RPC credentials or session tokens.
 
-**Readiness boundary:** this migration does not enable Tron, Solana, Bitcoin, hardware or desktop wallets for account sign-in. The chooser's adapter gate remains EVM-only until each family has a complete direct connection path, exact-address selection, fresh one-time challenge, server-side proof verification and the full acceptance test matrix. Genesis payment-proof support is reusable technical groundwork, not account-authentication qualification.
+**Readiness boundary:** the namespace registry itself does not enable any wallet family. EVM, Solana, Bitcoin and TronLink are exposed only through their separate, explicitly qualified proof adapters and the chooser readiness gate. Hardware, desktop and air-gapped wallets remain withheld until they pass the same direct-connection, exact-address, one-time challenge, server-verification and acceptance-test requirements. Genesis payment-proof support is reusable groundwork, not account-authentication qualification.
 
 ### Adapter sequence
 
 1. Complete: migrate the account challenge and owner lookup to namespace-aware records while retaining the existing EVM API contract.
 2. Implemented in draft PR #227: Solana Wallet Standard message signing, exact mainnet account selection and Worker-side Ed25519 / OCMS v1 verification. Release remains gated on review and acceptance.
 3. Staged in draft PR #228: UniSat, Xverse and Leather direct browser connections with BIP-322 Simple verification for mainnet P2WPKH and single-key P2TR only. Release remains gated on review and acceptance.
-4. Qualify Tron, desktop wallets and hardware/air-gapped adapters separately. Bitcoin Core must never expose unrestricted local RPC credentials to the website.
+4. Staged in the dedicated TronLink draft PR: TIP-6963 provider discovery, exact TRON mainnet address selection, TIP-191 message signing and Worker-side signature recovery. Release remains gated on exact-head qualification, review and acceptance.
+5. Qualify Bitcoin desktop/full-node, other TRON wallets, hardware and air-gapped adapters separately. Bitcoin Core must never expose unrestricted local RPC credentials to the website.
 
 ## Solana Wallet Standard account-authentication implementation
 
@@ -125,8 +126,25 @@ The staged Bitcoin adapter uses the same AstroCrown account record, account sess
 **Qualification status:** PR #228's last confirmed CI head passed all three required workflows on 29 November 2026, including 186 Worker invariant tests and generated-key P2WPKH / P2TR cryptographic tests. Further source or test changes trigger a fresh qualification run; use the live PR head checks as the source of truth. PR #228 remains a draft and must not be described as released until it is reviewed and accepted.
 
 
+
+## TronLink browser-wallet account-authentication implementation
+
+The staged TronLink adapter uses the same AstroCrown account record, expiring session, namespace-aware owner registry and immutable primary-owner rule as EVM, Solana and Bitcoin. It does not create a separate TronLink, TRON or Genesis account.
+
+- Discovery uses the TIP-6963 `TIP6963:announceProvider` / `TIP6963:requestProvider` lifecycle and identifies the provider by `name: "TronLink"` and `rdns: "org.tronlink.www"`. One page-lifetime listener retains late announcements; a direct `window.tron` fallback is accepted only when the object identifies itself as TronLink and exposes the required provider interface.
+- The user explicitly selects the detected TronLink card. The browser requests `eth_requestAccounts`, requires exactly one TRON Base58 address, and asks TronLink to select Mainnet using TIP-3326 with chain ID `0x2b6653dc`. The server independently validates the complete Base58Check address.
+- Before signing, the browser checks the exact selected `tronWeb.defaultAddress.base58`. It requests a fresh server-issued, origin-bound, expiring, one-use challenge tied to namespace `tron`, chain reference `0x2b6653dc`, canonical address and `tip191-message`.
+- Signing uses only `tronWeb.trx.signMessageV2(challenge.message)`. The exact original UTF-8 challenge string is supplied unchanged; it is not hex-decoded. The browser requires the documented 65-byte hexadecimal signature format.
+- Immediately after signing, the browser checks the active chain ID, exact single active account, event-observed account/network state and TronLink's current default address again. If anything changed, it does not submit the signature. Event listeners are removed in a `finally` block on success, cancellation and failure.
+- The Worker independently recovers the TIP-191 signer using the TRON signed-message prefix and compares the recovered, checksummed Base58 address to the exact address stored in the one-use challenge. The challenge is consumed before signature verification, including on invalid attempts.
+- A successful proof flows through the shared immutable primary-wallet account lifecycle. The TRON primary identity maps to the same AstroCrown account and existing TRON Genesis network support; it does not imply that Genesis qualifying payments, payments or ACROWN purchases are enabled.
+- Additional-wallet linking for a TronLink-owned account remains unavailable in this stage. No transaction, contract call, token approval, TRX/TRC20 transfer, payment, staking operation or spending authorization is requested. WalletConnect and relay paths are not used.
+
+**Qualification status:** this dedicated TronLink pull request remains a draft until the Account Staging Worker Qualification, Wallet-Only Account UI tests and NOVA RSI Engine CI pass on the exact latest head and the code is reviewed and accepted. Do not describe this adapter as released merely because its parent wallet families have passed CI.
+
 ### Official provider references
 
 - UniSat: [Sign Message](https://github.com/unisat-wallet/unisat-dev-docs/blob/master/wallet-api/api-docs/sign-message.md) · [Manage Networks](https://github.com/unisat-wallet/unisat-dev-docs/blob/master/wallet-api/api-docs/manage-networks.md)
 - Xverse: [Connect to Xverse](https://docs.xverse.app/sats-connect/connecting-to-the-wallet/connect-to-xverse-wallet) · [getAddresses](https://docs.xverse.app/sats-connect/bitcoin-methods/getaddresses) · [signMessage](https://docs.xverse.app/sats-connect/bitcoin-methods/signmessage)
 - Leather: [getAddresses](https://docs.leather.io/developers/methods/getaddresses) · [signMessage](https://docs.leather.io/developers/bitcoin-methods/signmessage)
+- TronLink: [TIP-6963 provider discovery](https://docs.tronlink.org/dapp/getting-started/) · [provider events and TIP-6963](https://docs.tronlink.org/plugin-wallet/passive-messages/) · [TIP-191 message signing](https://docs.tronlink.org/dapp/message-signing/) · [TIP-3326 network switch](https://docs.tronlink.org/plugin-wallet/active-requests/)
