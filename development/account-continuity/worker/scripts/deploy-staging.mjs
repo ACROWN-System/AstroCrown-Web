@@ -458,11 +458,14 @@ async function smokeTest(origin) {
   if (homeResponse.status !== 200) fail("Public staging homepage check failed (HTTP " + homeResponse.status + ").");
   const homepage = await homeResponse.text();
   if (
-    !homepage.includes("LIVE PUBLIC TEST ENVIRONMENT") ||
+    !homepage.includes("STAGING · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA") ||
     !homepage.includes("astro-account-runtime") ||
-    !homepage.includes("AstroCrown is live for public testing") ||
-    !homepage.includes("openly available to anyone on the internet")
-  ) fail("Public staging homepage is missing the live-environment marker or public safety notice.");
+    !homepage.includes('astro-page-id" content="market-discovery"') ||
+    !homepage.includes("data-page-status-dialog") ||
+    !homepage.includes("2026-12-01-public-staging-v2") ||
+    !homepage.includes("Market Discovery is a pre-launch preview") ||
+    homepage.includes("TEST NETWORKS ONLY")
+  ) fail("Public staging homepage is missing its accurate page-specific readiness notice or contains the retired blanket test-network warning.");
 
   const publicGenesisStatus = await fetch(origin + "/api/supporters/status", { signal: AbortSignal.timeout(30000) });
   if (publicGenesisStatus.status !== 200) {
