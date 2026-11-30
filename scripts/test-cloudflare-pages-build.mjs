@@ -36,10 +36,10 @@ const expectedFiles = [
   "account-continuity/prototype/account-ui.js",
   "account-continuity/prototype/admin-wallet-ui.js",
   "assets/genesis-member-dna.svg",
+  "coming-soon.html",
   "index.html",
   "page-status-notice.css",
   "page-status-notice.js",
-  "page-unavailable.html",
   "privacy-transparency.html",
   "robots.txt",
   "supporters/index.html",
@@ -49,6 +49,7 @@ const expectedFiles = [
 assert.deepEqual(actualFiles, expectedFiles, "Only the approved publication files may be deployed.");
 
 const homepage = read("index.html");
+const comingSoon = read("coming-soon.html");
 const supporterPage = read("supporters/index.html");
 const supporterJs = read("supporters/supporters.js");
 const walletAdapters = read("supporters/wallet-provider-adapters.mjs");
@@ -70,20 +71,49 @@ assert.match(homepage, /not a live market feed/);
 assert.match(homepage, /ACROWN Launch Day has not yet occurred/);
 assert.match(homepage, /qualifying payment acceptance remains disabled/);
 assert.doesNotMatch(homepage, /name="astro-account-runtime"|name="astro-supporter-runtime"/i);
-assert.match(homepage, /href=".\/page-unavailable\.html\?destination=/);
+assert.equal((homepage.match(/coming-soon\.html\?destination=/g) || []).length, 24);
+assert.doesNotMatch(homepage, /page-unavailable\.html/);
 assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
+const staticHomeConfig = JSON.parse(homepage.match(/<script type="application\/json" id="astro-page-status-config">([\s\S]*?)<\/script>/)[1]);
+assert.equal(staticHomeConfig.environment, "DEVELOPMENT");
+assert.equal(staticHomeConfig.deploymentVersion, "CLOUDFLARE_PAGES_PUBLIC_PREVIEW");
+assert.equal(staticHomeConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry").state, "NOT_YET_AVAILABLE");
 
 const statusCss = read("page-status-notice.css");
 const statusJs = read("page-status-notice.js");
-const unavailable = read("page-unavailable.html");
 const notFound = read("404.html");
 assert.match(statusCss, /min-width:24px/);
 assert.match(statusCss, /min-height:54px/);
+assert.match(statusCss, /page-status-failsafe/);
 assert.match(statusJs, /data-page-status-dialog/);
-assert.match(statusJs, /I understand\. Continue/);
-assert.match(unavailable, /data-page-status-dialog/);
-assert.match(unavailable, /NOT YET AVAILABLE/);
-assert.equal(notFound, unavailable);
+assert.match(statusJs, /actionCapabilities/);
+assert.match(comingSoon, /data-page-status-dialog/);
+assert.match(comingSoon, /COMING SOON/);
+assert.match(comingSoon, /astro-page-id" content="future-destination"/);
+assert.match(comingSoon, /CLOUDFLARE_PAGES_PUBLIC_PREVIEW/);
+assert.match(comingSoon, /not yet implemented or qualified/);
+assert.match(notFound, /<base href="\\/">/);
+assert.match(notFound, /data-page-status-dialog/);
+assert.doesNotMatch(notFound, /name="astro-account-runtime"|name="astro-supporter-runtime"/i);
+assert.doesNotMatch(comingSoon, /page-unavailable\.html/);
+
+const staticGenesisConfig = JSON.parse(supporterPage.match(/<script type="application\/json" id="astro-page-status-config">([\s\S]*?)<\/script>/)[1]);
+assert.equal(staticGenesisConfig.environment, "DEVELOPMENT");
+assert.equal(staticGenesisConfig.deploymentVersion, "CLOUDFLARE_PAGES_PUBLIC_PREVIEW");
+assert.equal(staticGenesisConfig.actionCapabilities.find((action) => action.id === "view-genesis-profile").state, "NOT_YET_AVAILABLE");
+assert.equal(staticGenesisConfig.actionCapabilities.find((action) => action.id === "prove-wallet-control").state, "NOT_YET_AVAILABLE");
+assert.match(homepage, /href=".\/coming-soon\.html\?destination=/);
+assert.match(supporterPage, /astro-page-id" content="genesis-programme"/);
+assert.match(supporterPage, /data-page-status-dialog/);
+assert.match(supporterPage, /PRELAUNCH\. Qualifying payment acceptance and ACROWN purchases are disabled/i);
+assert.match(supporterPage, /No qualifying USDT payment is accepted/i);
+assert.match(supporterPage, /PAYMENT ACCEPTANCE DISABLED/);
+assert.doesNotMatch(supporterPage, /Wallet connection is display-only/);
+assert.match(supporterPage, /href="\.\.\/page-status-notice\.css"/);
+assert.match(supporterPage, /src="\.\.\/page-status-notice\.js"/);
+assert.match(supporterPage, /Do not send USDT or other funds/i);
+assert.doesNotMatch(supporterPage, /name="astro-supporter-runtime"/i);
+assert.match(supporterPage, /No qualifying USDT payment is accepted/);
 
 assert.match(accountJs, /var forceBrowserDemo = true;/);
 assert.match(accountJs, /hosted-preview-no-authentication/);
