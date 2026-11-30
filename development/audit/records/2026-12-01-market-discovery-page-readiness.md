@@ -89,6 +89,7 @@ The status page is an informational placeholder, not an implementation of the fu
 | A-008 | Missing/invalid/contradictory page configuration fails closed | Shared script review and negative-path tests |
 | A-009 | Staging build keeps metadata and inline page configuration in sync | Staging build assertions |
 | A-010 | Genesis clearly shows PRELAUNCH and disabled payment intake | Build assertions and existing Worker status qualification |
+| A-011 | Standalone Cloudflare Pages preview uses its own read-only action states and branded Coming Soon 404 output | Static Pages build assertions |
 | A-011 | Account creation/sign-in UI is unchanged | Diff review and existing wallet UI suite |
 | A-012 | Accessibility and responsive criteria are met | Manual keyboard, screen-reader, zoom, contrast and mobile review |
 
