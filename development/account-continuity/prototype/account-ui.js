@@ -2182,7 +2182,7 @@
       '<p class="account-dialog-description">Create one AstroCrown account. The first wallet you select becomes its permanent owner identity. Your Genesis Programme profile and any future entitlements belong to this same account. Sign-in and account creation use an off-chain message only; no transaction, token approval or payment is requested.</p>' +
       '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
         '<h3 id="account-owner-wallet-warning-heading">1. Understand the permanent owner-wallet rule</h3>' +
-        '<p><strong>The wallet you choose becomes the sole, permanent identity and recovery authority for this account.</strong> AstroCrown cannot replace it, transfer ownership or recover the account. If you permanently lose access to this exact wallet, you permanently lose access to the associated AstroCrown account.</p>' +
+        '<p><strong>The wallet you choose becomes the sole, permanent identity and recovery authority for this account.</strong> AstroCrown cannot replace it, transfer ownership or recover the account. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account.</p>' +
         '<p><strong>Never enter or send your seed phrase, private key or recovery words to AstroCrown, support staff, NOVA or anyone else.</strong> Use only the wallet provider’s own security and backup mechanisms.</p>' +
       '</section>' +
       '<form id="account-wallet-create-form" class="account-form" autocomplete="off">' +
