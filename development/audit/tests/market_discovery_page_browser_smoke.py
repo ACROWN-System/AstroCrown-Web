@@ -211,6 +211,22 @@ def main() -> int:
                   and popup_metrics["x"] + popup_metrics["width"] <= 320, popup_metrics)
             check("320px destination status popup keeps content scrollable inside the dialog",
                   popup_metrics["scrollHeight"] >= popup_metrics["clientHeight"], popup_metrics)
+            popup_actions = page.evaluate("""() => {
+              const d = document.querySelector("#preview-dialog").getBoundingClientRect();
+              const close = document.querySelector("#dialog-close").getBoundingClientRect();
+              const full = document.querySelector("#dialog-notes-link").getBoundingClientRect();
+              return {
+                dialog: { top: d.top, bottom: d.bottom },
+                close: { top: close.top, bottom: close.bottom },
+                full: { top: full.top, bottom: full.bottom }
+              };
+            }""")
+            check("320px destination popup shows both actions without initial-view clipping",
+                  popup_actions["close"]["top"] >= popup_actions["dialog"]["top"]
+                  and popup_actions["close"]["bottom"] <= popup_actions["dialog"]["bottom"]
+                  and popup_actions["full"]["top"] >= popup_actions["dialog"]["top"]
+                  and popup_actions["full"]["bottom"] <= popup_actions["dialog"]["bottom"],
+                  popup_actions)
             page.screenshot(path=str(output / "destination-status-popup-mobile-320x780.png"), full_page=False)
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.locator("#dialog-notes-link").click()
