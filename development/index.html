@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#081426">
-  <meta name="description" content="AstroCrown market discovery, digital-asset information and ecosystem.">
+  <meta name="description" content="AstroCrown Market Discovery. Explore illustrative market information and the pre-launch ecosystem status.">
+  <meta name="astro-page-id" content="market-discovery">
+  <meta name="astro-page-notice-version" content="market-discovery-2026-12-01-v1">
+  <meta name="astro-staging-ack-version" content="2026-12-01-public-staging-v2">
   <title>AstroCrown — Market Discovery</title>
   <style>
     :root {
@@ -65,71 +68,6 @@
     }
     .preview-ribbon .ribbon-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--warning); box-shadow: 0 0 9px rgba(255,210,74,.35); }
 
-    .development-notice-dialog {
-      width:min(680px,calc(100vw - 28px)); max-width:680px;
-      max-height:min(90vh,860px); padding:0; overflow:auto;
-      border:1px solid rgba(255,215,0,.34); border-radius:20px;
-      color:var(--ink); background:
-        radial-gradient(ellipse at 8% 0%,rgba(255,215,0,.10),transparent 24rem),
-        linear-gradient(155deg,rgba(15,31,52,.995),rgba(5,12,23,.995));
-      box-shadow:0 32px 110px rgba(0,0,0,.78),0 0 0 1px rgba(255,215,0,.06);
-    }
-    .development-notice-dialog::backdrop { background:rgba(1,5,12,.88); backdrop-filter:blur(9px); }
-    .development-notice-topline { height:5px; background:linear-gradient(90deg,#b88620,#ffd700,#fff0a5,#b88620); }
-    .development-notice-content { padding:clamp(22px,4.5vw,38px); }
-    .development-notice-kicker {
-      display:flex; align-items:center; gap:9px; margin:0 0 15px;
-      color:#ffe18a; font-size:11px; font-weight:850; letter-spacing:.13em; text-transform:uppercase;
-    }
-    .development-notice-icon {
-      width:34px; height:34px; display:grid; place-items:center; flex:0 0 34px;
-      border:1px solid rgba(255,210,74,.37); border-radius:10px;
-      color:#ffe18a; background:rgba(255,210,74,.10); font-size:19px;
-    }
-    .development-notice-title {
-      margin:0; color:#fff; font-size:clamp(25px,4.5vw,35px);
-      line-height:1.12; letter-spacing:-.04em;
-    }
-    .development-notice-intro {
-      max-width:590px; margin:13px 0 23px; color:#c5d1e2;
-      font-size:14px; line-height:1.7;
-    }
-    .development-notice-warning {
-      margin:0 0 13px; padding:16px 17px;
-      border:1px solid rgba(229,72,77,.38); border-radius:13px;
-      background:linear-gradient(135deg,rgba(229,72,77,.14),rgba(229,72,77,.055));
-    }
-    .development-notice-warning strong {
-      display:block; margin:0 0 7px; color:#ffb2ad;
-      font-size:13px; font-weight:850; letter-spacing:.035em; text-transform:uppercase;
-    }
-    .development-notice-warning p { margin:0; color:#f1d5d4; font-size:13px; line-height:1.65; }
-    .development-notice-terms { margin:17px 0 0; color:#aebbd0; font-size:11px; line-height:1.65; }
-    .development-notice-ack {
-      display:flex; align-items:flex-start; gap:11px; margin:22px 0 15px;
-      padding:14px 15px; border:1px solid rgba(153,178,213,.23);
-      border-radius:11px; background:rgba(255,255,255,.035);
-      color:#e2e9f3; font-size:12px; line-height:1.55; cursor:pointer;
-    }
-    .development-notice-ack input {
-      width:17px; height:17px; flex:0 0 17px; margin:1px 0 0;
-      accent-color:#ffd700; cursor:pointer;
-    }
-    .development-notice-continue {
-      width:100%; min-height:48px; padding:12px 18px;
-      border:1px solid rgba(255,236,161,.56); border-radius:11px;
-      color:#17130a; background:linear-gradient(180deg,#ffe58a,#ffd700);
-      font-size:13px; font-weight:850; cursor:pointer;
-      transition:filter .15s ease,transform .15s ease;
-    }
-    .development-notice-continue:not(:disabled):hover { filter:brightness(1.06); transform:translateY(-1px); }
-    .development-notice-continue:disabled { opacity:.42; cursor:not-allowed; }
-    @media (max-width:560px) {
-      .development-notice-dialog { width:calc(100vw - 20px); max-height:92vh; border-radius:15px; }
-      .development-notice-content { padding:21px 17px 19px; }
-      .development-notice-intro { font-size:13px; }
-      .development-notice-warning { padding:13px 14px; }
-    }
     .site-header {
       position: sticky; top: 0; z-index: 30; width: 100%; min-height: 62px;
       display: flex; align-items: center; gap: clamp(9px, 1.3vw, 22px);
@@ -530,6 +468,8 @@
     }
   </style>
   <link rel="stylesheet" href="./account-continuity/prototype/account-prototype.css">
+  <link rel="stylesheet" href="./page-status-notice.css">
+  <script src="./page-status-notice.js" defer></script>
   <script src="./account-continuity/prototype/account-ui.js" defer></script>
   <script src="./account-continuity/prototype/admin-wallet-ui.js" defer></script>
 
@@ -647,7 +587,7 @@
   </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
-  <div class="preview-ribbon"><span class="ribbon-dot" aria-hidden="true"></span>Visual review build&nbsp; / &nbsp;illustrative market values&nbsp; / &nbsp;no live services connected</div>
+  <div class="preview-ribbon"><span class="ribbon-dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA</span></div>
 
   <header class="site-header">
     <div class="brand-group" aria-label="AstroCrown brand">
@@ -703,7 +643,7 @@
         <div class="nav-panel" id="nova-menu">
           <div class="panel-label">Coordination systems</div>
           <a href="#explore">NOVA systems <span>↗</span></a>
-          <a href="#development-notice">Development notice <span>↗</span></a>
+          <a href="#page-status-notice">Development notice <span>↗</span></a>
         </div>
       </div>
       <div class="menu-slot nav-slot mobile-more">
@@ -714,7 +654,7 @@
           <a href="#explore">Wallet Tracker concepts <span>↗</span></a>
           <a href="#explore">Token Studio concepts <span>↗</span></a>
           <a href="#explore">NOVA systems <span>↗</span></a>
-          <a href="#development-notice">Development notice <span>↗</span></a>
+          <a href="#page-status-notice">Development notice <span>↗</span></a>
         </div>
       </div>
     </nav>
@@ -766,7 +706,7 @@
         </div>
         <div class="info-message">
           <p><strong>Build the signal, verify the source.</strong> <span>— Market information with evidence at its foundation.</span></p>
-          <a class="learn-link" href="#development-notice">Development notice</a>
+          <a class="learn-link" href="#page-status-notice">Development notice</a>
         </div>
       </div>
     </section>
@@ -915,84 +855,84 @@
         <div>
           <span class="section-kicker">Beyond the market table</span>
           <h2 id="explore-heading">Explore the AstroCrown ecosystem</h2>
-          <p>Explore market, research and utility destinations across the AstroCrown ecosystem. Select a tile to learn more.</p>
+          <p>Explore market, research and utility destinations. Select a tile to view its current readiness and availability before entering it.</p>
         </div>
         <div class="discovery-counter"><strong>12</strong> discovery cards</div>
       </div>
 
       <div class="discovery-grid">
-        <button class="discovery-card" type="button" data-concept="Market Research">
+        <a class="discovery-card" href="./page-unavailable.html?destination=Market%20Research&amp;route=%2Fmarket-research%2F">
           <span class="tile-top"><span class="tile-symbol">⌕</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Market Research</span>
           <span class="tile-copy">Investigate assets, evidence, sources and the questions behind market movement.</span>
-          <span class="tile-foot"><span>Discovery pathway</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="Analytics Studio">
+          <span class="tile-foot"><span>Discovery pathway</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=Analytics%20Studio&amp;route=%2Fanalytics-studio%2F">
           <span class="tile-top"><span class="tile-symbol">⌁</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Analytics Studio</span>
           <span class="tile-copy">Compare metrics and time windows without confusing derived values with source data.</span>
-          <span class="tile-foot"><span>Data workspace</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="Exchange & Swap">
+          <span class="tile-foot"><span>Data workspace</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=Exchange%20%26%20Swap&amp;route=%2Fexchange-swap%2F">
           <span class="tile-top"><span class="tile-symbol">⇄</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Exchange &amp; Swap</span>
           <span class="tile-copy">A future comparison layer for routes, indicative prices, fees and execution conditions.</span>
-          <span class="tile-foot"><span>Execution layer</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="Token Studio">
+          <span class="tile-foot"><span>Execution layer</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=Token%20Studio&amp;route=%2Ftoken-studio%2F">
           <span class="tile-top"><span class="tile-symbol">✳</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Token Studio</span>
           <span class="tile-copy">Explore token creation concepts, visual identity and constrained asset generation.</span>
-          <span class="tile-foot"><span>Creation tools</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="Wallet Tracker">
+          <span class="tile-foot"><span>Creation tools</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=Wallet%20Tracker&amp;route=%2Fwallet-tracker%2F">
           <span class="tile-top"><span class="tile-symbol">◉</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Wallet Tracker</span>
           <span class="tile-copy">A privacy-aware path to portfolios, wallet labels and on-chain activity summaries.</span>
-          <span class="tile-foot"><span>Portfolio tools</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="Watchlists">
+          <span class="tile-foot"><span>Portfolio tools</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=Watchlists&amp;route=%2Fwatchlists%2F">
           <span class="tile-top"><span class="tile-symbol">☆</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Watchlists</span>
           <span class="tile-copy">Keep assets and personal research questions together without implying custody.</span>
-          <span class="tile-foot"><span>Personal workspace</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="Chain Activity">
+          <span class="tile-foot"><span>Personal workspace</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=Chain%20Activity&amp;route=%2Fchain-activity%2F">
           <span class="tile-top"><span class="tile-symbol">⌘</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Chain Activity</span>
           <span class="tile-copy">Investigate observable transfers, activity and liquidity signals with source context.</span>
-          <span class="tile-foot"><span>On-chain research</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="Governance & Safety">
+          <span class="tile-foot"><span>On-chain research</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=Governance%20%26%20Safety&amp;route=%2Fgovernance-safety%2F">
           <span class="tile-top"><span class="tile-symbol">⛨</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Governance &amp; Safety</span>
           <span class="tile-copy">Surface governance events, security context and eligibility constraints clearly.</span>
-          <span class="tile-foot"><span>Trust context</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="Knowledge Atlas">
+          <span class="tile-foot"><span>Trust context</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=Knowledge%20Atlas&amp;route=%2Fknowledge-atlas%2F">
           <span class="tile-top"><span class="tile-symbol">⌬</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Knowledge Atlas</span>
           <span class="tile-copy">Connect concepts, references and decisions while preserving provenance and uncertainty.</span>
-          <span class="tile-foot"><span>Knowledge systems</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="Ecosystem Map">
+          <span class="tile-foot"><span>Knowledge systems</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=Ecosystem%20Map&amp;route=%2Fecosystem-map%2F">
           <span class="tile-top"><span class="tile-symbol">◌</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Ecosystem Map</span>
           <span class="tile-copy">Navigate assets, services and relationships across the wider AstroCrown ecosystem.</span>
-          <span class="tile-foot"><span>Discovery map</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="Market Signals">
+          <span class="tile-foot"><span>Discovery map</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=Market%20Signals&amp;route=%2Fmarket-signals%2F">
           <span class="tile-top"><span class="tile-symbol">⌁</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Market Signals</span>
           <span class="tile-copy">Separate observed signals from interpretations, correlation and causal claims.</span>
-          <span class="tile-foot"><span>Evidence layer</span><span class="tile-status">Concept</span></span>
-        </button>
-        <button class="discovery-card" type="button" data-concept="NOVA Systems">
+          <span class="tile-foot"><span>Evidence layer</span><span class="tile-status">Not yet available</span></span>
+        </a>
+        <a class="discovery-card" href="./page-unavailable.html?destination=NOVA%20Systems&amp;route=%2Fnova-systems%2F">
           <span class="tile-top"><span class="tile-symbol">✧</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">NOVA Systems</span>
           <span class="tile-copy">Explore coordinated knowledge, governance, reasoning and operational capabilities.</span>
-          <span class="tile-foot"><span>Operational ecosystem</span><span class="tile-status">Concept</span></span>
-        </button>
+          <span class="tile-foot"><span>Operational ecosystem</span><span class="tile-status">Not yet available</span></span>
+        </a>
       </div>
     </section>
 
@@ -1012,7 +952,7 @@
       </div>
       <div class="footer-bottom">
         <span>© AstroCrown project · Brand and product concepts remain subject to review.</span>
-        <span><a href="#development-notice" id="reopen-development-notice">Development notice</a></span>
+        <span><a href="#page-status-notice" id="reopen-development-notice">Development notice</a></span>
       </div>
     </footer>
   </main>
@@ -1059,22 +999,25 @@
     </div>
   </section>
 
-  <dialog id="development-notice" class="development-notice-dialog" aria-labelledby="development-notice-title" aria-describedby="development-notice-description">
-    <div class="development-notice-topline" aria-hidden="true"></div>
-    <div class="development-notice-content">
-      <p class="development-notice-kicker"><span class="development-notice-icon" aria-hidden="true">!</span> Important development notice</p>
-      <h1 class="development-notice-title" id="development-notice-title">AstroCrown is under development</h1>
-      <p class="development-notice-intro" id="development-notice-description">You are viewing an unfinished development preview, not a live or operational financial service. Features, account flows, market information and integrations may be incomplete, simulated, unavailable or changed without notice. This preview is provided for visual review only.</p>
-      <div class="development-notice-warning">
-        <strong>Do not use real assets or make transactions</strong>
-        <p>Do not connect a wallet containing real assets, reveal a recovery phrase or private key, sign transaction requests, approve contracts, transfer or deposit funds, swap, stake, or otherwise use real digital assets with this development version. Any assets sent or approvals granted in connection with this preview could be permanently lost and may be impossible to recover.</p>
+  <dialog id="page-status-notice" class="page-status-dialog" aria-labelledby="page-status-title" aria-describedby="page-status-intro" data-page-status-dialog>
+    <div class="page-status-accent" aria-hidden="true"></div>
+    <div class="page-status-shell">
+      <p class="page-status-kicker"><span class="page-status-icon" aria-hidden="true">!</span> ASTROCROWN · MARKET DISCOVERY · PAGE STATUS</p>
+      <h1 class="page-status-title" id="page-status-title">Market Discovery is a pre-launch preview</h1>
+      <p class="page-status-intro" id="page-status-intro">This notice describes the Market Discovery page and the actions available here. Other AstroCrown pages and services may have different readiness and restrictions.</p>
+      <div class="page-status-grid">
+        <section class="page-status-card"><h2>Hosting environment</h2><p><strong data-page-status-environment>Development preview</strong>. A staging label means this page is hosted in the public test environment; it does not mean every AstroCrown feature is live.</p></section>
+        <section class="page-status-card"><h2>Page readiness</h2><span class="page-status-value">PRE-LAUNCH · ILLUSTRATIVE PREVIEW</span><p>Market Discovery currently uses illustrative sample data. Prices, sentiment values, rankings, movers and charts are not a live market feed or verified market observations.</p></section>
+        <section class="page-status-card"><h2>ACROWN Launch Day</h2><p>ACROWN Launch Day has not yet occurred. AstroCrown remains in its pre-launch phase. No ACROWN purchase is available before official launch.</p></section>
+        <section class="page-status-card"><h2>What works on this page</h2><p>You can browse the page, search the sample asset list, filter and sort entries, and open illustrative asset previews. These interactions do not execute trades or connect to a live market-data service.</p></section>
       </div>
-      <p class="development-notice-terms">You proceed at your own risk. To the fullest extent permitted by applicable law, AstroCrown and its contributors disclaim responsibility for loss or damage arising from the use of this development preview. Nothing in this notice excludes any right or liability that cannot lawfully be excluded.</p>
-      <label class="development-notice-ack" for="development-notice-acknowledged">
-        <input id="development-notice-acknowledged" type="checkbox">
-        <span>I have read and understood this notice. I will not use this development preview with real assets, real-money wallets or transactions.</span>
-      </label>
-      <button class="development-notice-continue" id="development-notice-continue" type="button" disabled>Continue to development preview</button>
+      <section class="page-status-warning"><h2>Not enabled on Market Discovery</h2><p>This page does not provide live market data, swap or trade execution, deposits, withdrawals, on-chain transfers or payments. The Genesis Programme may display pre-launch information, but qualifying payment acceptance remains disabled and no ACROWN purchases are available before launch.</p></section>
+      <section class="page-status-card"><h2>Wallet and account interactions</h2><p>Account creation and wallet sign-in have a separate readiness and qualification process. Where wallet authentication is explicitly enabled in the staging environment, it uses an off-chain message signature only. That signature does not submit a blockchain transaction, transfer assets, approve a contract, authorize spending or require gas. This Home page notice does not itself qualify the account service for public use.</p></section>
+      <p class="page-status-privacy">Staging accounts and test records may be reset. Use invented profile details and, for controlled wallet testing, a separate disposable wallet without valuable assets. Treat information submitted to a public staging feature as potentially visible to others unless that feature clearly explains its privacy behavior. Never submit personal, confidential or sensitive information. Never share a seed phrase, private key or recovery phrase.</p>
+      <label class="page-status-ack" for="market-discovery-status-ack"><input id="market-discovery-status-ack" type="checkbox" data-page-status-ack><span>I have read and understood the Market Discovery environment, page readiness, launch status, available actions and warnings.</span></label>
+      <button class="page-status-continue" type="button" data-page-status-continue disabled>Continue to Market Discovery</button>
+      <p class="page-status-feedback" role="status" aria-live="polite" data-page-status-feedback hidden></p>
+      <a class="page-status-leave" href="https://github.com/ACROWN-System/AstroCrown-Web">Leave this page</a>
     </div>
   </dialog>
 
@@ -1085,7 +1028,7 @@
       <h2 class="dialog-title" id="dialog-title">Preview</h2>
       <p class="dialog-copy" id="dialog-copy"></p>
       <div class="dialog-note" id="dialog-note"></div>
-      <div class="dialog-actions"><button class="dialog-close" type="button" id="dialog-close">Close preview</button><a class="dialog-link" href="#development-notice" id="dialog-notes-link">Development notice</a></div>
+      <div class="dialog-actions"><button class="dialog-close" type="button" id="dialog-close">Close preview</button><a class="dialog-link" href="#page-status-notice" id="dialog-notes-link">Development notice</a></div>
     </div>
   </dialog>
 
@@ -1488,106 +1431,7 @@
     }());
   </script>
 
-  <script>
-    (function () {
-      "use strict";
-      var notice = document.getElementById("development-notice");
-      var acknowledgement = document.getElementById("development-notice-acknowledged");
-      var continueButton = document.getElementById("development-notice-continue");
-      if (!notice || !acknowledgement || !continueButton) return;
-
-      function openNotice() {
-        if (typeof notice.showModal === "function") {
-          if (!notice.open) notice.showModal();
-        } else {
-          notice.setAttribute("open", "");
-          notice.setAttribute("aria-modal", "true");
-        }
-        acknowledgement.focus();
-      }
-
-      var runtimeMarker = document.querySelector('meta[name="astro-account-runtime"]');
-      var workerStagingMode = Boolean(runtimeMarker && runtimeMarker.content === "worker-staging" &&
-        window.location.protocol === "https:");
-      var acknowledgementPending = false;
-      var noticeFeedback = null;
-
-      function closeNotice() {
-        if (typeof notice.close === "function") notice.close();
-        else notice.removeAttribute("open");
-      }
-
-      function showNoticeFeedback(message) {
-        if (!noticeFeedback) {
-          noticeFeedback = document.createElement("p");
-          noticeFeedback.id = "development-notice-feedback";
-          noticeFeedback.setAttribute("role", "status");
-          noticeFeedback.setAttribute("aria-live", "polite");
-          noticeFeedback.style.cssText = "margin:12px 0;color:#ffb2ad;font-size:12px;line-height:1.5";
-          continueButton.parentNode.insertBefore(noticeFeedback, continueButton);
-        }
-        noticeFeedback.textContent = message;
-      }
-
-      acknowledgement.addEventListener("change", function () {
-        continueButton.disabled = !acknowledgement.checked || acknowledgementPending;
-      });
-
-      continueButton.addEventListener("click", async function () {
-        if (!acknowledgement.checked || acknowledgementPending) return;
-        if (!workerStagingMode) {
-          closeNotice();
-          return;
-        }
-
-        acknowledgementPending = true;
-        continueButton.disabled = true;
-        continueButton.textContent = "Confirming acknowledgement…";
-        showNoticeFeedback("");
-
-        try {
-          var response = await fetch("/api/staging/acknowledge", {
-            method: "POST",
-            credentials: "same-origin",
-            cache: "no-store",
-            headers: {
-              "Accept": "application/json",
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ noticeVersion: "2026-11-08-public-test-v1" })
-          });
-          var result = await response.json();
-          if (!response.ok || result.acknowledged !== true) {
-            throw new Error(result.error || "The staging service could not verify your acknowledgement.");
-          }
-          closeNotice();
-        } catch (error) {
-          showNoticeFeedback(error && error.message
-            ? error.message
-            : "The staging service could not verify your acknowledgement. Please retry; account services remain unavailable.");
-          acknowledgementPending = false;
-          continueButton.textContent = "Continue to public test environment";
-          continueButton.disabled = !acknowledgement.checked;
-        }
-      });
-
-      notice.addEventListener("cancel", function (event) {
-        event.preventDefault();
-      });
-
-      document.addEventListener("click", function (event) {
-        var link = event.target && event.target.closest ? event.target.closest('a[href="#development-notice"]') : null;
-        if (!link) return;
-        event.preventDefault();
-        acknowledgement.checked = false;
-        continueButton.disabled = true;
-        openNotice();
-      });
-
-      // The warning is intentionally shown on every fresh homepage load.
-      openNotice();
-    }());
-  </script>
+  
 
   <script id="astro-tactile-feedback">
     (function () {
