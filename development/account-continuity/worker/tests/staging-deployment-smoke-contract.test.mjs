@@ -10,6 +10,10 @@ const worker = await readFile(
   new URL("../src/index.js", import.meta.url),
   "utf8",
 );
+const wranglerConfig = JSON.parse(await readFile(
+  new URL("../wrangler.jsonc", import.meta.url),
+  "utf8",
+));
 
 const walletFamilies = [
   "evm-eoa",
@@ -53,4 +57,23 @@ test("remote staging diagnostics cover all proof adapters without weakening non-
   // The pre-existing EVM challenge endpoint remains independently qualified.
   assert.match(deployment, /walletChallenge\.walletFamily !== "evm-eoa"/);
   assert.match(deployment, /walletChallenge\.transactionAuthorized !== false/);
+});
+
+test("staging smoke diagnostics identify the actual fallback response and validate the named staging bundle before migrations", () => {
+  assert.match(deployment, /X-AstroCrown-Page-Status/);
+  assert.match(deployment, /missingPageResponse\.status/);
+  assert.match(deployment, /missingPageResponse\.url/);
+  const remoteConfigIndex = deployment.indexOf("const configInfo = await writeRemoteConfig");
+  const stagingDryRunIndex = deployment.indexOf('"wrangler", "deploy", "--dry-run", "--outdir=./.wrangler-out-staging"');
+  const firstRemoteMigrationIndex = deployment.indexOf('console.log("Applying the staging D1 migration');
+  assert.ok(remoteConfigIndex >= 0, "remote staging configuration must be written");
+  assert.ok(stagingDryRunIndex > remoteConfigIndex, "the exact remote staging config must be dry-run after it is generated");
+  assert.ok(firstRemoteMigrationIndex > stagingDryRunIndex, "the named staging dry-run must pass before any remote D1 migration");
+  assert.ok(deployment.includes('"--env", "staging", "--config", ".wrangler.remote-staging.jsonc"'));
+});
+
+test("Worker asset routing explicitly preserves document fallback control", () => {
+  assert.equal(wranglerConfig.assets.run_worker_first, true);
+  assert.equal(wranglerConfig.assets.html_handling, "auto-trailing-slash");
+  assert.equal(wranglerConfig.assets.not_found_handling, "none");
 });
