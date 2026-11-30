@@ -10,30 +10,41 @@ async function readPublic(path) {
   return readFile(resolve(publicRoot, path), "utf8");
 }
 
-test("Worker staging build publishes the account and Genesis pages at the shared origin", async () => {
+test("Worker staging build publishes the account, Genesis and Coming Soon page-status experience", async () => {
   await access(resolve(publicRoot, "supporters/index.html"));
   await access(resolve(publicRoot, "supporters/supporters.js"));
   await access(resolve(publicRoot, "supporters/wallet-provider-adapters.mjs"));
   await access(resolve(publicRoot, "assets/genesis-member-dna.svg"));
   const homepage = await readPublic("index.html");
   const genesis = await readPublic("supporters/index.html");
-  const unavailable = await readPublic("page-unavailable.html");
+  const comingSoon = await readPublic("coming-soon.html");
   const noticeCss = await readPublic("page-status-notice.css");
   const noticeJs = await readPublic("page-status-notice.js");
+
   assert.ok(homepage.includes('href="./supporters/">Genesis Programme'));
   assert.match(homepage, /astro-account-runtime/);
   assert.match(homepage, /astro-page-id" content="market-discovery"/);
+  assert.match(homepage, /astro-page-environment" content="STAGING"/);
+  assert.match(homepage, /"environment":"STAGING"/);
+  assert.match(homepage, /"noticeVersion":"market-discovery-2026-12-01-v2"/);
   assert.match(homepage, /data-page-status-dialog/);
-  assert.equal((homepage.match(/page-unavailable\.html\?destination=/g) || []).length, 24);
+  assert.match(homepage, /data-page-status-actions/);
+  assert.equal((homepage.match(/coming-soon\.html\?destination=/g) || []).length, 24);
   assert.equal((homepage.match(/class="discovery-card"/g) || []).length, 12);
   assert.doesNotMatch(homepage, /data-concept=/);
   assert.match(homepage, /Market Discovery is a pre-launch preview/);
   assert.match(homepage, /illustrative sample data/);
   assert.match(homepage, /2026-12-01-public-staging-v2/);
   assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
+  assert.doesNotMatch(homepage, /page-unavailable\.html/);
+
   assert.match(genesis, /astro-supporter-runtime/);
   assert.match(genesis, /astro-page-id" content="genesis-programme"/);
+  assert.match(genesis, /astro-page-environment" content="STAGING"/);
+  assert.match(genesis, /"environment":"STAGING"/);
+  assert.match(genesis, /"noticeVersion":"genesis-programme-2026-12-01-v2"/);
   assert.match(genesis, /data-page-status-dialog/);
+  assert.match(genesis, /data-page-status-actions/);
   assert.match(genesis, /PAYMENT ACCEPTANCE DISABLED/);
   assert.match(genesis, /STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED/);
   assert.match(genesis, /href="\.\.\/page-status-notice\.css"/);
@@ -41,14 +52,27 @@ test("Worker staging build publishes the account and Genesis pages at the shared
   assert.doesNotMatch(genesis, /\.\.\/development\/page-status-notice/);
   assert.doesNotMatch(genesis, /Wallet connection is display-only/);
   assert.match(genesis, /No qualifying USDT payment is accepted/);
-  assert.match(unavailable, /astro-account-runtime/);
-  assert.match(unavailable, /data-page-status-dialog/);
-  assert.match(unavailable, /not yet available/);
+
+  assert.match(comingSoon, /astro-account-runtime/);
+  assert.match(comingSoon, /astro-page-id" content="future-destination"/);
+  assert.match(comingSoon, /astro-page-environment" content="STAGING"/);
+  assert.match(comingSoon, /"environment":"STAGING"/);
+  assert.match(comingSoon, /"noticeVersion":"future-destination-2026-12-01-v2"/);
+  assert.match(comingSoon, /COMING SOON/);
+  assert.match(comingSoon, /not yet implemented or qualified/);
+  assert.match(comingSoon, /data-page-status-dialog/);
+  assert.match(comingSoon, /data-page-status-actions/);
+  assert.doesNotMatch(comingSoon, /page-unavailable\.html/);
+
   assert.match(noticeCss, /min-height:54px/);
   assert.match(noticeCss, /min-width:24px/);
+  assert.match(noticeCss, /page-status-failsafe/);
+  assert.match(noticeCss, /page-status-action-list/);
   assert.ok(noticeJs.includes("/api/staging/acknowledge"));
   assert.match(noticeJs, /page-status:/);
   assert.match(noticeJs, /future-destination:/);
+  assert.match(noticeJs, /actionCapabilities/);
+  assert.match(noticeJs, /Page status cannot be verified/);
 });
 
 test("staging publishes the explicit local wallet-logo allowlist only", async () => {
