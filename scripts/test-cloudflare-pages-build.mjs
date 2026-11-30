@@ -69,7 +69,7 @@ assert.match(homepage, /illustrative sample data/);
 assert.match(homepage, /not a live market feed/);
 assert.match(homepage, /ACROWN Launch Day has not yet occurred/);
 assert.match(homepage, /qualifying payment acceptance remains disabled/);
-assert.match(homepage, /var workerStagingMode = false;/);
+assert.doesNotMatch(homepage, /name="astro-account-runtime"|name="astro-supporter-runtime"/i);
 assert.match(homepage, /href=".\/page-unavailable\.html\?destination=/);
 assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
 
