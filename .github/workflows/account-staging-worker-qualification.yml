@@ -74,6 +74,7 @@ jobs:
       - name: Verify published Genesis page and account scripts
         run: |
           node --check public/supporters/supporters.js
+          node --check public/page-status-notice.js
           node --check public/account-continuity/prototype/account-ui.js
           node scripts/test-staging-site-build.mjs
 
