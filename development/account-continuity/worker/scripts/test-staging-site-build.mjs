@@ -32,6 +32,8 @@ test("Worker staging build publishes the account and Genesis pages at the shared
   assert.match(genesis, /astro-page-id" content="genesis-programme"/);
   assert.match(genesis, /data-page-status-dialog/);
   assert.match(genesis, /PAYMENT ACCEPTANCE DISABLED/);
+  assert.match(genesis, /STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED/);
+  assert.doesNotMatch(genesis, /Wallet connection is display-only/);
   assert.match(genesis, /No qualifying USDT payment is accepted/);
   assert.match(unavailable, /astro-account-runtime/);
   assert.match(unavailable, /data-page-status-dialog/);
