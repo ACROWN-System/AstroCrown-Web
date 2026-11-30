@@ -458,11 +458,42 @@ async function smokeTest(origin) {
   if (homeResponse.status !== 200) fail("Public staging homepage check failed (HTTP " + homeResponse.status + ").");
   const homepage = await homeResponse.text();
   if (
-    !homepage.includes("LIVE PUBLIC TEST ENVIRONMENT") ||
+    !homepage.includes("STAGING · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA") ||
     !homepage.includes("astro-account-runtime") ||
-    !homepage.includes("AstroCrown is live for public testing") ||
-    !homepage.includes("openly available to anyone on the internet")
-  ) fail("Public staging homepage is missing the live-environment marker or public safety notice.");
+    !homepage.includes('astro-page-id" content="market-discovery"') ||
+    !homepage.includes("data-page-status-dialog") ||
+    !homepage.includes("2026-12-01-public-staging-v2") ||
+    !homepage.includes("Market Discovery is a pre-launch preview") ||
+    homepage.includes("TEST NETWORKS ONLY")
+  ) fail("Public staging homepage is missing its accurate page-specific readiness notice or contains the retired blanket test-network warning.");
+
+  const genesisPageResponse = await fetch(origin + "/supporters/", { signal: AbortSignal.timeout(30000) });
+  if (genesisPageResponse.status !== 200) fail("The Genesis page must publish its own page-readiness notice (HTTP " + genesisPageResponse.status + ").");
+  const genesisPage = await genesisPageResponse.text();
+  if (
+    !genesisPage.includes("STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED") ||
+    !genesisPage.includes('astro-page-id" content="genesis-programme"') ||
+    !genesisPage.includes("data-page-status-dialog") ||
+    genesisPage.includes("Wallet connection is display-only")
+  ) fail("The Genesis page readiness disclosure is missing or contradicts the active staging wallet behavior.");
+
+  const missingPageResponse = await fetch(origin + "/__astro_page_status_qualification__/", {
+    headers: { Accept: "text/html" },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (
+    missingPageResponse.status !== 404 ||
+    missingPageResponse.headers.get("X-AstroCrown-Page-Status") !== "coming-soon"
+  ) fail("An unbuilt document route did not receive the page-status 404 fallback.");
+  const missingPage = await missingPageResponse.text();
+  if (
+    !missingPage.includes("data-page-status-dialog") ||
+    !missingPage.includes("astro-account-runtime") ||
+    !missingPage.includes('astro-page-environment" content="STAGING"') ||
+    !missingPage.includes('"noticeVersion":"future-destination-2026-12-01-v2"') ||
+    !missingPage.includes("is coming soon") ||
+    !missingPage.includes('<base href="/">')
+  ) fail("The unbuilt document route did not publish the complete staging Coming Soon page and page-specific acknowledgement configuration.");
 
   const publicGenesisStatus = await fetch(origin + "/api/supporters/status", { signal: AbortSignal.timeout(30000) });
   if (publicGenesisStatus.status !== 200) {
@@ -483,7 +514,7 @@ async function smokeTest(origin) {
   const acknowledgement = await fetch(origin + "/api/staging/acknowledge", {
     method: "POST",
     headers: { Origin: origin, "Content-Type": "application/json" },
-    body: JSON.stringify({ noticeVersion: "2026-11-08-public-test-v1" }),
+    body: JSON.stringify({ noticeVersion: "2026-12-01-public-staging-v2" }),
     signal: AbortSignal.timeout(30000),
   });
   if (acknowledgement.status !== 200) fail("Remote staging notice acknowledgement failed (HTTP " + acknowledgement.status + ").");

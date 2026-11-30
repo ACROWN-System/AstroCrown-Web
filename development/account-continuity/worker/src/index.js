@@ -9,7 +9,7 @@ const SESSION_COOKIE = "acrown_account_session";
 const SESSION_SECONDS = 1800;
 const CHALLENGE_SECONDS = 300;
 const MAX_BODY_BYTES = 65536;
-const STAGING_NOTICE_VERSION = "2026-11-08-public-test-v1";
+const STAGING_NOTICE_VERSION = "2026-12-01-public-staging-v2";
 const STAGING_ACK_COOKIE = "acrown_staging_notice_ack";
 const STAGING_ACK_SECONDS = 12 * 60 * 60;
 const BROWSER_RECOGNITION_COOKIE = "acrown_browser_recognition";
@@ -2174,11 +2174,53 @@ async function api(request, env, config) {
   throw fail(404, "The requested account endpoint does not exist.");
 }
 async function staticAssets(request, env) {
-  const asset = await env.ASSETS.fetch(request);
+  const url = new URL(request.url);
+  let asset = await env.ASSETS.fetch(request);
+  let missingDocumentFallback = false;
+  const acceptsHtml = (request.headers.get("Accept") || "").toLowerCase().includes("text/html");
+  const isDocumentMethod = request.method === "GET" || request.method === "HEAD";
+  const isPagePath = url.pathname === "/" || url.pathname.endsWith("/") ||
+    url.pathname.endsWith(".html") || !/\.[a-z0-9]{1,8}$/i.test(url.pathname);
+
+  if (asset.status === 404 && isDocumentMethod && acceptsHtml && isPagePath &&
+      url.pathname !== "/coming-soon.html") {
+    const fallbackUrl = new URL("/coming-soon.html", url.origin);
+    const fallbackRequest = new Request(fallbackUrl, request);
+    const fallback = await env.ASSETS.fetch(fallbackRequest);
+    if (fallback.ok) {
+      asset = fallback;
+      missingDocumentFallback = true;
+    }
+  }
+
   const headers = secureHeaders(asset.headers);
-  const path = new URL(request.url).pathname;
-  if (path === "/" || path.endsWith(".html") || path === "/index.html") headers.set("Cache-Control", "no-store, max-age=0");
-  return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
+  let responseBody = asset.body;
+  if (missingDocumentFallback) {
+    headers.set("Cache-Control", "no-store, max-age=0");
+    headers.set("X-Robots-Tag", "noindex, nofollow");
+    headers.set("X-AstroCrown-Page-Status", "coming-soon");
+    headers.set("Content-Type", "text/html; charset=utf-8");
+    headers.delete("Content-Length");
+    headers.delete("Content-Encoding");
+    headers.delete("ETag");
+    if (request.method !== "HEAD") {
+      const html = await asset.text();
+      if (!/<head(\s[^>]*)?>/i.test(html)) {
+        throw new Error("The Coming Soon fallback page has no document head.");
+      }
+      responseBody = html.replace(/<head(\s[^>]*)?>/i, function (match) {
+        return match + "\n  " + '<base href="/">';
+      });
+    }
+  } else if (url.pathname === "/" || url.pathname.endsWith(".html") || url.pathname === "/index.html") {
+    headers.set("Cache-Control", "no-store, max-age=0");
+  }
+
+  return new Response(request.method === "HEAD" ? null : responseBody, {
+    status: missingDocumentFallback ? 404 : asset.status,
+    statusText: missingDocumentFallback ? "Not Found" : asset.statusText,
+    headers
+  });
 }
 export {
   b64u as base64url,
@@ -2199,6 +2241,7 @@ export {
   primaryWalletAuthAdapter,
   verifyEvmPersonalSignature as verifyAdminSiweSignature,
   diagnostics,
+  staticAssets,
 };
 export default {
   async fetch(request, env) {

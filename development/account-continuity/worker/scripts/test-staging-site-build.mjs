@@ -10,14 +10,89 @@ async function readPublic(path) {
   return readFile(resolve(publicRoot, path), "utf8");
 }
 
-test("Worker staging build publishes the account and Genesis pages at the shared origin", async () => {
+function readPageStatusConfig(html) {
+  const marker = '<script type="application/json" id="astro-page-status-config">';
+  const start = html.indexOf(marker);
+  const end = html.indexOf("</script>", start);
+  assert.ok(start >= 0 && end > start, "Missing page-status config.");
+  return JSON.parse(html.slice(start + marker.length, end));
+}
+
+test("Worker staging build publishes the account, Genesis and Coming Soon page-status experience", async () => {
   await access(resolve(publicRoot, "supporters/index.html"));
   await access(resolve(publicRoot, "supporters/supporters.js"));
   await access(resolve(publicRoot, "supporters/wallet-provider-adapters.mjs"));
   await access(resolve(publicRoot, "assets/genesis-member-dna.svg"));
   const homepage = await readPublic("index.html");
-  assert.match(homepage, /href="\.\/supporters\/">Genesis Programme/);
+  const genesis = await readPublic("supporters/index.html");
+  const comingSoon = await readPublic("coming-soon.html");
+  const noticeCss = await readPublic("page-status-notice.css");
+  const noticeJs = await readPublic("page-status-notice.js");
+
+  assert.ok(homepage.includes('href="./supporters/">Genesis Programme'));
   assert.match(homepage, /astro-account-runtime/);
+  assert.match(homepage, /astro-page-id" content="market-discovery"/);
+  assert.match(homepage, /astro-page-environment" content="STAGING"/);
+  assert.match(homepage, /"environment":"STAGING"/);
+  assert.match(homepage, /"noticeVersion":"market-discovery-2026-12-01-v2"/);
+  const stagedHomeConfig = readPageStatusConfig(homepage);
+  assert.equal(stagedHomeConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry").state, "TEST_ONLY");
+  assert.match(homepage, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
+  assert.match(homepage, /data-page-status-dialog/);
+  assert.match(homepage, /data-page-status-actions/);
+  assert.equal((homepage.match(/coming-soon\.html\?destination=/g) || []).length, 24);
+  assert.equal((homepage.match(/class="discovery-card"/g) || []).length, 12);
+  assert.doesNotMatch(homepage, /data-concept=/);
+  assert.match(homepage, /Market Discovery is a pre-launch preview/);
+  assert.match(stagedHomeConfig.readinessDescription, /illustrative.*not a live or verified market feed/i);
+  assert.match(stagedHomeConfig.launchDescription, /ACROWN Launch Day/);
+  assert.match(homepage, /2026-12-01-public-staging-v2/);
+  assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
+  assert.doesNotMatch(homepage, /page-unavailable\.html/);
+
+  assert.match(genesis, /astro-supporter-runtime/);
+  assert.match(genesis, /astro-page-id" content="genesis-programme"/);
+  assert.match(genesis, /astro-page-environment" content="STAGING"/);
+  assert.match(genesis, /"environment":"STAGING"/);
+  assert.match(genesis, /"noticeVersion":"genesis-programme-2026-12-01-v2"/);
+  const stagedGenesisConfig = readPageStatusConfig(genesis);
+  assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "view-genesis-profile").state, "TEST_ONLY");
+  assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "prove-wallet-control").state, "TEST_ONLY");
+  assert.match(genesis, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
+  assert.match(genesis, /data-page-status-dialog/);
+  assert.match(genesis, /data-page-status-actions/);
+  assert.match(genesis, /PAYMENT ACCEPTANCE DISABLED/);
+  assert.match(genesis, /STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED/);
+  assert.match(genesis, /href="\.\.\/page-status-notice\.css"/);
+  assert.match(genesis, /src="\.\.\/page-status-notice\.js"/);
+  assert.doesNotMatch(genesis, /\.\.\/development\/page-status-notice/);
+  assert.doesNotMatch(genesis, /Wallet connection is display-only/);
+  assert.ok(stagedGenesisConfig.restrictedActions.some((action) => /Qualifying USDT payment acceptance is DISABLED/i.test(action)));
+
+  assert.match(comingSoon, /astro-account-runtime/);
+  assert.match(comingSoon, /astro-page-id" content="future-destination"/);
+  assert.match(comingSoon, /astro-page-environment" content="STAGING"/);
+  assert.match(comingSoon, /"environment":"STAGING"/);
+  assert.match(comingSoon, /"noticeVersion":"future-destination-2026-12-01-v2"/);
+  assert.match(comingSoon, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
+  assert.match(comingSoon, /PRE-LAUNCH STATUS ONLY · SERVICE DEPENDENCY TO BE DETERMINED/);
+  assert.match(comingSoon, /COMING SOON/);
+  const stagedComingSoonConfig = readPageStatusConfig(comingSoon);
+  assert.match(stagedComingSoonConfig.readinessLabel, /NOT YET IMPLEMENTED OR QUALIFIED/);
+  assert.equal(stagedComingSoonConfig.actionCapabilities.find((action) => action.id === "future-service-actions").state, "NOT_YET_AVAILABLE");
+  assert.match(comingSoon, /data-page-status-dialog/);
+  assert.match(comingSoon, /data-page-status-actions/);
+  assert.doesNotMatch(comingSoon, /page-unavailable\.html/);
+
+  assert.match(noticeCss, /min-height:54px/);
+  assert.match(noticeCss, /min-width:24px/);
+  assert.match(noticeCss, /page-status-failsafe/);
+  assert.match(noticeCss, /page-status-action-list/);
+  assert.ok(noticeJs.includes("/api/staging/acknowledge"));
+  assert.match(noticeJs, /page-status:/);
+  assert.match(noticeJs, /future-destination:/);
+  assert.match(noticeJs, /actionCapabilities/);
+  assert.match(noticeJs, /Page status cannot be verified/);
 });
 
 test("staging publishes the explicit local wallet-logo allowlist only", async () => {
@@ -70,10 +145,12 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
 
 test("published Genesis profile is part of the same AstroCrown account", async () => {
   const html = await readPublic("supporters/index.html");
-  assert.match(html, /DEVELOPMENT PREVIEW/);
-  assert.match(html, /USDT QUALIFYING PAYMENTS NOT OPEN/);
-  assert.match(html, /DO NOT SEND FUNDS/);
-  assert.match(html, /Ethereum \(ERC-20\), Tron \(TRC-20\) and Solana \(SPL\)/);
+  assert.match(html, /STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED/);
+  const genesisConfig = readPageStatusConfig(html);
+  assert.ok(genesisConfig.restrictedActions.some((action) => /Qualifying USDT payment acceptance is DISABLED/i.test(action)));
+  assert.equal(genesisConfig.actionCapabilities.find((action) => action.id === "genesis-payment-acceptance").state, "DISABLED");
+  assert.match(html, /Do not send USDT or other funds/i);
+  assert.match(html, /Ethereum \(ERC-20\), TRON \(TRC-20\) and Solana \(SPL\)/i);
   assert.match(html, /30×.*USDT 10,000.*25×.*20×.*15×.*10×/s);
   assert.match(html, /USDT 1,000,000.*USDT-denominated/s);
   assert.match(html, /registered wallet owner.*network fee.*separately/s);

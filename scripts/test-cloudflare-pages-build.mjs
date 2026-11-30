@@ -29,13 +29,17 @@ function walk(directory, prefix = "") {
 
 const actualFiles = walk(DIST);
 const expectedFiles = [
+  "404.html",
   "_headers",
   "_redirects",
   "account-continuity/prototype/account-prototype.css",
   "account-continuity/prototype/account-ui.js",
   "account-continuity/prototype/admin-wallet-ui.js",
   "assets/genesis-member-dna.svg",
+  "coming-soon.html",
   "index.html",
+  "page-status-notice.css",
+  "page-status-notice.js",
   "privacy-transparency.html",
   "robots.txt",
   "supporters/index.html",
@@ -45,6 +49,7 @@ const expectedFiles = [
 assert.deepEqual(actualFiles, expectedFiles, "Only the approved publication files may be deployed.");
 
 const homepage = read("index.html");
+const comingSoon = read("coming-soon.html");
 const supporterPage = read("supporters/index.html");
 const supporterJs = read("supporters/supporters.js");
 const walletAdapters = read("supporters/wallet-provider-adapters.mjs");
@@ -57,19 +62,79 @@ assert.match(homepage, /name="robots" content="noindex, nofollow, noarchive"/i);
 assert.match(homepage, /Genesis Programme/);
 assert.doesNotMatch(homepage, /Supporter Programme/i);
 assert.match(homepage, /Privacy &amp; Transparency Centre/);
-assert.match(homepage, /illustrative market values/i);
-assert.match(homepage, /no live services connected/i);
-assert.match(homepage, /You are viewing an unfinished development preview/i);
-assert.match(homepage, /var workerStagingMode = false;/);
+assert.match(homepage, /DEVELOPMENT PREVIEW · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA/);
+assert.match(homepage, /astro-page-id" content="market-discovery"/);
+assert.match(homepage, /data-page-status-dialog/);
+assert.match(homepage, /Market Discovery is a pre-launch preview/);
+assert.match(homepage, /illustrative sample values|illustrative asset data|illustrative/i);
+assert.doesNotMatch(homepage, /name="astro-account-runtime"|name="astro-supporter-runtime"/i);
+assert.equal((homepage.match(/coming-soon\.html\?destination=/g) || []).length, 24);
+assert.doesNotMatch(homepage, /page-unavailable\.html/);
+assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
+const staticHomeConfig = JSON.parse(homepage.match(/<script type="application\/json" id="astro-page-status-config">([\s\S]*?)<\/script>/)[1]);
+assert.match(staticHomeConfig.readinessDescription, /illustrative.*not a live or verified market feed/i);
+assert.match(staticHomeConfig.launchDescription, /ACROWN Launch Day/);
+assert.ok(staticHomeConfig.restrictedActions.some((action) => /Genesis qualifying payments are not accepted/i.test(action)));
+assert.equal(staticHomeConfig.environment, "DEVELOPMENT");
+assert.equal(staticHomeConfig.deploymentVersion, "CLOUDFLARE_PAGES_PUBLIC_PREVIEW");
+assert.equal(staticHomeConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry").state, "NOT_YET_AVAILABLE");
+
+const statusCss = read("page-status-notice.css");
+const statusJs = read("page-status-notice.js");
+const notFound = read("404.html");
+assert.match(statusCss, /min-width:24px/);
+assert.match(statusCss, /min-height:54px/);
+assert.match(statusCss, /page-status-failsafe/);
+assert.match(statusJs, /data-page-status-dialog/);
+assert.match(statusJs, /actionCapabilities/);
+assert.match(comingSoon, /data-page-status-dialog/);
+assert.match(comingSoon, /COMING SOON/);
+assert.match(comingSoon, /astro-page-id" content="future-destination"/);
+assert.match(comingSoon, /CLOUDFLARE_PAGES_PUBLIC_PREVIEW/);
+const comingSoonMarker = '<script type="application/json" id="astro-page-status-config">';
+const comingSoonStart = comingSoon.indexOf(comingSoonMarker);
+const comingSoonEnd = comingSoon.indexOf("</script>", comingSoonStart);
+assert.ok(comingSoonStart >= 0 && comingSoonEnd > comingSoonStart);
+const staticComingSoonConfig = JSON.parse(comingSoon.slice(comingSoonStart + comingSoonMarker.length, comingSoonEnd));
+assert.match(staticComingSoonConfig.readinessLabel, /NOT YET IMPLEMENTED OR QUALIFIED/);
+assert.equal(staticComingSoonConfig.actionCapabilities.find((action) => action.id === "future-service-actions").state, "NOT_YET_AVAILABLE");
+assert.ok(notFound.includes('<base href="/">'));
+assert.match(notFound, /data-page-status-dialog/);
+assert.doesNotMatch(notFound, /name="astro-account-runtime"|name="astro-supporter-runtime"/i);
+assert.doesNotMatch(comingSoon, /page-unavailable\.html/);
+
+const staticGenesisConfig = JSON.parse(supporterPage.match(/<script type="application\/json" id="astro-page-status-config">([\s\S]*?)<\/script>/)[1]);
+assert.equal(staticGenesisConfig.environment, "DEVELOPMENT");
+assert.equal(staticGenesisConfig.deploymentVersion, "CLOUDFLARE_PAGES_PUBLIC_PREVIEW");
+assert.equal(staticGenesisConfig.actionCapabilities.find((action) => action.id === "view-genesis-profile").state, "NOT_YET_AVAILABLE");
+assert.equal(staticGenesisConfig.actionCapabilities.find((action) => action.id === "prove-wallet-control").state, "NOT_YET_AVAILABLE");
+assert.match(homepage, /href=".\/coming-soon\.html\?destination=/);
+assert.match(supporterPage, /astro-page-id" content="genesis-programme"/);
+assert.match(supporterPage, /data-page-status-dialog/);
+assert.match(supporterPage, /PRELAUNCH\. Qualifying payment acceptance and ACROWN purchases are disabled/i);
+assert.ok(staticGenesisConfig.restrictedActions.some((action) => /Qualifying USDT payment acceptance is DISABLED/i.test(action)));
+assert.match(supporterPage, /PAYMENT ACCEPTANCE DISABLED/);
+assert.doesNotMatch(supporterPage, /Wallet connection is display-only/);
+assert.match(supporterPage, /href="\.\.\/page-status-notice\.css"/);
+assert.match(supporterPage, /src="\.\.\/page-status-notice\.js"/);
+assert.match(supporterPage, /Do not send USDT or other funds/i);
+assert.doesNotMatch(supporterPage, /name="astro-supporter-runtime"/i);
 
 assert.match(accountJs, /var forceBrowserDemo = true;/);
 assert.match(accountJs, /hosted-preview-no-authentication/);
 assert.match(accountJs, /hosted HTML preview is read-only/);
 
 assert.match(supporterPage, /noindex, nofollow, noarchive/i);
-assert.match(supporterPage, /USDT qualifying payments and ACROWN purchases are not enabled/i);
-assert.match(supporterPage, /DO NOT SEND FUNDS/i);
-assert.match(supporterPage, /ACROWN delivery remains (?:on Solana|Solana-based)/i);
+assert.match(supporterPage, /astro-page-id" content="genesis-programme"/);
+assert.match(supporterPage, /data-page-status-dialog/);
+assert.match(supporterPage, /PRELAUNCH\. Qualifying payment acceptance and ACROWN purchases are disabled/i);
+assert.ok(staticGenesisConfig.restrictedActions.some((action) => /Qualifying USDT payment acceptance is DISABLED/i.test(action)));
+assert.match(supporterPage, /PAYMENT ACCEPTANCE DISABLED/);
+assert.doesNotMatch(supporterPage, /Wallet connection is display-only/);
+assert.match(supporterPage, /href="\.\.\/page-status-notice\.css"/);
+assert.match(supporterPage, /src="\.\.\/page-status-notice\.js"/);
+assert.match(supporterPage, /Do not send USDT or other funds/i);
+assert.match(supporterPage, /ACROWN delivery planned on Solana/i);
 assert.match(supporterPage, /Ethereum \(ERC-20\), Tron \(TRC-20\) and Solana \(SPL\)/i);
 assert.match(supporterPage, /30×.*USDT 10,000.*25×.*20×.*15×.*10×/is);
 assert.match(supporterPage, /USDT 1,000,000.*USDT-denominated/i);
@@ -149,7 +214,10 @@ assert.match(robots, /Disallow:\s*\//);
 for (const [pagePath, html] of [
   ["index.html", homepage],
   ["privacy-transparency.html", privacy],
-  ["supporters/index.html", supporterPage]
+  ["supporters/index.html", supporterPage],
+  ["coming-soon.html", comingSoon],
+  ["404.html", notFound],
+  ["404.html", notFound]
 ]) {
   for (const match of html.matchAll(/\b(?:href|src)=["']([^"']+)["']/gi)) {
     const value = match[1].trim();

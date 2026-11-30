@@ -1,0 +1,157 @@
+/* Shared page-readiness notice: readable, accessible, and separate from account authentication. */
+.page-status-dialog{width:min(780px,calc(100vw - 24px));max-width:780px;max-height:min(92dvh,900px);padding:0;overflow:auto;border:1px solid rgba(255,215,0,.42);border-radius:20px;color:#f2f5fb;background:radial-gradient(ellipse at 8% 0%,rgba(255,215,0,.10),transparent 26rem),linear-gradient(155deg,rgba(15,31,52,.995),rgba(5,12,23,.995));box-shadow:0 32px 110px rgba(0,0,0,.78),0 0 0 1px rgba(255,215,0,.07)}
+.page-status-dialog::backdrop{background:rgba(1,5,12,.88);backdrop-filter:blur(9px)}
+.page-status-accent{height:5px;background:linear-gradient(90deg,#b88620,#ffd700,#fff0a5,#b88620)}
+.page-status-shell{padding:clamp(22px,4.2vw,38px)}
+.page-status-kicker{display:flex;align-items:center;gap:10px;margin:0 0 14px;color:#ffe18a;font-size:12px;font-weight:850;letter-spacing:.12em;line-height:1.4;text-transform:uppercase}
+.page-status-icon{width:36px;height:36px;display:grid;place-items:center;flex:0 0 36px;border:1px solid rgba(255,210,74,.42);border-radius:10px;color:#ffe18a;background:rgba(255,210,74,.10);font-size:20px;line-height:1}
+.page-status-title{margin:0;color:#fff;font-size:clamp(28px,4.5vw,40px);font-weight:800;line-height:1.12;letter-spacing:-.035em}
+.page-status-intro{max-width:680px;margin:13px 0 23px;color:#d0dbea;font-size:16px;line-height:1.7}
+.page-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 14px}
+.page-status-card{min-width:0;padding:15px 16px;border:1px solid rgba(153,178,213,.22);border-radius:12px;background:rgba(255,255,255,.035)}
+.page-status-card h2{margin:0 0 7px;color:#ffe58a;font-size:13px;font-weight:850;line-height:1.4;letter-spacing:.055em;text-transform:uppercase}
+.page-status-card p{margin:0;color:#d7e1ef;font-size:15px;line-height:1.65}
+.page-status-card strong{color:#fff}
+.page-status-card .page-status-value{display:inline-block;margin-bottom:5px;color:#a6edc8;font-size:14px;font-weight:850}
+.page-status-warning{margin:0 0 13px;padding:16px 17px;border:1px solid rgba(255,210,74,.38);border-radius:12px;background:linear-gradient(135deg,rgba(255,210,74,.11),rgba(255,210,74,.045))}
+.page-status-warning h2{margin:0 0 7px;color:#ffe18a;font-size:14px;font-weight:850;line-height:1.4}
+.page-status-warning p,.page-status-warning li{color:#e4dfc9;font-size:14px;line-height:1.65}
+.page-status-warning p{margin:0}
+.page-status-warning ul{margin:8px 0 0;padding-left:21px}
+.page-status-warning li+li{margin-top:4px}
+.page-status-privacy{margin:14px 0 0;color:#b7c5d8;font-size:13px;line-height:1.65}
+.page-status-ack{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:start;gap:12px;min-height:68px;margin:22px 0 14px;padding:15px 16px;border:1px solid rgba(153,178,213,.30);border-radius:12px;background:rgba(255,255,255,.045);color:#f0f4fa;font-size:15px;font-weight:600;line-height:1.6;cursor:pointer}
+.page-status-ack input{width:24px;height:24px;min-width:24px;min-height:24px;margin:1px 0 0;accent-color:#ffd700;cursor:pointer}
+.page-status-ack:focus-within{outline:2px solid #ffd700;outline-offset:3px}
+.page-status-continue{width:100%;min-height:54px;padding:13px 19px;border:1px solid rgba(255,236,161,.68);border-radius:11px;color:#17130a;background:linear-gradient(180deg,#ffe58a,#ffd700);font-size:15px;font-weight:850;line-height:1.35;cursor:pointer;transition:filter .15s ease,transform .15s ease}
+.page-status-continue:not(:disabled):hover{filter:brightness(1.06);transform:translateY(-1px)}
+.page-status-continue:disabled{opacity:.43;cursor:not-allowed}
+.page-status-feedback{margin:12px 0 0;color:#ffb2ad;font-size:14px;line-height:1.55}
+.page-status-leave{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:11px;color:#d4deec;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.page-status-leave:hover{color:#fff1ad}
+.page-status-dialog a:focus-visible,.page-status-dialog button:focus-visible,.page-status-dialog input:focus-visible{outline:2px solid #ffd700;outline-offset:3px}
+.preview-ribbon{min-height:34px;padding:7px 16px;gap:9px;font-size:12px;line-height:1.4;letter-spacing:.06em}
+.site-header .nav-trigger,.site-header .wallet-trigger,.site-header .avatar-trigger{min-height:44px}
+.site-header .avatar-trigger{width:44px;height:44px}
+.nav-panel a,.control-panel a,.panel-action{min-height:44px;font-size:13px}
+.search-field{min-height:40px}
+.discovery-card{min-height:184px}
+@media(max-width:620px){.page-status-dialog{width:calc(100vw - 16px);max-height:94dvh;border-radius:15px}.page-status-shell{padding:21px 17px 19px}.page-status-title{font-size:clamp(26px,8vw,34px)}.page-status-intro{font-size:15px}.page-status-grid{grid-template-columns:1fr;gap:9px}.page-status-card{padding:13px 14px}.page-status-card p,.page-status-warning p,.page-status-warning li{font-size:14px}.page-status-ack{grid-template-columns:26px minmax(0,1fr);padding:13px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.page-status-continue{transition:none}}
+
+/* Keep page content blocked until its status configuration has been validated. */
+html.page-status-pending body > :not(dialog):not(.page-status-failsafe) {
+  visibility: hidden !important;
+}
+html.page-status-pending body > .page-status-failsafe {
+  position: fixed;
+  z-index: 10050;
+  inset: 18px;
+  width: min(620px, calc(100vw - 36px));
+  height: fit-content;
+  margin: auto;
+  padding: 24px;
+  border: 1px solid rgba(255, 210, 74, .48);
+  border-radius: 14px;
+  color: #f2f5fb;
+  background: #0b192b;
+  box-shadow: 0 24px 80px rgba(0,0,0,.7);
+  visibility: visible !important;
+}
+.page-status-failsafe strong {
+  display: block;
+  margin-bottom: 8px;
+  color: #ffe18a;
+  font-size: 18px;
+}
+.page-status-failsafe p {
+  color: #d7e1ef;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.page-status-failsafe a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #ffe58a;
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.page-status-failsafe[hidden] { display: none !important; }
+
+.page-status-effective {
+  margin: 13px 0 0;
+  color: #acbbcf;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.page-status-action-list {
+  display: grid;
+  gap: 9px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.page-status-action-list li {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 3px 9px;
+  padding: 9px 10px;
+  border: 1px solid rgba(153,178,213,.16);
+  border-radius: 9px;
+  background: rgba(0,0,0,.12);
+}
+.page-status-action-state {
+  grid-row: span 2;
+  align-self: start;
+  display: inline-flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 26px;
+  padding: 4px 6px;
+  border: 1px solid rgba(153,178,213,.25);
+  border-radius: 6px;
+  color: #e5edf8;
+  background: rgba(255,255,255,.04);
+  font-size: 10px;
+  font-weight: 850;
+  line-height: 1.35;
+  letter-spacing: .035em;
+  text-align: center;
+}
+.page-status-action-state-enabled { border-color: rgba(32,200,120,.35); color: #a6edc8; }
+.page-status-action-state-test-only { border-color: rgba(255,210,74,.4); color: #ffe18a; }
+.page-status-action-state-read-only { border-color: rgba(115,190,240,.38); color: #b9e2ff; }
+.page-status-action-state-disabled { border-color: rgba(229,72,77,.4); color: #ffb6b8; }
+.page-status-action-state-not-yet-available { border-color: rgba(153,178,213,.3); color: #c7d1df; }
+.page-status-action-label {
+  color: #f2f5fb;
+  font-size: 13px;
+  font-weight: 760;
+  line-height: 1.45;
+}
+.page-status-action-list small {
+  grid-column: 2;
+  color: #b7c5d8;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.page-status-card p,
+.page-status-warning p,
+.page-status-privacy,
+.page-status-intro {
+  overflow-wrap: anywhere;
+}
+@media (max-width:620px) {
+  .page-status-action-list li {
+    grid-template-columns: 96px minmax(0,1fr);
+    gap: 4px 8px;
+    padding: 8px;
+  }
+  .page-status-action-state { font-size: 9px; }
+  .page-status-action-label { font-size: 12px; }
+  .page-status-action-list small { font-size: 11px; }
+}

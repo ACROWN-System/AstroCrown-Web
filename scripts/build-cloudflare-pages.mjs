@@ -31,6 +31,16 @@ function replaceExactlyOnce(source, search, replacement, description) {
   }
   return source.slice(0, first) + replacement + source.slice(first + search.length);
 }
+function updatePageStatusConfig(source, updater, description) {
+  const marker = '<script type="application/json" id="astro-page-status-config">';
+  const start = source.indexOf(marker);
+  const end = source.indexOf("</script>", start);
+  if (start < 0 || end < 0) throw new Error("Missing page-status config in " + description);
+  const raw = source.slice(start + marker.length, end);
+  const config = JSON.parse(raw);
+  updater(config);
+  return source.slice(0, start + marker.length) + JSON.stringify(config) + source.slice(end);
+}
 
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
@@ -65,6 +75,17 @@ const accountPreviewGuard = [
   '</style>'
 ].join("\n");
 homepage = replaceExactlyOnce(homepage, "</head>", accountPreviewGuard + "\n</head>", "homepage preview guard");
+homepage = updatePageStatusConfig(homepage, (config) => {
+  config.deploymentVersion = "CLOUDFLARE_PAGES_PUBLIC_PREVIEW";
+  const accountEntry = config.actionCapabilities.find((action) => action.id === "wallet-account-entry");
+  if (accountEntry) {
+    accountEntry.state = "NOT_YET_AVAILABLE";
+    accountEntry.detail = "This static Cloudflare Pages preview has no AstroCrown account Worker or authentication API. Wallet sign-in and account creation are not available here.";
+  }
+  config.availableActions = config.availableActions.filter((action) => !/wallet account sign-in|wallet sign-in|account creation/i.test(action));
+  config.availableActions.push("Review this static preview and its local sample market interactions.");
+  config.restrictedActions.push("Wallet sign-in and account creation are not available in this static preview because no account Worker is included.");
+}, "static Market Discovery preview");
 write("index.html", homepage);
 
 // Copy only the three account assets referenced by the homepage. Force the
@@ -85,11 +106,54 @@ accountJs = accountJs
 write("account-continuity/prototype/account-ui.js", accountJs);
 copy("development/account-continuity/prototype/admin-wallet-ui.js", "account-continuity/prototype/admin-wallet-ui.js");
 
-// Self-contained education and Genesis Programme previews. Its wallet JS
-// permits only user-initiated off-chain ownership messages when the separate
-// Genesis Worker is present; no transaction or payment method is called.
+// Page-status resources are shared by Home, Genesis, and unfinished routes.
+copy("development/page-status-notice.css", "page-status-notice.css");
+copy("development/page-status-notice.js", "page-status-notice.js");
+let comingSoonPage = read("development/coming-soon.html");
+comingSoonPage = updatePageStatusConfig(comingSoonPage, (config) => {
+  config.deploymentVersion = "CLOUDFLARE_PAGES_PUBLIC_PREVIEW";
+}, "static Coming Soon page");
+write("coming-soon.html", comingSoonPage);
+const notFoundPage = replaceExactlyOnce(
+  comingSoonPage,
+  "<head>",
+  '<head>\n  <base href="/">',
+  "static Pages Coming Soon 404 base URL"
+);
+write("404.html", notFoundPage);
+
+// Self-contained education and Genesis Programme previews. The static Pages
+// build deliberately has no Genesis Worker runtime marker or account API.
 write("privacy-transparency.html", read("preview/privacy-transparency.html"));
-write("supporters/index.html", read("preview/supporters/index.html"));
+let supporterPage = read("preview/supporters/index.html");
+supporterPage = replaceExactlyOnce(
+  supporterPage,
+  "../../development/page-status-notice.css",
+  "../page-status-notice.css",
+  "Genesis page-status stylesheet path"
+);
+supporterPage = replaceExactlyOnce(
+  supporterPage,
+  "../../development/page-status-notice.js",
+  "../page-status-notice.js",
+  "Genesis page-status script path"
+);
+supporterPage = updatePageStatusConfig(supporterPage, (config) => {
+  config.deploymentVersion = "CLOUDFLARE_PAGES_PUBLIC_PREVIEW";
+  for (const id of ["view-genesis-profile", "prove-wallet-control"]) {
+    const action = config.actionCapabilities.find((item) => item.id === id);
+    if (action) {
+      action.state = "NOT_YET_AVAILABLE";
+      action.detail = "This static Cloudflare Pages preview has no account Worker or Genesis API. No account profile or wallet proof action is available here.";
+    }
+  }
+  config.availableActions = config.availableActions.filter((action) =>
+    !/Genesis profile|wallet ownership proof/i.test(action)
+  );
+  config.restrictedActions.push("Genesis account profile and wallet ownership proof are not available in this static preview because no account Worker or Genesis API is included.");
+  config.walletInteraction = "This static Cloudflare Pages preview does not include the AstroCrown account Worker or Genesis API. No wallet connection, account sign-in, profile access, message signing, payment, transfer, token approval or gas request is available here.";
+}, "static Genesis Programme preview");
+write("supporters/index.html", supporterPage);
 copy("preview/supporters/supporters.js", "supporters/supporters.js");
 // Required local dependency of the Genesis browser module. It is an allowlisted
 // provider adapter only; no network transfer or payment method is invoked here.

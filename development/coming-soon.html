@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" class="page-status-pending">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081426">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="astro-page-id" content="future-destination">
+  <meta name="astro-page-notice-version" content="future-destination-2026-12-01-v1">
+  <meta name="astro-staging-ack-version" content="2026-12-01-public-staging-v2">
+  <meta name="astro-page-environment" content="DEVELOPMENT">
+  <script type="application/json" id="astro-page-status-config">{"schemaVersion":1,"pageId":"future-destination","pageName":"Future AstroCrown destination","environment":"DEVELOPMENT","noticeVersion":"future-destination-2026-12-01-v1","stagingNoticeVersion":"2026-12-01-public-staging-v2","effectiveDate":"2026-12-01","lastVerified":"2026-12-01","audience":"Public visitor · informational Coming Soon page only","sourceOfTruth":"development/coming-soon.html shared Coming Soon template; development/page-status-notice.js route-specific acknowledgement logic; staging Worker static-document fallback for missing routes.","deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD","readinessState":"UNDER_DEVELOPMENT","readinessLabel":"COMING SOON · NOT YET IMPLEMENTED OR QUALIFIED","readinessDescription":"The requested destination does not yet have a completed, reviewed and qualified service page. The Coming Soon page is an informational placeholder, not the service itself.","launchRelationshipState":"PRE_LAUNCH_INFORMATION_ONLY","launchLabel":"PRE-LAUNCH STATUS ONLY · SERVICE DEPENDENCY TO BE DETERMINED","launchDescription":"This page only provides Coming Soon information during the pre-launch period. The future service's relationship to ACROWN Launch Day will be determined during its own requirements and approval process. Launch Day alone will not activate it.","availableActions":["Read this Coming Soon status and see the requested destination name and route.","Return to AstroCrown Market Discovery."],"restrictedActions":["All functions of the requested future service are NOT YET AVAILABLE.","No account action, wallet connection, data submission, upload, trade, payment, transfer or transaction is enabled on this placeholder."],"walletInteraction":"No wallet interaction is provided by this Coming Soon page. Do not connect a wallet, sign a message or transaction, approve a contract or send funds here.","warningTitle":"This is a status page, not the future service","warningText":"Do not submit personal or confidential information, connect a wallet, sign a message or transaction, approve a contract, send funds or assume that a planned capability is ready. Any future service will have its own reviewed readiness notice and separate access controls.","privacyText":"This page accepts no profile, form or user-submitted information. Its page acknowledgement is stored only in the current browser session; it does not create an account or grant access to another service.","noticeTitle":"This destination is coming soon","noticeIntro":"The requested destination is being prepared. Review its hosting environment, readiness and restrictions before continuing to this informational Coming Soon page.","acknowledgementText":"I have read and understood this destination's environment, Coming Soon status, launch relationship and restrictions.","actionCapabilities":[{"id":"read-coming-soon-status","label":"Read this Coming Soon status","state":"ENABLED","detail":"Status information only."},{"id":"return-home","label":"Return to AstroCrown Market Discovery","state":"ENABLED","detail":"Safe navigation to the Home page."},{"id":"future-service-actions","label":"Use the future destination service","state":"NOT_YET_AVAILABLE","detail":"The destination has not been implemented or qualified."},{"id":"wallet-account-data-actions","label":"Wallet, account, data submission, upload, trade, payment or transfer actions","state":"NOT_YET_AVAILABLE","detail":"No such action is exposed or enabled on this placeholder."}],"lastVerificationScope":"Source-code and status-configuration review only. Real-browser, screen-reader and mobile-device rendering remain pending."}</script>
+  <title>AstroCrown · Coming Soon</title>
+  <link rel="stylesheet" href="./page-status-notice.css">
+  <script src="./page-status-notice.js" defer></script>
+  <style>
+    :root{color-scheme:dark}*{box-sizing:border-box}
+    body{min-width:320px;min-height:100vh;margin:0;display:grid;place-items:center;padding:28px 18px;color:#f2f5fb;background:radial-gradient(ellipse at 15% 0%,rgba(22,52,90,.25),transparent 32rem),linear-gradient(180deg,#050914 0%,#07111f 52%,#050914 100%);font:16px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    .coming-soon-shell{width:min(760px,100%);padding:clamp(24px,5vw,42px);border:1px solid rgba(255,215,0,.3);border-radius:20px;background:radial-gradient(ellipse at 10% 0%,rgba(255,215,0,.08),transparent 25rem),linear-gradient(145deg,rgba(15,31,52,.97),rgba(5,12,23,.98));box-shadow:0 22px 70px rgba(0,0,0,.42)}
+    .coming-soon-kicker{margin:0 0 12px;color:#ffe18a;font-size:12px;font-weight:850;letter-spacing:.14em;text-transform:uppercase}
+    h1{margin:0 0 13px;font-size:clamp(32px,6vw,48px);line-height:1.1;letter-spacing:-.04em}
+    .coming-soon-copy{color:#c8d4e4;font-size:16px;line-height:1.7}
+    .coming-soon-status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:21px 0}
+    .coming-soon-status article{padding:14px;border:1px solid rgba(153,178,213,.2);border-radius:11px;background:rgba(255,255,255,.035)}
+    .coming-soon-status h2{margin:0 0 5px;color:#ffe58a;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+    .coming-soon-status p{margin:0;color:#d3deeb;font-size:14px;line-height:1.6}
+    .coming-soon-route{overflow-wrap:anywhere;padding:11px 13px;border:1px solid rgba(153,178,213,.2);border-radius:9px;background:rgba(255,255,255,.035);color:#ffe58a;font:14px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+    .coming-soon-home{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:12px;padding:0 17px;border:1px solid rgba(255,236,161,.55);border-radius:10px;background:#ffd700;color:#17130a;font-weight:850;text-decoration:none}
+    .coming-soon-home:focus-visible{outline:2px solid #fff;outline-offset:3px}
+    @media(max-width:560px){.coming-soon-shell{padding:22px 17px}.coming-soon-status{grid-template-columns:1fr}.coming-soon-copy{font-size:15px}}
+  </style>
+</head>
+<body>
+  <div class="page-status-failsafe" role="alert">
+    <strong>AstroCrown page notice unavailable</strong>
+    <p>The page is blocked until its current status notice can be verified.</p>
+    <a href="./index.html">Return to Market Discovery</a>
+  </div>
+  <div class="preview-ribbon" data-page-environment>DEVELOPMENT · PRE-LAUNCH · COMING SOON</div>
+  <main class="coming-soon-shell">
+    <p class="coming-soon-kicker">ASTROCROWN · COMING SOON</p>
+    <h1 data-requested-destination>This destination is coming soon</h1>
+    <p class="coming-soon-copy">This part of the AstroCrown ecosystem is being prepared. Its page and service have not yet completed implementation, review and qualification. You are viewing an informational status page, not the future service.</p>
+    <div class="coming-soon-status">
+      <article><h2>Readiness</h2><p>Under development. Not yet implemented or qualified for use.</p></article>
+      <article><h2>ACROWN Launch Day</h2><p>Launch Day alone will not activate this destination. Its own readiness and release checks must be completed.</p></article>
+      <article><h2>Available now</h2><p>Read this status and return to Market Discovery.</p></article>
+      <article><h2>Not available</h2><p>No service, account action, data submission, wallet operation, trade, payment or transfer is enabled here.</p></article>
+    </div>
+    <p class="coming-soon-copy">We will publish a page-specific status notice when this destination is ready for its intended audience.</p>
+    <p class="coming-soon-route" data-requested-route></p>
+    <a class="coming-soon-home" href="./index.html">Return to AstroCrown Market Discovery</a>
+  </main>
+  <dialog id="page-status-notice" class="page-status-dialog" aria-labelledby="page-status-title" aria-describedby="page-status-intro" data-page-status-dialog>
+    <div class="page-status-accent" aria-hidden="true"></div>
+    <div class="page-status-shell">
+      <p class="page-status-kicker"><span class="page-status-icon" aria-hidden="true">!</span> ASTROCROWN · PAGE STATUS NOTICE</p>
+      <h1 class="page-status-title" id="page-status-title" tabindex="-1" data-page-status-copy="noticeTitle">Page status</h1>
+      <p class="page-status-intro" id="page-status-intro" data-page-status-copy="noticeIntro"></p>
+      <div class="page-status-grid">
+        <section class="page-status-card">
+          <h2>Hosting environment</h2>
+          <span class="page-status-value" data-page-status-environment>DEVELOPMENT</span>
+          <p>The hosting environment identifies this deployment only. It does not mean every page or service is operational.</p>
+        </section>
+        <section class="page-status-card">
+          <h2>Page readiness</h2>
+          <span class="page-status-value" data-page-status-copy="readinessLabel"></span>
+          <p data-page-status-copy="readinessDescription"></p>
+        </section>
+        <section class="page-status-card">
+          <h2>ACROWN Launch Day</h2>
+          <span class="page-status-value" data-page-status-copy="launchLabel"></span>
+          <p data-page-status-copy="launchDescription"></p>
+        </section>
+        <section class="page-status-card">
+          <h2>Individual action availability</h2>
+          <ul class="page-status-action-list" data-page-status-actions></ul>
+        </section>
+      </div>
+      <section class="page-status-warning">
+        <h2 data-page-status-copy="warningTitle"></h2>
+        <p data-page-status-copy="restrictedActions"></p>
+        <p data-page-status-copy="warningText"></p>
+      </section>
+      <section class="page-status-card">
+        <h2>Wallet interaction</h2>
+        <p data-page-status-copy="walletInteraction"></p>
+      </section>
+      <p class="page-status-privacy" data-page-status-copy="privacyText"></p>
+      <p class="page-status-effective" data-page-status-effective></p>
+      <label class="page-status-ack" for="future-page-status-ack">
+        <input id="future-page-status-ack" type="checkbox" data-page-status-ack>
+        <span data-page-status-copy="acknowledgementText"></span>
+      </label>
+      <button class="page-status-continue" type="button" data-page-status-continue disabled>Continue to Coming Soon status</button>
+      <p class="page-status-feedback" role="status" aria-live="polite" data-page-status-feedback hidden></p>
+      <a class="page-status-leave" href="./index.html">Return to Market Discovery</a>
+    </div>
+  </dialog>
+</body>
+</html>

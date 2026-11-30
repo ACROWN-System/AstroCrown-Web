@@ -1,10 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="page-status-pending">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#081426">
-  <meta name="description" content="AstroCrown Genesis Programme preview. Review the proposed priority-purchase model and calculate illustrative capacity.">
+  <meta name="description" content="AstroCrown Genesis Programme pre-launch information and account-bound profile preview. Qualifying payments and ACROWN purchases are disabled.">
+  <meta name="astro-page-id" content="genesis-programme">
+  <meta name="astro-page-notice-version" content="genesis-programme-2026-12-01-v1">
+  <meta name="astro-staging-ack-version" content="2026-12-01-public-staging-v2">
+  <meta name="astro-page-environment" content="DEVELOPMENT">
+  <script type="application/json" id="astro-page-status-config">{"schemaVersion":1,"pageId":"genesis-programme","pageName":"ACROWN Genesis Programme","environment":"DEVELOPMENT","noticeVersion":"genesis-programme-2026-12-01-v1","stagingNoticeVersion":"2026-12-01-public-staging-v2","effectiveDate":"2026-12-01","lastVerified":"2026-12-01","audience":"Public visitor · pre-launch information and controlled staging profile preview","sourceOfTruth":"preview/supporters/index.html and preview/supporters/supporters.js; development/account-continuity/worker/src/supporters.js and genesis.js; staging /api/supporters/status response. Payment acceptance remains disabled.","deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD","readinessState":"UNDER_DEVELOPMENT","readinessLabel":"UNDER DEVELOPMENT · PRE-LAUNCH PROFILE PREVIEW","readinessDescription":"The page provides Genesis Programme information and an account-bound profile preview. Any profile or wallet interaction is limited to the explicitly enabled staging account service; the programme's payment operation is not qualified or enabled.","launchRelationshipState":"PRE_LAUNCH_INFORMATION_ONLY","launchLabel":"PRE-LAUNCH INFORMATION ONLY","launchDescription":"Genesis information can be reviewed before ACROWN Launch Day. The programme's future purchase rights and ACROWN purchase functionality are not available before official launch. The programme's published pre-launch registration cutoff remains a separate rule.","availableActions":["Review the Genesis Programme model, rules and status."],"restrictedActions":["Qualifying USDT payment acceptance is DISABLED. Do not send USDT or any other asset.","ACROWN purchases are NOT AVAILABLE before official ACROWN Launch Day.","No payment, transfer, token approval or spending operation is enabled by a page acknowledgement or account sign-in.","Genesis profile access and wallet ownership proof are not available in this development preview because no account Worker or Genesis API is connected."],"walletInteraction":"This development preview is not connected to the staging account Worker or Genesis API. No wallet login, profile access, message signature, payment, transfer, token approval or gas request is available here.","warningTitle":"Payment acceptance is disabled","warningText":"Do not send USDT or other funds to any address for Genesis. The existence of a proposed payment model, treasury address, calculator or future purchase description does not mean that payment intake is operational. No ACROWN purchase is available before official launch.","privacyText":"Use invented profile details and a disposable wallet without valuable assets for controlled staging tests. Do not submit personal, confidential or sensitive information. Never share a seed phrase, private key or recovery phrase.","noticeTitle":"Genesis is in its pre-launch phase","noticeIntro":"This page provides pre-launch programme information and a limited staging profile preview. It is not an active payment service, and its future payment design must not be mistaken for an enabled function.","acknowledgementText":"I have read and understood the Genesis Programme environment, pre-launch status, payment restrictions and wallet warnings.","actionCapabilities":[{"id":"review-genesis-information","label":"Review Genesis Programme information and rules","state":"ENABLED","detail":"Pre-launch information only."},{"id":"view-genesis-profile","label":"View the Genesis profile under the existing AstroCrown account","state":"NOT_YET_AVAILABLE","detail":"This development-only page is not connected to the staging account Worker or Genesis profile API. This action is not available here."},{"id":"prove-wallet-control","label":"Prove wallet ownership when the staging service requests it","state":"NOT_YET_AVAILABLE","detail":"This development-only page is not connected to the staging account Worker or Genesis profile API. This action is not available here."},{"id":"genesis-payment-acceptance","label":"Qualifying USDT payment acceptance","state":"DISABLED","detail":"Do not send USDT or any other funds."},{"id":"acrown-purchase-before-launch","label":"ACROWN purchases before official Launch Day","state":"DISABLED","detail":"No pre-launch ACROWN purchase is available."},{"id":"onchain-payment-transfer","label":"Payment transfers, token approvals and spending","state":"DISABLED","detail":"No transaction or payment operation is enabled."}],"lastVerificationScope":"Source-code and status-configuration review only. Real-browser, screen-reader and mobile-device rendering remain pending."}</script>
   <meta name="robots" content="noindex, nofollow, noarchive">
   <title>AstroCrown Genesis Programme — Preview</title>
   <style>
@@ -224,11 +229,18 @@
     .genesis-directory-row a { color:#d9b35a; text-decoration:underline; font-weight:600; }
     @media(max-width:700px) { .genesis-directory-row { grid-template-columns:1fr; gap:6px; } }
   </style>
+  <link rel="stylesheet" href="../../development/page-status-notice.css">
+  <script src="../../development/page-status-notice.js" defer></script>
 
 </head>
 <body>
+  <div class="page-status-failsafe" role="alert">
+    <strong>AstroCrown page notice unavailable</strong>
+    <p>The page is blocked until its current status notice can be verified.</p>
+    <a href="../index.html">Return to Market Discovery</a>
+  </div>
   <a class="skip-link" href="#main-content">Skip to content</a>
-  <div class="preview-ribbon"><span class="ribbon-dot" aria-hidden="true"></span>DEVELOPMENT PREVIEW · USDT QUALIFYING PAYMENTS NOT OPEN · DO NOT SEND FUNDS</div>
+  <div class="preview-ribbon"><span class="ribbon-dot" aria-hidden="true"></span><span data-page-environment data-development-label="DEVELOPMENT PREVIEW · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED" data-staging-label="STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED">DEVELOPMENT PREVIEW · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED</span></div>
   <header class="site-header">
     <a class="brand" href="../index.html" aria-label="AstroCrown homepage">
       <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
@@ -285,8 +297,8 @@
     <section class="status-banner" role="status" aria-live="polite">
       <div class="status-icon" aria-hidden="true">!</div>
       <div>
-        <strong>Wallet connection is display-only in this preview. USDT qualifying payments and ACROWN purchases are not enabled.</strong>
-        <p>The Genesis Programme is designed to accept real mainnet USD₮ on Ethereum (ERC-20), Tron (TRC-20) and Solana (SPL). These are separate network-specific assets and payment paths. ACROWN delivery remains Solana-based. The rest of AstroCrown's development platform remains on Devnet/Testnet with valueless assets. The official staging Worker can verify primary-wallet ownership with an off-chain message signature after the homepage safety notice is acknowledged. The standalone repository preview is display-only. Neither environment accepts qualifying payments or enables transfers. Do not send funds or sign a transaction here.</p>
+        <strong>Genesis Programme status: PRELAUNCH. Qualifying payment acceptance and ACROWN purchases are disabled.</strong>
+        <p>The future programme design uses mainnet USD₮ on Ethereum (ERC-20), TRON (TRC-20) and Solana (SPL), with ACROWN delivery planned on Solana. These are planned network paths, not active payment routes. Where the staging account service is explicitly enabled, the Worker can verify control of the existing AstroCrown primary wallet using an off-chain message signature. That signature does not submit an on-chain transaction, transfer assets, approve a token, authorize spending or require gas. The standalone repository preview remains display-only. This page does not accept qualifying payments or enable transfers. Do not send USDT or other funds, submit a payment, or sign a transaction here.</p>
       </div>
     </section>
 
@@ -720,7 +732,7 @@
         </details>
         <details>
           <summary>Can I send USDT now?</summary>
-          <p>No. This is a development preview. Ethereum, TRON and Solana payment acceptance is disabled. Do not send USDT or any other asset. No payment will be recognized until the official verified flow is enabled.</p>
+          <p>No. Genesis is in PRELAUNCH and payment acceptance is disabled. Ethereum (ERC-20), TRON (TRC-20) and Solana (SPL) payment paths are planned but are not active. Do not send USDT or any other asset. No payment will be recognized until the official verified flow is separately enabled.</p>
         </details>
         <details>
           <summary>How does my Genesis display name and wallet identity work?</summary>
@@ -757,5 +769,52 @@
   </main>
   <script type="module" src="./supporters.js"></script>
 <!-- Genesis primary-wallet profile policy: only the primary wallet authorizes Genesis actions; linked addresses are pre-verified payment endpoints. -->
+<dialog id="page-status-notice" class="page-status-dialog" aria-labelledby="page-status-title" aria-describedby="page-status-intro" data-page-status-dialog>
+    <div class="page-status-accent" aria-hidden="true"></div>
+    <div class="page-status-shell">
+      <p class="page-status-kicker"><span class="page-status-icon" aria-hidden="true">!</span> ASTROCROWN · PAGE STATUS NOTICE</p>
+      <h1 class="page-status-title" id="page-status-title" data-page-status-copy="noticeTitle">Page status</h1>
+      <p class="page-status-intro" id="page-status-intro" data-page-status-copy="noticeIntro"></p>
+      <div class="page-status-grid">
+        <section class="page-status-card">
+          <h2>Hosting environment</h2>
+          <span class="page-status-value" data-page-status-environment>DEVELOPMENT</span>
+          <p>The hosting environment identifies this deployment only. It does not mean every page or service is operational.</p>
+        </section>
+        <section class="page-status-card">
+          <h2>Page readiness</h2>
+          <span class="page-status-value" data-page-status-copy="readinessLabel"></span>
+          <p data-page-status-copy="readinessDescription"></p>
+        </section>
+        <section class="page-status-card">
+          <h2>ACROWN Launch Day</h2>
+          <span class="page-status-value" data-page-status-copy="launchLabel"></span>
+          <p data-page-status-copy="launchDescription"></p>
+        </section>
+        <section class="page-status-card">
+          <h2>Individual action availability</h2>
+          <ul class="page-status-action-list" data-page-status-actions></ul>
+        </section>
+      </div>
+      <section class="page-status-warning">
+        <h2 data-page-status-copy="warningTitle"></h2>
+        <p data-page-status-copy="restrictedActions"></p>
+        <p data-page-status-copy="warningText"></p>
+      </section>
+      <section class="page-status-card">
+        <h2>Wallet interaction</h2>
+        <p data-page-status-copy="walletInteraction"></p>
+      </section>
+      <p class="page-status-privacy" data-page-status-copy="privacyText"></p>
+      <p class="page-status-effective" data-page-status-effective></p>
+      <label class="page-status-ack" for="genesis-page-status-ack">
+        <input id="genesis-page-status-ack" type="checkbox" data-page-status-ack>
+        <span data-page-status-copy="acknowledgementText"></span>
+      </label>
+      <button class="page-status-continue" type="button" data-page-status-continue disabled>Continue to Genesis Programme information</button>
+      <p class="page-status-feedback" role="status" aria-live="polite" data-page-status-feedback hidden></p>
+      <a class="page-status-leave" href="../index.html">Return to Market Discovery</a>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -45,6 +45,15 @@ EXPECTED_TRON = ["Bitget Wallet", "TokenPocket", "OKX Wallet", "Trust Wallet", "
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
+    def translate_path(self, path: str) -> str:
+        requested = urlparse(path).path
+        if requested in {
+            "/development/page-status-notice.css",
+            "/development/page-status-notice.js",
+        }:
+            return str(ROOT / requested.lstrip("/"))
+        return super().translate_path(path)
+
     def do_GET(self) -> None:
         if urlparse(self.path).path == "/favicon.ico":
             self.send_response(204)
@@ -292,6 +301,21 @@ def main() -> int:
             response = page.goto(f"{origin}/supporters/", wait_until="load", timeout=15000)
             record("Genesis preview responds successfully", bool(response and response.status == 200),
                    {"status":response.status if response else None, "title":page.title()})
+
+            status_dialog = page.locator("[data-page-status-dialog]")
+            status_checkbox = page.locator("[data-page-status-ack]")
+            status_continue = page.locator("[data-page-status-continue]")
+            page.wait_for_function("() => document.querySelector('[data-page-status-dialog]')?.open === true")
+            record(
+                "Genesis page-status notice appears before page interaction",
+                status_dialog.is_visible() and status_checkbox.is_visible() and status_continue.is_disabled(),
+                {"checkbox_checked": status_checkbox.is_checked(), "continue_disabled": status_continue.is_disabled()},
+            )
+            status_checkbox.check()
+            record("Genesis page acknowledgement enables continue", not status_continue.is_disabled())
+            status_continue.click()
+            page.wait_for_function("() => document.querySelector('[data-page-status-dialog]')?.open === false")
+            record("Genesis page content is accessible only after acknowledgement", not status_dialog.is_visible())
 
             def option_labels(selector: str) -> list[str]:
                 return page.locator(selector + " option").all_text_contents()[1:]

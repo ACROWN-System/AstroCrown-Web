@@ -2,13 +2,16 @@ name: Account Staging Worker Qualification
 
 on:
   pull_request:
-    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication]
+    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication, feature/market-discovery-page-readiness]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
       - "development/account-continuity/prototype/admin-wallet-ui.js"
       - "development/account-continuity/prototype/account-prototype.css"
       - "development/index.html"
+      - "development/page-status-notice.css"
+      - "development/page-status-notice.js"
+      - "development/coming-soon.html"
       - "preview/supporters/**"
       - "preview/genesis-ethereum-treasury-proof.html"
       - "preview/genesis-tron-treasury-proof.html"
@@ -24,6 +27,9 @@ on:
       - "development/account-continuity/prototype/admin-wallet-ui.js"
       - "development/account-continuity/prototype/account-prototype.css"
       - "development/index.html"
+      - "development/page-status-notice.css"
+      - "development/page-status-notice.js"
+      - "development/coming-soon.html"
       - "preview/supporters/**"
       - "development/supporter-programme/**"
       - ".github/workflows/account-staging-worker-qualification.yml"
@@ -68,6 +74,7 @@ jobs:
       - name: Verify published Genesis page and account scripts
         run: |
           node --check public/supporters/supporters.js
+          node --check public/page-status-notice.js
           node --check public/account-continuity/prototype/account-ui.js
           node scripts/test-staging-site-build.mjs
 
@@ -258,8 +265,12 @@ jobs:
           const homepageResponse = await fetch(base + "/");
           assert.equal(homepageResponse.status, 200);
           const homepage = await homepageResponse.text();
-          assert.ok(homepage.includes("LIVE PUBLIC TEST ENVIRONMENT"));
+          assert.ok(homepage.includes("STAGING · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA"));
           assert.ok(homepage.includes("astro-account-runtime"));
+          assert.ok(homepage.includes('astro-page-id" content="market-discovery"'));
+          assert.ok(homepage.includes('"environment":"STAGING"'));
+          assert.ok(homepage.includes('"noticeVersion":"market-discovery-2026-12-01-v2"'));
+          assert.ok(homepage.includes("data-page-status-dialog"));
 
           const genesisPageResponse = await fetch(base + "/supporters/");
           assert.equal(genesisPageResponse.status, 200);
