@@ -63,6 +63,8 @@ test("staging smoke diagnostics identify the actual fallback response and valida
   assert.match(deployment, /X-AstroCrown-Page-Status/);
   assert.match(deployment, /missingPageResponse\.status/);
   assert.match(deployment, /missingPageResponse\.url/);
+  assert.ok(deployment.includes('new URL("/coming-soon", url.origin)'), "the fallback must request the extensionless canonical asset path");
+  assert.ok(deployment.includes('url.pathname !== "/coming-soon"'), "the extensionless fallback path must not recursively fall back to itself");
   const remoteConfigIndex = deployment.indexOf("const configInfo = await writeRemoteConfig");
   const stagingDryRunIndex = deployment.indexOf('"wrangler", "deploy", "--dry-run", "--outdir=./.wrangler-out-staging"');
   const firstRemoteMigrationIndex = deployment.indexOf('console.log("Applying the staging D1 migration');
