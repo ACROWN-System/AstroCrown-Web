@@ -36,10 +36,15 @@ Required record fields include:
 - individual action capabilities and states;
 - wallet/transaction details and material warnings.
 
+The development source and each host's build pipeline deliberately retain different action states:
+- **Development source:** pages are labelled DEVELOPMENT; account/Genesis wallet and profile actions are NOT YET AVAILABLE because no Worker runtime is attached to the source preview.
+- **Worker staging build:** pages are transformed to STAGING, source-versioned configuration is advanced to v2 and the staging candidate build ID is recorded. Only this build promotes the qualified wallet account entry and Genesis profile/message-proof actions to TEST-ONLY.
+- **Standalone Cloudflare Pages preview:** remains DEVELOPMENT and read-only with no account Worker or Genesis API; wallet/account/profile actions remain NOT YET AVAILABLE. Its 404 output is also the branded Coming Soon page.
+
 The current page configurations are:
 - **Market Discovery:** under development, illustrative preview, pre-launch information only. Local browsing/search/filter/sort/sample previews are enabled; wallet account entry is explicitly TEST-ONLY; live market data, trading, transfers, Genesis payment intake and pre-launch ACROWN purchases are disabled.
 - **Genesis Programme:** under development, pre-launch information and controlled staging profile preview. Programme information is enabled; existing-account Genesis profile and wallet ownership proof are TEST-ONLY; qualifying payment intake, ACROWN pre-launch purchases and payment/transfer actions are disabled.
-- **Future destinations:** Coming Soon information and return-home navigation are enabled; the requested future service and its account, wallet, data, trade, payment and transfer actions are NOT YET AVAILABLE. Launch Day alone does not activate a future destination.
+- **Future destinations:** Coming Soon information and return-home navigation are enabled; the requested future service and its account, wallet, data, trade, payment and transfer actions are NOT YET AVAILABLE. The future service's Launch Day relationship is explicitly undetermined until its own requirements are approved. Launch Day alone does not activate a future destination.
 
 Development uses page-specific v1 notice versions. The staging build deliberately transforms the environment to STAGING and advances each affected page notice to v2. The shared global staging acknowledgement version is `2026-12-01-public-staging-v2`. These values must remain in sync between metadata and the inline configuration.
 
@@ -50,7 +55,7 @@ Development uses page-specific v1 notice versions. The staging build deliberatel
 - The staging acknowledgement is separately validated by the Worker and its signed short-lived cookie. It is not replaced by the page-local acknowledgement.
 - Escape and backdrop interaction do not dismiss the notice. A clear leave/return link remains available.
 - Reopening the status notice resets the checkbox and continue control.
-- The shared script validates metadata, environment markers, notice versions, readiness enums, action capability states and required source fields before unblocking the page.
+- The shared script validates metadata, environment markers, notice versions, readiness enums, action capability states and required source fields before unblocking the page. Each status record also identifies its host/build mode; Worker staging records the candidate GitHub build identifier, while the static Pages preview identifies itself as CLOUDFLARE_PAGES_PUBLIC_PREVIEW.
 - If the notice configuration is missing, invalid or contradictory, the notice displays a fail-closed state and keeps underlying page content blocked. If the script fails to load, the static fail-safe remains visible while the page content stays hidden, provided the shared stylesheet is available.
 - The dialog has an accessible name and description, keyboard-visible focus treatment, a labelled 24 by 24 CSS pixel acknowledgement checkbox and a 54 pixel continue control. The full notice uses responsive layout and text wrapping.
 
