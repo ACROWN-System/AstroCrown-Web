@@ -481,10 +481,16 @@ async function smokeTest(origin) {
     headers: { Accept: "text/html" },
     signal: AbortSignal.timeout(30000),
   });
-  if (
-    missingPageResponse.status !== 404 ||
-    missingPageResponse.headers.get("X-AstroCrown-Page-Status") !== "coming-soon"
-  ) fail("An unbuilt document route did not receive the page-status 404 fallback.");
+  const missingPageStatusHeader = missingPageResponse.headers.get("X-AstroCrown-Page-Status");
+  if (missingPageResponse.status !== 404 || missingPageStatusHeader !== "coming-soon") {
+    fail(
+      "An unbuilt document route did not receive the page-status 404 fallback " +
+      "(HTTP " + missingPageResponse.status +
+      "; X-AstroCrown-Page-Status=" + String(missingPageStatusHeader) +
+      "; Content-Type=" + String(missingPageResponse.headers.get("Content-Type")) +
+      "; resolved URL=" + String(missingPageResponse.url) + ")."
+    );
+  }
   const missingPage = await missingPageResponse.text();
   if (
     !missingPage.includes("data-page-status-dialog") ||
@@ -681,6 +687,15 @@ async function main() {
     fail("The Cloudflare workers.dev subdomain differs from the saved staging state. Review the account/domain change manually.");
   }
   const configInfo = await writeRemoteConfig(sourceConfig, subdomain, state.databaseId, supportersState.databaseId);
+
+  // Validate the exact named staging environment before migrations or remote
+  // deployment. The earlier package check only dry-runs the top-level config.
+  console.log("Validating the exact staging Worker environment and static-asset routing with a non-deploying dry run.");
+  runNpx([
+    "wrangler", "deploy", "--dry-run", "--outdir=./.wrangler-out-staging",
+    "--env", "staging", "--config", ".wrangler.remote-staging.jsonc"
+  ]);
+
   const completeState = {
     ...state,
     subdomain,
