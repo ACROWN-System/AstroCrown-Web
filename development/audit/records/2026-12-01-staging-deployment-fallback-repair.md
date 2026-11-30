@@ -63,18 +63,19 @@ Preserve both identities. Do not recreate either database, adopt a different dat
 
 ## 6. Automated verification
 
-**Verified revision:** `8a6d9027aa374695b9f276ee20b630b6b33e7095`  
+**Final PR head verified:** `d1c3dc3a34d8180066e1ecab540374db883b5c08`  
+**Implementation revision exercised by Worker regression suite:** `8a6d9027aa374695b9f276ee20b630b6b33e7095`  
 **Pull request:** [#237 · Repair staging page-status asset fallback](https://github.com/ACROWN-System/AstroCrown-Web/pull/237)
 
-All five required workflow families completed successfully on this revision:
+All five required workflow families completed successfully on the final PR head. The Worker qualification also passed again after the audit-only commit:
 
 | Workflow | Run | Result |
 |---|---:|---|
-| Account Staging Worker Qualification | 46520416497 · #1347 | PASS |
-| Wallet-Only Account UI and Independent Case Module Tests | 46520416635 · #2300 | PASS |
-| NOVA RSI Engine CI | 46520416540 · #2638 | PASS |
-| NOVA RSI CodeQL Security Analysis | 46520416523 · #2045 | PASS |
-| External Review Pipeline CI | 46520416590 · #2019 | PASS |
+| Account Staging Worker Qualification | 46520785147 · #1348 | PASS |
+| Wallet-Only Account UI and Independent Case Module Tests | 46520785163 · #2301 | PASS |
+| NOVA RSI Engine CI | 46520784959 · #2639 | PASS |
+| NOVA RSI CodeQL Security Analysis | 46520785027 · #2046 | PASS |
+| External Review Pipeline CI | 46520785028 · #2020 | PASS |
 
 Worker qualification totals:
 - Worker invariant suite: **215 passed, 0 failed**.
