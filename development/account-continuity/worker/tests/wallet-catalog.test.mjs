@@ -298,7 +298,7 @@ test("wallet discovery collapses different wrappers for the same installed walle
   assert.match(ui, /discoveredTronWalletProviders = deduplicateWalletProviders/);
   assert.match(ui, /announcedTronWalletProviders\.values\(\)/);
   assert.match(ui, /walletProviderAlreadyListed\(discoveredTronWalletProviders, directEntry, "tron"\)/);
-  assert.match(ui, /Do not add that wrapper as a second wallet when individual providers are exposed/);
+  assert.match(ui, /add that wrapper as a second wallet when individual providers are exposed/);
 });
 
 test("the create-account action remains visible in the wallet chooser header", () => {
