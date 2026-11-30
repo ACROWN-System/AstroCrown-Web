@@ -1272,7 +1272,9 @@
         var route = target.searchParams.get("route") || "/";
         route = route.split("?")[0].split("#")[0];
         if (!route.startsWith("/")) route = "/" + route;
+        var routeHasTrailingSlash = route.endsWith("/");
         route = "/" + route.split("/").filter(Boolean).join("/");
+        if (routeHasTrailingSlash && route !== "/") route += "/";
         route = route.slice(0, 180);
 
         var cardDescription = link.querySelector(".tile-copy");
