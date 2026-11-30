@@ -2183,8 +2183,8 @@ async function staticAssets(request, env) {
     url.pathname.endsWith(".html") || !/\.[a-z0-9]{1,8}$/i.test(url.pathname);
 
   if (asset.status === 404 && isDocumentMethod && acceptsHtml && isPagePath &&
-      url.pathname !== "/page-unavailable.html") {
-    const fallbackUrl = new URL("/page-unavailable.html", url.origin);
+      url.pathname !== "/coming-soon.html") {
+    const fallbackUrl = new URL("/coming-soon.html", url.origin);
     const fallbackRequest = new Request(fallbackUrl, request);
     const fallback = await env.ASSETS.fetch(fallbackRequest);
     if (fallback.ok) {
