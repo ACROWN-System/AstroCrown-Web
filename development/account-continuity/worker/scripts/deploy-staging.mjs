@@ -486,7 +486,7 @@ async function smokeTest(origin) {
   const acknowledgement = await fetch(origin + "/api/staging/acknowledge", {
     method: "POST",
     headers: { Origin: origin, "Content-Type": "application/json" },
-    body: JSON.stringify({ noticeVersion: "2026-11-08-public-test-v1" }),
+    body: JSON.stringify({ noticeVersion: "2026-12-01-public-staging-v2" }),
     signal: AbortSignal.timeout(30000),
   });
   if (acknowledgement.status !== 200) fail("Remote staging notice acknowledgement failed (HTTP " + acknowledgement.status + ").");
