@@ -210,7 +210,8 @@ for (const [pagePath, html] of [
   ["index.html", homepage],
   ["privacy-transparency.html", privacy],
   ["supporters/index.html", supporterPage],
-  ["page-unavailable.html", unavailable],
+  ["coming-soon.html", comingSoon],
+  ["404.html", notFound],
   ["404.html", notFound]
 ]) {
   for (const match of html.matchAll(/\b(?:href|src)=["']([^"']+)["']/gi)) {
