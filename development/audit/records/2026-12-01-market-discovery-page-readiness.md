@@ -63,7 +63,14 @@ Source review does not establish WCAG conformance. Browser, screen-reader, high-
 
 ## 5. Coming Soon and HTTP behavior
 
-Home menu links and all 12 discovery cards that target unfinished services now lead to a destination-specific Coming Soon URL with the destination name and intended route in the query.
+Home menu links and all 12 discovery cards that target unfinished services now open a destination-specific status popup in place. The same shared dialog is populated from the clicked link, so it identifies that destination's name and intended route and states:
+- **Status:** NOT YET AVAILABLE.
+- **Readiness:** UNDER DEVELOPMENT · NOT YET QUALIFIED.
+- **Launch Day relationship:** TO BE DETERMINED; Launch Day alone will not activate the destination.
+- **Available now:** review the popup, close it or open the full Coming Soon status page.
+- **Not available:** the destination service, account actions, wallet operations, live data, trading, payments and transfers.
+
+This applies to all 24 current unfinished-destination links across the Home navigation, wallet menu and discovery cards. Local same-page navigation, search, filters, sorting, favorites and sample asset previews remain functional. The popup is informational and does not request a second acknowledgement; the separate page-level notice continues to provide the required Home acknowledgement. The popup's secondary link opens the full destination-specific Coming Soon page, which retains its own page notice and requested route.
 
 For a direct request to an unbuilt document route:
 - the Worker attempts the requested static asset first;
@@ -82,7 +89,7 @@ The status page is an informational placeholder, not an implementation of the fu
 | A-001 | Home first-entry notice is page-specific, readable and versioned | Build assertions and browser review |
 | A-002 | Environment, readiness, launch relationship and individual action states are distinct | Configuration validation and rendered review |
 | A-003 | Home local interactions remain intact | Regression tests and browser checks |
-| A-004 | Unfinished Home destinations lead to the branded Coming Soon page | Link inventory and browser navigation |
+| A-004 | Every unfinished Home destination opens its own status popup with destination name, route, readiness and Launch Day dependency; full Coming Soon page remains accessible from that popup | Browser interaction test for all 24 destination links |
 | A-005 | Acknowledgement is unchecked, page/version scoped and not dismissible by Escape/backdrop | JavaScript tests and keyboard browser review |
 | A-006 | Direct unbuilt document routes show Coming Soon while retaining HTTP 404 | Worker unit and staging smoke test |
 | A-007 | Missing assets and API routes do not receive the HTML fallback | Worker negative-path tests |
@@ -91,7 +98,7 @@ The status page is an informational placeholder, not an implementation of the fu
 | A-010 | Genesis clearly shows PRELAUNCH and disabled payment intake | Build assertions and existing Worker status qualification |
 | A-011 | Standalone Cloudflare Pages preview uses its own read-only action states and branded Coming Soon 404 output | Static Pages build assertions · PASS |
 | A-012 | Account creation/sign-in UI is unchanged | Diff review and existing wallet UI suite · PASS |
-| A-013 | Accessibility and responsive criteria are met | Keyboard and 320px browser checks · PASS; screen-reader, high-zoom and manual contrast review · PENDING |
+| A-013 | Accessibility and responsive criteria are met | Keyboard and 320px browser checks · PASS; screen-reader, high-zoom and manual contrast review · PENDING |\n| A-014 | Each unfinished navigation/card link opens an individual destination-status popup without navigating away | Dedicated browser loop over all 24 destination links · REQUALIFICATION PENDING |
 
 ## 7. Verification evidence
 
@@ -136,7 +143,7 @@ The Genesis mocked-wallet suite passed its acknowledgement gate, wallet discover
 
 ## 8. Remaining manual review and closure
 
-**Work state:** Automated qualification passed.  
+**Work state:** Automated qualification passed for the initial notice and Coming Soon implementation. The additional destination-specific click popups are in requalification.  
 **Deployment:** NOT DEPLOYED. No Cloudflare staging Worker, D1 schema, production service, billing or payment setting was changed.  
 **Still pending:** a human visual review of the uploaded desktop/mobile screenshots, screen-reader behavior, high-zoom text reflow, and manual contrast/accessibility assessment. The automated checks are not a WCAG conformance certification.
 
