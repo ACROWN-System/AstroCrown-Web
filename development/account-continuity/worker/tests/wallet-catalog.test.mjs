@@ -294,7 +294,7 @@ test("wallet discovery collapses different wrappers for the same installed walle
   assert.match(ui, /walletProviderIdentityKey\(entry, fallbackFamily\)/);
   assert.match(ui, /family \+ ":" \+ brand/);
   assert.match(ui, /candidateReference === existingReference/);
-  assert.match(ui, /deduplicateWalletProviders\(\s*discoveredPrimaryWalletProviders/);
+  assert.match(ui, /discoveredPrimaryWalletProviders = deduplicateWalletProviders\(/);
   assert.match(ui, /discoveredTronWalletProviders = deduplicateWalletProviders/);
   assert.match(ui, /announcedTronWalletProviders\.values\(\)/);
   assert.match(ui, /walletProviderAlreadyListed\(discoveredTronWalletProviders, directEntry, "tron"\)/);
