@@ -85,11 +85,30 @@ accountJs = accountJs
 write("account-continuity/prototype/account-ui.js", accountJs);
 copy("development/account-continuity/prototype/admin-wallet-ui.js", "account-continuity/prototype/admin-wallet-ui.js");
 
-// Self-contained education and Genesis Programme previews. Its wallet JS
-// permits only user-initiated off-chain ownership messages when the separate
-// Genesis Worker is present; no transaction or payment method is called.
+// Page-status resources are shared by Home, Genesis, and unfinished routes.
+copy("development/page-status-notice.css", "page-status-notice.css");
+copy("development/page-status-notice.js", "page-status-notice.js");
+const unavailablePage = read("development/page-unavailable.html");
+write("page-unavailable.html", unavailablePage);
+write("404.html", unavailablePage);
+
+// Self-contained education and Genesis Programme previews. The static Pages
+// build deliberately has no Genesis Worker runtime marker or account API.
 write("privacy-transparency.html", read("preview/privacy-transparency.html"));
-write("supporters/index.html", read("preview/supporters/index.html"));
+let supporterPage = read("preview/supporters/index.html");
+supporterPage = replaceExactlyOnce(
+  supporterPage,
+  "../../development/page-status-notice.css",
+  "../page-status-notice.css",
+  "Genesis page-status stylesheet path"
+);
+supporterPage = replaceExactlyOnce(
+  supporterPage,
+  "../../development/page-status-notice.js",
+  "../page-status-notice.js",
+  "Genesis page-status script path"
+);
+write("supporters/index.html", supporterPage);
 copy("preview/supporters/supporters.js", "supporters/supporters.js");
 // Required local dependency of the Genesis browser module. It is an allowlisted
 // provider adapter only; no network transfer or payment method is invoked here.
