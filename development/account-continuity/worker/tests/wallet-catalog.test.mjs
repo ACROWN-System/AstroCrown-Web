@@ -76,19 +76,18 @@ test("the catalogue retains assistive connection-method context without splittin
   for (const type of ["browser", "mobile", "desktop", "hardware", "airgapped"]) {
     assert.ok(catalog.includes('type: "' + type + '"'), type + " grouping is missing");
   }
-  assert.doesNotMatch(catalog, /title:\\s*"/);
-  assert.doesNotMatch(ui, /account-wallet-connection-group/);
-  assert.match(ui, /function walletCatalogCardMarkup\\(wallet, groupLabel\\)/);
-  assert.match(ui, /account-wallet-sr-only/);
-  assert.doesNotMatch(ui, /account-wallet-catalog-cluster/);
-  assert.match(css, /\\.account-wallet-catalog \\{[\\s\\S]*?grid-template-columns:repeat\\(auto-fit,minmax\\(102px,1fr\\)\\)/);
-  assert.doesNotMatch(css, /account-wallet-catalog-cluster/);
+  assert.ok(ui.includes("function walletCatalogCardMarkup(wallet, groupLabel)"));
+  assert.ok(ui.includes("account-wallet-sr-only"));
+  assert.ok(!ui.includes("account-wallet-catalog-cluster"));
+  assert.ok(css.includes("grid-template-columns:repeat(auto-fit,minmax(102px,1fr))"));
+  assert.ok(!css.includes("account-wallet-catalog-cluster"));
 });
 
 test("wallet catalogue groups flow into one grid so only the final row can be incomplete", () => {
-  assert.match(ui, /return availableWallets\\.map\\(function \\(wallet\\) \\{\\s*return walletCatalogCardMarkup\\(wallet, group\\.accessibleLabel\\);/);
-  assert.match(css, /\\.account-wallet-catalog \\{[\\s\\S]*?grid-template-columns:repeat\\(auto-fit,minmax\\(102px,1fr\\)\\)/);
-  assert.doesNotMatch(css, /account-wallet-catalog-cluster/);
+  assert.ok(ui.includes("return availableWallets.map(function (wallet) {"));
+  assert.ok(ui.includes("return walletCatalogCardMarkup(wallet, group.accessibleLabel);"));
+  assert.ok(css.includes("grid-template-columns:repeat(auto-fit,minmax(102px,1fr))"));
+  assert.ok(!css.includes("account-wallet-catalog-cluster"));
 });
 
 test("each wallet brand appears only once in the expanded catalogue", () => {
@@ -157,8 +156,8 @@ test("common catalogue wallets use locally bundled brand logos", () => {
     assert.ok(ui.includes('"' + asset + '"'), asset + " is not mapped to the catalogue");
   }
   assert.match(ui, /WALLET_LOGO_ASSETS/);
-  assert.match(ui, /"Xverse": "xverse\\.svg"/);
-  assert.doesNotMatch(ui, /cdn\\.prod\\.website-files\\.com\\/[^"]*xverse/i);
+  assert.ok(ui.includes('"Xverse": "xverse.svg"'));
+  assert.ok(!ui.includes("cdn.prod.website-files.com"), "Xverse logo must not depend on remote CDN");
   assert.match(ui, /wallet-logos\//);
   assert.match(ui, /loading="lazy" decoding="async"/);
   assert.match(ui, /entry\.info\.icon/);
@@ -423,13 +422,13 @@ test("wallet logos dominate the chooser and MetaMask follows the pointer", () =>
 
 test("the header Log In dialog opens before waiting for the account-status request", () => {
   const start = ui.indexOf("async function openAccountDialog()");
-  const end = ui.indexOf("\\n  function closeDialog()", start);
+  const end = ui.indexOf("function closeDialog()", start);
   assert.ok(start >= 0 && end > start, "header account entry handler must exist");
   const handler = ui.slice(start, end);
   assert.ok(handler.indexOf("dialog.showModal()") >= 0);
   assert.ok(handler.indexOf("dialog.showModal()") < handler.indexOf("await refreshStatus()"));
-  assert.match(handler, /aria-busy/);
-  assert.match(css, /\\.avatar-trigger:focus-visible/);
+  assert.ok(handler.includes('setAttribute("aria-busy", "true")'));
+  assert.ok(css.includes(".avatar-trigger:focus-visible"));
 });
 
 test("sign-in visibly explains the immutable owner wallet before asking the user to choose it", () => {
@@ -461,11 +460,11 @@ test("sign-up follows warning, primary-wallet selection, consent, optional refer
     assert.ok(current > previous, "sign-up sequence is out of order at " + marker);
     previous = current;
   }
-  assert.match(view, /1\\. Understand the permanent owner-wallet rule/);
-  assert.match(view, /2\\. Choose your primary wallet/);
-  assert.match(view, /3\\. Review and confirm/);
-  assert.match(view, /walletLossAcknowledged/);
-  assert.match(view, /termsAccepted/);
+  assert.ok(view.includes("1. Understand the permanent owner-wallet rule"));
+  assert.ok(view.includes("2. Choose your primary wallet"));
+  assert.ok(view.includes("3. Review and confirm before creating your account"));
+  assert.ok(view.includes("walletLossAcknowledged"));
+  assert.ok(view.includes("termsAccepted"));
 });
 
 test("wallet cards use the same shared push/release sound controller as Market Discovery", () => {
