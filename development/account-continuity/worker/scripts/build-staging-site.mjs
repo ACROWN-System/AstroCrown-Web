@@ -149,6 +149,7 @@ const walletLogoFiles = [
   "trezor.svg",
   "trust.svg",
   "unisat.svg",
+  "xverse.svg",
 ];
 
 for (const fileName of walletLogoFiles) {
