@@ -103,7 +103,11 @@ def main() -> int:
             check("Home continue action begins disabled", continue_button.is_disabled())
             check("Home status notice has an accessible name and description",
                   bool(dialog.get_attribute("aria-labelledby")) and bool(dialog.get_attribute("aria-describedby")))
-            check("Home status notice places keyboard focus on acknowledgement",
+            check("Home status notice focuses its heading without scrolling past opening content",
+                  page.evaluate("""() => document.activeElement?.id === "page-status-title" &&
+                    document.querySelector("#page-status-notice").scrollTop === 0"""))
+            page.keyboard.press("Tab")
+            check("First Tab from the notice heading reaches its acknowledgement checkbox",
                   page.evaluate("document.activeElement?.id") == "market-discovery-status-ack")
             check("Home hosting environment is identified as DEVELOPMENT",
                   "DEVELOPMENT" in page.locator("[data-page-status-environment]").inner_text())
@@ -187,6 +191,28 @@ def main() -> int:
                   page.locator("#dialog-title").inner_text() == destination + " · Current status")
             check("Destination status popup can open the full Coming Soon page",
                   page.locator("#dialog-notes-link").inner_text() == "Open full status page")
+            page.screenshot(path=str(output / "destination-status-popup-desktop-1440x1000.png"), full_page=False)
+            page.set_viewport_size({"width": 320, "height": 780})
+            popup_metrics = page.evaluate("""() => {
+              const d = document.querySelector("#preview-dialog");
+              const r = d.getBoundingClientRect();
+              return {
+                viewport: innerWidth,
+                x: Math.round(r.x),
+                y: Math.round(r.y),
+                width: Math.round(r.width),
+                height: Math.round(r.height),
+                scrollHeight: d.scrollHeight,
+                clientHeight: d.clientHeight
+              };
+            }""")
+            check("320px destination status popup fits the viewport width",
+                  popup_metrics["x"] >= 0 and popup_metrics["width"] <= 320
+                  and popup_metrics["x"] + popup_metrics["width"] <= 320, popup_metrics)
+            check("320px destination status popup keeps content scrollable inside the dialog",
+                  popup_metrics["scrollHeight"] >= popup_metrics["clientHeight"], popup_metrics)
+            page.screenshot(path=str(output / "destination-status-popup-mobile-320x780.png"), full_page=False)
+            page.set_viewport_size({"width": 1440, "height": 1000})
             page.locator("#dialog-notes-link").click()
             page.wait_for_url("**/development/coming-soon.html?*")
             soon_dialog = page.locator("#page-status-notice")
@@ -195,6 +221,10 @@ def main() -> int:
             soon_continue = page.locator("[data-page-status-continue]")
             check("Full Coming Soon page remains available from the destination popup",
                   "COMING SOON" in page.locator(".coming-soon-kicker").inner_text())
+            check("Coming Soon notice focuses its heading at the top of the dialog",
+                  page.evaluate("""() => document.activeElement?.id === "page-status-title" &&
+                    document.querySelector("#page-status-notice").scrollTop === 0"""))
+            page.screenshot(path=str(output / "coming-soon-desktop-1440x1000.png"), full_page=False)
             check("Coming Soon page identifies the requested destination",
                   page.locator("[data-requested-destination]").inner_text() == destination + " is coming soon",
                   {"destination": destination, "heading": page.locator("[data-requested-destination]").inner_text()})
@@ -210,7 +240,6 @@ def main() -> int:
             check("Escape cannot dismiss Coming Soon acknowledgement", soon_dialog.evaluate("(d) => d.open"))
             soon_checkbox.check()
             check("Coming Soon continue enables after acknowledgement", not soon_continue.is_disabled())
-            page.screenshot(path=str(output / "coming-soon-desktop-1440x1000.png"), full_page=False)
             soon_continue.click()
             page.wait_for_function("document.querySelector('#page-status-notice')?.open === false")
             check("Coming Soon status acknowledgement closes its dialog", not soon_dialog.evaluate("(d) => d.open"))
@@ -224,6 +253,9 @@ def main() -> int:
 
             page.locator("#reopen-page-status-notice").click()
             page.wait_for_function("document.querySelector('#page-status-notice')?.open === true")
+            check("Reopening Home notice focuses its heading at the top",
+                  page.evaluate("""() => document.activeElement?.id === "page-status-title" &&
+                    document.querySelector("#page-status-notice").scrollTop === 0"""))
             check("Reopening Home notice resets acknowledgement", not page.locator("[data-page-status-ack]").is_checked())
             check("Reopening Home notice resets Continue to disabled",
                   page.locator("[data-page-status-continue]").is_disabled())
@@ -242,6 +274,11 @@ def main() -> int:
                   metrics["documentWidth"] <= 320 and metrics["dialogWidth"] <= 320, metrics)
             check("320px mobile status notice can scroll within its own dialog",
                   metrics["dialogScrollHeight"] >= metrics["dialogClientHeight"], metrics)
+            check("320px mobile notice opens at its heading instead of the acknowledgement footer",
+                  page.evaluate("""() => document.querySelector("#page-status-notice").scrollTop === 0 &&
+                    document.querySelector("#page-status-title").getBoundingClientRect().top >=
+                    document.querySelector("#page-status-notice").getBoundingClientRect().top"""), metrics)
+            page.screenshot(path=str(output / "market-discovery-mobile-320x780.png"), full_page=False)
             mobile_dialog.evaluate("(d) => d.scrollTop = d.scrollHeight")
             mobile_continue = page.locator("[data-page-status-continue]")
             button_rect = mobile_continue.bounding_box()
@@ -251,7 +288,7 @@ def main() -> int:
                        and button_rect["x"] + button_rect["width"] <= dialog_rect["x"] + dialog_rect["width"]
                        and button_rect["y"] + button_rect["height"] <= dialog_rect["y"] + dialog_rect["height"]),
                   {"button": button_rect, "dialog": dialog_rect})
-            page.screenshot(path=str(output / "market-discovery-mobile-320x780.png"), full_page=False)
+            page.screenshot(path=str(output / "market-discovery-mobile-320x780-footer.png"), full_page=False)
 
             check("Market Discovery and Coming Soon produce no JavaScript exceptions",
                   not ERRORS, ERRORS)
