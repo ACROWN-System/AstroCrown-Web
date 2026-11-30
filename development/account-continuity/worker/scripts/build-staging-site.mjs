@@ -20,7 +20,7 @@ const allowlist = [
   "index.html",
   "page-status-notice.css",
   "page-status-notice.js",
-  "page-unavailable.html",
+  "coming-soon.html",
   "account-continuity/prototype/account-prototype.css",
   "account-continuity/prototype/account-ui.js",
   "account-continuity/prototype/admin-wallet-ui.js",
@@ -48,6 +48,15 @@ for (const relativePath of allowlist) {
         '<meta name="theme-color" content="#081426">\n  <meta name="astro-account-runtime" content="worker-staging">'
       );
     }
+    html = replaceExactlyOnce(html,
+      '<meta name="astro-page-environment" content="DEVELOPMENT">',
+      '<meta name="astro-page-environment" content="STAGING">',
+      "Market Discovery hosting environment");
+    html = replaceExactlyOnce(html, '"environment":"DEVELOPMENT"', '"environment":"STAGING"', "Market Discovery status config environment");
+    html = replaceExactlyOnce(html,
+      'content="market-discovery-2026-12-01-v1"',
+      'content="market-discovery-2026-12-01-v2"',
+      "Market Discovery notice version");
     html = replaceExactlyOnce(
       html,
       '          <a href="#explore">Explore ecosystem</a>',
@@ -55,14 +64,19 @@ for (const relativePath of allowlist) {
       "Genesis Programme footer navigation",
     );
     await writeFile(destination, html, "utf8");
-  } else if (relativePath === "page-unavailable.html") {
+  } else if (relativePath === "coming-soon.html") {
     let html = await readFile(source, "utf8");
     if (!html.includes('name="astro-account-runtime"')) {
       html = html.replace(
         '<meta name="theme-color" content="#081426">',
-        '<meta name="theme-color" content="#081426">\n  <meta name="astro-account-runtime" content="worker-staging">'
+        '<meta name="theme-color" content="#081426">\\n  <meta name="astro-account-runtime" content="worker-staging">'
       );
     }
+    html = replaceExactlyOnce(html,
+      '<meta name="astro-page-environment" content="DEVELOPMENT">',
+      '<meta name="astro-page-environment" content="STAGING">',
+      "Coming Soon hosting environment");
+    html = replaceExactlyOnce(html, '"environment":"DEVELOPMENT"', '"environment":"STAGING"', "Coming Soon status config environment");
     await writeFile(destination, html, "utf8");
   } else {
     await cp(source, destination);
@@ -140,6 +154,15 @@ for (const [sourcePath, destinationPath] of genesisProgrammeFiles) {
     html = replaceExactlyOnce(html, sourceGenesisRibbon, stagingGenesisRibbon, "Genesis staging environment ribbon");
     html = replaceExactlyOnce(html, "../../development/page-status-notice.css", "../page-status-notice.css", "Genesis shared stylesheet path");
     html = replaceExactlyOnce(html, "../../development/page-status-notice.js", "../page-status-notice.js", "Genesis shared script path");
+    html = replaceExactlyOnce(html,
+      '<meta name="astro-page-environment" content="DEVELOPMENT">',
+      '<meta name="astro-page-environment" content="STAGING">',
+      "Genesis hosting environment");
+    html = replaceExactlyOnce(html, '"environment":"DEVELOPMENT"', '"environment":"STAGING"', "Genesis status config environment");
+    html = replaceExactlyOnce(html,
+      'content="genesis-programme-2026-12-01-v1"',
+      'content="genesis-programme-2026-12-01-v2"',
+      "Genesis notice version");
     await writeFile(destination, html, "utf8");
   } else {
     await cp(source, destination);
