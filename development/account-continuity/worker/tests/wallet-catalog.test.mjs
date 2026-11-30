@@ -293,7 +293,7 @@ test("wallet discovery collapses different wrappers for the same installed walle
   assert.match(ui, /canonicalWalletProviderName/);
   assert.match(ui, /walletProviderIdentityKey\(entry, fallbackFamily\)/);
   assert.match(ui, /family \+ ":" \+ brand/);
-  assert.match(ui, /existingReference === candidateReference/);
+  assert.match(ui, /candidateReference === existingReference/);
   assert.match(ui, /deduplicateWalletProviders\(discoveredPrimaryWalletProviders/);
   assert.match(ui, /discoveredTronWalletProviders = deduplicateWalletProviders/);
   assert.match(ui, /announcedTronWalletProviders\.values\(\)/);
@@ -302,7 +302,7 @@ test("wallet discovery collapses different wrappers for the same installed walle
 });
 
 test("the create-account action remains visible in the wallet chooser header", () => {
-  const start = ui.indexOf("function walletProviderMarkup()");
+  const start = ui.indexOf("function walletProviderMarkup(showCreatePrompt)");
   const end = ui.indexOf("\n  function renderSignIn()", start);
   assert.ok(start >= 0 && end > start, "wallet chooser markup must exist");
   const chooser = ui.slice(start, end);
