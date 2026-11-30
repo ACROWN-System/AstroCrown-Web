@@ -138,6 +138,8 @@ for (const [sourcePath, destinationPath] of genesisProgrammeFiles) {
     const sourceGenesisRibbon = '<span data-page-environment data-development-label="DEVELOPMENT PREVIEW · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED" data-staging-label="STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED">DEVELOPMENT PREVIEW · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED</span>';
     const stagingGenesisRibbon = '<span data-page-environment data-development-label="DEVELOPMENT PREVIEW · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED" data-staging-label="STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED">STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED</span>';
     html = replaceExactlyOnce(html, sourceGenesisRibbon, stagingGenesisRibbon, "Genesis staging environment ribbon");
+    html = replaceExactlyOnce(html, "../../development/page-status-notice.css", "../page-status-notice.css", "Genesis shared stylesheet path");
+    html = replaceExactlyOnce(html, "../../development/page-status-notice.js", "../page-status-notice.js", "Genesis shared script path");
     await writeFile(destination, html, "utf8");
   } else {
     await cp(source, destination);
