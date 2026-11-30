@@ -92,7 +92,7 @@ assert.match(comingSoon, /COMING SOON/);
 assert.match(comingSoon, /astro-page-id" content="future-destination"/);
 assert.match(comingSoon, /CLOUDFLARE_PAGES_PUBLIC_PREVIEW/);
 assert.match(comingSoon, /not yet implemented or qualified/);
-assert.match(notFound, /<base href="\\/">/);
+assert.ok(notFound.includes('<base href="/">'));
 assert.match(notFound, /data-page-status-dialog/);
 assert.doesNotMatch(notFound, /name="astro-account-runtime"|name="astro-supporter-runtime"/i);
 assert.doesNotMatch(comingSoon, /page-unavailable\.html/);
