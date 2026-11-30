@@ -44,7 +44,8 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.equal((homepage.match(/class="discovery-card"/g) || []).length, 12);
   assert.doesNotMatch(homepage, /data-concept=/);
   assert.match(homepage, /Market Discovery is a pre-launch preview/);
-  assert.match(homepage, /illustrative sample data/);
+  assert.match(stagedHomeConfig.readinessDescription, /illustrative.*not a live or verified market feed/i);
+  assert.match(stagedHomeConfig.launchDescription, /ACROWN Launch Day/);
   assert.match(homepage, /2026-12-01-public-staging-v2/);
   assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
   assert.doesNotMatch(homepage, /page-unavailable\.html/);
@@ -66,7 +67,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(genesis, /src="\.\.\/page-status-notice\.js"/);
   assert.doesNotMatch(genesis, /\.\.\/development\/page-status-notice/);
   assert.doesNotMatch(genesis, /Wallet connection is display-only/);
-  assert.match(genesis, /No qualifying USDT payment is accepted/);
+  assert.ok(stagedGenesisConfig.restrictedActions.some((action) => /Qualifying USDT payment acceptance is DISABLED/i.test(action)));
 
   assert.match(comingSoon, /astro-account-runtime/);
   assert.match(comingSoon, /astro-page-id" content="future-destination"/);
@@ -76,7 +77,9 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(comingSoon, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(comingSoon, /PRE-LAUNCH STATUS ONLY · SERVICE DEPENDENCY TO BE DETERMINED/);
   assert.match(comingSoon, /COMING SOON/);
-  assert.match(comingSoon, /not yet implemented or qualified/);
+  const stagedComingSoonConfig = readPageStatusConfig(comingSoon);
+  assert.match(stagedComingSoonConfig.readinessLabel, /NOT YET IMPLEMENTED OR QUALIFIED/);
+  assert.equal(stagedComingSoonConfig.actionCapabilities.find((action) => action.id === "future-service-actions").state, "NOT_YET_AVAILABLE");
   assert.match(comingSoon, /data-page-status-dialog/);
   assert.match(comingSoon, /data-page-status-actions/);
   assert.doesNotMatch(comingSoon, /page-unavailable\.html/);
