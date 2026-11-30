@@ -45,7 +45,7 @@ test("the no-detection state presents six common wallets and does not repeat the
   assert.deepEqual(featured, ["metamask", "trust-wallet", "coinbase-wallet", "phantom", "okx-wallet", "rabby"]);
   assert.match(ui, /function renderFeaturedWalletFallback\(container, previewOnly, append\)/);
   assert.match(ui, /account-wallet-featured-fallback-card/);
-  assert.match(ui, /var fallbackFeatured = discoveredWalletProviders\.length === 0 && WALLET_FALLBACK_FEATURED\.indexOf\(id\) !== -1/);
+  assert.match(ui, /var fallbackFeatured = discoveredPrimaryWalletProviders\.length === 0 && WALLET_FALLBACK_FEATURED\.indexOf\(id\) !== -1/);
   assert.match(ui, /card\.hidden = fallbackFeatured \|\|/);
 });
 
@@ -59,7 +59,8 @@ test("the chooser alone is white while the account dialog remains blue, with cen
   const finalWalletStyles = css.slice(finalWalletStyleStart);
   assert.match(dialogStyles, /linear-gradient\(145deg, rgba\(15,31,52/);
   assert.match(finalWalletStyles, /\.account-wallet-picker \{[\s\S]*?background:#fff/);
-  assert.match(finalWalletStyles, /border-color:rgba\(198,157,42,\.55\)/);
+  assert.match(finalWalletStyles, /border:2px solid #c69d2a/);
+  assert.match(finalWalletStyles, /\.account-wallet-create-prompt \.account-text-button/);
   assert.match(finalWalletStyles, /\.account-wallet-detected-card,[\s\S]*?flex-direction:column/);
   assert.match(finalWalletStyles, /\.account-wallet-more > summary[\s\S]*?background:#f8f4e9/);
   assert.match(css, /transform:rotate\(45deg\)/);
@@ -278,7 +279,52 @@ test("EIP-6963 discovery listener remains installed and direct EVM provider alia
   ]) {
     assert.ok(ui.includes(expression), expression + " direct provider is missing");
   }
-  assert.match(ui, /target\.some\(function \(entry\) \{ return entry\.provider === provider; \}\)/);
+  assert.match(ui, /function canonicalWalletProviderName\(value\)/);
+  assert.match(ui, /function walletProviderIdentityKey\(entry, fallbackFamily\)/);
+  assert.match(ui, /function walletProviderAlreadyListed\(entries, candidate, fallbackFamily\)/);
+  assert.match(ui, /walletProviderAlreadyListed\(target, candidate, "evm"\)/);
+  assert.match(ui, /discoveredWalletProviders = deduplicateWalletProviders\(discoveredWalletProviders, "evm"\)/);
+  assert.match(ui, /discoveredTronWalletProviders = deduplicateWalletProviders\(discoveredTronWalletProviders, "tron"\)/);
+  assert.match(ui, /if \(!injectedProviders\.length && window\.ethereum && typeof window\.ethereum\.request === "function"\)/);
+});
+
+
+test("wallet discovery collapses different wrappers for the same installed wallet brand", () => {
+  assert.match(ui, /canonicalWalletProviderName/);
+  assert.match(ui, /walletProviderIdentityKey\(entry, fallbackFamily\)/);
+  assert.match(ui, /family \+ ":" \+ brand/);
+  assert.match(ui, /candidateReference === existingReference/);
+  assert.match(ui, /discoveredPrimaryWalletProviders = deduplicateWalletProviders\(/);
+  assert.match(ui, /discoveredTronWalletProviders = deduplicateWalletProviders/);
+  assert.match(ui, /announcedTronWalletProviders\.values\(\)/);
+  assert.match(ui, /walletProviderAlreadyListed\(discoveredTronWalletProviders, directEntry, "tron"\)/);
+  assert.match(ui, /add that wrapper as a second wallet when individual providers are exposed/);
+});
+
+test("the create-account action remains visible in the wallet chooser header", () => {
+  const start = ui.indexOf("function walletProviderMarkup(showCreatePrompt)");
+  const end = ui.indexOf("\n  function renderSignIn()", start);
+  assert.ok(start >= 0 && end > start, "wallet chooser markup must exist");
+  const chooser = ui.slice(start, end);
+  assert.ok(chooser.includes("account-wallet-picker-header"));
+  assert.ok(chooser.includes("showCreatePrompt === true"));
+  assert.ok(chooser.includes("New to AstroCrown?"));
+  assert.ok(chooser.includes('data-account-mode="create">Create an account'));
+  assert.ok(chooser.indexOf("Create an account") < chooser.indexOf("account-wallet-detected-grid"));
+  assert.ok(ui.includes("walletProviderMarkup(true)"));
+  assert.ok(ui.includes("walletProviderMarkup(false)"));
+  assert.ok(css.includes(".account-wallet-picker-header {"));
+  assert.ok(css.includes(".account-wallet-create-prompt .account-text-button"));
+  assert.ok(css.includes("border:2px solid #c69d2a"));
+  assert.ok(css.includes(".account-wallet-picker .account-wallet-detected-card"));
+  assert.ok(css.includes("border-color:#e0d2ac"));
+  assert.doesNotMatch(ui.slice(end, ui.indexOf("async function refreshBrowserRecognition", end)), /New to AstroCrown\?/);
+});
+
+test("fallback wallet cards appear only when no supported wallet family was detected", () => {
+  assert.ok(ui.includes("if (!discoveredPrimaryWalletProviders.length) {\n      renderFeaturedWalletFallback(detectedContainer, false);\n    }"));
+  assert.ok(ui.includes("var fallbackFeatured = discoveredPrimaryWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED"));
+  assert.doesNotMatch(ui, /if \(!discoveredWalletProviders\.length\)/);
 });
 
 test("the chooser exposes only provider families with a server-qualified message-proof adapter", () => {

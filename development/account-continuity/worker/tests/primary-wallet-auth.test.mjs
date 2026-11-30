@@ -161,7 +161,8 @@ test("wallet-first account popup requires permanent owner-wallet acknowledgement
     new URL("../../prototype/account-ui.js", import.meta.url),
     "utf8",
   );
-  assert.match(ui, /Click a detected wallet card to connect and sign in/);
+  assert.match(ui, /Select a detected wallet to continue/);
+  assert.match(ui, /exact address you intend to make this account.s permanent owner wallet/);
   assert.match(ui, /New to AstroCrown\?/);
   assert.match(ui, /Create an account/);
   assert.match(ui, /Already have an account\?/);
