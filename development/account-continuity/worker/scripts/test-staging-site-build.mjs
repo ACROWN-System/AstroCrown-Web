@@ -118,6 +118,7 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
     "trezor.svg",
     "trust.svg",
     "unisat.svg",
+    "xverse.svg",
   ];
   for (const fileName of logoFiles) {
     const svg = await readPublic("account-continuity/prototype/wallet-logos/" + fileName);
