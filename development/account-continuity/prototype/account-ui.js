@@ -2788,9 +2788,15 @@
       var accountLabel = accountField ? accountField.closest("label") : null;
       if (accountField) accountField.innerHTML = '<option value="">Connect your wallet first</option>';
       if (accountLabel) accountLabel.hidden = true;
-      var grid = document.getElementById("account-wallet-provider-grid");
-      if (grid) Array.prototype.forEach.call(grid.querySelectorAll("[data-wallet-provider-id]"), function (card) {
-        card.setAttribute("aria-pressed", card.dataset.walletProviderId === selectedId ? "true" : "false");
+      var walletChoiceGrids = [
+        document.getElementById("account-wallet-detected-grid"),
+        document.getElementById("account-wallet-provider-grid")
+      ];
+      walletChoiceGrids.forEach(function (grid) {
+        if (!grid) return;
+        Array.prototype.forEach.call(grid.querySelectorAll("[data-wallet-provider-id]"), function (card) {
+          card.setAttribute("aria-pressed", card.dataset.walletProviderId === selectedId ? "true" : "false");
+        });
       });
     }
     if (event.target && event.target.id === "account-wallet-account") {
