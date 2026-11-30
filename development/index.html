@@ -1339,7 +1339,8 @@
         var clickedAnchor = event.target.closest("a[href]");
         if (clickedAnchor) {
           var clickedUrl = new URL(clickedAnchor.href, window.location.href);
-          if (clickedUrl.pathname.endsWith("/coming-soon.html") &&
+          if (clickedAnchor.id !== "dialog-notes-link" &&
+              clickedUrl.pathname.endsWith("/coming-soon.html") &&
               clickedUrl.searchParams.has("destination")) {
             event.preventDefault();
             closeAllMenus();
