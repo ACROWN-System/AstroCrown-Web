@@ -117,7 +117,7 @@ write("coming-soon.html", comingSoonPage);
 const notFoundPage = replaceExactlyOnce(
   comingSoonPage,
   "<head>",
-  '<head>\\n  <base href="/">',
+  '<head>\n  <base href="/">',
   "static Pages Coming Soon 404 base URL"
 );
 write("404.html", notFoundPage);
