@@ -1331,13 +1331,17 @@
       });
 
       document.addEventListener("click", function (event) {
-        var destinationLink = event.target.closest('a[href*="coming-soon.html?destination="]');
-        if (destinationLink) {
-          event.preventDefault();
-          closeAllMenus();
-          closeSearchResults();
-          openDestinationStatus(destinationLink);
-          return;
+        var clickedAnchor = event.target.closest("a[href]");
+        if (clickedAnchor) {
+          var clickedUrl = new URL(clickedAnchor.href, window.location.href);
+          if (clickedUrl.pathname.endsWith("/coming-soon.html") &&
+              clickedUrl.searchParams.has("destination")) {
+            event.preventDefault();
+            closeAllMenus();
+            closeSearchResults();
+            openDestinationStatus(clickedAnchor);
+            return;
+          }
         }
 
         var menuButton = event.target.closest("[data-menu]");
