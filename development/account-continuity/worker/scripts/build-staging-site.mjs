@@ -60,7 +60,7 @@ for (const relativePath of allowlist) {
     if (!html.includes('name="astro-account-runtime"')) {
       html = html.replace(
         '<meta name="theme-color" content="#081426">',
-        '<meta name="theme-color" content="#081426">\\n  <meta name="astro-account-runtime" content="worker-staging">'
+        '<meta name="theme-color" content="#081426">\n  <meta name="astro-account-runtime" content="worker-staging">'
       );
     }
     await writeFile(destination, html, "utf8");
@@ -135,6 +135,9 @@ for (const [sourcePath, destinationPath] of genesisProgrammeFiles) {
         '<head$1>\n  <meta name="astro-supporter-runtime" content="worker-staging">'
       );
     }
+    const sourceGenesisRibbon = '<span data-page-environment data-development-label="DEVELOPMENT PREVIEW · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED" data-staging-label="STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED">DEVELOPMENT PREVIEW · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED</span>';
+    const stagingGenesisRibbon = '<span data-page-environment data-development-label="DEVELOPMENT PREVIEW · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED" data-staging-label="STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED">STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED</span>';
+    html = replaceExactlyOnce(html, sourceGenesisRibbon, stagingGenesisRibbon, "Genesis staging environment ribbon");
     await writeFile(destination, html, "utf8");
   } else {
     await cp(source, destination);
