@@ -6,6 +6,8 @@ This convention defines the development and verification method for AstroCrown W
 
 It is intended to keep implementation, testing, security verification, evidence, findings, remediation, and re-testing traceable to recognized external standards rather than to an ad-hoc project checklist.
 
+Audits serve two complementary purposes: formative guidance throughout requirements, design, and implementation; and evidence-based qualification when a feature or the website is ready for its intended release. Development reviews are not expected to show every criterion as PASS while work is incomplete. They must expose gaps early, record them honestly, and guide proportionate improvement without weakening the release requirements that apply to user exposure.
+
 This convention applies to development work performed inside `development/`.
 
 The regular website at the repository root is not modified by this convention unless and until a verified development result is intentionally promoted.
@@ -255,7 +257,7 @@ Promotion from development to the regular website is a separate controlled actio
 
 ## 13. Audit Record Convention
 
-When an audit record is created, use the following minimum structure:
+When an audit record is created, use the following minimum structure. For feature work, use [FEATURE-DEVELOPMENT-AUDIT.md](audit/templates/FEATURE-DEVELOPMENT-AUDIT.md) as the working template and tailor it to the scope and risk. For page-level availability and acknowledgement disclosures, also apply [PAGE-READINESS-AND-ACKNOWLEDGEMENT-NOTICE-REQUIREMENTS.md](PAGE-READINESS-AND-ACKNOWLEDGEMENT-NOTICE-REQUIREMENTS.md).
 
 ### Scope
 
@@ -536,3 +538,121 @@ A work item that required avoidable owner-local setup while an adequate authoriz
 - a reproducible workflow/check or review gate where the behavior can be tested automatically.
 
 Where assistant/tool execution cannot yet be governed by a deterministic NOVA control, state that limitation. Do not describe a prompt, memory or documentation rule as universal runtime enforcement.
+
+## 21. Continuous Development Audits and Release Qualification
+
+Auditing must begin early enough to influence the design, not only after implementation is complete. Apply checks at the stages where they can provide useful evidence: requirements, interaction and visual design, early implementation, integrated feature testing, and feature/release qualification.
+
+### Formative development review
+
+A formative review is intended to find weaknesses and guide improvement while work is in progress. It is not a declaration that the feature is complete, and it does not require every eventual release criterion to PASS before development may continue.
+
+Examples:
+- assess proposed click/touch target dimensions, spacing, focus treatment, contrast, typography, hierarchy, and responsive behavior while the layout is still being designed;
+- review keyboard and screen-reader interaction before a shared component is copied across pages;
+- check terminology, status wording, disclosures, and factual claims while content is being drafted;
+- review security boundaries, permissions, data flows, and error handling before connecting a new service;
+- run lightweight performance checks before assets and dependencies become widespread.
+
+Record the work stage and the evidence actually available. A requirement that cannot sensibly be tested yet is not automatically a failure.
+
+### Work-tracking states and verification outcomes are different
+
+Use the following work-tracking states to describe development progress:
+
+- **NOT REVIEWED** — no assessment has yet been performed.
+- **IN DEVELOPMENT** — the relevant design or implementation is not yet complete enough for final verification.
+- **IMPROVEMENT REQUIRED** — a review found a quality gap or opportunity that should be addressed; this does not automatically prohibit unrelated or safely isolated development.
+- **VERIFIED** — the requirement was assessed for the identified scope and version, and the available evidence supports the recorded conclusion.
+- **BLOCKED** — a required dependency, environment, authority, or evidence source is unavailable.
+- **N/A** — the item genuinely does not apply, with a recorded reason.
+
+These labels do not replace the verification outcome states in Section 7. When a test is performed, its result remains **PASS**, **FAIL**, **BLOCKED**, or **N/A**. Record both dimensions where useful.
+
+Examples:
+- A button whose final dimensions have not yet been implemented may be **IN DEVELOPMENT**; it is not a tested FAIL.
+- A measured target that fails an applicable target-size criterion is a verification **FAIL** and an **IMPROVEMENT REQUIRED** finding.
+- A browser test that cannot run because the required browser or device is unavailable is **BLOCKED**, not PASS.
+- A criterion not yet examined is **NOT REVIEWED**, not N/A.
+
+Do not use a development-progress label to conceal a tested failure, and do not label unfinished work as verified.
+
+### Proportionate review and risk handling
+
+Select checks according to the feature's purpose, user exposure, impact, and technical risk. An early wireframe can receive a visual/accessibility review without requiring a deployed browser integration test. A new wallet-signature or payment boundary requires deeper security and negative-path testing before user exposure.
+
+A finding does not automatically stop all development. Continue safe, isolated work while recording and addressing findings. However, a credible unresolved issue involving unauthorized actions, asset loss, account compromise, material privacy exposure, serious accessibility barriers, or materially misleading safety/service disclosures must be treated as a potential release or activation blocker for the affected functionality. Restrict exposure until the risk is resolved or an explicitly authorized, evidence-based disposition exists. Do not use a disclaimer or acknowledgement checkbox as a substitute for fixing an unsafe control.
+
+### Feature-level readiness and website-level readiness
+
+A feature can be intentionally made operational before ACROWN Launch Day while other pages or functions remain pre-launch, read-only, test-only, or under development. Qualify each feature for the functions and audience it is actually intended to serve. Do not impose one blanket readiness or network status on the entire website.
+
+The official website launch is a separate, broader qualification of the complete public experience, including shared components, page status disclosures, navigation, security, accessibility, performance, content and operational consistency.
+
+A feature-level PASS does not mean the entire website is launch-ready. A site-wide development warning does not, by itself, mean every separately qualified pre-launch service must be disabled.
+
+## 22. Continuous Improvement, Real Benefit, and Strategic Alignment
+
+A previous PASS is evidence about the assessed scope, implementation, and version at that time. It is not a declaration of perfection, a permanent freeze, or a restriction on future improvement.
+
+A proposed improvement should proceed when it offers a genuine, justifiable benefit and aligns with AstroCrown's approved purpose, principles, intended direction, and content strategy. Consider, as applicable:
+
+- the problem, user need, operational weakness, or opportunity being addressed;
+- who benefits and how the benefit can be observed or tested;
+- alignment with the current project requirements, architecture, terminology, and strategic direction;
+- the quality dimensions improved, such as security, reliability, usability, accessibility, clarity, accuracy, performance, maintainability, or operational simplicity;
+- implementation and maintenance cost, dependencies, complexity, privacy implications, new failure modes, and regression risk;
+- whether an existing mechanism can deliver the benefit with less code or fewer dependencies.
+
+Do not change a feature merely to make it look new, follow a fashion, increase a score, or add complexity without a demonstrated need. The expected benefit may initially be a hypothesis, but identify it as such and define how it will be checked. Do not present an untested expectation as a proven outcome.
+
+Do not use a numerical score, weighted average, or popularity ranking as a substitute for the documented decision. Scores generated by external tools may be retained as measurements, but they do not establish that a change is valuable, compliant, safe, or strategically appropriate.
+
+Any previously verified feature may be improved when new evidence, user feedback, defects, requirements, or a better justified approach warrants it. Reassess the affected requirements, inspect the complete change, repeat relevant tests, and run regression checks. Preserve the prior evidence and decision history; do not erase the fact that the earlier version passed.
+
+## 23. Zero-Budget External Benchmarking
+
+External benchmarking is encouraged when it provides useful, reproducible evidence or public visibility without conflicting with AstroCrown's budget, privacy, licensing, or security constraints.
+
+The default eligibility conditions are:
+
+- no payment, paid plan, subscription, paid API, mandatory payment method, or trial that can convert to a charge;
+- no deployment or infrastructure upgrade solely to obtain a score;
+- no disclosure of secrets, private account data, unpublished material, sensitive URLs, or non-public staging content to a third-party assessment service;
+- current terms, rate limits, data handling, and usage conditions are checked before use;
+- local or repository-hosted tools are preferred when they provide adequate evidence.
+
+Possible free assessment routes include locally run Lighthouse checks, the W3C Markup Validation Service, WAVE's free online checker or browser extensions, and applicable OpenSSF Scorecard checks. Some providers also offer paid APIs or enterprise products; use only the genuinely free route and do not assume every feature of a named tool is free.
+
+For each external result, record the tool and version, date, exact public URL or tested artifact, repository commit/build, device/browser/configuration, test conditions, raw result, limitations, and whether the result is repeatable. Compare like with like and do not cherry-pick a favorable run.
+
+Automated benchmark scores are diagnostic evidence, not certification and not proof of overall quality. Accessibility tools must be combined with appropriate manual evaluation. For web interfaces, use **WCAG 2.2 Level AA** as the principal accessibility target where applicable, recording criterion-level evidence and justified exceptions. In particular:
+- WCAG 2.2 Success Criterion 2.5.8 defines a 24 by 24 CSS-pixel minimum pointer target with stated exceptions; the minimum is not a reason to avoid larger, more comfortable controls where practical.
+- WCAG 2.2 Success Criterion 1.4.3 defines minimum text contrast requirements, including 4.5:1 for normal text and 3:1 for large-scale text.
+- WCAG 2.2 Success Criterion 1.4.11 addresses non-text contrast for relevant user-interface components and graphical objects.
+
+References:
+- https://www.w3.org/TR/WCAG22/
+- https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum
+- https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum
+- https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast
+- https://wave.webaim.org/
+- https://www.w3.org/WAI/test-evaluate/tools/list/
+
+Publicly sharing a benchmark result is optional and must be accurate. State what was tested, when, against which version and conditions, and what the score does not establish. Do not imply certification, complete WCAG conformance, security assurance, or guaranteed search visibility from a tool score.
+
+## 24. Page-Level Readiness, Status Notices, and Acknowledgement
+
+Apply the separate [Page Readiness and Acknowledgement Notice Requirements](PAGE-READINESS-AND-ACKNOWLEDGEMENT-NOTICE-REQUIREMENTS.md) whenever a page presents an availability state, warning, disclaimer, network limitation, launch restriction, or acknowledgement gate.
+
+The governing principles are:
+
+1. Environment/hosting status, page/service readiness, launch timing, and individual action availability are separate dimensions. Do not collapse them into one site-wide label.
+2. Each page must communicate its own current status and the functions that are available, restricted, read-only, test-only, or disabled.
+3. A staging deployment means the page is hosted in a staging environment; it does not establish that every feature is live, production-ready, or available for real-world use.
+4. A test-network warning applies to the actions and services that actually require test networks. It must not inaccurately describe a pre-launch service that uses an off-chain mainnet wallet signature or another permitted operation.
+5. The page-specific acknowledgement is an informed notice step, not wallet authentication, transaction authorization, spending permission, a Terms/Privacy acceptance, or a substitute for technical access controls.
+6. The notice and its acknowledgement interaction must itself be included in visual, responsive, content, accessibility, privacy, and security reviews.
+
+Do not implement a generic notice that labels the whole website TEST NETWORKS ONLY when individual pages have different approved readiness and action states. If a required page notice is missing, stale, contradictory, or cannot be resolved to an approved source of truth, do not silently show a reassuring status or enable the affected restricted functionality.
+
