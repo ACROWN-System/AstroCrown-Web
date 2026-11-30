@@ -1,7 +1,7 @@
 # AstroCrown Staging Deployment #20 · Page Fallback Qualification Repair
 
 **Audit ID:** ACW-AUDIT-STAGING-FALLBACK-2026-12-01  
-**Status:** FIX IMPLEMENTED · AUTOMATED REQUALIFICATION PENDING  
+**Status:** AUTOMATED QUALIFICATION PASSED · STAGING REDEPLOYMENT PENDING  
 **Repository:** ACROWN-System/AstroCrown-Web  
 **Base commit:** 862bece593277177bac17051e29a41f09a06697c  
 **Repair branch:** fix/staging-page-status-asset-fallback  
@@ -60,5 +60,30 @@ Preserve both identities. Do not recreate either database, adopt a different dat
 - No billing/payment method or account setting was changed.
 - The existing staging deployment from run #20 is retained for inspection; no automatic deletion or cleanup is authorized by this audit.
 - Genesis remains PRELAUNCH and payment acceptance remains disabled.
+
+## 6. Automated verification
+
+**Verified revision:** `8a6d9027aa374695b9f276ee20b630b6b33e7095`  
+**Pull request:** [#237 · Repair staging page-status asset fallback](https://github.com/ACROWN-System/AstroCrown-Web/pull/237)
+
+All five required workflow families completed successfully on this revision:
+
+| Workflow | Run | Result |
+|---|---:|---|
+| Account Staging Worker Qualification | 46520416497 · #1347 | PASS |
+| Wallet-Only Account UI and Independent Case Module Tests | 46520416635 · #2300 | PASS |
+| NOVA RSI Engine CI | 46520416540 · #2638 | PASS |
+| NOVA RSI CodeQL Security Analysis | 46520416523 · #2045 | PASS |
+| External Review Pipeline CI | 46520416590 · #2019 | PASS |
+
+Worker qualification totals:
+- Worker invariant suite: **215 passed, 0 failed**.
+- Canonical Genesis schema suite: **4 passed, 0 failed**.
+- Restricted staging asset build and script validation passed.
+- Local account API smoke and environment-isolation checks passed.
+- The workflow validation confirmed the staging deployment workflow parses and retains the read-only Account 02 preflight contract.
+- The external workflow checks and CodeQL completed successfully.
+
+The qualification run is a CI/local validation only. It did not execute the manual Cloudflare staging deployment workflow, remote D1 migrations, or another secret upload. The staging Worker is still the version deployed in run #20 and must not be described as updated by this PR.
 
 **Closure condition:** Do not label staging deployment qualification successful until a subsequent manually authorized staging workflow passes the unbuilt-route fallback smoke check and the remaining remote account qualification steps are completed.
