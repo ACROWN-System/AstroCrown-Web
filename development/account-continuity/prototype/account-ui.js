@@ -2034,11 +2034,13 @@
       noticeText + '</p>';
   }
 
-  function walletProviderMarkup() {
+  function walletProviderMarkup(showCreatePrompt) {
+    var createPrompt = showCreatePrompt === true
+      ? '<p class="account-wallet-create-prompt">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>'
+      : '';
     return '<section class="account-wallet-picker" aria-label="Choose your AstroCrown wallet">' +
       '<div class="account-wallet-picker-header">' +
-        '<h3 class="account-wallet-picker-heading">Choose your wallet</h3>' +
-        '<p class="account-wallet-create-prompt">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>' +
+        '<h3 class="account-wallet-picker-heading">Choose your wallet</h3>' + createPrompt +
       '</div>' +
       '<p class="account-wallet-picker-help">Select a detected wallet to continue. If it offers multiple addresses, choose the exact address you intend to make this account’s permanent owner wallet.</p>' +
       '<div class="account-wallet-detected-grid" id="account-wallet-detected-grid" hidden></div>' +
@@ -2064,7 +2066,7 @@
   function renderSignIn() {
     content.innerHTML = renderTabs("signin") + renderDevelopmentNotice() +
       '<div class="account-form">' +
-        walletProviderMarkup() +
+        walletProviderMarkup(true) +
         '<p class="account-browser-recognition" id="account-browser-recognition" role="status" aria-live="polite" hidden></p>' +
         '<p class="account-signin-help"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a></p>' +
       '</div>' +
@@ -2105,7 +2107,7 @@
     content.innerHTML = renderTabs("create") + renderDevelopmentNotice() +
       '<p class="account-dialog-description">Create one AstroCrown account using the wallet that will be your primary identity. Your Genesis Programme status and any future entitlements will belong to this same account. No transaction or token approval is requested to sign in or create an account.</p>' +
       '<form id="account-wallet-create-form" class="account-form" autocomplete="off">' +
-        walletProviderMarkup() +
+        walletProviderMarkup(false) +
         '<label class="account-field" for="account-wallet-referral-id">Referral ID (Optional)' +
           '<input id="account-wallet-referral-id" name="referralId" type="text" autocomplete="off" maxlength="64" autocapitalize="characters" spellcheck="false" placeholder="Enter referral ID...">' +
         '</label>' +
