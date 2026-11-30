@@ -483,12 +483,17 @@ async function smokeTest(origin) {
   });
   if (
     missingPageResponse.status !== 404 ||
-    missingPageResponse.headers.get("X-AstroCrown-Page-Status") !== "not-yet-available"
+    missingPageResponse.headers.get("X-AstroCrown-Page-Status") !== "coming-soon"
   ) fail("An unbuilt document route did not receive the page-status 404 fallback.");
   const missingPage = await missingPageResponse.text();
-  if (!missingPage.includes("data-page-status-dialog") || !missingPage.includes("astro-account-runtime")) {
-    fail("The unbuilt document route did not publish the staging page-status notice.");
-  }
+  if (
+    !missingPage.includes("data-page-status-dialog") ||
+    !missingPage.includes("astro-account-runtime") ||
+    !missingPage.includes('astro-page-environment" content="STAGING"') ||
+    !missingPage.includes('"noticeVersion":"future-destination-2026-12-01-v2"') ||
+    !missingPage.includes("is coming soon") ||
+    !missingPage.includes('<base href="/">')
+  ) fail("The unbuilt document route did not publish the complete staging Coming Soon page and page-specific acknowledgement configuration.");
 
   const publicGenesisStatus = await fetch(origin + "/api/supporters/status", { signal: AbortSignal.timeout(30000) });
   if (publicGenesisStatus.status !== 200) {
