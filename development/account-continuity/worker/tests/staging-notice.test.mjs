@@ -52,11 +52,11 @@ test("staging safety notice is a mandatory first-visit gate with server acknowle
   assert.match(html, /astro-staging-ack-version" content="2026-12-01-public-staging-v2"/);
 
   const sharedScript = await readFile(resolve(workerRoot, "public", "page-status-notice.js"), "utf8");
-  assert.match(sharedScript, /dialog\\.addEventListener\\("cancel"/);
-  assert.match(sharedScript, /checkbox\\.addEventListener\\("change"/);
-  assert.match(sharedScript, /fetch\\("\\/api\\/staging\\/acknowledge"/);
+  assert.match(sharedScript, /dialog\.addEventListener\("cancel"/);
+  assert.match(sharedScript, /checkbox\.addEventListener\("change"/);
+  assert.match(sharedScript, /fetch\("\/api\/staging\/acknowledge"/);
   assert.match(sharedScript, /page-status:/);
-  assert.match(sharedScript, /openModal\\(\\);/);
+  assert.match(sharedScript, /openModal\(\);/);
   assert.match(sharedScript, /actionCapabilities/);
   assert.match(sharedScript, /failClosed/);
   assert.match(html, /href="#page-status-notice"/);
