@@ -1,0 +1,250 @@
+"""Browser qualification for Market Discovery page status and Coming Soon navigation.
+
+Uses only loopback-served repository files, blocks all external network requests,
+and exercises the real development-source Home and Coming Soon pages in Chromium.
+No account, wallet, signature, transaction or external service is used.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[3]
+RESULTS: list[dict] = []
+ERRORS: list[str] = []
+BLOCKED_NETWORK: list[str] = []
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def do_GET(self) -> None:
+        if urlparse(self.path).path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
+        super().do_GET()
+
+    def log_message(self, _format: str, *args) -> None:
+        return
+
+
+def check(name: str, condition: bool, detail=None) -> None:
+    RESULTS.append({"test": name, "result": "PASS" if condition else "FAIL", "detail": detail})
+    if not condition:
+        raise AssertionError(f"{name}: {detail!r}")
+
+
+def attach_diagnostics(page) -> None:
+    page.on("pageerror", lambda error: ERRORS.append(str(error)))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", type=Path, default=Path("/tmp/market-discovery-browser-smoke"))
+    args = parser.parse_args()
+    output = args.output_dir.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+
+    for relative in (
+        "development/index.html",
+        "development/coming-soon.html",
+        "development/page-status-notice.css",
+        "development/page-status-notice.js",
+    ):
+        if not (ROOT / relative).is_file():
+            raise SystemExit(f"Required Market Discovery source asset is missing: {relative}")
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT)))
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+    origin = f"http://127.0.0.1:{port}"
+
+    def guard_network(route) -> None:
+        parsed = urlparse(route.request.url)
+        if parsed.scheme == "http" and parsed.hostname == "127.0.0.1" and parsed.port == port:
+            route.continue_()
+        elif parsed.scheme in ("about", "data", "blob"):
+            route.continue_()
+        else:
+            BLOCKED_NETWORK.append(route.request.url)
+            route.abort()
+
+    browser = None
+    try:
+        with sync_playwright() as playwright:
+            options = {"headless": True}
+            if os.environ.get("CHROME_BIN"):
+                options["executable_path"] = os.environ["CHROME_BIN"]
+            browser = playwright.chromium.launch(**options)
+            context = browser.new_context(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
+            context.route("**/*", guard_network)
+            page = context.new_page()
+            page.set_default_timeout(8000)
+            attach_diagnostics(page)
+
+            response = page.goto(origin + "/development/", wait_until="load", timeout=15000)
+            check("Market Discovery development page responds successfully", response is not None and response.status == 200,
+                  {"status": response.status if response else None})
+            dialog = page.locator("#page-status-notice")
+            page.wait_for_function("document.querySelector('#page-status-notice')?.open === true")
+            checkbox = page.locator("[data-page-status-ack]")
+            continue_button = page.locator("[data-page-status-continue]")
+
+            check("Home page-specific status notice opens before interaction", dialog.evaluate("(d) => d.open"))
+            check("Home acknowledgement begins unchecked", not checkbox.is_checked())
+            check("Home continue action begins disabled", continue_button.is_disabled())
+            check("Home status notice has an accessible name and description",
+                  bool(dialog.get_attribute("aria-labelledby")) and bool(dialog.get_attribute("aria-describedby")))
+            check("Home status notice places keyboard focus on acknowledgement",
+                  page.evaluate("document.activeElement?.id") == "market-discovery-status-ack")
+            check("Home hosting environment is identified as DEVELOPMENT",
+                  "DEVELOPMENT" in page.locator("[data-page-status-environment]").inner_text())
+            check("Home readiness is identified as an illustrative preview",
+                  "ILLUSTRATIVE PREVIEW" in page.locator('[data-page-status-copy="readinessLabel"]').inner_text())
+            check("Home launch relationship is identified as pre-launch information",
+                  "PRE-LAUNCH" in page.locator('[data-page-status-copy="launchLabel"]').inner_text())
+            check("Home individual action availability is populated",
+                  page.locator("[data-page-status-actions] li").count() >= 8)
+            check("Home status config passed validation before page unlock",
+                  not page.evaluate("document.documentElement.classList.contains('page-status-pending')"))
+
+            page.keyboard.press("Escape")
+            check("Escape cannot dismiss the Home acknowledgement notice", dialog.evaluate("(d) => d.open"))
+            page.mouse.click(4, 4)
+            check("Backdrop click cannot dismiss the Home acknowledgement notice", dialog.evaluate("(d) => d.open"))
+            check("Home continue remains disabled until checkbox is selected", continue_button.is_disabled())
+            checkbox.check()
+            check("Home continue enables after acknowledgement", not continue_button.is_disabled())
+            continue_button.click()
+            page.wait_for_function("document.querySelector('#page-status-notice')?.open === false")
+            check("Acknowledging Home notice closes the dialog", not dialog.evaluate("(d) => d.open"))
+
+            home_links = page.locator('a[href*="coming-soon.html?destination="]')
+            cards = page.locator('a.discovery-card[href*="coming-soon.html?destination="]')
+            check("All 12 discovery cards lead to Coming Soon", cards.count() == 12, {"cards": cards.count()})
+            check("All 24 unfinished Home navigation links lead to Coming Soon",
+                  home_links.count() == 24, {"links": home_links.count()})
+            check("Discovery cards identify unfinished status",
+                  page.locator(".discovery-card .tile-status").filter(has_text="Not yet available").count() == 12)
+
+            first_card = cards.first
+            href = first_card.get_attribute("href") or ""
+            destination = first_card.locator(".tile-title").inner_text()
+            check("Coming Soon link carries destination and intended route",
+                  "destination=" in href and "route=" in href, href)
+            first_card.click()
+            page.wait_for_url("**/development/coming-soon.html?*")
+            soon_dialog = page.locator("#page-status-notice")
+            page.wait_for_function("document.querySelector('#page-status-notice')?.open === true")
+            soon_checkbox = page.locator("[data-page-status-ack]")
+            soon_continue = page.locator("[data-page-status-continue]")
+            check("Selected unfinished destination opens the branded Coming Soon page",
+                  "COMING SOON" in page.locator(".coming-soon-kicker").inner_text())
+            check("Coming Soon page identifies the requested destination",
+                  page.locator("[data-requested-destination]").inner_text() == destination + " is coming soon",
+                  {"destination": destination, "heading": page.locator("[data-requested-destination]").inner_text()})
+            check("Coming Soon notice begins unchecked and gated",
+                  not soon_checkbox.is_checked() and soon_continue.is_disabled())
+            check("Coming Soon status names the requested route",
+                  page.locator("[data-requested-route]").inner_text().startswith("/"))
+            check("Coming Soon action list marks future service unavailable",
+                  "NOT YET AVAILABLE" in page.locator("[data-page-status-actions]").inner_text())
+            check("Coming Soon launch dependency remains undetermined",
+                  "SERVICE DEPENDENCY TO BE DETERMINED" in page.locator('[data-page-status-copy="launchLabel"]').inner_text())
+            page.keyboard.press("Escape")
+            check("Escape cannot dismiss Coming Soon acknowledgement", soon_dialog.evaluate("(d) => d.open"))
+            soon_checkbox.check()
+            check("Coming Soon continue enables after acknowledgement", not soon_continue.is_disabled())
+            page.screenshot(path=str(output / "coming-soon-desktop-1440x1000.png"), full_page=False)
+            soon_continue.click()
+            page.wait_for_function("document.querySelector('#page-status-notice')?.open === false")
+            check("Coming Soon status acknowledgement closes its dialog", not soon_dialog.evaluate("(d) => d.open"))
+
+            page.locator(".coming-soon-home").click()
+            page.wait_for_url("**/development/index.html")
+            page.wait_for_load_state("load")
+            check("Return-home control returns to Market Discovery", page.locator(".brand-word").count() == 1)
+            check("Acknowledged Home notice stays acknowledged in this browser session",
+                  not page.locator("#page-status-notice").evaluate("(d) => d.open"))
+
+            page.locator("#reopen-page-status-notice").click()
+            page.wait_for_function("document.querySelector('#page-status-notice')?.open === true")
+            check("Reopening Home notice resets acknowledgement", not page.locator("[data-page-status-ack]").is_checked())
+            check("Reopening Home notice resets Continue to disabled",
+                  page.locator("[data-page-status-continue]").is_disabled())
+
+            page.set_viewport_size({"width": 320, "height": 780})
+            mobile_dialog = page.locator("#page-status-notice")
+            metrics = page.evaluate("""() => ({
+              viewport: innerWidth,
+              documentWidth: document.documentElement.scrollWidth,
+              dialogWidth: Math.round(document.querySelector('#page-status-notice').getBoundingClientRect().width),
+              dialogHeight: Math.round(document.querySelector('#page-status-notice').getBoundingClientRect().height),
+              dialogScrollHeight: document.querySelector('#page-status-notice').scrollHeight,
+              dialogClientHeight: document.querySelector('#page-status-notice').clientHeight
+            })""")
+            check("320px mobile layout has no document-level horizontal overflow",
+                  metrics["documentWidth"] <= 320 and metrics["dialogWidth"] <= 320, metrics)
+            check("320px mobile status notice can scroll within its own dialog",
+                  metrics["dialogScrollHeight"] >= metrics["dialogClientHeight"], metrics)
+            mobile_dialog.evaluate("(d) => d.scrollTop = d.scrollHeight")
+            mobile_continue = page.locator("[data-page-status-continue]")
+            button_rect = mobile_continue.bounding_box()
+            dialog_rect = mobile_dialog.bounding_box()
+            check("320px mobile Continue control remains inside the scrollable notice",
+                  bool(button_rect and dialog_rect and button_rect["x"] >= dialog_rect["x"]
+                       and button_rect["x"] + button_rect["width"] <= dialog_rect["x"] + dialog_rect["width"]
+                       and button_rect["y"] + button_rect["height"] <= dialog_rect["y"] + dialog_rect["height"]),
+                  {"button": button_rect, "dialog": dialog_rect})
+            page.screenshot(path=str(output / "market-discovery-mobile-320x780.png"), full_page=False)
+
+            check("Market Discovery and Coming Soon produce no JavaScript exceptions",
+                  not ERRORS, ERRORS)
+            check("Market Discovery and Coming Soon make no external HTTP(S) requests",
+                  not BLOCKED_NETWORK, BLOCKED_NETWORK)
+
+            report = {
+                "scope": "Development-source Market Discovery and Coming Soon only; loopback files; external HTTP(S) blocked; no wallet or account actions.",
+                "origin": origin,
+                "tests": RESULTS,
+                "totals": {
+                    "pass": sum(item["result"] == "PASS" for item in RESULTS),
+                    "fail": sum(item["result"] == "FAIL" for item in RESULTS),
+                    "count": len(RESULTS)
+                },
+                "page_errors": ERRORS,
+                "blocked_external_requests": BLOCKED_NETWORK,
+                "browser": {"engine": "chromium", "version": browser.version}
+            }
+            (output / "market-discovery-browser-smoke-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+            print(json.dumps(report, indent=2))
+            return 0 if report["totals"]["fail"] == 0 else 1
+    except Exception as exc:
+        RESULTS.append({"test": "browser harness completes", "result": "FAIL", "detail": str(exc)})
+        report = {
+            "scope": "Development-source Market Discovery and Coming Soon only.",
+            "tests": RESULTS,
+            "totals": {"pass": sum(x["result"] == "PASS" for x in RESULTS), "fail": sum(x["result"] == "FAIL" for x in RESULTS), "count": len(RESULTS)},
+            "page_errors": ERRORS,
+            "blocked_external_requests": BLOCKED_NETWORK
+        }
+        (output / "market-discovery-browser-smoke-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(json.dumps(report, indent=2))
+        return 1
+    finally:
+        server.shutdown()
+        server.server_close()
+        if browser is not None:
+            browser.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
