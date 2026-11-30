@@ -24,7 +24,7 @@ test("Worker staging build publishes the account and Genesis pages at the shared
   assert.match(homepage, /astro-account-runtime/);
   assert.match(homepage, /astro-page-id" content="market-discovery"/);
   assert.match(homepage, /data-page-status-dialog/);
-  assert.equal((homepage.match(/page-unavailable\\.html\\?destination=/g) || []).length, 24);
+  assert.equal((homepage.match(/page-unavailable\.html\?destination=/g) || []).length, 24);
   assert.equal((homepage.match(/class="discovery-card"/g) || []).length, 12);
   assert.doesNotMatch(homepage, /data-concept=/);
   assert.match(homepage, /Market Discovery is a pre-launch preview/);
