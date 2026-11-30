@@ -2178,7 +2178,7 @@ async function staticAssets(request, env) {
   const acceptsHtml = (request.headers.get("Accept") || "").toLowerCase().includes("text/html");
   const isDocumentMethod = request.method === "GET" || request.method === "HEAD";
   const isPagePath = url.pathname === "/" || url.pathname.endsWith("/") ||
-    url.pathname.endsWith(".html") || !/\\.[a-z0-9]{1,8}$/i.test(url.pathname);
+    url.pathname.endsWith(".html") || !/\.[a-z0-9]{1,8}$/i.test(url.pathname);
   const isPageRequest = isDocumentMethod && acceptsHtml && isPagePath &&
     url.pathname !== "/coming-soon.html";
   const assetRedirectStatuses = new Set([301, 302, 303, 307, 308]);
@@ -2252,11 +2252,11 @@ async function staticAssets(request, env) {
     headers.delete("ETag");
     if (request.method !== "HEAD") {
       const html = await asset.text();
-      if (!/<head(\\s[^>]*)?>/i.test(html)) {
+      if (!/<head(\s[^>]*)?>/i.test(html)) {
         throw new Error("The Coming Soon fallback page has no document head.");
       }
-      responseBody = html.replace(/<head(\\s[^>]*)?>/i, function (match) {
-        return match + "\\n  " + '<base href="/">';
+      responseBody = html.replace(/<head(\s[^>]*)?>/i, function (match) {
+        return match + "\n  " + '<base href="/">';
       });
     }
   } else if (url.pathname === "/" || url.pathname.endsWith(".html") || url.pathname === "/index.html") {
