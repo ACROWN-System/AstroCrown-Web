@@ -35,11 +35,14 @@ Preserve both identities. Do not recreate either database, adopt a different dat
 ## 3. Repair included in this branch
 
 1. The Worker now inspects a bounded chain of same-origin static-asset redirects for HTML document requests. If the final destination is missing, or the redirect chain cycles, the existing branded Coming Soon response is used with HTTP 404 and the page-status headers. Existing canonical redirects to real assets are preserved. External redirects, API routes, non-document requests, scripts and images are not followed by this fallback logic.
-2. Browser-independent Worker tests now cover a redirect ending at a missing page, a canonical redirect to an existing Genesis page, and a same-origin redirect cycle.
-3. The Wrangler asset behavior is explicit: `run_worker_first: true`, `html_handling: auto-trailing-slash`, and `not_found_handling: none`.
-4. The deployment smoke failure now reports the observed status, status header, content type and resolved URL, without disclosing secrets.
-5. After generating the exact remote staging Wrangler configuration and before either remote D1 migration, the deployment script runs a non-deploying Wrangler dry-run with `--env staging`. The prior dry-run only checked the top-level config.
-6. D1 summary wording now says to keep the verified UUIDs pinned; it no longer implies the Supporter Programme UUID was missing when it was supplied.
+2. The fallback now requests the canonical extensionless `/coming-soon` asset path rather than `/coming-soon.html`. Under Cloudflare's `auto-trailing-slash` behavior, a direct `.html` request can redirect to the extensionless URL; the fallback must receive the actual page response rather than treat that redirect as an unsuccessful fallback response.
+3. Browser-independent Worker tests cover a redirect ending at a missing page, a canonical redirect to an existing Genesis page, a same-origin redirect cycle, and the `.html` alias redirecting to the extensionless Coming Soon asset. GET and HEAD fallback paths both use the canonical route.
+4. The Wrangler asset behavior is explicit: `run_worker_first: true`, `html_handling: auto-trailing-slash`, and `not_found_handling: none`.
+5. The deployment smoke failure now reports the observed status, status header, content type and resolved URL, without disclosing secrets.
+6. After generating the exact remote staging Wrangler configuration and before either remote D1 migration, the deployment script runs a non-deploying Wrangler dry-run with `--env staging`. The prior dry-run only checked the top-level config.
+7. D1 summary wording now says to keep the verified UUIDs pinned; it no longer implies the Supporter Programme UUID was missing when it was supplied.
+
+**Evidence qualification:** run #20 did not record the raw HTTP status/header or resolved URL from the failed request, so the exact runtime redirect sequence remains unconfirmed. The extensionless fallback correction is based on Cloudflare's documented `auto-trailing-slash` behavior and is now directly covered by a regression fixture.
 
 ## 4. Required qualification before another deployment
 
