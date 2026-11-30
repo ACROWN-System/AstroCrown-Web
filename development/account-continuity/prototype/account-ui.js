@@ -728,29 +728,85 @@
     container.hidden = false;
   }
 
-  function detectedWalletCardMarkup(entry) {
-    var providerEntry = entry;
+  function walletProviderFamilyLabel(entry) {
+    var family = entry && entry.family || "unknown";
+    return family === "evm" ? "EVM" :
+      family === "solana" ? "Solana" :
+      family === "bitcoin" ? "Bitcoin" :
+      family === "tron" ? "TRON" : "Other";
+  }
+
+  function walletProviderBrandGroups(entries) {
+    var groups = new Map();
+    entries.forEach(function (entry) {
+      if (!entry) return;
+      var label = walletProviderLabel(entry);
+      var brand = canonicalWalletProviderName(label.name);
+      var key = brand
+        ? "brand:" + brand
+        : walletProviderIdentityKey(entry, entry.family || "evm");
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(entry);
+    });
+    return Array.from(groups.values());
+  }
+
+  function detectedWalletCardContentMarkup(entry, helperText) {
     var label = walletProviderLabel(entry);
-    var icon = providerEntry.info && typeof providerEntry.info.icon === "string" ? entry.info.icon : "";
+    var icon = entry.info && typeof entry.info.icon === "string" ? entry.info.icon : "";
     var logoFile = WALLET_LOGO_ASSETS[label.name] || "";
-    var providerAnimationIcon = /^data:image\/(?:gif|apng|webp|avif|svg\+xml)(?:;base64)?,/i.test(icon);
-    var providerStaticIcon = /^data:image\/(?:png|jpeg)(?:;base64)?,/i.test(icon);
+    var providerAnimationIcon = /^data:image\\/(?:gif|apng|webp|avif|svg\\+xml)(?:;base64)?,/i.test(icon);
+    var providerStaticIcon = /^data:image\\/(?:png|jpeg)(?:;base64)?,/i.test(icon);
     var logoMarkup = providerAnimationIcon
       ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
       : logoFile
-        ? '<img src="' + escapeHtml(/^https:\/\//i.test(logoFile) ? logoFile : "/account-continuity/prototype/wallet-logos/" + logoFile) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+        ? '<img src="' + escapeHtml(/^https:\\/\\//i.test(logoFile) ? logoFile : "/account-continuity/prototype/wallet-logos/" + logoFile) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
         : (providerStaticIcon
           ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
           : escapeHtml(label.name.slice(0, 1).toUpperCase()));
     var followClass = /metamask/i.test(label.name + " " + (label.rdns || "")) ? " account-wallet-logo-follow" : "";
-    return '<button class="account-wallet-card account-wallet-detected-card" type="button"' +
-      ' data-wallet-provider-id="' + escapeHtml(entry.id) + '" aria-pressed="false">' +
-      '<span class="account-wallet-logo' + (logoMarkup.indexOf("<img") === 0 ? "" : " account-wallet-logo-fallback") + followClass +
+    return '<span class="account-wallet-logo' + (logoMarkup.indexOf("<img") === 0 ? "" : " account-wallet-logo-fallback") + followClass +
         '" aria-hidden="true">' + logoMarkup + '</span>' +
       '<span class="account-wallet-card-copy"><strong>' + escapeHtml(label.name) +
-        '</strong><small>' + (isPreviouslyUsedWallet(entry) ? "Previously used on this browser" : "Detected in this browser") + '</small></span>' +
-      '<span class="account-wallet-catalog-status account-wallet-detected-status">' + (isPreviouslyUsedWallet(entry) ? "Previous wallet" : "Detected") + '</span>' +
+        '</strong><small>' + escapeHtml(helperText || (isPreviouslyUsedWallet(entry) ? "Previously used on this browser" : "Detected in this browser")) + '</small></span>';
+  }
+
+  function detectedWalletCardMarkup(entry) {
+    return '<button class="account-wallet-card account-wallet-detected-card" type="button"' +
+      ' data-wallet-provider-id="' + escapeHtml(entry.id) + '" aria-pressed="false">' +
+      detectedWalletCardContentMarkup(entry) +
+      '<span class="account-wallet-catalog-status account-wallet-detected-status">' +
+        (isPreviouslyUsedWallet(entry) ? "Previous wallet" : "Detected") + '</span>' +
     '</button>';
+  }
+
+  function detectedWalletBrandCardMarkup(entries) {
+    if (!Array.isArray(entries) || !entries.length) return "";
+    if (entries.length === 1) return detectedWalletCardMarkup(entries[0]);
+
+    var entry = entries[0];
+    var label = walletProviderLabel(entry);
+    var familyCounts = {};
+    var adapters = entries.map(function (adapter) {
+      var familyLabel = walletProviderFamilyLabel(adapter);
+      familyCounts[familyLabel] = (familyCounts[familyLabel] || 0) + 1;
+      var displayLabel = familyLabel + (familyCounts[familyLabel] > 1 ? " " + familyCounts[familyLabel] : "");
+      return '<button class="account-wallet-adapter-button" type="button" data-wallet-provider-id="' +
+        escapeHtml(adapter.id) + '" aria-pressed="false" aria-label="Continue with ' +
+        escapeHtml(label.name) + ' using ' + escapeHtml(displayLabel) + '">' +
+        escapeHtml(displayLabel) + '</button>';
+    }).join("");
+    var networkLabels = entries.map(walletProviderFamilyLabel).filter(function (value, index, all) {
+      return all.indexOf(value) === index;
+    });
+    var usedBefore = entries.some(isPreviouslyUsedWallet);
+    return '<div class="account-wallet-card account-wallet-detected-card account-wallet-multichain-card" role="group" aria-label="' +
+      escapeHtml(label.name + " wallet. Available connections: " + networkLabels.join(", ")) + '">' +
+      detectedWalletCardContentMarkup(entry, usedBefore ? "Previously used on this browser. Choose a connection." : "Choose a network connection") +
+      '<span class="account-wallet-catalog-status account-wallet-detected-status">' +
+        (usedBefore ? "Previous wallet" : "Detected") + '</span>' +
+      '<div class="account-wallet-adapter-options" aria-label="Network connection options">' + adapters + '</div>' +
+    '</div>';
   }
 
   function walletCatalogProviderFor(wallet, providers) {
@@ -863,10 +919,19 @@
       });
     }
 
+    // A wallet brand can expose more than one chain-specific adapter. Keep every
+    // adapter available, but present one brand card and let the user choose the
+    // exact network interface before requesting address access or a signature.
+    var walletBrandGroups = walletProviderBrandGroups(discoveredPrimaryWalletProviders);
+    var walletBrandGroupSizes = new Map();
+    walletBrandGroups.forEach(function (group) {
+      group.forEach(function (entry) { walletBrandGroupSizes.set(entry.id, group.length); });
+    });
+
     detectedContainer.innerHTML = "";
-    discoveredPrimaryWalletProviders.forEach(function (entry) {
+    walletBrandGroups.forEach(function (group) {
       var temporary = document.createElement("div");
-      temporary.innerHTML = detectedWalletCardMarkup(entry);
+      temporary.innerHTML = detectedWalletBrandCardMarkup(group);
       var card = temporary.firstElementChild;
       if (card) detectedContainer.appendChild(card);
     });
@@ -878,7 +943,11 @@
     var options = ['<option value="">Choose a detected wallet…</option>'];
     discoveredPrimaryWalletProviders.forEach(function (entry) {
       var label = walletProviderLabel(entry);
-      options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(label.name) + '</option>');
+      var optionLabel = label.name;
+      if ((walletBrandGroupSizes.get(entry.id) || 1) > 1) {
+        optionLabel += " · " + walletProviderFamilyLabel(entry);
+      }
+      options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(optionLabel) + '</option>');
     });
 
     var catalogCards = Array.prototype.slice.call(catalog.querySelectorAll("[data-wallet-catalog-id]"));
@@ -937,9 +1006,11 @@
     }
 
     if (discoveryState) {
-      discoveryState.textContent = discoveredPrimaryWalletProviders.length
-        ? discoveredPrimaryWalletProviders.length + " compatible browser wallet" +
-          (discoveredPrimaryWalletProviders.length === 1 ? "" : "s") + " detected. Select one below."
+      var hasMultipleNetworkAdapters = walletBrandGroups.some(function (group) { return group.length > 1; });
+      discoveryState.textContent = walletBrandGroups.length
+        ? walletBrandGroups.length + " compatible wallet app" +
+          (walletBrandGroups.length === 1 ? "" : "s") + " detected." +
+          (hasMultipleNetworkAdapters ? " Choose the network connection shown on each card." : " Select one below.")
         : "No compatible browser wallet detected. Choose a common wallet below, or open More wallets.";
     }
     var help = document.getElementById("account-wallet-selection-help");
