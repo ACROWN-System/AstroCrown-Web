@@ -57,6 +57,10 @@ for (const relativePath of allowlist) {
       'content="market-discovery-2026-12-01-v1"',
       'content="market-discovery-2026-12-01-v2"',
       "Market Discovery notice version");
+    html = replaceExactlyOnce(html,
+      '"noticeVersion":"market-discovery-2026-12-01-v1"',
+      '"noticeVersion":"market-discovery-2026-12-01-v2"',
+      "Market Discovery status config notice version");
     html = replaceExactlyOnce(
       html,
       '          <a href="#explore">Explore ecosystem</a>',
@@ -77,6 +81,14 @@ for (const relativePath of allowlist) {
       '<meta name="astro-page-environment" content="STAGING">',
       "Coming Soon hosting environment");
     html = replaceExactlyOnce(html, '"environment":"DEVELOPMENT"', '"environment":"STAGING"', "Coming Soon status config environment");
+    html = replaceExactlyOnce(html,
+      'content="future-destination-2026-12-01-v1"',
+      'content="future-destination-2026-12-01-v2"',
+      "Coming Soon notice version");
+    html = replaceExactlyOnce(html,
+      '"noticeVersion":"future-destination-2026-12-01-v1"',
+      '"noticeVersion":"future-destination-2026-12-01-v2"',
+      "Coming Soon status config notice version");
     await writeFile(destination, html, "utf8");
   } else {
     await cp(source, destination);
@@ -163,6 +175,10 @@ for (const [sourcePath, destinationPath] of genesisProgrammeFiles) {
       'content="genesis-programme-2026-12-01-v1"',
       'content="genesis-programme-2026-12-01-v2"',
       "Genesis notice version");
+    html = replaceExactlyOnce(html,
+      '"noticeVersion":"genesis-programme-2026-12-01-v1"',
+      '"noticeVersion":"genesis-programme-2026-12-01-v2"',
+      "Genesis status config notice version");
     await writeFile(destination, html, "utf8");
   } else {
     await cp(source, destination);
