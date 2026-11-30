@@ -51,7 +51,12 @@
   var envValue=dialog.querySelector("[data-page-status-environment]");
   if(envValue)envValue.textContent=isWorkerStaging?"STAGING · public test environment":"DEVELOPMENT · preview environment";
   var ribbon=document.querySelector("[data-page-environment]");
-  if(ribbon)ribbon.textContent=isWorkerStaging?"STAGING · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA":"DEVELOPMENT PREVIEW · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA";
+  if(ribbon){
+    var requestedRibbon=isWorkerStaging?ribbon.getAttribute("data-staging-label"):ribbon.getAttribute("data-development-label");
+    ribbon.textContent=requestedRibbon||(isWorkerStaging
+      ?"STAGING · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA"
+      :"DEVELOPMENT PREVIEW · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA");
+  }
   var destinationTitle=document.querySelector("[data-requested-destination]");
   if(destinationTitle){destinationTitle.textContent=effectiveDestination+" is not yet available";document.title="AstroCrown · "+effectiveDestination+" — Not Yet Available"}
   var destinationRoute=document.querySelector("[data-requested-route]");
