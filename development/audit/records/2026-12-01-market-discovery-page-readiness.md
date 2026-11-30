@@ -95,20 +95,20 @@ The status page is an informational placeholder, not an implementation of the fu
 
 ## 7. Verification evidence
 
-**Candidate commit tested:** `2da1dd9c09d27bcbaa0fe14990eb70b6bc3deb74`  
+**Implementation revision verified:** `e1d8d00309530a046f9a83e89a52a27ea6647f5c`  
 **PR:** [#236 · Page-specific readiness and Coming Soon flow](https://github.com/ACROWN-System/AstroCrown-Web/pull/236)
 
 All seven required workflows completed successfully on that exact commit:
 
 | Workflow | Run | Result |
 |---|---:|---|
-| Homepage Browser Smoke | 46500498492 | PASS |
-| Account Staging Worker Qualification | 46500498506 | PASS |
-| Cloudflare Pages Static Preview Build | 46500498601 | PASS |
-| Wallet-Only Account UI and Independent Case Module Tests | 46500498512 | PASS |
-| External Review Pipeline CI | 46500498583 | PASS |
-| NOVA RSI Engine CI | 46500498505 | PASS |
-| NOVA RSI CodeQL Security Analysis | 46500498637 | PASS |
+| Homepage Browser Smoke | 46500803294 | PASS |
+| Account Staging Worker Qualification | 46500803348 | PASS |
+| Cloudflare Pages Static Preview Build | 46500803381 | PASS |
+| Wallet-Only Account UI and Independent Case Module Tests | 46500803412 | PASS |
+| External Review Pipeline CI | 46500803366 | PASS |
+| NOVA RSI Engine CI | 46500803370 | PASS |
+| NOVA RSI CodeQL Security Analysis | 46500803627 | PASS |
 
 ### Browser evidence
 
@@ -123,7 +123,7 @@ The Genesis mocked-wallet suite passed its acknowledgement gate, wallet discover
 
 ### Worker and build evidence
 
-- Worker invariant suite: 209 tests passed.
+- Worker invariant suite: 209 tests passed; canonical Genesis schema suite: 4 tests passed.
 - Canonical Genesis schema tests passed.
 - Restricted Worker staging asset build and staged Genesis publication checks passed.
 - Worker syntax and non-deploying bundle validation passed.
@@ -132,7 +132,7 @@ The Genesis mocked-wallet suite passed its acknowledgement gate, wallet discover
 - Static Cloudflare Pages publication allowlist and branded 404 build assertions passed.
 - Wallet-only account regression, independent case tests, External Review, NOVA CI and CodeQL passed.
 
-**Browser artifacts:** the workflow uploaded the Market Discovery/Coming Soon screenshots and machine-readable report, the existing homepage report/screenshots, and the Genesis mock-wallet evidence under run 46500498492.
+**Browser artifacts:** the current verification run uploaded the [Market Discovery/Coming Soon screenshots and report](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46500803294/artifacts/15418625997), [Genesis mock-wallet evidence](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46500803294/artifacts/15418605810), and [existing homepage report/screenshots](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46500803294/artifacts/15418465758).
 
 ## 8. Remaining manual review and closure
 
