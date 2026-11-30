@@ -16,6 +16,17 @@
   var accountRuntimeMeta = document.querySelector('meta[name="astro-account-runtime"]');
   var genesisRuntimeMeta = document.querySelector('meta[name="astro-supporter-runtime"]');
 
+  function focusNoticeTitle() {
+    var title = dialog.querySelector("#page-status-title");
+    if (!title) return;
+    try {
+      title.focus({ preventScroll: true });
+    } catch {
+      title.focus();
+    }
+    dialog.scrollTop = 0;
+  }
+
   function openModal() {
     if (typeof dialog.showModal === "function") {
       if (!dialog.open) dialog.showModal();
@@ -23,6 +34,7 @@
       dialog.setAttribute("open", "");
       dialog.setAttribute("aria-modal", "true");
     }
+    focusNoticeTitle();
   }
 
   function failClosed(reason) {
@@ -277,12 +289,10 @@
       continueButton.textContent = initialContinueLabel;
       if (feedback) feedback.hidden = true;
       openModal();
-      checkbox.focus();
     });
 
     if (sessionGet(pageAckKey) !== "acknowledged" || !stagingAcknowledgementValid()) {
       openModal();
-      checkbox.focus();
     }
   } catch (error) {
     failClosed(error && error.message ? error.message : "Page status configuration could not be verified.");
