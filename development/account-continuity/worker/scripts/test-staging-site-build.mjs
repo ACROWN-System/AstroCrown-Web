@@ -20,7 +20,7 @@ test("Worker staging build publishes the account and Genesis pages at the shared
   const unavailable = await readPublic("page-unavailable.html");
   const noticeCss = await readPublic("page-status-notice.css");
   const noticeJs = await readPublic("page-status-notice.js");
-  assert.match(homepage, /href="\\.\\/supporters\\/">Genesis Programme/);
+  assert.ok(homepage.includes('href="./supporters/">Genesis Programme'));
   assert.match(homepage, /astro-account-runtime/);
   assert.match(homepage, /astro-page-id" content="market-discovery"/);
   assert.match(homepage, /data-page-status-dialog/);
@@ -38,7 +38,7 @@ test("Worker staging build publishes the account and Genesis pages at the shared
   assert.match(unavailable, /not yet available/);
   assert.match(noticeCss, /min-height:54px/);
   assert.match(noticeCss, /min-width:24px/);
-  assert.match(noticeJs, /api\\/staging\\/acknowledge/);
+  assert.ok(noticeJs.includes("/api/staging/acknowledge"));
   assert.match(noticeJs, /page-status:/);
   assert.match(noticeJs, /future-destination:/);
 });
