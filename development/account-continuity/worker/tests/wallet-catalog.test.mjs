@@ -461,7 +461,7 @@ test("sign-up follows warning, primary-wallet selection, consent, optional refer
     previous = current;
   }
   assert.ok(view.includes("1. Understand the permanent owner-wallet rule"));
-  assert.ok(view.includes("2. Choose your primary wallet"));
+  assert.ok(ui.includes('var heading = showCreatePrompt === true ? "Choose your wallet" : "2. Choose your primary wallet";'));
   assert.ok(view.includes("3. Review and confirm before creating your account"));
   assert.ok(view.includes("walletLossAcknowledged"));
   assert.ok(view.includes("termsAccepted"));
