@@ -16,8 +16,31 @@ test("Worker staging build publishes the account and Genesis pages at the shared
   await access(resolve(publicRoot, "supporters/wallet-provider-adapters.mjs"));
   await access(resolve(publicRoot, "assets/genesis-member-dna.svg"));
   const homepage = await readPublic("index.html");
-  assert.match(homepage, /href="\.\/supporters\/">Genesis Programme/);
+  const genesis = await readPublic("supporters/index.html");
+  const unavailable = await readPublic("page-unavailable.html");
+  const noticeCss = await readPublic("page-status-notice.css");
+  const noticeJs = await readPublic("page-status-notice.js");
+  assert.match(homepage, /href="\\.\\/supporters\\/">Genesis Programme/);
   assert.match(homepage, /astro-account-runtime/);
+  assert.match(homepage, /astro-page-id" content="market-discovery"/);
+  assert.match(homepage, /data-page-status-dialog/);
+  assert.match(homepage, /Market Discovery is a pre-launch preview/);
+  assert.match(homepage, /illustrative sample data/);
+  assert.match(homepage, /2026-12-01-public-staging-v2/);
+  assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
+  assert.match(genesis, /astro-supporter-runtime/);
+  assert.match(genesis, /astro-page-id" content="genesis-programme"/);
+  assert.match(genesis, /data-page-status-dialog/);
+  assert.match(genesis, /PAYMENT ACCEPTANCE DISABLED/);
+  assert.match(genesis, /No qualifying USDT payment is accepted/);
+  assert.match(unavailable, /astro-account-runtime/);
+  assert.match(unavailable, /data-page-status-dialog/);
+  assert.match(unavailable, /not yet available/);
+  assert.match(noticeCss, /min-height:54px/);
+  assert.match(noticeCss, /min-width:24px/);
+  assert.match(noticeJs, /api\\/staging\\/acknowledge/);
+  assert.match(noticeJs, /page-status:/);
+  assert.match(noticeJs, /future-destination:/);
 });
 
 test("staging publishes the explicit local wallet-logo allowlist only", async () => {
