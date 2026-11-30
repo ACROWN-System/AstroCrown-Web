@@ -73,7 +73,7 @@ for (const relativePath of allowlist) {
     if (!html.includes('name="astro-account-runtime"')) {
       html = html.replace(
         '<meta name="theme-color" content="#081426">',
-        '<meta name="theme-color" content="#081426">\\n  <meta name="astro-account-runtime" content="worker-staging">'
+        '<meta name="theme-color" content="#081426">\n  <meta name="astro-account-runtime" content="worker-staging">'
       );
     }
     html = replaceExactlyOnce(html,
