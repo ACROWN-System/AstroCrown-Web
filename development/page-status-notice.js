@@ -7,7 +7,7 @@
   var checkbox = dialog.querySelector("[data-page-status-ack]");
   var continueButton = dialog.querySelector("[data-page-status-continue]");
   var feedback = dialog.querySelector("[data-page-status-feedback]");
-  var initialContinueLabel = continueButton.textContent || "Continue";
+  var initialContinueLabel = continueButton ? (continueButton.textContent || "Continue") : "Continue";
   var configNode = document.getElementById("astro-page-status-config");
   var pageIdMeta = document.querySelector('meta[name="astro-page-id"]');
   var pageVersionMeta = document.querySelector('meta[name="astro-page-notice-version"]');
