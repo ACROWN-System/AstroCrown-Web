@@ -26,6 +26,79 @@ test("missing HTML navigation receives the destination status page but retains H
   assert.deepEqual(requested, ["/market-research/", "/coming-soon.html"]);
 });
 
+test("missing HTML navigation follows a same-origin asset redirect before applying the Coming Soon fallback", async () => {
+  const requested = [];
+  const env = { ASSETS: { async fetch(request) {
+    const path = new URL(request.url).pathname;
+    requested.push(path);
+    if (path === "/market-research/") {
+      return new Response(null, { status: 307, headers: { Location: "/market-research" } });
+    }
+    if (path === "/coming-soon.html") {
+      return new Response("<html><head><title>Coming Soon</title></head><body>Coming Soon</body></html>", {
+        status: 200, headers: { "Content-Type": "text/html; charset=utf-8" }
+      });
+    }
+    return new Response("not found", { status: 404 });
+  } } };
+
+  const response = await staticAssets(new Request("https://astrocrown.example/market-research/", {
+    headers: { Accept: "text/html" }
+  }), env);
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "coming-soon");
+  assert.match(await response.text(), /Coming Soon/);
+  assert.deepEqual(requested, ["/market-research/", "/market-research", "/coming-soon.html"]);
+});
+
+test("same-origin canonical redirects to existing pages are preserved", async () => {
+  const requested = [];
+  const env = { ASSETS: { async fetch(request) {
+    const path = new URL(request.url).pathname;
+    requested.push(path);
+    if (path === "/supporters") {
+      return new Response(null, { status: 307, headers: { Location: "/supporters/" } });
+    }
+    if (path === "/supporters/") {
+      return new Response("<html><head></head><body>Genesis</body></html>", { status: 200 });
+    }
+    return new Response("not found", { status: 404 });
+  } } };
+
+  const response = await staticAssets(new Request("https://astrocrown.example/supporters", {
+    headers: { Accept: "text/html" }
+  }), env);
+  assert.equal(response.status, 307);
+  assert.equal(response.headers.get("Location"), "/supporters/");
+  assert.deepEqual(requested, ["/supporters", "/supporters/"]);
+});
+
+test("same-origin asset redirect cycles fail closed to the branded 404 fallback", async () => {
+  const requested = [];
+  const env = { ASSETS: { async fetch(request) {
+    const path = new URL(request.url).pathname;
+    requested.push(path);
+    if (path === "/future/") {
+      return new Response(null, { status: 307, headers: { Location: "/future" } });
+    }
+    if (path === "/future") {
+      return new Response(null, { status: 307, headers: { Location: "/future/" } });
+    }
+    if (path === "/coming-soon.html") {
+      return new Response("<html><head></head><body>Coming Soon</body></html>", { status: 200 });
+    }
+    return new Response("not found", { status: 404 });
+  } } };
+
+  const response = await staticAssets(new Request("https://astrocrown.example/future/", {
+    headers: { Accept: "text/html" }
+  }), env);
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "coming-soon");
+  assert.match(await response.text(), /Coming Soon/);
+  assert.deepEqual(requested, ["/future/", "/future", "/coming-soon.html"]);
+});
+
 test("missing scripts and images keep their original 404 and do not use HTML fallback", async () => {
   const requested = [];
   const env = { ASSETS: { async fetch(request) {
