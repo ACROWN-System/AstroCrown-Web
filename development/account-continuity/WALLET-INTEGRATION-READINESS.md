@@ -52,7 +52,7 @@ The first two rows describe browser-wallet adapters implemented in the staging W
 
 ## Adapter acceptance checklist
 
-A wallet family or brand is marked ready only after all of the following are implemented and tested:
+A wallet family is considered **fully qualified** only after all of the following are implemented and tested:
 
 1. **Discover:** use its documented direct provider, device interface or wallet-application interface. No relay-based dependency.
 2. **Connect:** obtain user permission through the wallet itself; no hidden auto-selection.
@@ -64,13 +64,15 @@ A wallet family or brand is marked ready only after all of the following are imp
 8. **Re-check:** confirm the active wallet account/network still matches the selected identity immediately before and after signing.
 9. **Test:** cover successful sign-in, cancellation, unsupported methods, multiple accounts, account/network switching, malformed signatures, wrong signer, replay and expiry.
 10. **Platform qualify:** state which browser, mobile app, operating system, hardware model and connection path are supported.
-11. **Publish:** only then set the wallet/family's readiness flag and expose its card in the account chooser.
+11. **Publish:** only after the applicable checks pass, classify the wallet/family as fully qualified and permit production promotion.
 
 ## Implementation rule
 
-The account chooser's WALLET_AUTH_ADAPTERS_READY registry is the rendering gate. A wallet family absent from that registry is hidden, even if a logo and descriptive catalogue record exist. Do not enable a family by adding its name or icon; enable it only after the complete checklist above has passed.
+The account chooser's WALLET_AUTH_ADAPTERS_READY registry is the rendering gate. A wallet family absent from that registry is hidden, even if a logo and descriptive catalogue record exist.
 
-This lets the catalogue grow without showing users connection methods that cannot complete real AstroCrown authentication.
+**Staging-only interpretation:** in the current staging build, the four implemented families are enabled in this registry so they can be exercised under the staging/test-only experience. The flag therefore means that a staging adapter is implemented and exposed for evaluation; it does **not** mean every supported browser, operating system or provider has passed the full checklist, and it is not production-readiness evidence. The family-specific interactive browser qualification remains outstanding. Do not promote a family or the account service to production until the checklist and applicable review are complete.
+
+This distinction lets the staging integration be tested without misrepresenting incomplete provider/platform qualification as a completed release gate.
 
 ## Namespace-aware identity registry foundation
 
