@@ -1,0 +1,61 @@
+# AstroCrown Staging Deployment #20 · Page Fallback Qualification Repair
+
+**Audit ID:** ACW-AUDIT-STAGING-FALLBACK-2026-12-01  
+**Status:** FIX IMPLEMENTED · AUTOMATED REQUALIFICATION PENDING  
+**Repository:** ACROWN-System/AstroCrown-Web  
+**Base commit:** 862bece593277177bac17051e29a41f09a06697c  
+**Repair branch:** fix/staging-page-status-asset-fallback  
+**Related workflow:** [AstroCrown staging deployment on main #20](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46517457258)
+
+## 1. Observed failure
+
+The staging workflow passed its manual authorization gate, local Worker tests (209/209), allowlisted staging-site build and default-config dry-run. It then applied the staging configuration, uploaded the Worker and installed the staging-only rate-limit/acknowledgement secret.
+
+The Worker upload completed successfully:
+- Worker: `astrocrown-account-staging-staging`
+- Staging origin: `https://astrocrown-account-staging-staging.sylvainbradford3.workers.dev`
+- Uploaded Worker version ID: `8e822924-978c-4c0d-9f8c-4f9aa3e5fd8c`
+
+The final remote smoke test stopped at the unbuilt-document-route assertion:
+`An unbuilt document route did not receive the page-status 404 fallback.`
+
+The smoke-test code grouped the HTTP status and `X-AstroCrown-Page-Status` header into one assertion and did not print their observed values. The exact response therefore remains unconfirmed from run #20's log; the failure must not be attributed to a specific HTTP status without a new diagnostic result.
+
+## 2. D1 identity reconciliation
+
+Both exact UUIDs were present in the failed deployment job's environment. The failure was not caused by a missing Supporter Programme D1 variable.
+
+| Database | UUID supplied to run #20 |
+|---|---|
+| `acrown-account-staging` | `7c86d920-f370-4f7b-bbd7-0fceaee5f9e5` |
+| `acrown-supporters-mainnet` | `dd0ccbe8-9b54-4470-a352-07d5bc3ef398` |
+
+Preserve both identities. Do not recreate either database, adopt a different database by name, delete resources automatically, or run duplicate migrations as a diagnostic action.
+
+## 3. Repair included in this branch
+
+1. The Worker now inspects a bounded chain of same-origin static-asset redirects for HTML document requests. If the final destination is missing, or the redirect chain cycles, the existing branded Coming Soon response is used with HTTP 404 and the page-status headers. Existing canonical redirects to real assets are preserved. External redirects, API routes, non-document requests, scripts and images are not followed by this fallback logic.
+2. Browser-independent Worker tests now cover a redirect ending at a missing page, a canonical redirect to an existing Genesis page, and a same-origin redirect cycle.
+3. The Wrangler asset behavior is explicit: `run_worker_first: true`, `html_handling: auto-trailing-slash`, and `not_found_handling: none`.
+4. The deployment smoke failure now reports the observed status, status header, content type and resolved URL, without disclosing secrets.
+5. After generating the exact remote staging Wrangler configuration and before either remote D1 migration, the deployment script runs a non-deploying Wrangler dry-run with `--env staging`. The prior dry-run only checked the top-level config.
+6. D1 summary wording now says to keep the verified UUIDs pinned; it no longer implies the Supporter Programme UUID was missing when it was supplied.
+
+## 4. Required qualification before another deployment
+
+- Worker asset tests must pass, including the same-origin redirect and cycle cases.
+- The full Worker suite, including the deployment guard and staging smoke-contract tests, must pass.
+- The exact named staging-config dry-run must pass before the deployment script reaches either remote D1 migration.
+- All required repository CI/security workflows must pass on the merge candidate.
+- The next manually authorized staging run must print the exact missing-route HTTP status and status header if the assertion fails again.
+
+## 5. Safety and scope
+
+- No additional Cloudflare resources were created by this repair branch.
+- No D1 UUID was changed.
+- No production Worker or paid product was enabled.
+- No billing/payment method or account setting was changed.
+- The existing staging deployment from run #20 is retained for inspection; no automatic deletion or cleanup is authorized by this audit.
+- Genesis remains PRELAUNCH and payment acceptance remains disabled.
+
+**Closure condition:** Do not label staging deployment qualification successful until a subsequent manually authorized staging workflow passes the unbuilt-route fallback smoke check and the remaining remote account qualification steps are completed.
