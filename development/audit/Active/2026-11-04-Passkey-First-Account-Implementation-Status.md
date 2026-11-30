@@ -1,5 +1,7 @@
 # Passkey-First Account Implementation Status and Release Boundary
 
+> **Historical implementation snapshot — superseded 28 November 2026.** This record documents the former passkey-first implementation and its 4 November evidence. Passkeys and offline recovery keys are not the current ordinary-account authentication or recovery design. See the [wallet-only account requirements](../../account-continuity/WALLET-ONLY-ACCOUNT-AND-TRANSACTION-SAFETY-REQUIREMENTS.md) and [current multi-chain staging qualification](2026-12-01-Wallet-Only-Multi-Chain-Account-Staging-Qualification.md).
+
 **Review date:** 2026-11-04  
 **Status:** LOCAL WORKER + D1 ACCOUNT QUALIFICATION PASSED / ML-DSA-44 BROWSER VIRTUAL-AUTHENTICATOR E2E PASSED / REMOTE HOSTING AND $0 ACCOUNT ELIGIBILITY NOT YET QUALIFIED / NOT PRODUCTION  
 **Repository:** `ACROWN-System/AstroCrown-Web`  
