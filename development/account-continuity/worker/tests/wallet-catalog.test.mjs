@@ -303,24 +303,25 @@ test("wallet discovery collapses different wrappers for the same installed walle
 
 test("the create-account action remains visible in the wallet chooser header", () => {
   const start = ui.indexOf("function walletProviderMarkup()");
-  const end = ui.indexOf("\\n  function renderSignIn()", start);
+  const end = ui.indexOf("\n  function renderSignIn()", start);
   assert.ok(start >= 0 && end > start, "wallet chooser markup must exist");
   const chooser = ui.slice(start, end);
-  assert.match(chooser, /account-wallet-picker-header/);
-  assert.match(chooser, /New to AstroCrown\\?/);
-  assert.match(chooser, /data-account-mode="create">Create an account/);
+  assert.ok(chooser.includes("account-wallet-picker-header"));
+  assert.ok(chooser.includes("New to AstroCrown?"));
+  assert.ok(chooser.includes('data-account-mode="create">Create an account'));
   assert.ok(chooser.indexOf("Create an account") < chooser.indexOf("account-wallet-detected-grid"));
-  assert.match(css, /\\.account-wallet-picker-header \\{/);
-  assert.match(css, /\\.account-wallet-create-prompt \\.account-text-button/);
-  assert.match(css, /border:2px solid #c69d2a/);
-  assert.match(css, /\\.account-wallet-picker \\.account-wallet-detected-card \\{[\\s\\S]*?border-color:#e0d2ac/);
-  assert.doesNotMatch(ui.slice(end, ui.indexOf("async function refreshBrowserRecognition", end)), /New to AstroCrown\\?/);
+  assert.ok(css.includes(".account-wallet-picker-header {"));
+  assert.ok(css.includes(".account-wallet-create-prompt .account-text-button"));
+  assert.ok(css.includes("border:2px solid #c69d2a"));
+  assert.ok(css.includes(".account-wallet-picker .account-wallet-detected-card"));
+  assert.ok(css.includes("border-color:#e0d2ac"));
+  assert.doesNotMatch(ui.slice(end, ui.indexOf("async function refreshBrowserRecognition", end)), /New to AstroCrown\?/);
 });
 
 test("fallback wallet cards appear only when no supported wallet family was detected", () => {
-  assert.match(ui, /if \\(!discoveredPrimaryWalletProviders\\.length\\) \\{\\s*renderFeaturedWalletFallback\\(detectedContainer, false\\);\\s*\\}/);
-  assert.match(ui, /var fallbackFeatured = discoveredPrimaryWalletProviders\\.length === 0 && WALLET_FALLBACK_FEATURED/);
-  assert.doesNotMatch(ui, /if \\(!discoveredWalletProviders\\.length\\) \\{\\s*renderFeaturedWalletFallback/);
+  assert.ok(ui.includes("if (!discoveredPrimaryWalletProviders.length) {\n      renderFeaturedWalletFallback(detectedContainer, false);\n    }"));
+  assert.ok(ui.includes("var fallbackFeatured = discoveredPrimaryWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED"));
+  assert.doesNotMatch(ui, /if \(!discoveredWalletProviders\.length\)/);
 });
 
 test("the chooser exposes only provider families with a server-qualified message-proof adapter", () => {
