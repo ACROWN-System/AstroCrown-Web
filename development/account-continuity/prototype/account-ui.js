@@ -282,6 +282,51 @@
     return { name: name || "Browser wallet", rdns: rdns };
   }
 
+  function canonicalWalletProviderName(value) {
+    var normalized = String(value || "").toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!normalized || /^(browser wallet(?: \d+)?|injected evm wallet)$/.test(normalized)) return "";
+    if (normalized.indexOf("metamask") !== -1) return "metamask";
+    if (normalized.indexOf("trust wallet") !== -1 || normalized.indexOf("trustwallet") !== -1) return "trust wallet";
+    if (normalized.indexOf("coinbase") !== -1) return "coinbase wallet";
+    if (normalized.indexOf("phantom") !== -1) return "phantom";
+    if (normalized.indexOf("rabby") !== -1) return "rabby";
+    if (normalized.indexOf("tronlink") !== -1) return "tronlink";
+    if (normalized.indexOf("okx") !== -1 || normalized.indexOf("okex") !== -1) return "okx wallet";
+    if (normalized.indexOf("bitget") !== -1 || normalized.indexOf("bitkeep") !== -1) return "bitget wallet";
+    if (normalized.indexOf("tokenpocket") !== -1 || normalized.indexOf("token pocket") !== -1) return "tokenpocket";
+    if (normalized.indexOf("coin98") !== -1 || normalized.indexOf("coin 98") !== -1) return "coin98";
+    if (normalized.indexOf("core") !== -1 && (normalized.indexOf("ava labs") !== -1 || normalized.indexOf("extension") !== -1)) return "core extension";
+    return normalized;
+  }
+
+  function walletProviderIdentityKey(entry, fallbackFamily) {
+    var label = walletProviderLabel(entry);
+    var family = entry && entry.family || fallbackFamily || "evm";
+    var brand = canonicalWalletProviderName(label.name);
+    if (brand) return family + ":" + brand;
+    if (label.rdns) return family + ":rdns:" + label.rdns.toLowerCase();
+    return family + ":id:" + String(entry && entry.id || "");
+  }
+
+  function walletProviderAlreadyListed(entries, candidate, fallbackFamily) {
+    var candidateReference = candidate && (candidate.provider || candidate.wallet);
+    var candidateKey = walletProviderIdentityKey(candidate, fallbackFamily);
+    return entries.some(function (entry) {
+      var existingReference = entry && (entry.provider || entry.wallet);
+      return Boolean(candidateReference && existingReference && candidateReference === existingReference) ||
+        walletProviderIdentityKey(entry, fallbackFamily) === candidateKey;
+    });
+  }
+
+  function deduplicateWalletProviders(entries, fallbackFamily) {
+    var unique = [];
+    entries.forEach(function (entry) {
+      if (entry && !walletProviderAlreadyListed(unique, entry, fallbackFamily)) unique.push(entry);
+    });
+    return unique;
+  }
+
   function walletProviderPreferenceHint(entry) {
     return walletProviderLabel(entry).name.slice(0, 64);
   }
@@ -311,12 +356,13 @@
 
   function addDirectEvmProvider(target, id, name, rdns, provider) {
     if (!provider || typeof provider.request !== "function") return;
-    if (target.some(function (entry) { return entry.provider === provider; })) return;
-    target.push({
+    var candidate = {
       id: id,
       provider: provider,
       info: { name: name, rdns: rdns || "" }
-    });
+    };
+    if (walletProviderAlreadyListed(target, candidate, "evm")) return;
+    target.push(candidate);
   }
 
   function discoverNamedEvmProviders(target) {
@@ -459,16 +505,19 @@
     if (direct && direct.isTronLink === true &&
         typeof direct.request === "function" &&
         typeof direct.on === "function" &&
-        typeof direct.removeListener === "function" &&
-        !discoveredTronWalletProviders.some(function (entry) { return entry.provider === direct; })) {
-      discoveredTronWalletProviders.push({
+        typeof direct.removeListener === "function") {
+      var directEntry = {
         id: "tronlink-global",
         family: "tron",
         kind: "tronlink",
         provider: direct,
         info: { name: "TronLink", rdns: "org.tronlink.www", icon: "" }
-      });
+      };
+      if (!walletProviderAlreadyListed(discoveredTronWalletProviders, directEntry, "tron")) {
+        discoveredTronWalletProviders.push(directEntry);
+      }
     }
+    discoveredTronWalletProviders = deduplicateWalletProviders(discoveredTronWalletProviders, "tron");
   }
 
   function addDirectBitcoinProvider(target, id, name, provider, kind, brandId) {
@@ -771,21 +820,24 @@
     }
 
     discoveredWalletProviders = Array.from(announcedEip6963Providers.values());
-    if (window.ethereum && Array.isArray(window.ethereum.providers)) {
-      window.ethereum.providers
-        .filter(function (provider) { return provider && typeof provider.request === "function"; })
-        .forEach(function (provider, index) {
-          var name = provider.isMetaMask ? "MetaMask" :
-            provider.isRabby ? "Rabby" :
-            provider.isCoinbaseWallet ? "Coinbase Wallet" :
-            provider.isTrust || provider.isTrustWallet ? "Trust Wallet" :
-            provider.isOKXWallet || provider.isOkxWallet ? "OKX Wallet" :
-            provider.isBitKeep || provider.isBitgetWallet ? "Bitget Wallet" :
-            "Browser wallet " + (index + 1);
-          addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
-        });
-    }
-    if (window.ethereum && typeof window.ethereum.request === "function") {
+    var injectedProviders = window.ethereum && Array.isArray(window.ethereum.providers)
+      ? window.ethereum.providers.filter(function (provider) {
+          return provider && typeof provider.request === "function";
+        })
+      : [];
+    injectedProviders.forEach(function (provider, index) {
+      var name = provider.isMetaMask ? "MetaMask" :
+        provider.isRabby ? "Rabby" :
+        provider.isCoinbaseWallet ? "Coinbase Wallet" :
+        provider.isTrust || provider.isTrustWallet ? "Trust Wallet" :
+        provider.isOKXWallet || provider.isOkxWallet ? "OKX Wallet" :
+        provider.isBitKeep || provider.isBitgetWallet ? "Bitget Wallet" :
+        "Browser wallet " + (index + 1);
+      addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
+    });
+    // window.ethereum is often an aggregate wrapper around providers[]. Do not
+    // add that wrapper as a second wallet when individual providers are exposed.
+    if (!injectedProviders.length && window.ethereum && typeof window.ethereum.request === "function") {
       var fallbackName = window.ethereum.isMetaMask ? "MetaMask" :
         window.ethereum.isCoinbaseWallet ? "Coinbase Wallet" :
         window.ethereum.isRabby ? "Rabby" :
@@ -795,12 +847,16 @@
       addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
     }
     discoverNamedEvmProviders(discoveredWalletProviders);
+    discoveredWalletProviders = deduplicateWalletProviders(discoveredWalletProviders, "evm");
     await refreshSolanaWalletStandardChoices();
     discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
     await refreshTronLinkProviderChoices();
-    discoveredPrimaryWalletProviders = discoveredWalletProviders.map(function (entry) {
-      return Object.assign({ family: "evm" }, entry);
-    }).concat(discoveredSolanaWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders);
+    discoveredPrimaryWalletProviders = deduplicateWalletProviders(
+      discoveredWalletProviders.map(function (entry) {
+        return Object.assign({ family: "evm" }, entry);
+      }).concat(discoveredSolanaWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders),
+      "evm"
+    );
     if (preferredWalletProviderHint) {
       discoveredPrimaryWalletProviders.sort(function (left, right) {
         return Number(isPreviouslyUsedWallet(right)) - Number(isPreviouslyUsedWallet(left));
@@ -814,10 +870,9 @@
       var card = temporary.firstElementChild;
       if (card) detectedContainer.appendChild(card);
     });
-    if (!discoveredWalletProviders.length) {
-      renderFeaturedWalletFallback(detectedContainer, false, discoveredPrimaryWalletProviders.length > 0);
+    if (!discoveredPrimaryWalletProviders.length) {
+      renderFeaturedWalletFallback(detectedContainer, false);
     }
-    if (!discoveredPrimaryWalletProviders.length) renderFeaturedWalletFallback(detectedContainer, false);
     detectedContainer.hidden = false;
 
     var options = ['<option value="">Choose a detected wallet…</option>'];
@@ -839,7 +894,7 @@
       if (!wallet) return;
 
       var providerEntry = walletCatalogProviderFor(wallet, discoveredPrimaryWalletProviders);
-      var fallbackFeatured = discoveredWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
+      var fallbackFeatured = discoveredPrimaryWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
       card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "bitcoin" || wallet.family === "tron") && Boolean(providerEntry));
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
@@ -906,19 +961,22 @@
       // Continue with directly injected wallet providers when EIP-6963 is absent.
     }
     discoveredWalletProviders = Array.from(announcedEip6963Providers.values());
-    if (window.ethereum && Array.isArray(window.ethereum.providers)) {
-      window.ethereum.providers.forEach(function (provider, index) {
-        var name = provider && provider.isMetaMask ? "MetaMask" :
-          provider && provider.isRabby ? "Rabby" :
-          provider && provider.isCoinbaseWallet ? "Coinbase Wallet" :
-          provider && (provider.isTrust || provider.isTrustWallet) ? "Trust Wallet" :
-          provider && (provider.isOKXWallet || provider.isOkxWallet) ? "OKX Wallet" :
-          provider && (provider.isBitKeep || provider.isBitgetWallet) ? "Bitget Wallet" :
-          "Browser wallet " + (index + 1);
-        addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
-      });
-    }
-    if (window.ethereum && typeof window.ethereum.request === "function") {
+    var injectedProviders = window.ethereum && Array.isArray(window.ethereum.providers)
+      ? window.ethereum.providers.filter(function (provider) {
+          return provider && typeof provider.request === "function";
+        })
+      : [];
+    injectedProviders.forEach(function (provider, index) {
+      var name = provider.isMetaMask ? "MetaMask" :
+        provider.isRabby ? "Rabby" :
+        provider.isCoinbaseWallet ? "Coinbase Wallet" :
+        provider.isTrust || provider.isTrustWallet ? "Trust Wallet" :
+        provider.isOKXWallet || provider.isOkxWallet ? "OKX Wallet" :
+        provider.isBitKeep || provider.isBitgetWallet ? "Bitget Wallet" :
+        "Browser wallet " + (index + 1);
+      addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
+    });
+    if (!injectedProviders.length && window.ethereum && typeof window.ethereum.request === "function") {
       var fallbackName = window.ethereum.isMetaMask ? "MetaMask" :
         window.ethereum.isRabby ? "Rabby" :
         window.ethereum.isCoinbaseWallet ? "Coinbase Wallet" :
@@ -928,6 +986,7 @@
       addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
     }
     discoverNamedEvmProviders(discoveredWalletProviders);
+    discoveredWalletProviders = deduplicateWalletProviders(discoveredWalletProviders, "evm");
     select.innerHTML = "";
     var placeholder = document.createElement("option");
     placeholder.value = "";
@@ -1977,7 +2036,11 @@
 
   function walletProviderMarkup() {
     return '<section class="account-wallet-picker" aria-label="Choose your AstroCrown wallet">' +
-      '<h3 class="account-wallet-picker-heading">Choose your wallet</h3>' +
+      '<div class="account-wallet-picker-header">' +
+        '<h3 class="account-wallet-picker-heading">Choose your wallet</h3>' +
+        '<p class="account-wallet-create-prompt">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>' +
+      '</div>' +
+      '<p class="account-wallet-picker-help">Select a detected wallet to continue. If it offers multiple addresses, choose the exact address you intend to make this account’s permanent owner wallet.</p>' +
       '<div class="account-wallet-detected-grid" id="account-wallet-detected-grid" hidden></div>' +
       '<p class="account-wallet-discovery-state" id="account-wallet-discovery-state" role="status" aria-live="polite">Checking for compatible wallets…</p>' +
       '<details class="account-wallet-more">' +
@@ -2003,8 +2066,6 @@
       '<div class="account-form">' +
         walletProviderMarkup() +
         '<p class="account-browser-recognition" id="account-browser-recognition" role="status" aria-live="polite" hidden></p>' +
-        '<p class="account-signin-help">Click a detected wallet card to connect and sign in. If it exposes multiple addresses, choose the exact address you want to use.</p>' +
-        '<p class="account-signin-help">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>' +
         '<p class="account-signin-help"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a></p>' +
       '</div>' +
       '<details class="account-wallet-recovery-explainer">' +
