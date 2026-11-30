@@ -29,6 +29,7 @@ function walk(directory, prefix = "") {
 
 const actualFiles = walk(DIST);
 const expectedFiles = [
+  "404.html",
   "_headers",
   "_redirects",
   "account-continuity/prototype/account-prototype.css",
@@ -36,6 +37,9 @@ const expectedFiles = [
   "account-continuity/prototype/admin-wallet-ui.js",
   "assets/genesis-member-dna.svg",
   "index.html",
+  "page-status-notice.css",
+  "page-status-notice.js",
+  "page-unavailable.html",
   "privacy-transparency.html",
   "robots.txt",
   "supporters/index.html",
@@ -57,17 +61,43 @@ assert.match(homepage, /name="robots" content="noindex, nofollow, noarchive"/i);
 assert.match(homepage, /Genesis Programme/);
 assert.doesNotMatch(homepage, /Supporter Programme/i);
 assert.match(homepage, /Privacy &amp; Transparency Centre/);
-assert.match(homepage, /illustrative market values/i);
-assert.match(homepage, /no live services connected/i);
-assert.match(homepage, /You are viewing an unfinished development preview/i);
+assert.match(homepage, /DEVELOPMENT PREVIEW · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA/);
+assert.match(homepage, /astro-page-id" content="market-discovery"/);
+assert.match(homepage, /data-page-status-dialog/);
+assert.match(homepage, /Market Discovery is a pre-launch preview/);
+assert.match(homepage, /illustrative sample data/);
+assert.match(homepage, /not a live market feed/);
+assert.match(homepage, /ACROWN Launch Day has not yet occurred/);
+assert.match(homepage, /qualifying payment acceptance remains disabled/);
 assert.match(homepage, /var workerStagingMode = false;/);
+assert.match(homepage, /href=".\/page-unavailable\.html\?destination=/);
+assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
+
+const statusCss = read("page-status-notice.css");
+const statusJs = read("page-status-notice.js");
+const unavailable = read("page-unavailable.html");
+const notFound = read("404.html");
+assert.match(statusCss, /min-width:24px/);
+assert.match(statusCss, /min-height:54px/);
+assert.match(statusJs, /data-page-status-dialog/);
+assert.match(statusJs, /I understand\. Continue/);
+assert.match(unavailable, /data-page-status-dialog/);
+assert.match(unavailable, /NOT YET AVAILABLE/);
+assert.equal(notFound, unavailable);
 
 assert.match(accountJs, /var forceBrowserDemo = true;/);
 assert.match(accountJs, /hosted-preview-no-authentication/);
 assert.match(accountJs, /hosted HTML preview is read-only/);
 
 assert.match(supporterPage, /noindex, nofollow, noarchive/i);
-assert.match(supporterPage, /USDT qualifying payments and ACROWN purchases are not enabled/i);
+assert.match(supporterPage, /astro-page-id" content="genesis-programme"/);
+assert.match(supporterPage, /data-page-status-dialog/);
+assert.match(supporterPage, /PRELAUNCH\. Qualifying payment acceptance and ACROWN purchases are disabled/i);
+assert.match(supporterPage, /No qualifying USDT payment is accepted/i);
+assert.match(supporterPage, /PAYMENT ACCEPTANCE DISABLED/);
+assert.doesNotMatch(supporterPage, /Wallet connection is display-only/);
+assert.match(supporterPage, /href="\.\.\/page-status-notice\.css"/);
+assert.match(supporterPage, /src="\.\.\/page-status-notice\.js"/);
 assert.match(supporterPage, /DO NOT SEND FUNDS/i);
 assert.match(supporterPage, /ACROWN delivery remains (?:on Solana|Solana-based)/i);
 assert.match(supporterPage, /Ethereum \(ERC-20\), Tron \(TRC-20\) and Solana \(SPL\)/i);
@@ -149,7 +179,9 @@ assert.match(robots, /Disallow:\s*\//);
 for (const [pagePath, html] of [
   ["index.html", homepage],
   ["privacy-transparency.html", privacy],
-  ["supporters/index.html", supporterPage]
+  ["supporters/index.html", supporterPage],
+  ["page-unavailable.html", unavailable],
+  ["404.html", notFound]
 ]) {
   for (const match of html.matchAll(/\b(?:href|src)=["']([^"']+)["']/gi)) {
     const value = match[1].trim();
