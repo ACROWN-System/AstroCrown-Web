@@ -98,36 +98,42 @@ The status page is an informational placeholder, not an implementation of the fu
 | A-010 | Genesis clearly shows PRELAUNCH and disabled payment intake | Build assertions and existing Worker status qualification |
 | A-011 | Standalone Cloudflare Pages preview uses its own read-only action states and branded Coming Soon 404 output | Static Pages build assertions · PASS |
 | A-012 | Account creation/sign-in UI is unchanged | Diff review and existing wallet UI suite · PASS |
-| A-013 | Accessibility and responsive criteria are met | Keyboard and 320px browser checks · PASS; screen-reader, high-zoom and manual contrast review · PENDING |\n| A-014 | Each unfinished navigation/card link opens an individual destination-status popup without navigating away | Dedicated Chromium browser loop over all 24 destination links · PASS (24/24) |
+| A-013 | Accessibility and responsive criteria are met | Keyboard, title-first focus, 320px responsive behavior and desktop/mobile visual screenshot review · PASS; screen-reader, high-zoom and manual contrast review · PENDING |\n| A-014 | Each unfinished navigation/card link opens an individual destination-status popup without navigating away | Dedicated Chromium browser loop over all 24 destination links · PASS (24/24) |\n| A-015 | Destination popup actions remain visible and reachable at a 320px viewport | Chromium verifies both actions fully inside the mobile dialog viewport · PASS |
 
 ## 7. Verification evidence
 
-**Popup implementation revision verified:** `6c33207ebc1c6fe868b24e7269bd364b084199d2`  
+**Current popup implementation and test revision:** `93b61561934a5fbbfaed8c79d4a733d87cfbe7f3`  
 **PR:** [#236 · Page-specific readiness and Coming Soon flow](https://github.com/ACROWN-System/AstroCrown-Web/pull/236)
 
-All seven required workflows completed successfully on the popup implementation revision:
+All seven required workflows completed successfully on the current revision:
 
 | Workflow | Run | Result |
 |---|---:|---|
-| Homepage Browser Smoke | 46513889019 · #663 | PASS |
-| Account Staging Worker Qualification | 46513888920 · #1331 | PASS |
-| Cloudflare Pages Static Preview Build | 46513889135 · #790 | PASS |
-| Wallet-Only Account UI and Independent Case Module Tests | 46513889015 · #2284 | PASS |
-| External Review Pipeline CI | 46513889324 · #2004 | PASS |
-| NOVA RSI Engine CI | 46513888932 · #2623 | PASS |
-| NOVA RSI CodeQL Security Analysis | 46513888848 · #2030 | PASS |
+| Homepage Browser Smoke | 46515215633 · #669 | PASS |
+| Account Staging Worker Qualification | 46515217023 · #1337 | PASS |
+| Cloudflare Pages Static Preview Build | 46515215817 · #796 | PASS |
+| Wallet-Only Account UI and Independent Case Module Tests | 46515215589 · #2290 | PASS |
+| External Review Pipeline CI | 46515215615 · #2010 | PASS |
+| NOVA RSI Engine CI | 46515215258 · #2629 | PASS |
+| NOVA RSI CodeQL Security Analysis | 46515215323 · #2036 | PASS |
 
 ### Browser evidence
 
 The Chromium job ran three distinct browser checks:
 - Existing Home preview smoke: **77 passed, 0 failed**.
-- Market Discovery and Coming Soon smoke: **40 passed, 0 failed**.
+- Market Discovery and Coming Soon smoke: **47 passed, 0 failed**.
 - Genesis mocked-wallet safety smoke: **27 passed, 0 failed**.
 
-The 40-check Market Discovery test verified the first-entry page notice and acknowledgement, all 12 discovery cards and all 24 unfinished destination links. It opened the status popup separately for every unfinished link and confirmed the clicked destination name, exact intended route (including trailing slash), NOT YET AVAILABLE status, UNDER DEVELOPMENT readiness, undetermined Launch Day dependency, no navigation away from Home, and the separate link to the full Coming Soon page. It then followed that link and verified the Coming Soon page and its separate acknowledgement still worked. The test also checked the Home notice, keyboard handling, 320px layout, and the absence of page-level JavaScript errors, console errors and external HTTP(S) requests.
+The 47-check Market Discovery test verifies the Home notice, all 12 discovery cards and all 24 unfinished navigation links. Each unfinished link opens a destination-specific popup with the clicked destination name, exact intended route, NOT YET AVAILABLE status, UNDER DEVELOPMENT readiness, undetermined Launch Day relationship, and a separate route to the full Coming Soon page. All 24 popup cases passed without navigating away from Home. The full Coming Soon page still opens from the popup's secondary action.
 
-**Popup browser evidence:** [Market Discovery/Coming Soon screenshots and machine-readable report](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46513889019/artifacts/15421989854).  
-**Related evidence:** [Genesis mocked-wallet evidence](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46513889019/artifacts/15421964817) · [Existing homepage report/screenshots](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46513889019/artifacts/15422349656).
+The same browser run verifies that:
+- the first keyboard focus is the notice heading, the dialog starts at its top, and one Tab reaches the acknowledgement checkbox;
+- the popup's Close and Open full status page actions are both fully visible at 320px width;
+- the longer page notice opens at its heading on mobile and its content remains internally scrollable;
+- no Market Discovery or Coming Soon JavaScript exceptions, console errors or external HTTP(S) requests occur.
+
+**Current screenshots and browser report:** [Market Discovery destination popup, Coming Soon and mobile layouts](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46515215633/artifacts/15424991441).  
+**Related evidence:** [Genesis mocked-wallet evidence](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46515215633/artifacts/15425221342) · [Existing homepage report/screenshots](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46515215633/artifacts/15425351203).
 
 ### Worker and build evidence
 
@@ -141,8 +147,8 @@ The 40-check Market Discovery test verified the first-entry page notice and ackn
 
 ## 8. Remaining manual review and closure
 
-**Work state:** Automated qualification passed for the page notices, Coming Soon fallback, and destination-specific status popups. Manual accessibility review remains pending.  
+**Work state:** Automated qualification passed for the page notices, Coming Soon fallback, and destination-specific status popups. Desktop/mobile screenshot review is complete; screen-reader behavior, high-zoom reflow and manual contrast assessment remain pending.  
 **Deployment:** NOT DEPLOYED. No Cloudflare staging Worker, D1 schema, production service, billing or payment setting was changed.  
-**Still pending:** a human visual review of the uploaded desktop/mobile screenshots, screen-reader behavior, high-zoom text reflow, and manual contrast/accessibility assessment. The automated checks are not a WCAG conformance certification.
+**Still pending:** screen-reader behavior, high-zoom text reflow, and manual contrast/accessibility assessment. Desktop and 320px mobile screenshots have been visually inspected, including the destination popup and full Coming Soon notice. Automated checks and screenshot review are not a WCAG conformance certification.
 
 Do not mark this audit fully VERIFIED until the remaining manual accessibility review is recorded. After that review, the next separate workstream is account creation, followed by the Login popup readiness update.
