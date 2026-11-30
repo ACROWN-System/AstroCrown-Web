@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#081426">
-  <meta name="description" content="AstroCrown Genesis Programme preview. Review the proposed priority-purchase model and calculate illustrative capacity.">
+  <meta name="description" content="AstroCrown Genesis Programme pre-launch information and account-bound profile preview. Qualifying payments and ACROWN purchases are disabled.">
+  <meta name="astro-page-id" content="genesis-programme">
+  <meta name="astro-page-notice-version" content="genesis-programme-2026-12-01-v1">
+  <meta name="astro-staging-ack-version" content="2026-12-01-public-staging-v2">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <title>AstroCrown Genesis Programme — Preview</title>
   <style>
@@ -224,6 +227,8 @@
     .genesis-directory-row a { color:#d9b35a; text-decoration:underline; font-weight:600; }
     @media(max-width:700px) { .genesis-directory-row { grid-template-columns:1fr; gap:6px; } }
   </style>
+  <link rel="stylesheet" href="../page-status-notice.css">
+  <script src="../page-status-notice.js" defer></script>
 
 </head>
 <body>
@@ -757,5 +762,25 @@
   </main>
   <script type="module" src="./supporters.js"></script>
 <!-- Genesis primary-wallet profile policy: only the primary wallet authorizes Genesis actions; linked addresses are pre-verified payment endpoints. -->
+<dialog id="page-status-notice" class="page-status-dialog" aria-labelledby="page-status-title" aria-describedby="page-status-intro" data-page-status-dialog>
+    <div class="page-status-accent" aria-hidden="true"></div>
+    <div class="page-status-shell">
+      <p class="page-status-kicker"><span class="page-status-icon" aria-hidden="true">!</span> ASTROCROWN · GENESIS PROGRAMME · PAGE STATUS</p>
+      <h1 class="page-status-title" id="page-status-title">Genesis is in its pre-launch phase</h1>
+      <p class="page-status-intro" id="page-status-intro">This notice describes the current Genesis Programme page and its available functions. The programme's future payment model is not an active payment service.</p>
+      <div class="page-status-grid">
+        <section class="page-status-card"><h2>Hosting environment</h2><p><strong data-page-status-environment>Development preview</strong>. A staging environment is a hosted test environment, not the production commercial service.</p></section>
+        <section class="page-status-card"><h2>Page readiness</h2><span class="page-status-value">PRE-LAUNCH · INFORMATION AND PROFILE PREVIEW</span><p>Programme information and explicitly enabled account-bound profile functions may be reviewed. The page does not establish that future payment operations are ready.</p></section>
+        <section class="page-status-card"><h2>ACROWN Launch Day</h2><p>ACROWN Launch Day has not yet occurred. Genesis registration and future participation remain subject to the programme's published pre-launch cutoff and approved rules.</p></section>
+        <section class="page-status-card"><h2>Payment and purchase status</h2><span class="page-status-value">PAYMENT ACCEPTANCE DISABLED</span><p>No qualifying USDT payment is accepted and no ACROWN purchase is available before official launch. Do not send USDT or any other funds to any address for this page.</p></section>
+      </div>
+      <section class="page-status-warning"><h2>Wallet and transaction safety</h2><p>Where the staging account service or Genesis profile explicitly requests wallet ownership proof, the request is an off-chain message signature only. It does not submit a blockchain transaction, move assets, create a token approval, authorize spending or require gas. No payment, transfer or purchase operation is enabled by this acknowledgement.</p></section>
+      <p class="page-status-privacy">Use invented profile details and a disposable wallet without valuable assets for controlled staging tests. Public wallet addresses and their explorer history are visible on their blockchains. Do not submit personal, confidential or sensitive information. Never share a seed phrase, private key or recovery phrase.</p>
+      <label class="page-status-ack" for="genesis-page-status-ack"><input id="genesis-page-status-ack" type="checkbox" data-page-status-ack><span>I have read and understood the Genesis Programme environment, pre-launch status, payment restrictions and wallet warnings.</span></label>
+      <button class="page-status-continue" type="button" data-page-status-continue disabled>Continue to Genesis Programme information</button>
+      <p class="page-status-feedback" role="status" aria-live="polite" data-page-status-feedback hidden></p>
+      <a class="page-status-leave" href="../index.html">Leave this page and return to Market Discovery</a>
+    </div>
+  </dialog>
 </body>
 </html>
