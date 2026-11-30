@@ -17,6 +17,15 @@ function replaceExactlyOnce(value, original, replacement, label) {
   }
   return value.slice(0, first) + replacement + value.slice(first + original.length);
 }
+function updatePageStatusConfig(html, updater, label) {
+  const marker = '<script type="application/json" id="astro-page-status-config">';
+  const start = html.indexOf(marker);
+  const end = html.indexOf("</script>", start);
+  if (start < 0 || end < 0) throw new Error("Missing page-status configuration for " + label + ".");
+  const config = JSON.parse(html.slice(start + marker.length, end));
+  updater(config);
+  return html.slice(0, start + marker.length) + JSON.stringify(config) + html.slice(end);
+}
 
 const allowlist = [
   "index.html",
@@ -55,6 +64,18 @@ for (const relativePath of allowlist) {
       '<meta name="astro-page-environment" content="STAGING">',
       "Market Discovery hosting environment");
     html = replaceExactlyOnce(html, '"environment":"DEVELOPMENT"', '"environment":"STAGING"', "Market Discovery status config environment");
+    html = updatePageStatusConfig(html, (config) => {
+      const action = config.actionCapabilities.find((item) => item.id === "wallet-account-entry");
+      if (action) {
+        action.state = "TEST_ONLY";
+        action.detail = "Controlled staging use only. The separate account notice, wallet ownership warning and account-flow qualification still apply.";
+      }
+      config.availableActions.push("Open wallet account sign-in or creation during controlled staging tests.");
+      config.restrictedActions = config.restrictedActions.filter((item) =>
+        !item.includes("not available on this development preview")
+      );
+    }, "staging Market Discovery page");
+
     html = replaceExactlyOnce(html,
       '"deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD"',
       '"deploymentVersion":"' + stagingBuildVersion + '"',
@@ -181,6 +202,26 @@ for (const [sourcePath, destinationPath] of genesisProgrammeFiles) {
       '<meta name="astro-page-environment" content="STAGING">',
       "Genesis hosting environment");
     html = replaceExactlyOnce(html, '"environment":"DEVELOPMENT"', '"environment":"STAGING"', "Genesis status config environment");
+    html = updatePageStatusConfig(html, (config) => {
+      for (const id of ["view-genesis-profile", "prove-wallet-control"]) {
+        const action = config.actionCapabilities.find((item) => item.id === id);
+        if (action) {
+          action.state = "TEST_ONLY";
+          action.detail = id === "view-genesis-profile"
+            ? "Controlled staging profile preview under the existing AstroCrown account. There is no separate Genesis account."
+            : "Off-chain message signature only when requested by the staging account service. No transaction, transfer, approval, spending permission or gas.";
+        }
+      }
+      config.availableActions.push(
+        "Where staging account functions are available, view the Genesis profile under the existing AstroCrown account.",
+        "Prove wallet control with an off-chain message signature only when the staging service requests it."
+      );
+      config.restrictedActions = config.restrictedActions.filter((item) =>
+        !item.includes("not available in this development preview")
+      );
+      config.walletInteraction = "Where the staging account service explicitly requests wallet ownership proof, the request is an off-chain message signature only. It does not submit a blockchain transaction, transfer assets, create a token allowance, authorize spending or require gas. Public wallet addresses and explorer history remain visible on their networks.";
+    }, "staging Genesis Programme page");
+
     html = replaceExactlyOnce(html,
       '"deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD"',
       '"deploymentVersion":"' + stagingBuildVersion + '"',
