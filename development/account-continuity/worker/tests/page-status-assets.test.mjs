@@ -143,7 +143,7 @@ test("missing scripts and images keep their original 404 and do not use HTML fal
 
 test("HEAD navigation to a missing page receives 404 status headers and no body", async () => {
   const env = { ASSETS: { async fetch(request) {
-    if (new URL(request.url).pathname === "/coming-soon.html") {
+    if (new URL(request.url).pathname === "/coming-soon") {
       return new Response("<html><head><title>Coming Soon</title></head><body>status</body></html>", { status: 200, headers: { "Content-Type": "text/html" } });
     }
     return new Response(null, { status: 404 });
