@@ -20,7 +20,7 @@ test("missing HTML navigation receives the destination status page but retains H
   assert.equal(response.status, 404);
   const body = await response.text();
   assert.match(body, /Coming Soon/);
-  assert.match(body, /<base href="\\/">/);
+  assert.ok(body.includes('<base href="/">'));
   assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "coming-soon");
   assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow");
   assert.deepEqual(requested, ["/market-research/", "/coming-soon.html"]);
