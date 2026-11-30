@@ -1269,7 +1269,8 @@
         var route = target.searchParams.get("route") || "/";
         route = route.split("?")[0].split("#")[0];
         if (!route.startsWith("/")) route = "/" + route;
-        route = route.replace(/\\/g, "/").replace(/\\/{2,}/g, "/").slice(0, 180);
+        route = "/" + route.split("/").filter(Boolean).join("/");
+        route = route.slice(0, 180);
 
         var cardDescription = link.querySelector(".tile-copy");
         var description = cardDescription
