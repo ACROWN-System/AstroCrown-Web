@@ -307,9 +307,12 @@ test("the create-account action remains visible in the wallet chooser header", (
   assert.ok(start >= 0 && end > start, "wallet chooser markup must exist");
   const chooser = ui.slice(start, end);
   assert.ok(chooser.includes("account-wallet-picker-header"));
+  assert.ok(chooser.includes("showCreatePrompt === true"));
   assert.ok(chooser.includes("New to AstroCrown?"));
   assert.ok(chooser.includes('data-account-mode="create">Create an account'));
   assert.ok(chooser.indexOf("Create an account") < chooser.indexOf("account-wallet-detected-grid"));
+  assert.ok(ui.includes("walletProviderMarkup(true)"));
+  assert.ok(ui.includes("walletProviderMarkup(false)"));
   assert.ok(css.includes(".account-wallet-picker-header {"));
   assert.ok(css.includes(".account-wallet-create-prompt .account-text-button"));
   assert.ok(css.includes("border:2px solid #c69d2a"));
