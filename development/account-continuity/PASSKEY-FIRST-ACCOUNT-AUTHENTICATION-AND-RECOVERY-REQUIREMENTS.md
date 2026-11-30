@@ -1,5 +1,7 @@
 # Legacy Passkey-First Account Authentication and Recovery Requirements (Superseded)
 
+> **Historical requirements — superseded 28 November 2026.** This document records the former passkey-first account and recovery design. It is retained for traceability and must not be used as current product requirements, implementation authority or release assurance. The current authority is [Wallet-Only Account Identity and Transaction Safety Requirements](WALLET-ONLY-ACCOUNT-AND-TRANSACTION-SAFETY-REQUIREMENTS.md).
+
 **Decision date:** 2026-11-03  
 **Status:** ARCHIVED / NON-NORMATIVE / LEGACY IMPLEMENTATION REMOVED  
 **Scope:** AstroCrown ordinary-user and administrator account authentication  
