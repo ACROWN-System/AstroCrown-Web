@@ -2205,10 +2205,10 @@ async function staticAssets(request, env) {
     headers.delete("ETag");
     if (request.method !== "HEAD") {
       const html = await asset.text();
-      if (!/<head(?:\\s[^>]*)?>/i.test(html)) {
+      if (!/<head(?:\s[^>]*)?>/i.test(html)) {
         throw new Error("The Coming Soon fallback page has no document head.");
       }
-      responseBody = html.replace(/<head(\\s[^>]*)?>/i, "$&\\n  <base href=\"/\">");
+      responseBody = html.replace(/<head(\s[^>]*)?>/i, "responseBody = html.replace(/<head(\\s[^>]*)?>/i, "$&\\n  <base href=\"/\">");\n  <base href=\"/\">");
     }
   } else if (url.pathname === "/" || url.pathname.endsWith(".html") || url.pathname === "/index.html") {
     headers.set("Cache-Control", "no-store, max-age=0");
