@@ -431,40 +431,89 @@ test("the header Log In dialog opens before waiting for the account-status reque
   assert.ok(css.includes(".avatar-trigger:focus-visible"));
 });
 
-test("sign-in visibly explains the immutable owner wallet before asking the user to choose it", () => {
+test("the wallet safety explanation appears between account tabs and sign-in wallet choices", () => {
   const start = ui.indexOf("function renderSignIn()");
   const end = ui.indexOf("async function refreshBrowserRecognition()", start);
   assert.ok(start >= 0 && end > start, "sign-in rendering must exist");
   const view = ui.slice(start, end);
-  assert.ok(view.indexOf("account-signin-owner-note") < view.indexOf("walletProviderMarkup(true)"));
-  assert.match(view, /original owner wallet/);
-  assert.match(view, /permanently losing access/);
+  assert.ok(view.indexOf('renderTabs("signin")') < view.indexOf("walletSecurityNoticeMarkup()"));
+  assert.ok(view.indexOf("walletSecurityNoticeMarkup()") < view.indexOf("walletProviderMarkup(true)"));
+  assert.ok(view.includes("refreshBrowserRecognition();"));
+  assert.ok(view.includes("refreshWalletProviderChoices();"));
+  assert.ok(!view.includes("refreshBrowserRecognition().then"));
+  const noticeStart = ui.indexOf("function walletSecurityNoticeMarkup()");
+  const noticeEnd = ui.indexOf("function renderSignIn()", noticeStart);
+  const notice = ui.slice(noticeStart, noticeEnd);
+  assert.match(notice, /Connecting a wallet requests address access only/);
+  assert.match(notice, /off-chain personal message/);
+  assert.match(notice, /does not authorize a transaction, token approval or payment/);
+  assert.match(notice, /Why wallet sign-in\?/);
 });
 
-test("sign-up follows warning, primary-wallet selection, consent, optional referral and submit order", () => {
+test("the staging account notice explains permanent identity without directing users to disposable wallets", () => {
+  const start = ui.indexOf("function renderDevelopmentNotice()");
+  const end = ui.indexOf("function walletProviderMarkup", start);
+  const notice = ui.slice(start, end);
+  assert.match(notice, /STAGING · WALLET-OWNED ACCOUNT QUALIFICATION/);
+  assert.match(notice, /permanent owner identity/);
+  assert.match(notice, /off-chain personal-message signature/);
+  assert.doesNotMatch(notice, /disposable wallet|wallet test|invented account details/i);
+});
+
+test("the header Log In control retains the same compact dimensions as the Wallet control", () => {
+  assert.match(css, /\.avatar-trigger \{[\s\S]*?min-width: 35px;[\s\S]*?height: 36px;[\s\S]*?padding: 0 10px;/);
+  assert.match(homepage, /\.wallet-trigger \{[\s\S]*?height:36px;/);
+  assert.doesNotMatch(css, /\.avatar-trigger \{[\s\S]*?min-width: 76px|height: 40px/);
+});
+
+test("the secondary wallet catalogue uses three columns on desktop and two on narrow screens", () => {
+  assert.match(css, /\.account-wallet-catalog \{[\s\S]*?grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(css, /@media\(max-width:520px\) \{[\s\S]*?\.account-wallet-catalog \{ grid-template-columns:repeat\(2,minmax\(0,1fr\)\); \}/);
+});
+
+test("sign-up first presents the owner requirement and acknowledgements, then replaces them with wallet choice", () => {
   const start = ui.indexOf("function renderCreate()");
   const end = ui.indexOf("function renderSuccess()", start);
   assert.ok(start >= 0 && end > start, "sign-up rendering must exist");
   const view = ui.slice(start, end);
-  const ordered = [
-    "account-dialog-description",
-    "account-owner-wallet-warning",
-    "walletProviderMarkup(false)",
-    "account-wallet-consent-panel",
-    "account-wallet-referral-id",
-    "Create account with selected wallet"
-  ];
-  let previous = -1;
-  for (const marker of ordered) {
-    const current = view.indexOf(marker);
-    assert.ok(current > previous, "sign-up sequence is out of order at " + marker);
-    previous = current;
-  }
-  assert.ok(view.includes("1. Understand the permanent owner-wallet rule"));
-  assert.ok(ui.includes('var heading = showCreatePrompt === true ? "Choose your wallet" : "2. Choose your primary wallet";'));
-  assert.ok(view.includes("3. Review and confirm before creating your account"));
-  assert.ok(view.includes("walletLossAcknowledged"));
-  assert.ok(view.includes("termsAccepted"));
+  const reviewStart = view.indexOf("account-create-review-step");
+  const walletStart = view.indexOf("account-create-wallet-step");
+  assert.ok(reviewStart >= 0 && walletStart > reviewStart, "review screen must precede wallet screen");
+  const review = view.slice(reviewStart, walletStart);
+  const wallet = view.slice(walletStart);
+  assert.ok(review.includes("Permanent owner-wallet requirement"));
+  assert.ok(review.includes("immutable owner and identity authority"));
+  assert.ok(review.includes("Never enter or send your seed phrase or private key"));
+  assert.ok(review.includes("walletLossAcknowledged"));
+  assert.ok(review.includes("termsAccepted"));
+  assert.ok(review.includes("Terms of Use"));
+  assert.ok(review.includes("Privacy Policy"));
+  assert.ok(review.includes('data-account-create-step="wallet"'));
+  assert.ok(review.includes("Create account with selected wallet"));
+  assert.ok(review.includes("Already have an account?"));
+  assert.ok(review.includes("How wallet identity and transaction safety work"));
+  assert.ok(!review.includes("walletProviderMarkup(false)"));
+  assert.ok(wallet.includes('id="account-create-wallet-step"') && wallet.includes("hidden"));
+  assert.ok(wallet.includes("walletSecurityNoticeMarkup()"));
+  assert.ok(wallet.indexOf("walletSecurityNoticeMarkup()") < wallet.indexOf("walletProviderMarkup(false)"));
+  assert.ok(wallet.indexOf("walletProviderMarkup(false)") < wallet.indexOf("account-wallet-referral-id"));
+  assert.ok(wallet.indexOf("account-wallet-referral-id") < wallet.indexOf("Sign message and create account"));
+  assert.ok(wallet.includes('data-account-create-step="review"'));
+});
+
+test("signup only reveals and discovers wallets after both required acknowledgements", () => {
+  const start = ui.indexOf('content.addEventListener("click", async function (event) {');
+  const end = ui.indexOf("\n  });", start);
+  assert.ok(start >= 0 && end > start, "account dialog click handler must exist");
+  const handler = ui.slice(start, end);
+  const stepStart = handler.indexOf('button.dataset.accountCreateStep === "wallet"');
+  assert.ok(stepStart >= 0);
+  const stepEnd = handler.indexOf('button.dataset.accountCreateStep === "review"', stepStart);
+  const step = handler.slice(stepStart, stepEnd);
+  assert.ok(step.indexOf("walletAcknowledgement.checked") < step.indexOf("reviewStep.hidden = true"));
+  assert.ok(step.indexOf("termsAcknowledgement.checked") < step.indexOf("reviewStep.hidden = true"));
+  assert.ok(step.indexOf("walletStep.hidden = false") < step.indexOf("refreshWalletProviderChoices()"));
+  assert.ok(handler.includes('button.dataset.accountCreateStep === "review"'));
 });
 
 test("wallet cards use the same shared push/release sound controller as Market Discovery", () => {
