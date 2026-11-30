@@ -7,6 +7,8 @@ const workerRoot = resolve(here, "..");
 const repoRoot = resolve(workerRoot, "../../..");
 const developmentRoot = join(repoRoot, "development");
 const publicRoot = join(workerRoot, "public");
+const stagingBuildId = (process.env.GITHUB_SHA || "LOCAL_BUILD").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 64);
+const stagingBuildVersion = "STAGING_CANDIDATE:" + stagingBuildId;
 
 function replaceExactlyOnce(value, original, replacement, label) {
   const first = value.indexOf(original);
@@ -54,6 +56,10 @@ for (const relativePath of allowlist) {
       "Market Discovery hosting environment");
     html = replaceExactlyOnce(html, '"environment":"DEVELOPMENT"', '"environment":"STAGING"', "Market Discovery status config environment");
     html = replaceExactlyOnce(html,
+      '"deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD"',
+      '"deploymentVersion":"' + stagingBuildVersion + '"',
+      "Market Discovery candidate build version");
+    html = replaceExactlyOnce(html,
       'content="market-discovery-2026-12-01-v1"',
       'content="market-discovery-2026-12-01-v2"',
       "Market Discovery notice version");
@@ -81,6 +87,10 @@ for (const relativePath of allowlist) {
       '<meta name="astro-page-environment" content="STAGING">',
       "Coming Soon hosting environment");
     html = replaceExactlyOnce(html, '"environment":"DEVELOPMENT"', '"environment":"STAGING"', "Coming Soon status config environment");
+    html = replaceExactlyOnce(html,
+      '"deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD"',
+      '"deploymentVersion":"' + stagingBuildVersion + '"',
+      "Coming Soon candidate build version");
     html = replaceExactlyOnce(html,
       'content="future-destination-2026-12-01-v1"',
       'content="future-destination-2026-12-01-v2"',
@@ -171,6 +181,10 @@ for (const [sourcePath, destinationPath] of genesisProgrammeFiles) {
       '<meta name="astro-page-environment" content="STAGING">',
       "Genesis hosting environment");
     html = replaceExactlyOnce(html, '"environment":"DEVELOPMENT"', '"environment":"STAGING"', "Genesis status config environment");
+    html = replaceExactlyOnce(html,
+      '"deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD"',
+      '"deploymentVersion":"' + stagingBuildVersion + '"',
+      "Genesis candidate build version");
     html = replaceExactlyOnce(html,
       'content="genesis-programme-2026-12-01-v1"',
       'content="genesis-programme-2026-12-01-v2"',
