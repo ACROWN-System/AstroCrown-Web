@@ -38,7 +38,7 @@ The Core entry refers to the browser extension. Core Mobile does not expose an i
 
 ## Provider-family readiness and withheld methods
 
-The first two rows describe browser-wallet adapters implemented in the staging Worker; their real-browser provider/account-lifecycle checks remain outstanding. The remaining rows are desktop, hardware and air-gapped methods that are not qualified as direct AstroCrown account sign-in adapters. A brand appearing in the catalogue or being usable through a separate wallet application does not itself establish a tested AstroCrown connection path.
+The first two rows describe browser-wallet adapters implemented in the staging Worker; their real-browser provider/account-lifecycle checks remain outstanding. The remaining rows are desktop/RPC, other app-only, hardware and air-gapped methods that are not qualified as direct AstroCrown account sign-in adapters. A brand appearing in the catalogue or being usable through a separate wallet application does not itself establish a tested AstroCrown connection path.
 
 | Wallets | Current status / remaining qualification |
 |---|---|
