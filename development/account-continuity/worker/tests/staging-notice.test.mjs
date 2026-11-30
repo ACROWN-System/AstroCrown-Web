@@ -48,7 +48,7 @@ test("staging safety notice is a mandatory first-visit gate with server acknowle
   assert.match(html, /id="market-discovery-status-ack" type="checkbox" data-page-status-ack/);
   assert.match(html, /data-page-status-continue disabled/);
   assert.match(html, /Continue to Market Discovery/);
-  assert.match(html, /astro-page-notice-version" content="market-discovery-2026-12-01-v1"/);
+  assert.match(html, /astro-page-notice-version" content="market-discovery-2026-12-01-v2"/);
   assert.match(html, /astro-staging-ack-version" content="2026-12-01-public-staging-v2"/);
 
   const sharedScript = await readFile(resolve(workerRoot, "public", "page-status-notice.js"), "utf8");
