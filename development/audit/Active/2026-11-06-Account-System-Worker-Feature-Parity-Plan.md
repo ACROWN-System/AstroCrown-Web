@@ -1,5 +1,7 @@
 # AstroCrown Account System — Worker Feature-Parity Plan
 
+> **Historical plan — superseded 28 November 2026.** This plan belongs to the earlier passkey-first account architecture and records its Worker feature-parity gaps at the stated 6 November snapshot. The active account identity/recovery authority is now the [wallet-only requirements](../../account-continuity/WALLET-ONLY-ACCOUNT-AND-TRANSACTION-SAFETY-REQUIREMENTS.md). Preserve this plan as historical engineering evidence; do not treat its passkey scope or deployment status as current.
+
 **Review date:** 2026-11-06  
 **Status:** SCOPE RECORDED / CURRENT WORKER CORE QUALIFICATION PASSED / FULL ACCOUNT FEATURE PARITY NOT IMPLEMENTED / REMOTE STAGING NOT DEPLOYED  
 **Repository:** `ACROWN-System/AstroCrown-Web`  
