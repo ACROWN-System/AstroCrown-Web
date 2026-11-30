@@ -1,7 +1,7 @@
 # Market Discovery Page Readiness and Navigation Audit
 
 **Audit ID:** ACW-AUDIT-MARKET-DISCOVERY-2026-12-01  
-**Status:** IN DEVELOPMENT  
+**Status:** AUTOMATED QUALIFICATION PASSED · MANUAL ACCESSIBILITY REVIEW PENDING  
 **Repository:** ACROWN-System/AstroCrown-Web  
 **Base commit:** a49c017be931b08476fcba9614224c85c4f8a312  
 **Branch:** feature/market-discovery-page-readiness  
@@ -89,22 +89,55 @@ The status page is an informational placeholder, not an implementation of the fu
 | A-008 | Missing/invalid/contradictory page configuration fails closed | Shared script review and negative-path tests |
 | A-009 | Staging build keeps metadata and inline page configuration in sync | Staging build assertions |
 | A-010 | Genesis clearly shows PRELAUNCH and disabled payment intake | Build assertions and existing Worker status qualification |
-| A-011 | Standalone Cloudflare Pages preview uses its own read-only action states and branded Coming Soon 404 output | Static Pages build assertions |
-| A-011 | Account creation/sign-in UI is unchanged | Diff review and existing wallet UI suite |
-| A-012 | Accessibility and responsive criteria are met | Manual keyboard, screen-reader, zoom, contrast and mobile review |
+| A-011 | Standalone Cloudflare Pages preview uses its own read-only action states and branded Coming Soon 404 output | Static Pages build assertions · PASS |
+| A-012 | Account creation/sign-in UI is unchanged | Diff review and existing wallet UI suite · PASS |
+| A-013 | Accessibility and responsive criteria are met | Keyboard and 320px browser checks · PASS; screen-reader, high-zoom and manual contrast review · PENDING |
 
-## 7. Current verification state
+## 7. Verification evidence
 
-**Work state:** IN DEVELOPMENT.  
-**Automated checks:** Candidate tests and build assertions have been authored, but no passing result is claimed until the PR workflows run against the exact candidate commit.  
-**Browser review:** BLOCKED / NOT YET PERFORMED in this task. Rendered appearance, focus containment/restoration, screen-reader behavior, high zoom and mobile touch targets have not been manually verified.  
-**Deployment:** NOT DEPLOYED. No Cloudflare staging or production action was performed for this work.
+**Candidate commit tested:** `2da1dd9c09d27bcbaa0fe14990eb70b6bc3deb74`  
+**PR:** [#236 · Page-specific readiness and Coming Soon flow](https://github.com/ACROWN-System/AstroCrown-Web/pull/236)
 
-## 8. Remaining closure work
+All seven required workflows completed successfully on that exact commit:
 
-1. Run the staging site build, Worker tests, wallet-only regression suite, security analysis and related pull-request workflows.
-2. Review and remediate any failing workflow or code-review findings.
-3. Complete real-browser review for initial Home notice, checkbox gating, reopening behavior, keyboard escape/backdrop handling, all future links, direct unbuilt route, Genesis notice and mobile layout.
-4. Record evidence and dispositions for any blocked or not-applicable criteria.
+| Workflow | Run | Result |
+|---|---:|---|
+| Homepage Browser Smoke | 46500498492 | PASS |
+| Account Staging Worker Qualification | 46500498506 | PASS |
+| Cloudflare Pages Static Preview Build | 46500498601 | PASS |
+| Wallet-Only Account UI and Independent Case Module Tests | 46500498512 | PASS |
+| External Review Pipeline CI | 46500498583 | PASS |
+| NOVA RSI Engine CI | 46500498505 | PASS |
+| NOVA RSI CodeQL Security Analysis | 46500498637 | PASS |
 
-Do not mark this audit VERIFIED until the relevant automated and manual evidence is recorded. A green workflow is not proof of visual browser accessibility. An unavailable browser test remains BLOCKED, not PASS.
+### Browser evidence
+
+The Chromium job ran three distinct browser checks:
+- Existing Home preview smoke: **77 passed, 0 failed**.
+- Dedicated Market Discovery and Coming Soon smoke: **38 passed, 0 failed**.
+- Genesis mocked-wallet safety smoke: **27 passed, 0 failed**.
+
+The new 38-check test directly opened `/development/` and verified the Home notice before interaction, unchecked acknowledgement, disabled Continue, accessible name/description, keyboard focus, DEVELOPMENT/readiness/launch/action status, Escape and backdrop lock, acknowledgement gating, all 12 discovery-card destinations and all 24 unfinished navigation links, destination-specific Coming Soon content, route identity, NOT YET AVAILABLE future action, undetermined Launch Day dependency, return-home navigation, same-session acknowledgement, reopening reset, and 320px mobile behavior. No JavaScript exceptions or external HTTP(S) requests occurred.
+
+The Genesis mocked-wallet suite passed its acknowledgement gate, wallet discovery/display checks for EVM/TRON/Solana candidates, and confirmed that no signature, transaction, approval or transfer was requested. This is synthetic browser qualification, not proof against every installed wallet extension or live chain.
+
+### Worker and build evidence
+
+- Worker invariant suite: 209 tests passed.
+- Canonical Genesis schema tests passed.
+- Restricted Worker staging asset build and staged Genesis publication checks passed.
+- Worker syntax and non-deploying bundle validation passed.
+- Local account API smoke passed, including four-family wallet contract, wrong-origin rejection, retired passkey endpoint, anonymous Genesis profile rejection, Genesis PRELAUNCH/payment-disabled status, and environment isolation checks.
+- Dedicated Worker unit tests passed: a missing HTML route receives the Coming Soon body while retaining HTTP 404 and status headers; missing JS/image assets are not rewritten; HEAD behavior remains bodyless.
+- Static Cloudflare Pages publication allowlist and branded 404 build assertions passed.
+- Wallet-only account regression, independent case tests, External Review, NOVA CI and CodeQL passed.
+
+**Browser artifacts:** the workflow uploaded the Market Discovery/Coming Soon screenshots and machine-readable report, the existing homepage report/screenshots, and the Genesis mock-wallet evidence under run 46500498492.
+
+## 8. Remaining manual review and closure
+
+**Work state:** Automated qualification passed.  
+**Deployment:** NOT DEPLOYED. No Cloudflare staging Worker, D1 schema, production service, billing or payment setting was changed.  
+**Still pending:** a human visual review of the uploaded desktop/mobile screenshots, screen-reader behavior, high-zoom text reflow, and manual contrast/accessibility assessment. The automated checks are not a WCAG conformance certification.
+
+Do not mark this audit fully VERIFIED until the remaining manual accessibility review is recorded. After that review, the next separate workstream is account creation, followed by the Login popup readiness update.
