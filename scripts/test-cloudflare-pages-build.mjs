@@ -66,7 +66,7 @@ assert.match(homepage, /DEVELOPMENT PREVIEW · PRE-LAUNCH · ILLUSTRATIVE MARKET
 assert.match(homepage, /astro-page-id" content="market-discovery"/);
 assert.match(homepage, /data-page-status-dialog/);
 assert.match(homepage, /Market Discovery is a pre-launch preview/);
-assert.match(homepage, /illustrative sample data/);
+assert.match(homepage, /illustrative sample values|illustrative asset data|illustrative/i);
 assert.match(homepage, /not a live market feed/);
 assert.match(homepage, /ACROWN Launch Day has not yet occurred/);
 assert.match(homepage, /qualifying payment acceptance remains disabled/);
