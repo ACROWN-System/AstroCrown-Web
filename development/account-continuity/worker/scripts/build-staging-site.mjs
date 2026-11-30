@@ -18,6 +18,9 @@ function replaceExactlyOnce(value, original, replacement, label) {
 
 const allowlist = [
   "index.html",
+  "page-status-notice.css",
+  "page-status-notice.js",
+  "page-unavailable.html",
   "account-continuity/prototype/account-prototype.css",
   "account-continuity/prototype/account-ui.js",
   "account-continuity/prototype/admin-wallet-ui.js",
@@ -36,56 +39,9 @@ for (const relativePath of allowlist) {
 
   if (relativePath === "index.html") {
     let html = await readFile(source, "utf8");
-    const noticeReplacements = [
-      [
-        '<div class="preview-ribbon"><span class="ribbon-dot" aria-hidden="true"></span>Visual review build&nbsp; / &nbsp;illustrative market values&nbsp; / &nbsp;no live services connected</div>',
-        '<div class="preview-ribbon"><span class="ribbon-dot" aria-hidden="true"></span>LIVE PUBLIC TEST ENVIRONMENT&nbsp; / &nbsp;illustrative market values&nbsp; / &nbsp;limited test services</div>',
-        "staging status ribbon",
-      ],
-      [
-        '<p class="development-notice-kicker"><span class="development-notice-icon" aria-hidden="true">!</span> Important development notice</p>',
-        '<p class="development-notice-kicker"><span class="development-notice-icon" aria-hidden="true">!</span> Important staging safety notice</p>',
-        "notice heading",
-      ],
-      [
-        '<h1 class="development-notice-title" id="development-notice-title">AstroCrown is under development</h1>',
-        '<h1 class="development-notice-title" id="development-notice-title">AstroCrown is live for public testing</h1>',
-        "notice title",
-      ],
-      [
-        '<p class="development-notice-intro" id="development-notice-description">You are viewing an unfinished development preview, not a live or operational financial service. Features, account flows, market information and integrations may be incomplete, simulated, unavailable or changed without notice. This preview is provided for visual review only.</p>',
-        '<p class="development-notice-intro" id="development-notice-description">You are entering the live, publicly accessible AstroCrown test environment. The website is online and intended for real-world interaction with the features explicitly enabled in this staging release. It is not the production commercial service. Features, data, balances, accounts and integrations may be incomplete, experimental, simulated, unavailable, interrupted or changed without notice. Test accounts and records are temporary and may be reset.</p>',
-        "staging environment description",
-      ],
-      [
-        "<strong>Do not use real assets or make transactions</strong>",
-        "<strong>TEST NETWORKS ONLY — NEVER USE REAL ASSETS OR MAINNET FUNDS</strong>",
-        "testnet warning heading",
-      ],
-      [
-        "<p>Do not connect a wallet containing real assets, reveal a recovery phrase or private key, sign transaction requests, approve contracts, transfer or deposit funds, swap, stake, or otherwise use real digital assets with this development version. Any assets sent or approvals granted in connection with this preview could be permanently lost and may be impossible to recover.</p>",
-        "<p>Only use a separate disposable wallet and valueless test tokens when a specific AstroCrown feature is clearly marked as enabled for an identified test network. Until a network and transaction feature are explicitly identified as enabled, do not assume that wallet connection or transaction functionality is available. Never connect a wallet holding real assets, switch to mainnet, sign mainnet transactions, approve mainnet contracts, transfer or deposit real funds, use a real payment method, or interact with assets of monetary value. Never reveal a seed phrase, private key, recovery phrase or production wallet secret. Testnet activity may be permanently visible on the relevant public testnet explorer.</p>",
-        "testnet-only warning",
-      ],
-      [
-        '<p class="development-notice-terms">You proceed at your own risk. To the fullest extent permitted by applicable law, AstroCrown and its contributors disclaim responsibility for loss or damage arising from the use of this development preview. Nothing in this notice excludes any right or liability that cannot lawfully be excluded.</p>',
-        '<p class="development-notice-terms">Accounts created here are temporary staging test accounts, not permanent AstroCrown customer accounts. Wallet identities, sessions, profiles and test records may be reset or deleted at any time without notice. Use invented, non-identifying details and a disposable wallet that holds no valuable assets; never reuse a production wallet or production credentials. <strong>Default-to-public rule:</strong> unless a particular field or channel is clearly marked private and its privacy behavior is explicitly enabled, assume that anything you submit is openly available to anyone on the internet, including visitors without accounts—not merely other testers or operators. This includes public posts, comments, profiles, community contributions, chats, uploads, documents, polls and other public submissions. Anyone may read, copy, save, screenshot, index, quote or redistribute that content; removing it from AstroCrown cannot remove copies made elsewhere. Do not submit personal, identifying, sensitive, confidential or third-party information. Never publish account credentials, private keys, seed phrases, wallet recovery words or other security secrets. Hosting operators may separately process technical logs and provider-managed backups under their retention policies; those are additional processing surfaces, not the public feed. This environment may fail or change and provides no production availability, account-persistence or financial-service guarantee.</p>',
-        "temporary-account and data-exposure warning",
-      ],
-      [
-        "<span>I have read and understood this notice. I will not use this development preview with real assets, real-money wallets or transactions.</span>",
-        "<span>I understand this is a live public test environment, that most submissions are openly available to anyone on the internet, and that test accounts and records may be reset or deleted. I will use invented details, never submit personal or sensitive information, and never reuse production credentials or real assets.</span>",
-        "acknowledgement text",
-      ],
-      [
-        ">Continue to development preview</button>",
-        ">Continue to public test environment</button>",
-        "continue button label",
-      ],
-    ];
-    for (const [original, replacement, label] of noticeReplacements) {
-      html = replaceExactlyOnce(html, original, replacement, label);
-    }
+    const sourceRibbon = '<div class="preview-ribbon"><span class="ribbon-dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA</span></div>';
+    const stagingRibbon = '<div class="preview-ribbon"><span class="ribbon-dot" aria-hidden="true"></span><span data-page-environment>STAGING · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA</span></div>';
+    html = replaceExactlyOnce(html, sourceRibbon, stagingRibbon, "staging environment ribbon");
     if (!html.includes('<meta name="astro-account-runtime"')) {
       html = html.replace(
         '<meta name="theme-color" content="#081426">',
@@ -98,10 +54,13 @@ for (const relativePath of allowlist) {
       '          <a href="#explore">Explore ecosystem</a>' + String.fromCharCode(10) + '          <a href="./supporters/">Genesis Programme</a>',
       "Genesis Programme footer navigation",
     );
-    if (!html.includes("astro-staging-banner")) {
+    await writeFile(destination, html, "utf8");
+  } else if (relativePath === "page-unavailable.html") {
+    let html = await readFile(source, "utf8");
+    if (!html.includes('name="astro-account-runtime"')) {
       html = html.replace(
-        /<body([^>]*)>/i,
-        '<body$1>\n  <div class="astro-staging-banner" role="status" style="padding:7px 14px;text-align:center;background:#463715;color:#fff0b2;border-bottom:1px solid #9b7c28;font-size:11px;font-weight:700;letter-spacing:.08em">LIVE PUBLIC TEST ENVIRONMENT · TEMPORARY TEST ACCOUNTS · NOT THE PRODUCTION SERVICE</div>'
+        '<meta name="theme-color" content="#081426">',
+        '<meta name="theme-color" content="#081426">\\n  <meta name="astro-account-runtime" content="worker-staging">'
       );
     }
     await writeFile(destination, html, "utf8");
