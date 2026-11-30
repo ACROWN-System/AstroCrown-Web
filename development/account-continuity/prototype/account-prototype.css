@@ -1,21 +1,21 @@
 /* AstroCrown account dialog — match the deep-space cards and gold accents. */
 .avatar-trigger {
   width: auto;
-  min-width: 76px;
-  min-height: 40px;
-  height: 40px;
-  padding: 0 12px;
+  min-width: 35px;
+  min-height: 35px;
+  height: 36px;
+  padding: 0 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   border-radius: 9px;
   white-space: nowrap;
-  font-size: 12px;
-  font-weight: 780;
+  font-size: 11px;
+  font-weight: 760;
   cursor: pointer;
 }
-.avatar-trigger svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.avatar-trigger svg { width: 17px; height: 17px; flex: 0 0 17px; }
 .avatar-trigger:focus-visible { outline:2px solid #ffd700; outline-offset:3px; }
 .avatar-trigger[aria-busy="true"] { cursor:wait; opacity:.84; }
 .account-menu-action { margin: 3px 0; border: 1px solid rgba(255,215,0,.3)!important; background: rgba(255,215,0,.07)!important; }
@@ -728,6 +728,56 @@
   white-space:nowrap!important;
   border:0!important;
 }
+.account-wallet-security-note {
+  display:grid;
+  gap:7px;
+  margin:8px 0 13px;
+  padding:11px 13px;
+  border:1px solid rgba(255,215,0,.28);
+  border-left:3px solid rgba(216,181,59,.9);
+  border-radius:9px;
+  background:rgba(255,215,0,.045);
+  color:#d1dbea;
+  font-size:11px;
+  line-height:1.6;
+}
+.account-wallet-security-note p { margin:0; }
+.account-wallet-security-note a {
+  justify-self:start;
+  color:#ffe58a;
+  font-weight:800;
+  text-decoration:underline;
+  text-underline-offset:2px;
+}
+.account-wallet-security-note a:focus-visible {
+  outline:2px solid #ffd700;
+  outline-offset:3px;
+  border-radius:2px;
+}
+.account-create-form { display:grid; gap:0; }
+.account-create-review-step,
+.account-create-wallet-step { display:grid; gap:13px; }
+.account-create-review-step[hidden],
+.account-create-wallet-step[hidden] { display:none!important; }
+.account-create-wallet-heading {
+  margin:0;
+  color:#f3e6b6;
+  font-size:13px;
+  line-height:1.4;
+}
+.account-create-continue { width:100%; min-height:44px; }
+.account-create-wallet-actions {
+  display:grid;
+  gap:8px;
+}
+.account-create-wallet-actions .account-primary { width:100%; min-height:44px; }
+.account-create-back {
+  justify-self:center;
+  min-height:32px;
+  color:#d4c28f;
+  font-size:11px;
+}
+.account-create-back:hover { color:#fff0bd; }
 /* Wallet-first account creation: explicit, readable consent and wallet choice. */
 .account-wallet-consent-panel {
   display:grid;
@@ -1136,9 +1186,10 @@
 }
 .account-wallet-catalog {
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(102px,1fr));
+  grid-template-columns:repeat(3,minmax(0,1fr));
   align-items:stretch;
-  gap:8px;
+  grid-auto-flow:row;
+  gap:9px;
 }
 .account-wallet-picker .account-wallet-catalog-card {
   min-height:116px;
@@ -1184,7 +1235,7 @@
 }
 @media(max-width:520px) {
   .account-wallet-detected-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .account-wallet-catalog { grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); }
+  .account-wallet-catalog { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
 
@@ -1376,7 +1427,7 @@
     grid-template-columns:repeat(2,minmax(0,1fr));
     justify-content:stretch;
   }
-  .account-wallet-catalog { grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); }
+  .account-wallet-catalog { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .account-wallet-picker .account-wallet-detected-card,
   .account-wallet-picker .account-wallet-featured-fallback-card { min-height:144px; }
   .account-wallet-picker .account-wallet-detected-card .account-wallet-logo,
