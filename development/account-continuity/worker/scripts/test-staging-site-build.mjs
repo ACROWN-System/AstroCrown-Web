@@ -52,7 +52,7 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
   const ui = await readPublic("account-continuity/prototype/account-ui.js");
   assert.match(ui, /WALLET_LOGO_ASSETS/);
   assert.match(ui, /wallet-logos\//);
-  assert.match(ui, /providerEntry\.info\.icon/);
+  assert.match(ui, /entry\.info\.icon/);
   const notice = await readPublic("account-continuity/prototype/wallet-logos/NOTICE.md");
   const electrumLicense = await readPublic("account-continuity/prototype/wallet-logos/Electrum-MIT.txt");
   const sparrowLicense = await readPublic("account-continuity/prototype/wallet-logos/Sparrow-APACHE-2.0.txt");
