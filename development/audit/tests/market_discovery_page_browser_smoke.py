@@ -226,6 +226,8 @@ def main() -> int:
             }
             (output / "market-discovery-browser-smoke-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
             print(json.dumps(report, indent=2))
+            browser.close()
+            browser = None
             return 0 if report["totals"]["fail"] == 0 else 1
     except Exception as exc:
         RESULTS.append({"test": "browser harness completes", "result": "FAIL", "detail": str(exc)})
@@ -243,7 +245,10 @@ def main() -> int:
         server.shutdown()
         server.server_close()
         if browser is not None:
-            browser.close()
+            try:
+                browser.close()
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":
