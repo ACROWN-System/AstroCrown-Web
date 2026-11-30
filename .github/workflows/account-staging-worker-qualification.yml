@@ -265,8 +265,12 @@ jobs:
           const homepageResponse = await fetch(base + "/");
           assert.equal(homepageResponse.status, 200);
           const homepage = await homepageResponse.text();
-          assert.ok(homepage.includes("LIVE PUBLIC TEST ENVIRONMENT"));
+          assert.ok(homepage.includes("STAGING · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA"));
           assert.ok(homepage.includes("astro-account-runtime"));
+          assert.ok(homepage.includes('astro-page-id" content="market-discovery"'));
+          assert.ok(homepage.includes('"environment":"STAGING"'));
+          assert.ok(homepage.includes('"noticeVersion":"market-discovery-2026-12-01-v2"'));
+          assert.ok(homepage.includes("data-page-status-dialog"));
 
           const genesisPageResponse = await fetch(base + "/supporters/");
           assert.equal(genesisPageResponse.status, 200);
