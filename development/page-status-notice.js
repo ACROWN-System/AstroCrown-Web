@@ -7,6 +7,7 @@
   var checkbox = dialog.querySelector("[data-page-status-ack]");
   var continueButton = dialog.querySelector("[data-page-status-continue]");
   var feedback = dialog.querySelector("[data-page-status-feedback]");
+  var initialContinueLabel = continueButton.textContent || "Continue";
   var configNode = document.getElementById("astro-page-status-config");
   var pageIdMeta = document.querySelector('meta[name="astro-page-id"]');
   var pageVersionMeta = document.querySelector('meta[name="astro-page-notice-version"]');
@@ -273,7 +274,7 @@
       event.preventDefault();
       checkbox.checked = false;
       continueButton.disabled = true;
-      continueButton.textContent = "Continue";
+      continueButton.textContent = initialContinueLabel;
       if (feedback) feedback.hidden = true;
       openModal();
       checkbox.focus();
