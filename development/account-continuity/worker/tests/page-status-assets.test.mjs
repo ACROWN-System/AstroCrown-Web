@@ -7,8 +7,8 @@ test("missing HTML navigation receives the destination status page but retains H
   const env = { ASSETS: { async fetch(request) {
     const path = new URL(request.url).pathname;
     requested.push(path);
-    if (path === "/page-unavailable.html") {
-      return new Response("<main>not yet available</main>", {
+    if (path === "/coming-soon.html") {
+      return new Response("<html><head><title>Coming Soon</title></head><body><main>Coming Soon</main></body></html>", {
         status: 200, headers: { "Content-Type": "text/html; charset=utf-8" }
       });
     }
@@ -18,10 +18,12 @@ test("missing HTML navigation receives the destination status page but retains H
     headers: { Accept: "text/html,application/xhtml+xml" }
   }), env);
   assert.equal(response.status, 404);
-  assert.match(await response.text(), /not yet available/);
-  assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "not-yet-available");
+  const body = await response.text();
+  assert.match(body, /Coming Soon/);
+  assert.match(body, /<base href="\\/">/);
+  assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "coming-soon");
   assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow");
-  assert.deepEqual(requested, ["/market-research/", "/page-unavailable.html"]);
+  assert.deepEqual(requested, ["/market-research/", "/coming-soon.html"]);
 });
 
 test("missing scripts and images keep their original 404 and do not use HTML fallback", async () => {
@@ -43,8 +45,8 @@ test("missing scripts and images keep their original 404 and do not use HTML fal
 
 test("HEAD navigation to a missing page receives 404 status headers and no body", async () => {
   const env = { ASSETS: { async fetch(request) {
-    if (new URL(request.url).pathname === "/page-unavailable.html") {
-      return new Response("<main>status</main>", { status: 200, headers: { "Content-Type": "text/html" } });
+    if (new URL(request.url).pathname === "/coming-soon.html") {
+      return new Response("<html><head><title>Coming Soon</title></head><body>status</body></html>", { status: 200, headers: { "Content-Type": "text/html" } });
     }
     return new Response(null, { status: 404 });
   } } };
@@ -53,5 +55,5 @@ test("HEAD navigation to a missing page receives 404 status headers and no body"
   }), env);
   assert.equal(response.status, 404);
   assert.equal(await response.text(), "");
-  assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "not-yet-available");
+  assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "coming-soon");
 });
