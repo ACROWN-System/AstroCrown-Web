@@ -755,12 +755,12 @@
     var label = walletProviderLabel(entry);
     var icon = entry.info && typeof entry.info.icon === "string" ? entry.info.icon : "";
     var logoFile = WALLET_LOGO_ASSETS[label.name] || "";
-    var providerAnimationIcon = /^data:image\\/(?:gif|apng|webp|avif|svg\\+xml)(?:;base64)?,/i.test(icon);
-    var providerStaticIcon = /^data:image\\/(?:png|jpeg)(?:;base64)?,/i.test(icon);
+    var providerAnimationIcon = /^data:image\/(?:gif|apng|webp|avif|svg\+xml)(?:;base64)?,/i.test(icon);
+    var providerStaticIcon = /^data:image\/(?:png|jpeg)(?:;base64)?,/i.test(icon);
     var logoMarkup = providerAnimationIcon
       ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
       : logoFile
-        ? '<img src="' + escapeHtml(/^https:\\/\\//i.test(logoFile) ? logoFile : "/account-continuity/prototype/wallet-logos/" + logoFile) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+        ? '<img src="' + escapeHtml(/^https:\/\//i.test(logoFile) ? logoFile : "/account-continuity/prototype/wallet-logos/" + logoFile) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
         : (providerStaticIcon
           ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
           : escapeHtml(label.name.slice(0, 1).toUpperCase()));
