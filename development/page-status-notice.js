@@ -38,6 +38,8 @@
     }
     var leave = dialog.querySelector(".page-status-leave");
     if (leave) leave.textContent = "Leave this page";
+    var failSafe = document.querySelector(".page-status-failsafe");
+    if (failSafe) failSafe.hidden = true;
     openModal();
   }
 
@@ -65,6 +67,13 @@
         !config.sourceOfTruth || !config.audience ||
         !Array.isArray(config.availableActions) ||
         !Array.isArray(config.restrictedActions) ||
+        !Array.isArray(config.actionCapabilities) || config.actionCapabilities.length === 0 ||
+        config.actionCapabilities.some(function (action) {
+          return !action || typeof action.id !== "string" || !action.id ||
+            typeof action.label !== "string" || !action.label ||
+            typeof action.detail !== "string" || !action.detail ||
+            !["ENABLED", "DISABLED", "TEST_ONLY", "READ_ONLY", "NOT_YET_AVAILABLE"].includes(action.state);
+        }) ||
         !config.noticeTitle || !config.noticeIntro ||
         !config.acknowledgementText || !config.warningText) {
       throw new Error("The page-status configuration is invalid or does not match its notice version.");
@@ -79,11 +88,19 @@
       if (!hasStagingRuntime || window.location.protocol !== "https:") {
         throw new Error("The page claims STAGING but the qualified staging runtime marker is missing.");
       }
+    } else if (config.environment === "PRODUCTION") {
+      var hasProductionRuntime = Boolean(
+        (accountRuntimeMeta && accountRuntimeMeta.content === "worker-production") ||
+        (genesisRuntimeMeta && genesisRuntimeMeta.content === "worker-production")
+      );
+      if (!hasProductionRuntime || window.location.protocol !== "https:") {
+        throw new Error("The page claims PRODUCTION but its approved production runtime marker is missing.");
+      }
     } else if (
-      (accountRuntimeMeta && accountRuntimeMeta.content === "worker-staging") ||
-      (genesisRuntimeMeta && genesisRuntimeMeta.content === "worker-staging")
+      (accountRuntimeMeta && accountRuntimeMeta.content !== "development") ||
+      (genesisRuntimeMeta && genesisRuntimeMeta.content !== "development")
     ) {
-      throw new Error("The page status says DEVELOPMENT while the page carries a STAGING runtime marker.");
+      throw new Error("The page status says DEVELOPMENT while a runtime marker identifies another environment.");
     }
 
     var query = new URLSearchParams(window.location.search);
@@ -119,7 +136,25 @@
     setCopy("readinessDescription", config.readinessDescription);
     setCopy("launchLabel", config.launchLabel);
     setCopy("launchDescription", config.launchDescription);
-    setCopy("availableActions", config.availableActions.join(" "));
+    var actionList = dialog.querySelector("[data-page-status-actions]");
+    if (!actionList) throw new Error("The page-specific action availability list is missing.");
+    actionList.textContent = "";
+    config.actionCapabilities.forEach(function (action) {
+      var item = document.createElement("li");
+      var state = document.createElement("strong");
+      var copy = document.createElement("span");
+      var detail = document.createElement("small");
+      var stateLabel = action.state.replace(/_/g, " ").replace("TEST ONLY", "TEST-ONLY").replace("NOT YET AVAILABLE", "NOT YET AVAILABLE");
+      state.className = "page-status-action-state page-status-action-state-" + action.state.toLowerCase().replace(/_/g, "-");
+      state.textContent = stateLabel;
+      copy.className = "page-status-action-label";
+      copy.textContent = action.label;
+      detail.textContent = action.detail;
+      item.appendChild(state);
+      item.appendChild(copy);
+      item.appendChild(detail);
+      actionList.appendChild(item);
+    });
     setCopy("warningTitle", config.warningTitle);
     setCopy("restrictedActions", config.restrictedActions.join(" "));
     setCopy("warningText", config.warningText);
@@ -170,6 +205,8 @@
 
     checkbox.checked = false;
     continueButton.disabled = true;
+    var pageFailSafe = document.querySelector(".page-status-failsafe");
+    if (pageFailSafe) pageFailSafe.hidden = true;
     document.documentElement.classList.remove("page-status-pending");
 
     function showFeedback(message) {
