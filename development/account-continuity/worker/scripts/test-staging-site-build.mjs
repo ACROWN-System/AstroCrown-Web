@@ -104,7 +104,7 @@ test("published Genesis profile is part of the same AstroCrown account", async (
   assert.match(html, /STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED/);
   assert.match(html, /No qualifying USDT payment is accepted/);
   assert.match(html, /Do not send USDT or any other funds/i);
-  assert.match(html, /Ethereum \(ERC-20\), Tron \(TRC-20\) and Solana \(SPL\)/);
+  assert.match(html, /Ethereum \(ERC-20\), TRON \(TRC-20\) and Solana \(SPL\)/i);
   assert.match(html, /30×.*USDT 10,000.*25×.*20×.*15×.*10×/s);
   assert.match(html, /USDT 1,000,000.*USDT-denominated/s);
   assert.match(html, /registered wallet owner.*network fee.*separately/s);
