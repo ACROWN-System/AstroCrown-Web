@@ -10,6 +10,14 @@ async function readPublic(path) {
   return readFile(resolve(publicRoot, path), "utf8");
 }
 
+function readPageStatusConfig(html) {
+  const marker = '<script type="application/json" id="astro-page-status-config">';
+  const start = html.indexOf(marker);
+  const end = html.indexOf("</script>", start);
+  assert.ok(start >= 0 && end > start, "Missing page-status config.");
+  return JSON.parse(html.slice(start + marker.length, end));
+}
+
 test("Worker staging build publishes the account, Genesis and Coming Soon page-status experience", async () => {
   await access(resolve(publicRoot, "supporters/index.html"));
   await access(resolve(publicRoot, "supporters/supporters.js"));
@@ -27,7 +35,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /astro-page-environment" content="STAGING"/);
   assert.match(homepage, /"environment":"STAGING"/);
   assert.match(homepage, /"noticeVersion":"market-discovery-2026-12-01-v2"/);
-  const stagedHomeConfig = JSON.parse(homepage.match(/<script type="application\\/json" id="astro-page-status-config">([\\s\\S]*?)<\\/script>/)[1]);
+  const stagedHomeConfig = readPageStatusConfig(homepage);
   assert.equal(stagedHomeConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry").state, "TEST_ONLY");
   assert.match(homepage, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(homepage, /data-page-status-dialog/);
@@ -46,7 +54,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(genesis, /astro-page-environment" content="STAGING"/);
   assert.match(genesis, /"environment":"STAGING"/);
   assert.match(genesis, /"noticeVersion":"genesis-programme-2026-12-01-v2"/);
-  const stagedGenesisConfig = JSON.parse(genesis.match(/<script type="application\\/json" id="astro-page-status-config">([\\s\\S]*?)<\\/script>/)[1]);
+  const stagedGenesisConfig = readPageStatusConfig(genesis);
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "view-genesis-profile").state, "TEST_ONLY");
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "prove-wallet-control").state, "TEST_ONLY");
   assert.match(genesis, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
