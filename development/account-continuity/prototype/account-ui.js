@@ -2145,7 +2145,7 @@
         '<p class="account-signin-help"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a></p>' +
       '</div>' +
       '<details class="account-wallet-recovery-explainer">' +
-        '<summary>More about owner-wallet recovery</summary>' +
+        '<summary>No alternative account recovery</summary>' +
         '<p>Your designated owner wallet is the immutable owner and identity authority for this AstroCrown account. AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. No administrator, support worker or additional linked wallet can restore or replace the owner wallet.</p>' +
         '<p>If you permanently lose access to the exact owner wallet, you permanently lose access to the associated AstroCrown account. Only the wallet provider’s own backup and restoration mechanisms may help you regain access to that same wallet; this is not an AstroCrown account-recovery path.</p>' +
         '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
