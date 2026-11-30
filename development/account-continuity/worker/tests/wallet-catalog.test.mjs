@@ -72,13 +72,23 @@ test("WalletConnect is not offered as a connection method or wallet catalogue en
   assert.match(catalog, /name: "SeedSigner"/);
 });
 
-test("the catalogue groups connection methods without visible category headings or network subheadings", () => {
+test("the catalogue retains assistive connection-method context without splitting the visual grid", () => {
   for (const type of ["browser", "mobile", "desktop", "hardware", "airgapped"]) {
     assert.ok(catalog.includes('type: "' + type + '"'), type + " grouping is missing");
   }
-  assert.doesNotMatch(catalog, /title:\s*"/);
+  assert.doesNotMatch(catalog, /title:\\s*"/);
   assert.doesNotMatch(ui, /account-wallet-connection-group/);
-  assert.match(ui, /role="group" aria-label=/);
+  assert.match(ui, /function walletCatalogCardMarkup\\(wallet, groupLabel\\)/);
+  assert.match(ui, /account-wallet-sr-only/);
+  assert.doesNotMatch(ui, /account-wallet-catalog-cluster/);
+  assert.match(css, /\\.account-wallet-catalog \\{[\\s\\S]*?grid-template-columns:repeat\\(auto-fit,minmax\\(102px,1fr\\)\\)/);
+  assert.doesNotMatch(css, /account-wallet-catalog-cluster/);
+});
+
+test("wallet catalogue groups flow into one grid so only the final row can be incomplete", () => {
+  assert.match(ui, /return availableWallets\\.map\\(function \\(wallet\\) \\{\\s*return walletCatalogCardMarkup\\(wallet, group\\.accessibleLabel\\);/);
+  assert.match(css, /\\.account-wallet-catalog \\{[\\s\\S]*?grid-template-columns:repeat\\(auto-fit,minmax\\(102px,1fr\\)\\)/);
+  assert.doesNotMatch(css, /account-wallet-catalog-cluster/);
 });
 
 test("each wallet brand appears only once in the expanded catalogue", () => {
@@ -142,10 +152,13 @@ test("common catalogue wallets use locally bundled brand logos", () => {
     "trezor.svg",
     "trust.svg",
     "unisat.svg",
+    "xverse.svg",
   ]) {
     assert.ok(ui.includes('"' + asset + '"'), asset + " is not mapped to the catalogue");
   }
   assert.match(ui, /WALLET_LOGO_ASSETS/);
+  assert.match(ui, /"Xverse": "xverse\\.svg"/);
+  assert.doesNotMatch(ui, /cdn\\.prod\\.website-files\\.com\\/[^"]*xverse/i);
   assert.match(ui, /wallet-logos\//);
   assert.match(ui, /loading="lazy" decoding="async"/);
   assert.match(ui, /entry\.info\.icon/);
@@ -406,6 +419,53 @@ test("wallet logos dominate the chooser and MetaMask follows the pointer", () =>
   assert.ok(ui.includes("prefers-reduced-motion: reduce"));
   assert.ok(ui.includes("gif|apng|webp|avif"), "Animated provider image types should remain supported.");
   assert.ok(ui.indexOf("var providerAnimationIcon") < ui.indexOf("var logoMarkup = providerAnimationIcon"), "Provider SVG and animated image sources take precedence over static bundled logos.");
+});
+
+test("the header Log In dialog opens before waiting for the account-status request", () => {
+  const start = ui.indexOf("async function openAccountDialog()");
+  const end = ui.indexOf("\\n  function closeDialog()", start);
+  assert.ok(start >= 0 && end > start, "header account entry handler must exist");
+  const handler = ui.slice(start, end);
+  assert.ok(handler.indexOf("dialog.showModal()") >= 0);
+  assert.ok(handler.indexOf("dialog.showModal()") < handler.indexOf("await refreshStatus()"));
+  assert.match(handler, /aria-busy/);
+  assert.match(css, /\\.avatar-trigger:focus-visible/);
+});
+
+test("sign-in visibly explains the immutable owner wallet before asking the user to choose it", () => {
+  const start = ui.indexOf("function renderSignIn()");
+  const end = ui.indexOf("async function refreshBrowserRecognition()", start);
+  assert.ok(start >= 0 && end > start, "sign-in rendering must exist");
+  const view = ui.slice(start, end);
+  assert.ok(view.indexOf("account-signin-owner-note") < view.indexOf("walletProviderMarkup(true)"));
+  assert.match(view, /original owner wallet/);
+  assert.match(view, /permanently losing access/);
+});
+
+test("sign-up follows warning, primary-wallet selection, consent, optional referral and submit order", () => {
+  const start = ui.indexOf("function renderCreate()");
+  const end = ui.indexOf("function renderSuccess()", start);
+  assert.ok(start >= 0 && end > start, "sign-up rendering must exist");
+  const view = ui.slice(start, end);
+  const ordered = [
+    "account-dialog-description",
+    "account-owner-wallet-warning",
+    "walletProviderMarkup(false)",
+    "account-wallet-consent-panel",
+    "account-wallet-referral-id",
+    "Create account with selected wallet"
+  ];
+  let previous = -1;
+  for (const marker of ordered) {
+    const current = view.indexOf(marker);
+    assert.ok(current > previous, "sign-up sequence is out of order at " + marker);
+    previous = current;
+  }
+  assert.match(view, /1\\. Understand the permanent owner-wallet rule/);
+  assert.match(view, /2\\. Choose your primary wallet/);
+  assert.match(view, /3\\. Review and confirm/);
+  assert.match(view, /walletLossAcknowledged/);
+  assert.match(view, /termsAccepted/);
 });
 
 test("wallet cards use the same shared push/release sound controller as Market Discovery", () => {
