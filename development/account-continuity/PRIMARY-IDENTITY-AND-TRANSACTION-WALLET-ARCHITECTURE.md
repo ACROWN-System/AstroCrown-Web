@@ -1,10 +1,10 @@
 # Primary Identity and Auxiliary Transaction Wallet Architecture
 
 **Owner direction recorded:** 18 November 2026  
-**Status:** Owner-approved wallet-first account identity architecture. EVM EOA primary-wallet authentication is implemented in the staging code; remote staging deployment and qualification remain separate release steps. Non-EVM adapters and auxiliary transaction-wallet UX remain future work.  
+**Status:** Owner-approved wallet-first account identity architecture. As of 1 December 2026, EVM EOA, Solana mainnet, Bitcoin mainnet browser-wallet and TRON mainnet/TronLink primary sign-in adapters are implemented in the staging Worker and deployed. Interactive real-browser provider qualification remains outstanding. The broader auxiliary transaction-wallet UX remains future work.  
 **Relationship to Genesis:** Compatible with the wallet-first Genesis identity. This document extends the model beyond Genesis payment wallets; it does not activate payments or authorize custody.
 
-**Implementation status — 28 November 2026:** the account Worker now contains the first EVM externally owned account (EOA) sign-in/registration path. It uses EIP-1193 provider access and EIP-191 personal-sign challenges. Only the public address, chain ID and account linkage are stored. The signature authorizes an account session only, not a blockchain transaction. This implementation is not yet a production release; smart-contract wallets and Solana, TRON and Bitcoin primary-wallet adapters remain unimplemented.
+**Implementation status — 1 December 2026:** merged PR #230 adds four primary-wallet families to the same account/session lifecycle: EVM EOA / EIP-191; Solana mainnet / Wallet Standard Ed25519 or OCMS v1; Bitcoin mainnet browser wallets / BIP-322 Simple for P2WPKH and single-key P2TR; and TRON mainnet / TronLink TIP-191. The deployment is staging-only. The owner identity remains one immutable selected wallet. Contract-wallet/EIP-1271, Bitcoin desktop/RPC, other TRON providers, hardware and air-gapped wallet adapters remain unqualified. The ordinary account-level auxiliary wallet link feature is currently limited to EVM-primary accounts. Authentication signatures authorize an account session only, not a blockchain transaction. This is not a production release.
 
 ## 1. Decision
 
@@ -163,7 +163,7 @@ Specific outstanding Genesis work remains:
 - atomic wallet-bound entitlement events and payment directory writes;
 - ACS floor quote/purchase workflow and separately reconciled Solana ACROWN delivery.
 
-No payment acceptance, account wallet limit, Bitcoin adapter, exchange route, swap route, custody service or additional wallet persistence is activated by this architecture decision.
+No payment acceptance, auxiliary transaction-wallet limit, exchange route, swap route, custody service or persistent auxiliary transaction-wallet store is activated by this architecture decision. Bitcoin primary sign-in is implemented, but Bitcoin is not currently a supported Genesis profile/payment network and does not imply Genesis registration or entitlement.
 
 ## References
 

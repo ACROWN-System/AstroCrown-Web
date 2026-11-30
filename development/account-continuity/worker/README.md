@@ -4,13 +4,15 @@ This Worker implements the wallet-first account model for the AstroCrown public 
 
 ## Identity model
 
-- Each ordinary AstroCrown account has exactly one permanent, immutable primary EVM externally owned wallet identity. It is the sole account owner and sign-in authority; no owner-wallet replacement, ownership transfer, alternate recovery, or administrator override exists.
-- Losing access to the designated owner wallet permanently loses access to the AstroCrown account. AstroCrown provides no account-recovery process or alternate route back into the account. If the user independently regains control of the exact same wallet through that wallet's own software or backups, they may sign in normally; AstroCrown does not restore or recover the account. The Worker stores only its public address, chain identifier, account linkage, timestamps and authentication metadata.
-- Optional additional wallets are separate capability extensions. Their owner-authorized linking requires a fresh EIP-191 proof from both the permanent owner wallet and the additional wallet. The user also explicitly authorizes only the wallet-capabilities-only scope; no transaction, asset transfer, token approval, payment or spending authority is granted.
-- The browser discovers wallet providers using EIP-6963, with an EIP-1193 fallback. The user chooses a provider and, when more than one address is available, chooses the address to use. The application does not silently choose the first provider or account.
-- Account creation requires two independent server-verified acknowledgements: acceptance of the current Terms of Use and Privacy Policy, and acknowledgement of the owner-wallet-loss notice. Their versions and timestamps are stored with the account.
-- Authentication uses a fresh, short-lived, single-use, origin-bound EIP-191 personal-sign challenge. A sign-in signature proves wallet control only. It does not authorize a blockchain transaction, token approval, transfer, payment or spending permission.
+- Each ordinary AstroCrown account has exactly one permanent, immutable primary wallet identity, represented by its chain namespace, chain reference and canonical public address. It is the sole account owner and sign-in authority; no owner-wallet replacement, ownership transfer, alternate recovery or administrator override exists.
+- Primary sign-in is implemented for four families: EVM EOA / EIP-191; Solana mainnet / Wallet Standard Ed25519 or OCMS v1 message proof; Bitcoin mainnet browser wallets (UniSat, Xverse and Leather) / BIP-322 Simple restricted to P2WPKH and single-key P2TR; and TRON mainnet / TronLink TIP-191.
+- All four families use the same AstroCrown account, server-side one-use challenge and session lifecycle. A wallet connection alone does not authenticate the user. The browser and Worker verify the exact selected address and supported network/proof method.
+- Losing access to the designated owner wallet permanently loses access to the AstroCrown account. AstroCrown provides no account-recovery process or alternate route back into the account. If the user independently regains control of the exact same wallet through that wallet's own software or backups, they may sign in normally; AstroCrown does not restore or recover the account.
 - AstroCrown never requests or stores a wallet private key, seed phrase, mnemonic or recovery words.
+- The signed challenge proves control for account authentication only. It does not authorize a blockchain transaction, token approval, transfer, payment or spending permission.
+- The browser presents actually detected compatible providers and requires explicit provider/address selection. A logo or catalogue entry is not proof that a wallet brand/device is supported.
+- New account creation requires two independent server-verified acknowledgements: acceptance of the current Terms of Use and Privacy Policy, and acknowledgement of the owner-wallet-loss notice. Their versions and timestamps are stored with the account.
+- The ordinary account-level additional-wallet link feature is currently qualified only for EVM-primary accounts. Both the immutable owner wallet and additional EVM wallet must independently sign fresh EIP-191 challenges and the user must explicitly authorize the wallet-capabilities-only scope. Solana-, Bitcoin- and TRON-primary accounts cannot currently use this account-level link lifecycle.
 
 ## Immutable owner-wallet lifecycle
 
@@ -24,7 +26,7 @@ The wallet-only schema migration adds versioned wallet-loss acknowledgement fiel
 
 Genesis is a programme profile and entitlement set attached to the signed-in AstroCrown account. It is not a second user account and does not have its own login, recovery key, session cookie or authentication route.
 
-The Worker passes the already-authenticated AstroCrown account ID and its primary wallet to the Genesis API. A Genesis profile is resolved or created from that primary wallet; the profile is keyed to the AstroCrown account ID for new registrations. Additional Ethereum, TRON or Solana addresses may be linked to that same profile after an independent, fresh off-chain ownership proof. They are not alternate sign-in identities.
+The Worker passes the already-authenticated AstroCrown account ID and its primary wallet to the Genesis API. Genesis currently supports Ethereum/EVM, TRON and Solana programme identities; those supported primary wallets can resolve or create a Genesis profile under the same AstroCrown account ID. Bitcoin-primary accounts can sign in to AstroCrown but are not currently mapped to a Genesis profile or programme payment network. Genesis-specific additional programme addresses use a separate fresh off-chain proof and are not AstroCrown account-login wallets.
 
 The programme database remains separate from the ordinary account database because it stores programme profile, allowance, payment-evidence and public-ledger records. This is data separation, not account separation. The legacy supporter login endpoints return HTTP 410 and no longer create a separate member session. Legacy financial-reference tables are retained as historical data structures; they are not an active account or sign-in system.
 
@@ -38,10 +40,12 @@ Any future bot or automated payment integration must be separately and explicitl
 
 ## Main account API
 
-- `POST /api/account/primary-wallet/options`: issue an origin-bound, one-use EIP-191 challenge.
-- `POST /api/account/primary-wallet/verify`: verify the signature, establish a session, and, for new account creation, require both current consent acknowledgements.
+- `POST /api/account/primary-wallet/options` and `/verify`: EVM EOA EIP-191 challenge and signature verification.
+- `POST /api/account/primary-wallet/solana/options` and `/verify`: Solana mainnet Wallet Standard message challenge and server-side Ed25519 / OCMS v1 proof verification.
+- `POST /api/account/primary-wallet/bitcoin/options` and `/verify`: Bitcoin mainnet BIP-322 Simple challenge and verification for supported P2WPKH / single-key P2TR browser-wallet providers.
+- `POST /api/account/primary-wallet/tron/options` and `/verify`: TRON mainnet TronLink TIP-191 challenge and server-side signer recovery.
 - `GET /api/account/status`: return the authenticated account state, immutable owner-wallet identity and currently active linked wallets.
-- `POST /api/account/wallet-links/options` and `/verify`: link or unlink an additional EVM wallet using a one-use challenge, owner signature, and (for linking) the additional-wallet signature plus fresh explicit capability authorization. Unlinking revokes AstroCrown permission; later relinking requires fresh proofs and authorization.
+- `POST /api/account/wallet-links/options` and `/verify`: link or unlink an additional EVM wallet for an EVM-primary account using a one-use challenge, owner signature, and (for linking) the additional-wallet signature plus fresh explicit capability authorization. This account-level link lifecycle is not enabled for Solana-, Bitcoin- or TRON-primary accounts. Unlinking revokes AstroCrown permission; later relinking requires fresh proofs and authorization.
 - `POST /api/account/logout`: revoke the current account session without changing or deleting the immutable owner-wallet association.
 - `GET /api/genesis/me`: resolve the Genesis profile using the current AstroCrown account session. It does not authenticate a separate Genesis identity.
 - `POST /api/genesis/wallet-link/challenge` and `/verify`: link an additional programme address using a separate off-chain ownership proof.
@@ -60,7 +64,9 @@ Programme migration files live under `migrations/supporters/`. They retain immut
 
 The staging workflow is manual, restricted to `main`, and requires the explicit free/no-card confirmation and isolated-staging authorization. It applies the account and programme migrations, deploys only the staging Worker, installs the staging HMAC secret and runs remote HTTP smoke checks.
 
-A successful deployment smoke check is not a full browser qualification. A real browser test must still verify:
+The deployed staging Worker has passed initial remote HTTP smoke checks, but this is not full browser qualification. A real browser test must still verify each of the four primary sign-in families, exact provider/address selection, fresh signup and returning-user sign-in, sign-out, wrong-wallet rejection, cancellation, wrong-network/account-change and replay/invalid-signature paths. It must also verify Genesis access for EVM, TRON and Solana accounts, the expected lack of Genesis mapping for Bitcoin-primary accounts, and the EVM-primary-only account-level additional-wallet lifecycle. Confirm that no transaction or token approval is requested.
+
+The existing detailed checklist includes:
 1. Account creation only after both checkboxes are selected.
 2. Wallet-provider and account selection.
 3. Repeat sign-in with the same wallet.
