@@ -128,7 +128,7 @@ assert.match(supporterPage, /noindex, nofollow, noarchive/i);
 assert.match(supporterPage, /astro-page-id" content="genesis-programme"/);
 assert.match(supporterPage, /data-page-status-dialog/);
 assert.match(supporterPage, /PRELAUNCH\. Qualifying payment acceptance and ACROWN purchases are disabled/i);
-assert.match(supporterPage, /No qualifying USDT payment is accepted/i);
+assert.ok(staticGenesisConfig.restrictedActions.some((action) => /Qualifying USDT payment acceptance is DISABLED/i.test(action)));
 assert.match(supporterPage, /PAYMENT ACCEPTANCE DISABLED/);
 assert.doesNotMatch(supporterPage, /Wallet connection is display-only/);
 assert.match(supporterPage, /href="\.\.\/page-status-notice\.css"/);
