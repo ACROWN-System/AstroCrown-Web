@@ -79,6 +79,9 @@
     if(!acknowledgement.checked||continueButton.disabled)return;
     continueButton.disabled=true;continueButton.textContent="Confirming…";setFeedback("");
     try{
+      if(isWorkerStaging&&!stagingAckVersion){
+        throw new Error("This staging page is missing its current status acknowledgement version. Access is blocked until the page configuration is corrected.");
+      }
       if(isWorkerStaging&&stagingAckVersion&&!cachedStagingAckValid()){
         var response=await fetch("/api/staging/acknowledge",{
           method:"POST",credentials:"same-origin",cache:"no-store",
