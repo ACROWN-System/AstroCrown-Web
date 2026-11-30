@@ -49,6 +49,12 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
     assert.match(svg, /^<svg\b/);
     assert.doesNotMatch(svg, /<script\b|<foreignObject\b|href=["']https?:/i);
   }
+  const leatherLogo = await readFile(resolve(publicRoot, "account-continuity/prototype/wallet-logos/leather.png"));
+  assert.deepEqual(
+    [...leatherLogo.subarray(0, 8)],
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    "Leather logo must be published as a valid PNG asset",
+  );
   const ui = await readPublic("account-continuity/prototype/account-ui.js");
   assert.match(ui, /WALLET_LOGO_ASSETS/);
   assert.match(ui, /wallet-logos\//);
