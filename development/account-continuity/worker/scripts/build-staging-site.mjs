@@ -123,6 +123,7 @@ const walletLogoFiles = [
   "passport.svg",
   "seedsigner.svg",
   "ledger.svg",
+  "leather.png",
   "metamask.svg",
   "okx.svg",
   "phantom.svg",

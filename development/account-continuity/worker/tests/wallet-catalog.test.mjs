@@ -289,6 +289,27 @@ test("EIP-6963 discovery listener remains installed and direct EVM provider alia
 });
 
 
+test("wallet adapter selection is reflected in both detected and catalogue cards", () => {
+  assert.match(ui, /var walletChoiceGrids = \[/);
+  assert.match(ui, /getElementById\("account-wallet-detected-grid"\)/);
+  assert.match(ui, /getElementById\("account-wallet-provider-grid"\)/);
+  assert.match(ui, /card\.setAttribute\("aria-pressed", card\.dataset\.walletProviderId === selectedId/);
+});
+
+test("multi-network adapters appear under one wallet brand without losing connection choices", () => {
+  assert.match(ui, /function walletProviderBrandGroups\(entries\)/);
+  assert.match(ui, /"brand:" \+ brand/);
+  assert.match(ui, /function detectedWalletBrandCardMarkup\(entries\)/);
+  assert.match(ui, /data-wallet-provider-id=/);
+  assert.match(ui, /walletProviderBrandGroups\(discoveredPrimaryWalletProviders\)/);
+  assert.match(ui, /Choose a network connection/);
+  assert.match(ui, /walletBrandGroups\.length \+ " compatible wallet app"/);
+  assert.match(ui, /walletProviderFamilyLabel\(entry\)/);
+  assert.match(css, /\.account-wallet-adapter-button/);
+  // The raw adapter list remains the source for explicit per-network selection.
+  assert.match(ui, /discoveredPrimaryWalletProviders\.forEach\(function \(entry\)/);
+});
+
 test("wallet discovery collapses different wrappers for the same installed wallet brand", () => {
   assert.match(ui, /canonicalWalletProviderName/);
   assert.match(ui, /walletProviderIdentityKey\(entry, fallbackFamily\)/);
