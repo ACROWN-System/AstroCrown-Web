@@ -17,46 +17,44 @@ before(() => {
   );
 });
 
-test("staging artifact replaces the visual-preview notice with live public-test guidance", async () => {
+test("staging artifact publishes the page-specific Market Discovery notice", async () => {
   const html = await readFile(outputPath, "utf8");
 
-  assert.match(html, /LIVE PUBLIC TEST ENVIRONMENT/);
-  assert.match(html, /AstroCrown is live for public testing/);
-  assert.match(html, /live, publicly accessible AstroCrown test environment/);
-  assert.match(html, /not the production commercial service/);
-  assert.match(html, /temporary staging test accounts/);
-  assert.match(html, /may be reset or deleted at any time/);
+  assert.match(html, /STAGING · PRE-LAUNCH · ILLUSTRATIVE MARKET DATA/);
+  assert.match(html, /astro-page-id" content="market-discovery"/);
+  assert.match(html, /Market Discovery is a pre-launch preview/);
+  assert.match(html, /illustrative sample data/);
+  assert.match(html, /not a live market feed/);
+  assert.match(html, /ACROWN Launch Day has not yet occurred/);
+  assert.match(html, /This page does not provide live market data, swap or trade execution/);
+  assert.match(html, /qualifying payment acceptance remains disabled/);
+  assert.match(html, /Staging accounts and test records may be reset or deleted/);
+  assert.match(html, /may be read, copied, saved, screenshotted, indexed, quoted or redistributed/);
+  assert.match(html, /real credentials, personal, identifying, sensitive, confidential or third-party information/);
+  assert.match(html, /separate disposable wallet without valuable assets/);
+  assert.match(html, /seed phrase, private key or recovery phrase/);
 
-  assert.match(html, /Default-to-public rule/);
-  assert.match(html, /openly available to anyone on the internet/);
-  assert.match(html, /including visitors without accounts/);
-  assert.match(html, /read, copy, save, screenshot, index, quote or redistribute/);
-  assert.match(html, /personal, identifying, sensitive, confidential or third-party information/);
-  assert.match(html, /provider-managed backups/);
-
-  assert.match(html, /separate disposable wallet and valueless test tokens/);
-  assert.match(html, /feature is clearly marked as enabled/);
-  assert.match(html, /mainnet/);
-  assert.match(html, /seed phrase, private key, recovery phrase/);
-
+  assert.doesNotMatch(html, /TEST NETWORKS ONLY/);
+  assert.doesNotMatch(html, /LIVE PUBLIC TEST ENVIRONMENT/);
   assert.doesNotMatch(html, /Visual review build/);
-  assert.doesNotMatch(html, /visual review only/);
-  assert.doesNotMatch(html, /AstroCrown is under development/);
-  assert.doesNotMatch(html, /Do not use real assets or make transactions/);
 });
 
 test("staging safety notice is a mandatory first-visit gate with server acknowledgement", async () => {
   const html = await readFile(outputPath, "utf8");
 
-  assert.match(html, /<dialog id="development-notice"/);
-  assert.match(html, /id="development-notice-acknowledged" type="checkbox"/);
-  assert.match(html, /id="development-notice-continue" type="button" disabled/);
-  assert.match(html, /Continue to public test environment/);
-  assert.match(html, /notice\.addEventListener\("cancel", function \(event\) \{\s*event\.preventDefault\(\);/);
-  assert.match(html, /acknowledgement\.addEventListener\("change"/);
-  assert.match(html, /acknowledgementPending/);
-  assert.match(html, /fetch\("\/api\/staging\/acknowledge"/);
-  assert.match(html, /2026-11-08-public-test-v1/);
-  assert.match(html, /openNotice\(\);/);
-  assert.match(html, /reopen-development-notice/);
+  assert.match(html, /<dialog id="page-status-notice"/);
+  assert.match(html, /data-page-status-dialog/);
+  assert.match(html, /id="market-discovery-status-ack" type="checkbox" data-page-status-ack/);
+  assert.match(html, /data-page-status-continue disabled/);
+  assert.match(html, /Continue to Market Discovery/);
+  assert.match(html, /astro-page-notice-version" content="market-discovery-2026-12-01-v1"/);
+  assert.match(html, /astro-staging-ack-version" content="2026-12-01-public-staging-v2"/);
+
+  const sharedScript = await readFile(resolve(workerRoot, "public", "page-status-notice.js"), "utf8");
+  assert.match(sharedScript, /dialog\.addEventListener\("cancel"/);
+  assert.match(sharedScript, /acknowledgement\.addEventListener\("change"/);
+  assert.match(sharedScript, /fetch\("\/api\/staging\/acknowledge"/);
+  assert.match(sharedScript, /page-status:/);
+  assert.match(sharedScript, /openDialog\(false\);/);
+  assert.match(html, /href="#page-status-notice"/);
 });
