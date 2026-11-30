@@ -368,7 +368,7 @@
     .dialog-eyebrow { color:var(--gold); font-size:9px; font-weight:850; letter-spacing:.13em; text-transform:uppercase; }
     .dialog-title { margin:8px 0 0; font-size:21px; letter-spacing:-.035em; font-weight:780; }
     .dialog-copy { margin:10px 0 0; color:#bdc9d9; font-size:12px; line-height:1.7; }
-    .dialog-note { margin-top:15px; padding:11px 12px; border:1px solid var(--line); border-radius:9px; background:rgba(255,255,255,.025); color:var(--muted); font-size:10px; }
+    .dialog-note { margin-top:15px; padding:11px 12px; border:1px solid var(--line); border-radius:9px; background:rgba(255,255,255,.025); color:var(--muted); font-size:10px; }\n    .dialog-note.destination-status-note { color:#d7e1ef; font-size:12px; line-height:1.65; overflow-wrap:anywhere; }
     .dialog-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:20px; }
     .dialog-close { height:34px; padding:0 13px; border:1px solid var(--line-strong); border-radius:8px; background:rgba(255,255,255,.04); cursor:pointer; font-size:11px; font-weight:750; }
     .dialog-close:hover { background:rgba(255,255,255,.08); }
@@ -1054,7 +1054,7 @@
     </div>
   </dialog>
 
-  <dialog id="preview-dialog" aria-labelledby="dialog-title">
+  <dialog id="preview-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-copy">
     <div class="dialog-topline"></div>
     <div class="dialog-content">
       <div class="dialog-eyebrow" id="dialog-eyebrow">Concept preview</div>
@@ -1134,7 +1134,7 @@
       var dialogTitle = document.getElementById("dialog-title");
       var dialogEyebrow = document.getElementById("dialog-eyebrow");
       var dialogCopy = document.getElementById("dialog-copy");
-      var dialogNote = document.getElementById("dialog-note");
+      var dialogNote = document.getElementById("dialog-note");\n      var dialogNotesLink = document.getElementById("dialog-notes-link");\n      var dialogCloseButton = document.getElementById("dialog-close");
       var menuButtons = Array.prototype.slice.call(document.querySelectorAll("[data-menu]"));
 
       function escapeText(value) {
@@ -1254,10 +1254,41 @@
         dialogTitle.textContent = title;
         dialogCopy.textContent = copy;
         dialogNote.textContent = note;
+        dialogNote.classList.remove("destination-status-note");
         dialogEyebrow.textContent = eyebrow || "Concept preview";
+        dialogCloseButton.textContent = "Close preview";
+        dialogNotesLink.textContent = "Development notice";
+        dialogNotesLink.href = "#page-status-notice";
         if (typeof dialog.showModal === "function") dialog.showModal();
         else dialog.setAttribute("open", "open");
-        document.getElementById("dialog-close").focus();
+        dialogCloseButton.focus();
+      }
+      function openDestinationStatus(link) {
+        var target = new URL(link.getAttribute("href"), window.location.href);
+        var destinationName = target.searchParams.get("destination") || "AstroCrown destination";
+        var route = target.searchParams.get("route") || "/";
+        route = route.split("?")[0].split("#")[0];
+        if (!route.startsWith("/")) route = "/" + route;
+        route = route.replace(/\\/g, "/").replace(/\\/{2,}/g, "/").slice(0, 180);
+
+        var cardDescription = link.querySelector(".tile-copy");
+        var description = cardDescription
+          ? cardDescription.textContent.trim()
+          : "This destination is planned as part of the AstroCrown ecosystem, but its detailed scope and service contract will be published with its implementation.";
+        var environmentMeta = document.querySelector('meta[name="astro-page-environment"]');
+        var environment = environmentMeta && environmentMeta.content ? environmentMeta.content : "CURRENT PREVIEW";
+
+        openDialog(
+          destinationName + " · Current status",
+          "STATUS: NOT YET AVAILABLE. " + description + " The destination has not completed implementation, review and qualification. This popup provides its current status only; it does not open an operational service.",
+          "Readiness: UNDER DEVELOPMENT · NOT YET QUALIFIED. Launch Day relationship: TO BE DETERMINED. Launch Day alone will not activate this destination. Available now: review this status, close the popup or open the full Coming Soon page. Not available: the destination service, account actions, wallet operations, live data, trading, payments and transfers. Intended route: " + route,
+          "Destination status · " + environment,
+          link
+        );
+        dialogNote.classList.add("destination-status-note");
+        dialogCloseButton.textContent = "Close status";
+        dialogNotesLink.textContent = "Open full status page";
+        dialogNotesLink.href = target.href;
       }
       function openAssetDialog(symbol, trigger) {
         var asset = assets.find(function (item) { return item.symbol === symbol; });
@@ -1299,6 +1330,15 @@
       });
 
       document.addEventListener("click", function (event) {
+        var destinationLink = event.target.closest('a[href*="coming-soon.html?destination="]');
+        if (destinationLink) {
+          event.preventDefault();
+          closeAllMenus();
+          closeSearchResults();
+          openDestinationStatus(destinationLink);
+          return;
+        }
+
         var menuButton = event.target.closest("[data-menu]");
         if (menuButton) {
           if (menuButton.id === "wallet-connect-trigger" &&
