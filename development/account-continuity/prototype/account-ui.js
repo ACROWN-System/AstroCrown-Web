@@ -2112,7 +2112,7 @@
       '<div class="account-wallet-picker-header">' +
         '<h3 class="account-wallet-picker-heading">' + heading + '</h3>' + createPrompt +
       '</div>' +
-      '<p class="account-wallet-picker-help"><strong>Connect a supported wallet.</strong> Select the exact address you want to use as this account’s permanent owner identity.</p>' +
+      '<p class="account-wallet-picker-help">Select a detected wallet to continue. Choose the exact address you want to use as this account’s permanent owner identity. Only compatible detected wallets can be selected.</p>' +
       '<div class="account-wallet-detected-grid" id="account-wallet-detected-grid" hidden></div>' +
       '<p class="account-wallet-discovery-state" id="account-wallet-discovery-state" role="status" aria-live="polite">Checking for compatible wallets…</p>' +
       '<details class="account-wallet-more">' +
