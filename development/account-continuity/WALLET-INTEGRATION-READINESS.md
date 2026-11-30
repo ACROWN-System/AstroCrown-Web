@@ -36,11 +36,11 @@ Discovery uses EIP-6963 where available, legacy window.ethereum as a compatibili
 
 The Core entry refers to the browser extension. Core Mobile does not expose an injected provider for direct page connection and is not treated as supported through the excluded relay route.
 
-## Wallet methods still withheld from account sign-in
+## Provider-family readiness and withheld methods
 
-The following desktop, hardware and air-gapped methods remain unqualified as direct AstroCrown account sign-in adapters. A brand appearing in the catalogue or being usable through a separate wallet application does not itself establish a tested AstroCrown connection path.
+The first two rows describe browser-wallet adapters implemented in the staging Worker; their real-browser provider/account-lifecycle checks remain outstanding. The remaining rows are desktop, hardware and air-gapped methods that are not qualified as direct AstroCrown account sign-in adapters. A brand appearing in the catalogue or being usable through a separate wallet application does not itself establish a tested AstroCrown connection path.
 
-| Wallets | Required connection and proof work |
+| Wallets | Current status / remaining qualification |
 |---|---|
 | Xverse, UniSat, Leather | **Implemented for Bitcoin mainnet browser-wallet sign-in** through direct provider adapters and BIP-322 Simple verification. Scope is limited to native SegWit P2WPKH and single-key Taproot P2TR key-path. Legacy BIP-137, P2PKH, P2SH, P2WSH and script-spend Taproot are rejected. Interactive provider/device/browser qualification remains outstanding. |
 | Solflare, Backpack, Phantom (Solana) | **Implemented for Solana mainnet sign-in** through Solana Wallet Standard exact-account selection and Worker verification of raw Ed25519 or OCMS v1 off-chain message proofs. Interactive provider/device/browser qualification remains outstanding. |
