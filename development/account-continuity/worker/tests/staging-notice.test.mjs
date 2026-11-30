@@ -50,7 +50,11 @@ test("staging safety notice is a mandatory first-visit gate with server acknowle
   assert.match(html, /Continue to Market Discovery/);
   assert.match(html, /astro-page-notice-version" content="market-discovery-2026-12-01-v2"/);
   assert.match(html, /astro-staging-ack-version" content="2026-12-01-public-staging-v2"/);
-  const statusConfig = JSON.parse(html.match(/<script type="application\\/json" id="astro-page-status-config">([\\s\\S]*?)<\\/script>/)[1]);
+  const configMarker = '<script type="application/json" id="astro-page-status-config">';
+  const configStart = html.indexOf(configMarker);
+  const configEnd = html.indexOf("</script>", configStart);
+  assert.ok(configStart >= 0 && configEnd > configStart, "Missing page-status config.");
+  const statusConfig = JSON.parse(html.slice(configStart + configMarker.length, configEnd));
   assert.equal(statusConfig.environment, "STAGING");
   assert.equal(statusConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry").state, "TEST_ONLY");
 
