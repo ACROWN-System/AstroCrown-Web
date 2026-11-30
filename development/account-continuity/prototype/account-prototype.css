@@ -1359,3 +1359,51 @@
     grid-template-columns:1fr;
   }
 }
+
+
+/* A multi-network wallet is one brand card with explicit connection choices. */
+.account-wallet-picker .account-wallet-multichain-card {
+  cursor:default;
+}
+.account-wallet-picker .account-wallet-multichain-card:hover {
+  border-color:#bd922a;
+  background:#fffaf0;
+}
+.account-wallet-picker .account-wallet-adapter-options {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:6px;
+  width:100%;
+  margin-top:1px;
+}
+.account-wallet-picker .account-wallet-adapter-button {
+  flex:1 1 auto;
+  min-width:58px;
+  min-height:28px;
+  padding:6px 9px;
+  border:1px solid #d9c58d;
+  border-radius:7px;
+  background:#fffaf0;
+  color:#68501b;
+  font-family:inherit;
+  font-size:9px;
+  font-weight:800;
+  line-height:1.25;
+  text-align:center;
+  cursor:pointer;
+  transition:border-color .15s ease,background .15s ease,box-shadow .15s ease;
+}
+.account-wallet-picker .account-wallet-adapter-button:hover {
+  border-color:#b58b26;
+  background:#f8efd9;
+}
+.account-wallet-picker .account-wallet-adapter-button[aria-pressed="true"] {
+  border-color:#b58b26;
+  background:#f2e5c4;
+  box-shadow:inset 0 0 0 1px rgba(181,139,38,.16);
+}
+.account-wallet-picker .account-wallet-adapter-button:focus-visible {
+  outline:2px solid #b38b24;
+  outline-offset:2px;
+}
