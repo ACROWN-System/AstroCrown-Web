@@ -1,12 +1,14 @@
 # Wallet-Only Account Identity and Transaction Safety Requirements
 
 **Decision date:** 2026-11-28  
-**Status:** OWNER-ACCEPTED ARCHITECTURE / STAGING IMPLEMENTATION IN QUALIFICATION  
+**Status:** OWNER-ACCEPTED ARCHITECTURE / FOUR-FAMILY PRIMARY SIGN-IN DEPLOYED TO STAGING / REAL-BROWSER QUALIFICATION OUTSTANDING  
 **Scope:** AstroCrown ordinary-user account identity, Genesis programme attachment, wallet consent, transaction authorization and future automation  
 **Supersedes:** Passkey-first account authentication, passkey recovery keys, email/password account access, and the separate Genesis member sign-in model  
 **Related requirements:** [User and Administrator Account Requirements](USER-AND-ADMIN-ACCOUNT-REQUIREMENTS.md), [Production-Parity Staging and Three-Pass Cleanup Requirements](PRODUCTION-PARITY-STAGING-AND-THREE-PASS-CLEANUP-REQUIREMENTS.md)
 
 > **Current authority:** this is the governing ordinary-account identity and transaction-safety design from 28 November 2026. Older passkey-first and independent Genesis account documentation is historical reference only. No ordinary-user passkey login, passkey recovery key, email/password fallback or separate Genesis account/login is to remain in the active product.
+>
+> **Implementation update — 1 December 2026:** merged [PR #230](https://github.com/ACROWN-System/AstroCrown-Web/pull/230) adds EVM, Solana, Bitcoin-browser-wallet and TRON/TronLink primary sign-in to the same immutable-owner account lifecycle. The implementation is deployed to the isolated staging Worker by [deployment run #21](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46522388765). Automated qualification and initial remote HTTP smoke checks passed; real-browser wallet-provider and account-lifecycle qualification remains outstanding. This update records implementation status and does not relax the ownership, recovery or no-spending rules below.
 
 ## 1. Core decision: one account, one primary identity wallet
 
@@ -26,13 +28,16 @@ An account ID is an internal stable identifier. It is not a separate authenticat
 
 The interface must not silently select an arbitrary injected wallet provider or the first address returned by a provider when the user has a choice.
 
-1. Discover installed EVM wallet providers using EIP-6963 where supported.
-2. Retain an EIP-1193 injected-provider fallback for older providers.
-3. Present the detected wallet providers in a clear selector. The user selects which provider to use.
-4. Request only the permission needed to expose the public account address. Do not request transaction, signing or token-approval permissions as part of wallet discovery.
-5. If the selected provider exposes more than one account address, present an address selector and require the user to choose the address that will become the primary AstroCrown identity.
-6. Re-check the selected address and chain immediately before signing. If the wallet changes while the challenge is open, abort and restart.
-7. Do not infer the primary account from the default MetaMask account, provider brand name, extension order, stored UI preference or wallet balance.
+Primary-wallet discovery and sign-in are implemented for four wallet families, each through its own provider and proof adapter:
+
+1. **EVM externally owned accounts:** EIP-6963 discovery where supported, with an EIP-1193 injected-provider fallback; authentication uses EIP-191 personal_sign.
+2. **Solana mainnet browser wallets:** Solana Wallet Standard discovery and exact account/cluster selection; authentication uses an Ed25519 message proof, preferring the standardized OCMS v1 off-chain message format when the wallet supports it.
+3. **Bitcoin mainnet browser wallets:** direct browser adapters for UniSat, Xverse and Leather; authentication uses BIP-322 Simple only, limited to native SegWit P2WPKH and single-key Taproot P2TR key-path addresses.
+4. **TRON mainnet:** direct TronLink discovery through TIP-6963 (with a narrowly checked direct-provider fallback); authentication uses TIP-191 message signing and server-side signer recovery.
+
+A wallet's presence in the visual catalogue, logo list, installation guidance or a detected provider does not by itself qualify it for sign-in. The user must select an actually available compatible provider and the exact address. Unavailable desktop, hardware or air-gapped connection methods must not be represented as operational merely because their brands appear in a catalogue.
+
+The user must be able to change provider or address selection before signing. Where a provider exposes multiple accounts, the user explicitly selects the exact primary address. The browser re-checks the selected address and network immediately before and after signing; a changed account or network aborts the attempt. No connection or selection step may initiate a blockchain transaction.
 
 The UI must make the normal account journey familiar and clear:
 - Returning user: **Sign in with wallet**.
@@ -40,17 +45,20 @@ The UI must make the normal account journey familiar and clear:
 - Signup page: **Already have an account? Log in**.
 - New account action: **Create account with wallet**.
 
-The user must be able to change provider or address selection before signing. No connection or selection step may initiate a blockchain transaction.
-
 ## 3. Authentication ceremony: off-chain proof only
 
-The current primary authentication implementation supports EVM externally owned accounts and EIP-191 `personal_sign`.
+The current staging Worker implements four primary-wallet proof adapters against one shared AstroCrown account, challenge, session and immutable-owner lifecycle:
 
-The server must:
+- **EVM EOA:** EIP-191 personal_sign.
+- **Solana mainnet:** Wallet Standard message signing; server-side verification of raw Ed25519 or OCMS v1 off-chain message proofs.
+- **Bitcoin mainnet:** BIP-322 Simple proof verification, limited to P2WPKH and single-key P2TR key-path addresses, using direct UniSat, Xverse or Leather browser-provider paths.
+- **TRON mainnet:** TronLink TIP-6963 discovery and TIP-191 signMessageV2 proof, verified server-side.
+
+For every family the server must:
 - generate a fresh, short-lived, single-use challenge;
-- bind the challenge to the exact website origin, selected address, chain identifier, nonce, expiry and request identifier;
-- verify the signature server-side and recover the expected signer address;
-- reject wrong-origin, stale, replayed, malformed, wrong-address and wrong-chain responses;
+- bind the challenge to the exact website origin, selected address, chain namespace/reference, nonce, expiry and request identifier;
+- verify the family-specific signature server-side against the exact challenged identity;
+- reject wrong-origin, stale, replayed, malformed, wrong-address, wrong-network and changed-account responses;
 - issue the account session only after successful proof;
 - create a new account only after both mandatory consent acknowledgements have passed server-side validation.
 
@@ -60,9 +68,11 @@ The signed message must clearly state that it is an off-chain account-authentica
 
 ### Supported and unsupported boundaries
 
-- Current ordinary primary identity sign-in: EVM externally owned account / EIP-191.
-- A connected wallet contract account or EIP-1271 signature is not qualified by this staging implementation.
-- TRON and Solana addresses may be supported as additional programme addresses using their own message-signature verification, but they do not become ordinary account sign-in identities unless a future architecture change is separately approved.
+- Current ordinary primary sign-in supports EVM EOAs, Solana mainnet Wallet Standard providers, the specified Bitcoin mainnet browser-wallet/BIP-322 paths, and TRON mainnet through TronLink.
+- EVM contract-wallet / EIP-1271 authentication is not qualified by this staging implementation.
+- Bitcoin support is limited to the documented browser adapters and P2WPKH/P2TR BIP-322 Simple proofs. Bitcoin Core, Electrum, Sparrow, desktop RPC, hardware-device and air-gapped sign-in paths are not qualified.
+- Other TRON providers and other Bitcoin provider implementations are not qualified merely because they use the same chain.
+- Additional-wallet linking in the ordinary AstroCrown account dashboard is currently qualified only for EVM-primary accounts. Solana-, Bitcoin- and TRON-primary accounts do not gain that account-level linking capability in this staging phase.
 - Unsupported wallet families must fail clearly and must not fall back to passkeys, passwords, email or staff-assisted identity bypass.
 
 ## 4. Mandatory signup acknowledgements
@@ -110,17 +120,17 @@ AstroCrown, support staff and NOVA must never request, receive, store or handle 
 
 ## 6. Genesis Programme attachment and optional additional addresses
 
-Genesis is a programme attached to the ordinary AstroCrown account. It is not an account-creation flow.
+Genesis is a programme attached to the ordinary AstroCrown account. It is not an account-creation flow or a separate authentication authority.
 
-- Genesis profile, unique public display name, avatar, member badge, verified payment history, programme allowance and entitlements are tied to the same AstroCrown account ID.
-- The primary identity wallet is automatically associated with the Genesis profile as its primary Ethereum address when the user first accesses Genesis.
-- The user signs in through the ordinary AstroCrown account before seeing or changing their Genesis profile.
-- No standalone Genesis register, login, logout, password, session cookie, account recovery or identity challenge may exist.
-- Additional Ethereum, TRON or Solana public addresses are optional. They may be linked to the same account for a specific payment or Solana delivery function only.
-- Every additional address must independently prove control using a fresh, domain-bound off-chain message signature.
+- A Genesis profile, unique public display name, avatar, member badge, verified payment history, programme allowance and entitlements are tied to the same AstroCrown account ID.
+- Genesis currently supports Ethereum/EVM, TRON and Solana programme wallet identities. When an account's permanent primary wallet belongs to one of those supported networks, Genesis resolves or creates the programme profile under the already-authenticated AstroCrown account and binds it to that same primary identity.
+- A Bitcoin-primary AstroCrown account remains an ordinary AstroCrown account, but Bitcoin is not currently a supported Genesis profile/payment network. Bitcoin ownership alone does not create Genesis registration, payment qualification, programme allowance or ACROWN delivery eligibility.
+- The user signs in through the ordinary AstroCrown account before seeing or changing a supported Genesis profile. No standalone Genesis register, login, logout, password, session cookie, account recovery or identity challenge may exist.
+- Genesis-specific additional programme addresses use their own fresh off-chain ownership proof and are not ordinary AstroCrown account-login wallets.
+- The ordinary AstroCrown account-level additional-wallet link feature is currently limited to EVM-primary accounts. Its owner and additional wallet must independently prove control through fresh, one-use EIP-191 challenges and the user must authorize only the wallet-capabilities scope.
 - A secondary address cannot sign in to AstroCrown, recover the account, rename the profile, change administrator permissions or independently claim Genesis membership.
 - The same address cannot be linked twice or claimed by another AstroCrown account.
-- Keep the programme database separate where needed for programme financial records and immutable public ledger evidence. Do not create a second identity authority or separate programme login.
+- Keep the programme database separate where needed for programme financial records and immutable public-ledger evidence. This is data separation, not a second identity authority or separate programme login.
 
 ## 7. Authentication never authorizes spending
 
@@ -212,35 +222,33 @@ Genesis programme records may reside in a dedicated programme database, but a un
 
 ## 12. Current staging qualification
 
-Staging is a public, disposable test environment, not a production service. Use synthetic profile details and a disposable wallet with no valuable assets. Never connect a production wallet or send real funds for staging qualification.
+Staging is a public, disposable test environment, not a production service. Use synthetic profile details and newly created disposable wallets with no valuable assets. Never connect a treasury, operational, personal-value or production wallet, and never send real funds for staging qualification.
 
-Required automated checks:
-1. EIP-191 challenge includes exact origin, address, chain, nonce, expiry and request ID.
-2. Signature recovery rejects a different address, malformed signature and stale/replayed challenge.
-3. New account creation rejects missing or stale Terms/Privacy consent.
-4. New account creation rejects missing or stale wallet-loss acknowledgement.
-5. Both accepted versions and timestamps are persisted.
-6. Account status exposes only wallet-first authentication, not a passkey/recovery path.
-7. The retired passkey and recovery endpoints are absent.
-8. Genesis profile lookup requires the existing AstroCrown account session.
-9. A Genesis profile is uniquely linked to one AstroCrown account ID.
-10. Optional additional-address link proves control independently and never creates another login.
-11. Payment acceptance and automatic issuance remain disabled.
-12. A wrong-origin request is rejected.
+### Automated and remote checks
 
-Required real-browser qualification:
-1. Choose a provider when multiple wallet providers are installed.
-2. Choose a specific address when the selected provider returns more than one.
-3. Verify that the browser does not silently select MetaMask or the first account.
-4. Attempt signup with neither checkbox: it must be blocked.
-5. Check only one consent: signup must remain blocked.
-6. Check both consents: signup can proceed to the wallet's readable personal-message prompt.
-7. Verify the wallet request is an off-chain message signature, not a transaction or token approval.
-8. Complete account creation, repeat sign-in with the same wallet, sign out, and reject a different wallet.
-9. Verify Genesis profile and entitlements resolve under the same account.
-10. Optionally link another supported address and verify it cannot sign in or replace the primary wallet.
+The following evidence is recorded for the deployed source candidate:
+1. Automated Account Staging Worker Qualification passed on the exact deployed main commit (run [#1350](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46521363613)), including Worker invariant tests, Genesis schema tests, restricted asset build, local D1 schema application and local Worker API smoke checks.
+2. Wallet-only account UI and independent case-module checks passed (run [#2303](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46521363546)).
+3. Cloudflare staging deployment [#21](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46522388765) passed initial remote HTTP smoke checks. It verified the public staging flow, notice acknowledgement, wallet-first challenge, same-account Genesis access, removal of retired passkey endpoints and wrong-Origin rejection.
+4. The staging Worker reports the four implemented primary sign-in families. This is not proof that every provider brand or device model has passed a real browser session.
+5. Existing account and Genesis D1 resources were reused without recreation. Genesis remains PRELAUNCH and payment acceptance remains disabled.
 
-A successful deployment smoke test is not equivalent to completion of all real-browser qualification. Payment and automation features remain disabled until their own security review, UX acceptance tests and release approval are complete.
+### Required real-browser qualification
+
+The following remains an open acceptance gate. Automated unit tests, source inspection, local Worker tests and successful HTTP smoke checks do not replace interactive wallet-provider testing.
+
+1. Exercise provider discovery and explicit exact-address selection for each supported family: EVM, Solana mainnet, Bitcoin mainnet (UniSat/Xverse/Leather) and TRON mainnet (TronLink).
+2. For each supported family, complete a fresh-account flow with both independent consent checkboxes, then sign out and repeat sign-in using the same exact owner address.
+3. Verify cancellation, denied connection, wrong network, account/network changes before and after signing, wrong signer, malformed signature, stale challenge and replay rejection.
+4. Verify the wallet prompt is an off-chain message signature only. Confirm no transaction, token approval, transfer, payment or gas-spending request is presented.
+5. Verify a different wallet cannot sign in to, recover, replace or take over an existing account.
+6. Verify Genesis profile access remains inside the same AstroCrown session for EVM, TRON and Solana primary accounts; verify a Bitcoin-primary account is not incorrectly shown as Genesis-eligible.
+7. Test account-level additional-wallet link, unlink, permission revocation and fresh-proof relink only with an EVM-primary test account. Verify a linked secondary address cannot sign in or become the owner.
+8. Verify owner-wallet logout ends the session but preserves the immutable primary-owner association.
+
+**Current result:** automated CI and initial remote HTTP smoke checks are PASS for their stated scope. Full real-browser provider/account-lifecycle qualification remains **BLOCKED / NOT YET EVIDENCED** and must not be described as passed. The browser automation attempt in this review could not start because its separate execution service had an insufficient balance; no interactive wallet test is claimed. A tester can still perform the required checks locally with disposable, empty wallets and capture reproducible evidence.
+
+Payment and automation features remain disabled until their own security review, UX acceptance tests and release approval are complete.
 
 ## 13. Superseded implementations
 
