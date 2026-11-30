@@ -146,8 +146,10 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
 test("published Genesis profile is part of the same AstroCrown account", async () => {
   const html = await readPublic("supporters/index.html");
   assert.match(html, /STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED/);
-  assert.match(html, /No qualifying USDT payment is accepted/);
-  assert.match(html, /Do not send USDT or any other funds/i);
+  const genesisConfig = readPageStatusConfig(html);
+  assert.ok(genesisConfig.restrictedActions.some((action) => /Qualifying USDT payment acceptance is DISABLED/i.test(action)));
+  assert.equal(genesisConfig.actionCapabilities.find((action) => action.id === "genesis-payment-acceptance").state, "DISABLED");
+  assert.match(html, /Do not send USDT or other funds/i);
   assert.match(html, /Ethereum \(ERC-20\), TRON \(TRC-20\) and Solana \(SPL\)/i);
   assert.match(html, /30×.*USDT 10,000.*25×.*20×.*15×.*10×/s);
   assert.match(html, /USDT 1,000,000.*USDT-denominated/s);
