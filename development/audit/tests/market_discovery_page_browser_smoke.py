@@ -135,18 +135,65 @@ def main() -> int:
             check("Discovery cards identify unfinished status",
                   page.locator(".discovery-card .tile-status").filter(has_text="Not yet available").count() == 12)
 
+            destination_links = page.locator('a[href*="coming-soon.html?destination="]')
+            tested_destinations = []
+            for index in range(destination_links.count()):
+                destination_link = destination_links.nth(index)
+                target = destination_link.evaluate("""(anchor) => {
+                  const url = new URL(anchor.href);
+                  return {
+                    destination: url.searchParams.get("destination"),
+                    route: url.searchParams.get("route"),
+                    href: url.href
+                  };
+                }""")
+                destination_link.evaluate("(anchor) => anchor.click()")
+                status_dialog = page.locator("#preview-dialog")
+                page.wait_for_function("document.querySelector('#preview-dialog')?.open === true")
+                expected_title = target["destination"] + " · Current status"
+                title = page.locator("#dialog-title").inner_text()
+                status_copy = page.locator("#dialog-copy").inner_text()
+                status_note = page.locator("#dialog-note").inner_text()
+                full_status_link = page.locator("#dialog-notes-link")
+                popup_valid = (
+                    title == expected_title
+                    and "STATUS: NOT YET AVAILABLE" in status_copy
+                    and "UNDER DEVELOPMENT" in status_note
+                    and "TO BE DETERMINED" in status_note
+                    and "Launch Day alone will not activate this destination" in status_note
+                    and target["route"] in status_note
+                    and full_status_link.inner_text() == "Open full status page"
+                    and full_status_link.evaluate("(a) => a.href") == target["href"]
+                    and page.url.startswith(origin + "/development/")
+                )
+                tested_destinations.append({
+                    "destination": target["destination"],
+                    "route": target["route"],
+                    "popup_opened": status_dialog.evaluate("(d) => d.open"),
+                    "details_correct": popup_valid
+                })
+                page.locator("#dialog-close").click()
+                page.wait_for_function("document.querySelector('#preview-dialog')?.open === false")
+
+            check("Every unfinished destination link opens its own status popup without navigating away",
+                  len(tested_destinations) == 24 and all(item["popup_opened"] and item["details_correct"] for item in tested_destinations),
+                  {"count": len(tested_destinations), "destinations": tested_destinations})
+
             first_card = cards.first
-            href = first_card.get_attribute("href") or ""
-            destination = first_card.locator(".tile-title").inner_text()
-            check("Coming Soon link carries destination and intended route",
-                  "destination=" in href and "route=" in href, href)
             first_card.click()
+            page.wait_for_function("document.querySelector('#preview-dialog')?.open === true")
+            destination = first_card.locator(".tile-title").inner_text()
+            check("Clicking a discovery card opens its destination status popup",
+                  page.locator("#dialog-title").inner_text() == destination + " · Current status")
+            check("Destination status popup can open the full Coming Soon page",
+                  page.locator("#dialog-notes-link").inner_text() == "Open full status page")
+            page.locator("#dialog-notes-link").click()
             page.wait_for_url("**/development/coming-soon.html?*")
             soon_dialog = page.locator("#page-status-notice")
             page.wait_for_function("document.querySelector('#page-status-notice')?.open === true")
             soon_checkbox = page.locator("[data-page-status-ack]")
             soon_continue = page.locator("[data-page-status-continue]")
-            check("Selected unfinished destination opens the branded Coming Soon page",
+            check("Full Coming Soon page remains available from the destination popup",
                   "COMING SOON" in page.locator(".coming-soon-kicker").inner_text())
             check("Coming Soon page identifies the requested destination",
                   page.locator("[data-requested-destination]").inner_text() == destination + " is coming soon",
