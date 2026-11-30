@@ -7,7 +7,7 @@ test("missing HTML navigation receives the destination status page but retains H
   const env = { ASSETS: { async fetch(request) {
     const path = new URL(request.url).pathname;
     requested.push(path);
-    if (path === "/coming-soon.html") {
+    if (path === "/coming-soon") {
       return new Response("<html><head><title>Coming Soon</title></head><body><main>Coming Soon</main></body></html>", {
         status: 200, headers: { "Content-Type": "text/html; charset=utf-8" }
       });
@@ -23,7 +23,7 @@ test("missing HTML navigation receives the destination status page but retains H
   assert.ok(body.includes('<base href="/">'));
   assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "coming-soon");
   assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow");
-  assert.deepEqual(requested, ["/market-research/", "/coming-soon.html"]);
+  assert.deepEqual(requested, ["/market-research/", "/coming-soon"]);
 });
 
 test("missing HTML navigation follows a same-origin asset redirect before applying the Coming Soon fallback", async () => {
@@ -34,7 +34,7 @@ test("missing HTML navigation follows a same-origin asset redirect before applyi
     if (path === "/market-research/") {
       return new Response(null, { status: 307, headers: { Location: "/market-research" } });
     }
-    if (path === "/coming-soon.html") {
+    if (path === "/coming-soon") {
       return new Response("<html><head><title>Coming Soon</title></head><body>Coming Soon</body></html>", {
         status: 200, headers: { "Content-Type": "text/html; charset=utf-8" }
       });
@@ -48,7 +48,7 @@ test("missing HTML navigation follows a same-origin asset redirect before applyi
   assert.equal(response.status, 404);
   assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "coming-soon");
   assert.match(await response.text(), /Coming Soon/);
-  assert.deepEqual(requested, ["/market-research/", "/market-research", "/coming-soon.html"]);
+  assert.deepEqual(requested, ["/market-research/", "/market-research", "/coming-soon"]);
 });
 
 test("same-origin canonical redirects to existing pages are preserved", async () => {
@@ -84,7 +84,7 @@ test("same-origin asset redirect cycles fail closed to the branded 404 fallback"
     if (path === "/future") {
       return new Response(null, { status: 307, headers: { Location: "/future/" } });
     }
-    if (path === "/coming-soon.html") {
+    if (path === "/coming-soon") {
       return new Response("<html><head></head><body>Coming Soon</body></html>", { status: 200 });
     }
     return new Response("not found", { status: 404 });
@@ -96,7 +96,32 @@ test("same-origin asset redirect cycles fail closed to the branded 404 fallback"
   assert.equal(response.status, 404);
   assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "coming-soon");
   assert.match(await response.text(), /Coming Soon/);
-  assert.deepEqual(requested, ["/future/", "/future", "/coming-soon.html"]);
+  assert.deepEqual(requested, ["/future/", "/future", "/coming-soon"]);
+});
+
+test("Coming Soon fallback uses the extensionless canonical asset URL, not its redirecting .html alias", async () => {
+  const requested = [];
+  const env = { ASSETS: { async fetch(request) {
+    const path = new URL(request.url).pathname;
+    requested.push(path);
+    if (path === "/coming-soon.html") {
+      return new Response(null, { status: 307, headers: { Location: "/coming-soon" } });
+    }
+    if (path === "/coming-soon") {
+      return new Response("<html><head><title>Coming Soon</title></head><body>Coming Soon</body></html>", {
+        status: 200, headers: { "Content-Type": "text/html; charset=utf-8" }
+      });
+    }
+    return new Response("not found", { status: 404 });
+  } } };
+
+  const response = await staticAssets(new Request("https://astrocrown.example/__missing_document__/", {
+    headers: { Accept: "text/html" }
+  }), env);
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get("X-AstroCrown-Page-Status"), "coming-soon");
+  assert.match(await response.text(), /Coming Soon/);
+  assert.deepEqual(requested, ["/__missing_document__/", "/coming-soon"]);
 });
 
 test("missing scripts and images keep their original 404 and do not use HTML fallback", async () => {
