@@ -5,79 +5,100 @@
 **Repository:** ACROWN-System/AstroCrown-Web  
 **Base commit:** a49c017be931b08476fcba9614224c85c4f8a312  
 **Branch:** feature/market-discovery-page-readiness  
-**Scope:** Home first-entry notice, page-specific readiness acknowledgement, Home navigation to unfinished destinations, Genesis page readiness, static missing-page fallback, staging build and Worker handling.  
+**Scope:** Market Discovery first-entry notice, page-specific status configuration and acknowledgement, Home navigation to future destinations, Genesis page notice, branded Coming Soon page, Worker fallback for unbuilt HTML routes, build transformations, tests and staging smoke checks.  
 **Excluded from this phase:** Account creation and wallet sign-in implementation/UI changes. Those remain a separate subsequent workstream.
 
-## 1. Intended outcome and benefit
+## 1. Intended outcome
 
-Make the Market Discovery Home page the first practical implementation of the page-status requirements. Visitors should understand the hosting environment, the Home page's readiness, its relationship to ACROWN Launch Day, and which actions are currently available or disabled. Every Home navigation item leading to an unfinished destination should open a destination-specific status notice rather than a generic browser error or an apparently operational page.
+Use Market Discovery as the first audited example of the page-readiness requirements. Each visitor-facing page must state its hosting environment, its own readiness, its relationship to ACROWN Launch Day, and the availability of each material action.
 
-This improves clarity, reduces misleading service-availability claims, makes future page development more consistent, and avoids applying a blanket test-network restriction to unrelated off-chain account authentication.
+Unbuilt destinations should not look operational and should not end in a generic browser error. They should show the branded AstroCrown Coming Soon page. The original requested route must nevertheless retain HTTP 404 semantics until a real page exists.
 
-## 2. Strategic alignment and preservation constraints
+## 2. Strategic and security constraints
 
-- Preserve AstroCrown's pre-launch direction and the distinction between pre-launch services and ACROWN Launch Day-dependent functions.
-- Preserve the Genesis Programme status: PRELAUNCH, qualifying payment acceptance disabled, and no ACROWN purchases before launch.
-- Preserve the wallet-only account architecture. A wallet signature is not a transaction, spending authorization, payment, token approval or gas request.
-- Preserve current Home local interactions (search, filtering, sorting and local asset previews) and account modal behavior.
-- Do not modify account signup/sign-in UI in this phase.
-- Minimize new code and dependencies by sharing one page-status component across Home, Genesis and missing destinations.
-- No production deployment, paid service, payment method, billing change or Cloudflare staging deployment.
+- Preserve Market Discovery's local illustrative dataset, sample asset search, filtering, sorting and local previews.
+- Do not describe illustrative market values, sentiment or rankings as live or verified market information.
+- Preserve the pre-launch Genesis state: PRELAUNCH, qualifying payment acceptance disabled, no USDT should be sent, and no ACROWN purchases before official Launch Day.
+- Preserve wallet-only account architecture. Off-chain message signing, where the staging account service explicitly requests it, proves wallet control for the stated account operation; it is not a transaction, transfer, approval, spending authorization or gas request.
+- Do not change the account creation or wallet sign-in UI in this phase.
+- Keep the change development-only. Do not deploy a Worker, mutate Cloudflare resources, change billing or payment settings, or make a production release.
 
-## 3. Page readiness dimensions
+## 3. Page-specific status source of truth
 
-Every page notice must distinguish:
-1. Hosting environment: DEVELOPMENT or STAGING, not conflated with feature readiness.
-2. Page/service readiness: illustrative preview, pre-launch information/profile preview, or not-yet-available destination.
-3. ACROWN Launch Day relationship: pre-launch, launch-gated, or not applicable.
-4. Individual action availability: available local interactions versus disabled live market, trade, payment, transfer and purchase operations.
+Each implemented page carries an inline JSON page-status record identified by `astro-page-status-config`. The shared notice script validates that record against page metadata before it removes the page's initial blocking state.
 
-The Home page must state that market figures and rankings are illustrative and not a live market feed. The Genesis page must explicitly state that payment acceptance is disabled and users must not send funds. A destination placeholder must identify the requested destination as not yet available and expose no service actions.
+Required record fields include:
+- stable page identifier and page name;
+- environment, page/service readiness and launch relationship;
+- notice version, effective date and last source-review date;
+- audience, source of truth and verification scope;
+- available and restricted functions;
+- individual action capabilities and states;
+- wallet/transaction details and material warnings.
 
-## 4. Acceptance criteria
+The current page configurations are:
+- **Market Discovery:** under development, illustrative preview, pre-launch information only. Local browsing/search/filter/sort/sample previews are enabled; wallet account entry is explicitly TEST-ONLY; live market data, trading, transfers, Genesis payment intake and pre-launch ACROWN purchases are disabled.
+- **Genesis Programme:** under development, pre-launch information and controlled staging profile preview. Programme information is enabled; existing-account Genesis profile and wallet ownership proof are TEST-ONLY; qualifying payment intake, ACROWN pre-launch purchases and payment/transfer actions are disabled.
+- **Future destinations:** Coming Soon information and return-home navigation are enabled; the requested future service and its account, wallet, data, trade, payment and transfer actions are NOT YET AVAILABLE. Launch Day alone does not activate a future destination.
 
-| ID | Requirement | Verification |
+Development uses page-specific v1 notice versions. The staging build deliberately transforms the environment to STAGING and advances each affected page notice to v2. The shared global staging acknowledgement version is `2026-12-01-public-staging-v2`. These values must remain in sync between metadata and the inline configuration.
+
+## 4. Acknowledgement, accessibility and fail-safe behavior
+
+- The checkbox starts unchecked and the continue button starts disabled.
+- Acknowledgement is scoped by page identifier and notice version in session storage. The Coming Soon page additionally scopes it by the requested normalized route.
+- The staging acknowledgement is separately validated by the Worker and its signed short-lived cookie. It is not replaced by the page-local acknowledgement.
+- Escape and backdrop interaction do not dismiss the notice. A clear leave/return link remains available.
+- Reopening the status notice resets the checkbox and continue control.
+- The shared script validates metadata, environment markers, notice versions, readiness enums, action capability states and required source fields before unblocking the page.
+- If the notice configuration is missing, invalid or contradictory, the notice displays a fail-closed state and keeps underlying page content blocked. If the script fails to load, the static fail-safe remains visible while the page content stays hidden, provided the shared stylesheet is available.
+- The dialog has an accessible name and description, keyboard-visible focus treatment, a labelled 24 by 24 CSS pixel acknowledgement checkbox and a 54 pixel continue control. The full notice uses responsive layout and text wrapping.
+
+Source review does not establish WCAG conformance. Browser, screen-reader, high-zoom, contrast and mobile-device review remain required.
+
+## 5. Coming Soon and HTTP behavior
+
+Home menu links and all 12 discovery cards that target unfinished services now lead to a destination-specific Coming Soon URL with the destination name and intended route in the query.
+
+For a direct request to an unbuilt document route:
+- the Worker attempts the requested static asset first;
+- only GET/HEAD requests that accept HTML and look like document paths may receive the fallback;
+- the fallback body is the branded Coming Soon document, with a root base URL so its shared stylesheet and script resolve correctly;
+- the HTTP response remains 404 and carries `X-AstroCrown-Page-Status: coming-soon`, `X-Robots-Tag: noindex, nofollow` and no-store caching;
+- missing JS, CSS, image and other extension-based assets are not substituted with HTML;
+- API requests are handled separately and are not routed through the static-document fallback.
+
+The status page is an informational placeholder, not an implementation of the future service.
+
+## 6. Acceptance criteria
+
+| ID | Requirement | Verification evidence needed |
 |---|---|---|
-| A-001 | Home first-entry notice is page-specific, clear and readable | Source inspection, staging build assertions, browser review |
-| A-002 | Environment, readiness, launch relationship and action availability are distinct | Notice content checks |
-| A-003 | Home local interactions remain unchanged | Existing functional tests and regression review |
-| A-004 | Home navigation to unfinished destinations opens a status page | Link inventory and browser test |
-| A-005 | Each destination receives route-specific page acknowledgement in the current session | JavaScript logic and browser test |
-| A-006 | Direct document navigation to an unbuilt route returns a status page with HTTP 404 | Worker unit/integration test |
-| A-007 | Asset/API 404 responses do not receive the HTML fallback | Worker negative tests |
-| A-008 | Staging global acknowledgement continues to gate account APIs | Existing Worker qualification tests, updated notice version |
-| A-009 | Genesis has its own page status notice without enabling payments | Build tests and Worker staging test |
-| A-010 | Account signup/sign-in UI is unchanged | Diff review and existing wallet UI suite |
-| A-011 | Dialog, checkbox and continue action meet applicable accessibility criteria | Automated checks plus manual browser/keyboard review |
+| A-001 | Home first-entry notice is page-specific, readable and versioned | Build assertions and browser review |
+| A-002 | Environment, readiness, launch relationship and individual action states are distinct | Configuration validation and rendered review |
+| A-003 | Home local interactions remain intact | Regression tests and browser checks |
+| A-004 | Unfinished Home destinations lead to the branded Coming Soon page | Link inventory and browser navigation |
+| A-005 | Acknowledgement is unchecked, page/version scoped and not dismissible by Escape/backdrop | JavaScript tests and keyboard browser review |
+| A-006 | Direct unbuilt document routes show Coming Soon while retaining HTTP 404 | Worker unit and staging smoke test |
+| A-007 | Missing assets and API routes do not receive the HTML fallback | Worker negative-path tests |
+| A-008 | Missing/invalid/contradictory page configuration fails closed | Shared script review and negative-path tests |
+| A-009 | Staging build keeps metadata and inline page configuration in sync | Staging build assertions |
+| A-010 | Genesis clearly shows PRELAUNCH and disabled payment intake | Build assertions and existing Worker status qualification |
+| A-011 | Account creation/sign-in UI is unchanged | Diff review and existing wallet UI suite |
+| A-012 | Accessibility and responsive criteria are met | Manual keyboard, screen-reader, zoom, contrast and mobile review |
 
-## 5. Initial evidence and known gaps
+## 7. Current verification state
 
-- Repository policy and reusable feature-audit template are now in main.
-- Current Home popup described the entire site as an unfinished visual preview and contained broad warnings that did not distinguish the Home page, account authentication, Genesis, or network action states.
-- The staging build rewrote that popup with a blanket TEST NETWORKS ONLY notice and injected a second global staging banner.
-- The existing Genesis page contained a status banner but no page-specific acknowledgement dialog.
-- The Worker did not provide an AstroCrown status fallback for missing HTML routes.
-- Home concept cards and several navigation items routed to same-page previews rather than a clear not-yet-available destination.
+**Work state:** IN DEVELOPMENT.  
+**Automated checks:** Candidate tests and build assertions have been authored, but no passing result is claimed until the PR workflows run against the exact candidate commit.  
+**Browser review:** BLOCKED / NOT YET PERFORMED in this task. Rendered appearance, focus containment/restoration, screen-reader behavior, high zoom and mobile touch targets have not been manually verified.  
+**Deployment:** NOT DEPLOYED. No Cloudflare staging or production action was performed for this work.
 
-These are initial source observations, not browser verification results.
+## 8. Remaining closure work
 
-## 6. Evidence plan
+1. Run the staging site build, Worker tests, wallet-only regression suite, security analysis and related pull-request workflows.
+2. Review and remediate any failing workflow or code-review findings.
+3. Complete real-browser review for initial Home notice, checkbox gating, reopening behavior, keyboard escape/backdrop handling, all future links, direct unbuilt route, Genesis notice and mobile layout.
+4. Record evidence and dispositions for any blocked or not-applicable criteria.
 
-- Static/source review of changed Home markup, shared notice CSS/JS, Genesis markup, build allowlist and Worker fallback.
-- Node syntax check for the shared JavaScript and Worker.
-- Restricted website build and staging site assertions.
-- Worker unit tests for document-route fallback and unchanged asset/API 404 behavior.
-- Existing wallet-only account and Genesis qualification workflows.
-- Browser verification for initial popup, checkbox gating, keyboard focus, mobile layout, internal destination links, route-specific status, Genesis notice and missing-route fallback.
-
-## 7. Current work state
-
-**Work status:** IN DEVELOPMENT.  
-**Verification results:** NOT YET RUN for the candidate commit.  
-**Browser status:** BLOCKED until an approved browser environment is available; no browser observation is claimed.  
-**Deployment status:** Not deployed.  
-**Next action:** Complete implementation, inspect the exact diff, run applicable PR workflows and review findings.
-
-## 8. Closure requirements
-
-Do not mark this audit VERIFIED or close it until the applicable build, Worker, regression and browser criteria have evidence. A green automated workflow does not prove rendered browser accessibility or real user navigation behavior. Record an unavailable browser test as BLOCKED rather than PASS.
+Do not mark this audit VERIFIED until the relevant automated and manual evidence is recorded. A green workflow is not proof of visual browser accessibility. An unavailable browser test remains BLOCKED, not PASS.
