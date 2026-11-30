@@ -2231,7 +2231,9 @@ async function staticAssets(request, env) {
 
   let missingDocumentFallback = false;
   if (asset.status === 404 && isPageRequest) {
-    // With auto-trailing-slash, a .html request can itself redirect to the canonical extensionless path.\n    // Fetch the extensionless asset route so the fallback receives the page response directly.\n    const fallbackUrl = new URL("/coming-soon", url.origin);
+    // With auto-trailing-slash, a .html request can itself redirect to the canonical extensionless path.
+    // Fetch the extensionless asset route so the fallback receives the page response directly.
+    const fallbackUrl = new URL("/coming-soon", url.origin);
     const fallbackRequest = new Request(fallbackUrl, request);
     const fallback = await env.ASSETS.fetch(fallbackRequest);
     if (fallback.ok) {
