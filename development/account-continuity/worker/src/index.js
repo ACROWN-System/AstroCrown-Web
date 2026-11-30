@@ -2180,7 +2180,7 @@ async function staticAssets(request, env) {
   const isPagePath = url.pathname === "/" || url.pathname.endsWith("/") ||
     url.pathname.endsWith(".html") || !/\.[a-z0-9]{1,8}$/i.test(url.pathname);
   const isPageRequest = isDocumentMethod && acceptsHtml && isPagePath &&
-    url.pathname !== "/coming-soon.html";
+    url.pathname !== "/coming-soon.html" && url.pathname !== "/coming-soon";
   const assetRedirectStatuses = new Set([301, 302, 303, 307, 308]);
 
   let asset = await env.ASSETS.fetch(request);
@@ -2231,7 +2231,7 @@ async function staticAssets(request, env) {
 
   let missingDocumentFallback = false;
   if (asset.status === 404 && isPageRequest) {
-    const fallbackUrl = new URL("/coming-soon.html", url.origin);
+    // With auto-trailing-slash, a .html request can itself redirect to the canonical extensionless path.\n    // Fetch the extensionless asset route so the fallback receives the page response directly.\n    const fallbackUrl = new URL("/coming-soon", url.origin);
     const fallbackRequest = new Request(fallbackUrl, request);
     const fallback = await env.ASSETS.fetch(fallbackRequest);
     if (fallback.ok) {
