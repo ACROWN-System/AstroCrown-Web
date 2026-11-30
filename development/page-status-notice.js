@@ -64,7 +64,7 @@
         !["AVAILABLE_BEFORE_LAUNCH", "PRE_LAUNCH_INFORMATION_ONLY", "LAUNCH_GATED", "POST_LAUNCH_ONLY", "NOT_APPLICABLE"].includes(config.launchRelationshipState) ||
         !validDate(config.effectiveDate) ||
         !validDate(config.lastVerified) ||
-        !config.sourceOfTruth || !config.audience ||
+        !config.sourceOfTruth || !config.audience || !config.lastVerificationScope ||
         !Array.isArray(config.availableActions) ||
         !Array.isArray(config.restrictedActions) ||
         !Array.isArray(config.actionCapabilities) || config.actionCapabilities.length === 0 ||
@@ -169,7 +169,7 @@
     var effective = dialog.querySelector("[data-page-status-effective]");
     if (effective) effective.textContent =
       "Effective " + config.effectiveDate + " · Notice " + config.noticeVersion +
-      " · Status last verified " + config.lastVerified;
+      " · Source review " + config.lastVerified + " · " + config.lastVerificationScope;
     var ribbon = document.querySelector("[data-page-environment]");
     if (ribbon) ribbon.textContent = config.environment + " · PRE-LAUNCH · " +
       (config.pageId === "market-discovery" ? "ILLUSTRATIVE MARKET DATA" :
@@ -273,6 +273,8 @@
       event.preventDefault();
       checkbox.checked = false;
       continueButton.disabled = true;
+      continueButton.textContent = "Continue";
+      if (feedback) feedback.hidden = true;
       openModal();
       checkbox.focus();
     });
