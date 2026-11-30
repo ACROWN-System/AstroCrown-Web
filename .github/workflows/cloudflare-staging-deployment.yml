@@ -121,7 +121,7 @@ jobs:
             fi
             if [ -n "$SUPPORTERS_D1_DATABASE_ID" ]; then
               echo "- Dedicated Supporter Programme D1 database ID (non-secret): $SUPPORTERS_D1_DATABASE_ID"
-              echo "- Before future runs, add this as the ASTROCROWN_SUPPORTERS_D1_DATABASE_ID variable in the cloudflare-staging GitHub environment."
+              echo "- Keep ASTROCROWN_SUPPORTERS_D1_DATABASE_ID pinned to this exact UUID in the protected cloudflare-staging environment."
             fi
             echo "- No production deployment, paid upgrade, billing change, or automatic resource deletion is performed by this workflow."
           } >> "$GITHUB_STEP_SUMMARY"

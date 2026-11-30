@@ -2175,16 +2175,65 @@ async function api(request, env, config) {
 }
 async function staticAssets(request, env) {
   const url = new URL(request.url);
-  let asset = await env.ASSETS.fetch(request);
-  let missingDocumentFallback = false;
   const acceptsHtml = (request.headers.get("Accept") || "").toLowerCase().includes("text/html");
   const isDocumentMethod = request.method === "GET" || request.method === "HEAD";
   const isPagePath = url.pathname === "/" || url.pathname.endsWith("/") ||
     url.pathname.endsWith(".html") || !/\.[a-z0-9]{1,8}$/i.test(url.pathname);
+  const isPageRequest = isDocumentMethod && acceptsHtml && isPagePath &&
+    url.pathname !== "/coming-soon.html" && url.pathname !== "/coming-soon";
+  const assetRedirectStatuses = new Set([301, 302, 303, 307, 308]);
 
-  if (asset.status === 404 && isDocumentMethod && acceptsHtml && isPagePath &&
-      url.pathname !== "/coming-soon.html") {
-    const fallbackUrl = new URL("/coming-soon.html", url.origin);
+  let asset = await env.ASSETS.fetch(request);
+
+  // Cloudflare's HTML handling can return a same-origin redirect before a
+  // missing document resolves to 404. Inspect only bounded, same-origin
+  // redirects for HTML document requests; never follow asset/API redirects
+  // or an external Location. This allows the branded fallback to handle the
+  // final missing route instead of leaking an intermediate redirect.
+  if (isPageRequest && assetRedirectStatuses.has(asset.status)) {
+    const originalAsset = asset;
+    let probeAsset = asset;
+    let probeRequest = request;
+    const visited = new Set([url.pathname + url.search]);
+    let redirectCycle = false;
+
+    for (let hop = 0; hop < 4 && assetRedirectStatuses.has(probeAsset.status); hop += 1) {
+      const location = probeAsset.headers.get("Location");
+      if (!location) break;
+
+      let target;
+      try {
+        target = new URL(location, probeRequest.url);
+      } catch {
+        break;
+      }
+      if (target.origin !== url.origin || target.username || target.password) break;
+
+      const targetKey = target.pathname + target.search;
+      if (visited.has(targetKey)) {
+        redirectCycle = true;
+        break;
+      }
+      visited.add(targetKey);
+
+      probeRequest = new Request(target, probeRequest);
+      probeAsset = await env.ASSETS.fetch(probeRequest);
+    }
+
+    if (redirectCycle || probeAsset.status === 404) {
+      asset = new Response(null, { status: 404, statusText: "Not Found" });
+    } else {
+      // Preserve canonical redirects when their destination is a real asset.
+      // The browser can follow that redirect normally.
+      asset = originalAsset;
+    }
+  }
+
+  let missingDocumentFallback = false;
+  if (asset.status === 404 && isPageRequest) {
+    // With auto-trailing-slash, a .html request can itself redirect to the canonical extensionless path.
+    // Fetch the extensionless asset route so the fallback receives the page response directly.
+    const fallbackUrl = new URL("/coming-soon", url.origin);
     const fallbackRequest = new Request(fallbackUrl, request);
     const fallback = await env.ASSETS.fetch(fallbackRequest);
     if (fallback.ok) {

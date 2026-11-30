@@ -364,7 +364,7 @@ async function publishGithubD1Identity(state) {
         "- Database ID (non-secret): " + state.databaseId,
         "- State: verified or created; remote migration/deployment may still be pending",
         "",
-        "Add this exact UUID as the ASTROCROWN_STAGING_D1_DATABASE_ID variable in the cloudflare-staging GitHub environment before any later deployment. Preserve it if a later deployment step fails; do not retry database creation or adopt by name.",
+        "Keep ASTROCROWN_STAGING_D1_DATABASE_ID pinned to this exact UUID in the protected cloudflare-staging GitHub environment. Preserve it if a later deployment step fails; do not retry database creation or adopt by name.",
         "",
       ].join("\n") + "\n",
       "utf8",
@@ -391,7 +391,7 @@ async function publishGithubSupportersD1Identity(state) {
         "- Database ID (non-secret): " + state.databaseId,
         "- Purpose: isolated supporter membership, wallet and financial-entitlement records; not the test-account database",
         "",
-        "Pin this exact UUID as ASTROCROWN_SUPPORTERS_D1_DATABASE_ID in the protected cloudflare-staging GitHub environment before any later deployment. Preserve it if migration or deployment fails; never adopt another database by name.",
+        "Keep ASTROCROWN_SUPPORTERS_D1_DATABASE_ID pinned to this exact UUID in the protected cloudflare-staging GitHub environment. Preserve it if migration or deployment fails; never adopt another database by name.",
         "",
       ].join("\n") + "\n",
       "utf8",
@@ -424,7 +424,7 @@ async function publishGithubDeploymentMetadata(state, supportersState, configInf
         "- Access mode: public staging; no shared Basic Authentication prompt",
         "- Full remote browser and credential qualification: still required",
         "",
-        "The account D1 UUID is pinned as ASTROCROWN_STAGING_D1_DATABASE_ID; the separate supporter D1 UUID must also be pinned as ASTROCROWN_SUPPORTERS_D1_DATABASE_ID before subsequent runs.",
+        "The account and Supporter Programme D1 UUIDs used by this deployment must remain pinned as ASTROCROWN_STAGING_D1_DATABASE_ID and ASTROCROWN_SUPPORTERS_D1_DATABASE_ID respectively.",
         "",
       ].join("\n") + "\n",
       "utf8",
@@ -481,10 +481,16 @@ async function smokeTest(origin) {
     headers: { Accept: "text/html" },
     signal: AbortSignal.timeout(30000),
   });
-  if (
-    missingPageResponse.status !== 404 ||
-    missingPageResponse.headers.get("X-AstroCrown-Page-Status") !== "coming-soon"
-  ) fail("An unbuilt document route did not receive the page-status 404 fallback.");
+  const missingPageStatusHeader = missingPageResponse.headers.get("X-AstroCrown-Page-Status");
+  if (missingPageResponse.status !== 404 || missingPageStatusHeader !== "coming-soon") {
+    fail(
+      "An unbuilt document route did not receive the page-status 404 fallback " +
+      "(HTTP " + missingPageResponse.status +
+      "; X-AstroCrown-Page-Status=" + String(missingPageStatusHeader) +
+      "; Content-Type=" + String(missingPageResponse.headers.get("Content-Type")) +
+      "; resolved URL=" + String(missingPageResponse.url) + ")."
+    );
+  }
   const missingPage = await missingPageResponse.text();
   if (
     !missingPage.includes("data-page-status-dialog") ||
@@ -681,6 +687,15 @@ async function main() {
     fail("The Cloudflare workers.dev subdomain differs from the saved staging state. Review the account/domain change manually.");
   }
   const configInfo = await writeRemoteConfig(sourceConfig, subdomain, state.databaseId, supportersState.databaseId);
+
+  // Validate the exact named staging environment before migrations or remote
+  // deployment. The earlier package check only dry-runs the top-level config.
+  console.log("Validating the exact staging Worker environment and static-asset routing with a non-deploying dry run.");
+  runNpx([
+    "wrangler", "deploy", "--dry-run", "--outdir=./.wrangler-out-staging",
+    "--env", "staging", "--config", ".wrangler.remote-staging.jsonc"
+  ]);
+
   const completeState = {
     ...state,
     subdomain,
