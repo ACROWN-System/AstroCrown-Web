@@ -2194,15 +2194,27 @@ async function staticAssets(request, env) {
   }
 
   const headers = secureHeaders(asset.headers);
+  let responseBody = asset.body;
   if (missingDocumentFallback) {
     headers.set("Cache-Control", "no-store, max-age=0");
     headers.set("X-Robots-Tag", "noindex, nofollow");
-    headers.set("X-AstroCrown-Page-Status", "not-yet-available");
+    headers.set("X-AstroCrown-Page-Status", "coming-soon");
+    headers.set("Content-Type", "text/html; charset=utf-8");
+    headers.delete("Content-Length");
+    headers.delete("Content-Encoding");
+    headers.delete("ETag");
+    if (request.method !== "HEAD") {
+      const html = await asset.text();
+      if (!/<head(?:\\s[^>]*)?>/i.test(html)) {
+        throw new Error("The Coming Soon fallback page has no document head.");
+      }
+      responseBody = html.replace(/<head(\\s[^>]*)?>/i, "$&\\n  <base href=\"/\">");
+    }
   } else if (url.pathname === "/" || url.pathname.endsWith(".html") || url.pathname === "/index.html") {
     headers.set("Cache-Control", "no-store, max-age=0");
   }
 
-  return new Response(request.method === "HEAD" ? null : asset.body, {
+  return new Response(request.method === "HEAD" ? null : responseBody, {
     status: missingDocumentFallback ? 404 : asset.status,
     statusText: missingDocumentFallback ? "Not Found" : asset.statusText,
     headers
