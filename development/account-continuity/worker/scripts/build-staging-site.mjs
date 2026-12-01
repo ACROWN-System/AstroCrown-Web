@@ -67,10 +67,10 @@ for (const relativePath of allowlist) {
     html = updatePageStatusConfig(html, (config) => {
       const action = config.actionCapabilities.find((item) => item.id === "wallet-account-entry");
       if (action) {
-        action.state = "TEST_ONLY";
-        action.detail = "Controlled staging use only. The separate account notice, wallet ownership warning and account-flow qualification still apply.";
+        action.state = "ENABLED";
+        action.detail = "Creates and accesses a permanent wallet-owned AstroCrown account in the isolated staging account service. Genesis mainnet payment acceptance is not open yet, and production data promotion remains a separate release gate.";
       }
-      config.availableActions.push("Open wallet account sign-in or creation during controlled staging tests.");
+      config.availableActions.push("Create or sign in to a permanent wallet-owned AstroCrown account on the staging service.");
       config.restrictedActions = config.restrictedActions.filter((item) =>
         !item.includes("not available on this development preview")
       );
@@ -82,11 +82,11 @@ for (const relativePath of allowlist) {
       "Market Discovery candidate build version");
     html = replaceExactlyOnce(html,
       'content="market-discovery-2026-12-01-v1"',
-      'content="market-discovery-2026-12-01-v2"',
+      'content="market-discovery-2026-12-01-v3"',
       "Market Discovery notice version");
     html = replaceExactlyOnce(html,
       '"noticeVersion":"market-discovery-2026-12-01-v1"',
-      '"noticeVersion":"market-discovery-2026-12-01-v2"',
+      '"noticeVersion":"market-discovery-2026-12-01-v3"',
       "Market Discovery status config notice version");
     html = replaceExactlyOnce(
       html,
