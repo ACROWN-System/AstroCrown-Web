@@ -137,6 +137,8 @@ Repeat secret scanning independently against the release artifact and deployed s
 
 The three passes must each independently show zero across the surfaces we control. They are not three repetitions of the same narrow repository scan. Provider-held logs, backups and point-in-time recovery copies remain subject to documented retention; do not claim immediate erasure where the platform does not provide evidence. The safest invariant is that only synthetic, non-identifying test data and test-only secrets ever enter staging.
 
+**Owner amendment — 1 December 2026:** This quarantine is a deletion-control procedure for resources containing only synthetic, disposable qualification data. It must never be used to delete the persistent wallet-owned AstroCrown account database or Genesis programme database while they contain permanent accounts, Genesis identities, verified payments, programme-wide allowance events, floor-price purchases, delivery records or audit history. If an isolated synthetic-only resource is closed, the existing eight-day rule continues to apply to that disposable resource. Permanent account/Genesis data follows the backup, promotion and retention process in [Permanent AstroCrown Account and Genesis Data Continuity Requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md); it is not placed into a delete-and-expire quarantine.
+
 ### Mandatory post-cleanup retention quarantine
 
 **Owner decision — 2026-11-04:** For a platform with a documented seven-day recovery/undelete window, public production promotion must be separated from final staging closure by at least **eight complete 24-hour periods**. This is an intentional release gate, not an estimate of development duration.
