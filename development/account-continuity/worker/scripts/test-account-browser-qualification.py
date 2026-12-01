@@ -280,6 +280,26 @@ def main() -> int:
             success_dialog.wait_for(state="hidden", timeout=10000)
             record("Signup success dialog acknowledged before dashboard actions")
 
+            # Capture the newly created account identity before exercising wallet
+            # linking, logout and owner-wallet continuity below.
+            created_status = page.evaluate(
+                """async () => {
+                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  return { status: response.status, body: await response.json() };
+                }"""
+            )
+            assert created_status["status"] == 200 and created_status["body"].get("authenticated") is True, (
+                "Successful signup did not establish the expected authenticated account session."
+            )
+            account_id = created_status["body"].get("accountIdentifier")
+            assert isinstance(account_id, str) and EXPECTED_ACCOUNT_ID.fullmatch(account_id), (
+                "Successful signup did not return a valid AstroCrown account identifier."
+            )
+            assert created_status["body"].get("primaryIdentityWallet", {}).get("address", "").lower() == owner.address.lower(), (
+                "The created account does not identify the selected wallet as its primary owner."
+            )
+            record("New account identifier and primary owner were confirmed after signup")
+
             # The new standard account is not automatically a Genesis enrolment.
             genesis_profile = page.evaluate(
                 """async () => {
