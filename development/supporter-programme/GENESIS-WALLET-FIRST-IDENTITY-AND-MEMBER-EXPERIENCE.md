@@ -160,7 +160,7 @@ The intended sequence is:
 9. The public directory shows the public name, amount, network and explorer link with the explicit wallet-address disclosure.
 10. A later, separate floor-price purchase consumes the wallet's entitlement; the subsequent Solana delivery is independently verified and receipted.
 
-There is no conventional registration step, separate login identity, or independent recovery account in this sequence. Reconnecting the primary wallet proves the same identity.
+There is no separate conventional Genesis registration step, separate Genesis login identity or independent recovery account. Creating the AstroCrown account establishes the permanent wallet-owned identity; it does not by itself qualify the wallet as a Genesis Member. Genesis Member qualification remains conditional on the minimum qualifying USDT acquisition being independently verified and finalized under the published multiplier rules. Reconnecting the primary wallet proves the same identity.
 
 The staging environment must provide a randomly generated secret of at least 32 characters as `GENESIS_RATE_LIMIT_HMAC_KEY` or `RATE_LIMIT_HMAC_KEY`; the local-only development fallback is never suitable for staging or production.
 
