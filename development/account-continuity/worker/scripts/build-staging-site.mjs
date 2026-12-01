@@ -232,7 +232,7 @@ for (const [sourcePath, destinationPath] of genesisProgrammeFiles) {
       'content="genesis-programme-2026-12-01-v2"',
       "Genesis notice version");
     html = replaceExactlyOnce(html,
-      '"noticeVersion":"genesis-programme-2026-12-01-v3"',
+      '"noticeVersion":"genesis-programme-2026-12-01-v1"',
       '"noticeVersion":"genesis-programme-2026-12-01-v2"',
       "Genesis status config notice version");
     await writeFile(destination, html, "utf8");
