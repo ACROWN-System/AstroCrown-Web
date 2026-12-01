@@ -143,13 +143,14 @@ function createMessage({ origin, network, address, purpose, challengeId, nonce, 
   const identityLine = identityId ? "Genesis wallet identity: " + identityId : "";
   const walletRoleLine = walletRole ? "Address purpose: " + walletRole : "";
   const displayNameLine = requestedDisplayName ? "Requested public display name: " + requestedDisplayName : "";
+  const purposeLabel = purpose === "IDENTIFY" ? "Genesis programme enrolment" : purpose;
   return [
     "AstroCrown Genesis wallet proof",
     "Domain: " + host,
     "URI: " + origin + "/supporters/",
     "Network: " + network + ":mainnet",
     "Address: " + address,
-    "Purpose: " + purpose,
+    "Purpose: " + purposeLabel,
     identityLine,
     walletRoleLine,
     displayNameLine,
@@ -159,6 +160,7 @@ function createMessage({ origin, network, address, purpose, challengeId, nonce, 
     "Request ID: " + challengeId,
     "",
     "This is an off-chain message signature only. It does not authorize a transaction, token approval, transfer, payment or gas expenditure.",
+    "Genesis programme enrolment creates a programme profile only. Genesis Member status requires a separate qualifying acquisition under the published programme rules.",
     "The primary wallet is the sole Genesis identity and recovery anchor. Genesis cannot restore a lost wallet or move its identity, badge or attributable activity history to another wallet. No personal purchase allowance exists."
   ].filter(Boolean).join("\n");
 }
@@ -221,7 +223,18 @@ async function authenticateSignature(challenge, signature) {
 async function currentIdentity(db, accountIdentity) {
   if (!accountIdentity || typeof accountIdentity.accountId !== "string" ||
       !accountIdentity.primaryWallet || typeof accountIdentity.primaryWallet.address !== "string") return null;
-  return getOrCreateIdentity(db, accountIdentity);
+  const identity = await db.prepare(
+    "SELECT * FROM genesis_wallet_identities WHERE astro_account_id=? LIMIT 1"
+  ).bind(accountIdentity.accountId).first();
+  if (!identity) return null;
+  const network = String(accountIdentity.primaryWallet.network || "").toLowerCase();
+  if (!NETWORKS.has(network)) throw error(409, "The signed-in AstroCrown primary wallet does not match the enrolled Genesis identity.");
+  const address = await normalizeWalletAddress(network, accountIdentity.primaryWallet.address);
+  if (identity.primary_network !== network || identity.primary_address_normalized !== address.normalized) {
+    throw error(409, "The enrolled Genesis identity is bound to a different primary AstroCrown wallet. Owner-wallet replacement is not supported.");
+  }
+  if (identity.identity_status !== "ACTIVE") throw error(403, "The Genesis profile associated with this AstroCrown account is suspended or retired.");
+  return identity;
 }
 
 async function identityProfile(db, identity) {
@@ -450,12 +463,21 @@ export async function handleGenesisWalletApi(request, env, config, accountIdenti
       return response(200, { items: await directory(db), publicLedger: true });
     }
     if (url.pathname === "/api/genesis/me" && request.method === "GET") {
+      if (!accountIdentity) {
+        return response(401, { error: "Sign in to your AstroCrown account with its primary wallet first." });
+      }
       const identity = await currentIdentity(db, accountIdentity);
-      if (!identity) return response(401, { error: "Sign in to your AstroCrown account with its primary wallet to view your Genesis profile." });
-      return response(200, await identityProfile(db, identity));
+      if (!identity) {
+        return response(200, {
+          enrolled: false,
+          status: "NOT_ENROLLED",
+          message: "This AstroCrown account has not enrolled in the Genesis Programme. Enrolment is a separate, optional step."
+        });
+      }
+      return response(200, { enrolled: true, ...(await identityProfile(db, identity)) });
     }
     if (request.method !== "POST") return response(405, { error: "This Genesis endpoint requires POST." });
-    if (!accountIdentity) throw error(401, "Sign in to your AstroCrown account with its primary wallet before changing Genesis profile or wallet details.");
+    if (!accountIdentity) throw error(401, "Sign in to your AstroCrown account with its primary wallet before enrolling in or changing a Genesis profile.");
     let expectedOrigin;
     try {
       expectedOrigin = new URL(config.origin).origin;
@@ -465,10 +487,58 @@ export async function handleGenesisWalletApi(request, env, config, accountIdenti
     if (request.headers.get("Origin") !== expectedOrigin) {
       throw error(403, "Genesis wallet changes are accepted only from the official AstroCrown origin.");
     }
-    const identity = await currentIdentity(db, accountIdentity);
-    if (!identity) throw error(401, "Your AstroCrown primary-wallet session is no longer active.");
     const payload = await readJson(request);
 
+    if (url.pathname === "/api/genesis/enrol/challenge") {
+      assertGenesisProfileMutationsOpen(await loadGenesisProgrammeControl(db));
+      await rateLimit(db, env, request, "genesis-enrol-challenge");
+      const alreadyEnrolled = await currentIdentity(db, accountIdentity);
+      if (alreadyEnrolled) throw error(409, "This AstroCrown account is already enrolled in the Genesis Programme.");
+      const network = String(accountIdentity.primaryWallet.network || "").toLowerCase();
+      if (!NETWORKS.has(network)) throw error(400, "The current AstroCrown primary wallet network is not enabled for Genesis enrolment.");
+      const address = await normalizeWalletAddress(network, accountIdentity.primaryWallet.address);
+      const existing = await db.prepare(
+        "SELECT identity_id,astro_account_id,identity_status FROM genesis_wallet_identities " +
+        "WHERE primary_network=? AND primary_address_normalized=?"
+      ).bind(network, address.normalized).first();
+      if (existing?.astro_account_id && existing.astro_account_id !== accountIdentity.accountId) {
+        throw error(409, "This primary wallet is already associated with a different AstroCrown account's Genesis profile.");
+      }
+      if (existing && existing.identity_status !== "ACTIVE") {
+        throw error(403, "The Genesis profile associated with this wallet is suspended or retired.");
+      }
+      return response(200, await issueChallenge(db, config, {
+        identityId: null,
+        network,
+        address: address.address,
+        purpose: "IDENTIFY"
+      }));
+    }
+
+    if (url.pathname === "/api/genesis/enrol/verify") {
+      assertGenesisProfileMutationsOpen(await loadGenesisProgrammeControl(db));
+      await rateLimit(db, env, request, "genesis-enrol-verify");
+      const challenge = await consumeChallenge(db, payload.challengeId, "IDENTIFY", config);
+      if (challenge.identity_id !== null) throw error(409, "This Genesis enrolment challenge is invalid.");
+      const network = String(accountIdentity.primaryWallet.network || "").toLowerCase();
+      if (!NETWORKS.has(network)) throw error(400, "The current AstroCrown primary wallet network is not enabled for Genesis enrolment.");
+      const address = await normalizeWalletAddress(network, accountIdentity.primaryWallet.address);
+      if (challenge.network !== network || challenge.address_normalized !== address.normalized) {
+        throw error(401, "The Genesis enrolment signature must come from this AstroCrown account's immutable primary wallet.");
+      }
+      await authenticateSignature(challenge, payload.signature);
+      if (await currentIdentity(db, accountIdentity)) {
+        throw error(409, "This AstroCrown account is already enrolled in the Genesis Programme.");
+      }
+      const identity = await getOrCreateIdentity(db, accountIdentity);
+      if (identity.astro_account_id !== accountIdentity.accountId) {
+        throw error(409, "The Genesis identity could not be attached exclusively to the signed-in AstroCrown account.");
+      }
+      return response(200, { enrolled: true, ...(await identityProfile(db, identity)) });
+    }
+
+    const identity = await currentIdentity(db, accountIdentity);
+    if (!identity) throw error(409, "This AstroCrown account is not enrolled in Genesis. Start the separate Genesis enrolment process first.");
     if (url.pathname === "/api/genesis/wallet-link/challenge") {
       assertGenesisProfileMutationsOpen(await loadGenesisProgrammeControl(db));
       await rateLimit(db, env, request, "wallet-link-challenge");

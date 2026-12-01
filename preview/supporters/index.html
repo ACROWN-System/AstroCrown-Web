@@ -425,6 +425,13 @@
             <p class="panel-intro">Your Genesis profile, display name, membership status and programme entitlements belong to your existing AstroCrown account. Sign in to AstroCrown with your primary identity wallet; there is no separate Genesis account or Genesis sign-in. The same primary wallet is automatically recorded as your Ethereum identity and can be used for future supported payments. You may optionally link additional network addresses for payments or Solana ACROWN delivery. Each additional address must independently prove control with a fresh off-chain message signature.</p>
             <div class="wallet-actions">
               <a class="primary-button" id="supporter-account-login" href="/" hidden>Sign in to your AstroCrown account</a>
+              <div class="genesis-enrolment-control" id="genesis-enrolment-control" hidden>
+                <label class="genesis-enrolment-acknowledgement" for="genesis-enrol-acknowledgement">
+                  <input id="genesis-enrol-acknowledgement" type="checkbox">
+                  <span>I am choosing to enrol this existing AstroCrown account in the Genesis Programme. I understand that this is separate from AstroCrown account signup, that the enrolment signature is off-chain only, and that Genesis Member status requires a separate qualifying USDT acquisition under the published programme rules.</span>
+                </label>
+                <button class="primary-button" id="supporter-genesis-enrol" type="button" disabled>Enrol in the Genesis Programme</button>
+              </div>
               <button class="secondary-button" id="supporter-link-wallet" type="button" disabled>Verify and link additional address</button>
             </div>
             <div class="field">
