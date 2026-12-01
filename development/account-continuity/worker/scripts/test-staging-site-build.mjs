@@ -50,7 +50,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /Market Discovery is a pre-launch preview/);
   assert.match(stagedHomeConfig.readinessDescription, /illustrative.*not a live or verified market feed/i);
   assert.match(stagedHomeConfig.launchDescription, /ACROWN Launch Day/);
-  assert.match(homepage, /2026-12-01-public-staging-v2/);
+  assert.match(homepage, /2026-12-01-public-staging-v3/);
   assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
   assert.doesNotMatch(homepage, /page-unavailable\.html/);
 
