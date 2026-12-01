@@ -495,6 +495,7 @@ test("Genesis qualifying acquisition is disclosed before wallet selection during
   assert.match(view, /multiplier rules/);
   assert.match(view, /shared programme-wide allowance/);
   assert.match(view, /exact minimum amount, applicable multiplier allocation, resulting allowance, payment destination and separate network fee/);
+  assert.match(css, /\.account-genesis-qualification-note/);
   assert.match(ui, /off-chain ownership message is a no-cost proof of control/);
 });
 
