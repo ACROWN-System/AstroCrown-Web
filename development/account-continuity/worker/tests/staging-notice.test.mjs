@@ -32,7 +32,7 @@ test("staging artifact publishes the page-specific Market Discovery notice", asy
   assert.match(pageStatus.launchDescription, /ACROWN Launch Day/);
   assert.ok(pageStatus.restrictedActions.some((action) => /Genesis qualifying payments are not accepted/i.test(action)));
   assert.ok(pageStatus.restrictedActions.some((action) => /Swap, trade execution, deposits, withdrawals, transfers and payments are disabled/i.test(action)));
-  assert.match(pageStatus.privacyText, /Only synthetic qualification fixtures may be reset/i);
+  assert.match(pageStatus.privacyText, /explicitly synthetic qualification fixtures may expire or be cleared/i);
   assert.match(pageStatus.privacyText, /Permanent wallet-owned AstroCrown account identities/i);
   assert.match(pageStatus.privacyText, /Genesis profiles, verified payment records/i);
   assert.match(pageStatus.privacyText, /production data-promotion process/i);
