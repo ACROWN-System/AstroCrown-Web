@@ -200,7 +200,10 @@ test("wallet-first account popup requires permanent owner-wallet acknowledgement
   assert.match(ui, /var previouslySelectedAddress = requestedAddress \|\| selectedWalletAddress;[\s\S]*if \(preservedAddress\) accountSelect\.value = preservedAddress;[\s\S]*else if \(!previouslySelectedAddress && accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
   assert.match(ui, /accountField.hidden = false/);
   assert.match(ui, /This wallet exposes more than one address/);
-  assert.match(ui, /Create account with selected wallet/);
+  assert.match(ui, /Sign message and create account/);
+  assert.match(ui, /account-create-screen/);
+  assert.ok(ui.includes("walletProviderMarkup(false)"));
+  assert.ok(ui.includes("refreshWalletProviderChoices();"));
   assert.doesNotMatch(ui, /Existing legacy passkey test accounts|Continue with legacy passkey|Recover a legacy passkey account|passkey authentication/i);
 });
 

@@ -56,7 +56,9 @@ jobs:
               "New to AstroCrown?",
               "Create an account",
               "Already have an account?",
-              "Create account with selected wallet",
+              "Sign message and create account",
+              "account-wallet-create-form",
+              "account-create-screen",
               "account-wallet-loss-accepted",
               "account-wallet-terms-accepted",
               "walletLossAcknowledged",
@@ -68,6 +70,17 @@ jobs:
           missing = [item for item in required_ui if item not in ui]
           if missing:
               raise SystemExit(f"Wallet-only account UI is missing required controls: {missing}")
+
+          obsolete_signup_steps = (
+              "account-create-review-step",
+              "account-create-wallet-step",
+              "account-create-continue",
+              "account-create-back",
+              "data-account-create-step",
+          )
+          present_signup_steps = [item for item in obsolete_signup_steps if item in ui]
+          if present_signup_steps:
+              raise SystemExit(f"Obsolete multi-step signup controls remain: {present_signup_steps}")
 
           forbidden_ui = (
               "Existing legacy passkey test accounts",
