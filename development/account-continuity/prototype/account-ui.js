@@ -2177,7 +2177,8 @@
 
   function walletSecurityNoticeMarkup() {
     return '<section class="account-wallet-security-note" aria-label="Wallet connection and signature safety">' +
-      '<p>Connecting a wallet requests address access only. Signing in uses an off-chain personal message; it does not authorize a transaction, token approval or payment. Account creation also uses an off-chain personal-message signature to verify control of the selected owner address.</p>' +
+      '<p>Connecting a wallet requests address access only. Signing in and creating an AstroCrown account use an off-chain personal message to verify control of the selected owner address; this proof does not submit an on-chain transaction or charge a network fee.</p>' +
+      '<p>Account registration itself has no fee, but creating an account does not automatically qualify the wallet as a Genesis Member. Genesis Member status requires a separate, independently verified minimum qualifying USDT acquisition under the published programme rules. This is not a registration or badge fee: the qualifying acquisition is processed under the multiplier rules and adds USDT-denominated capacity to the shared programme-wide purchase allowance for later, separate ACROWN purchases at the approved ACS pure floor. The exact minimum, multiplier allocation and resulting allowance must be displayed before payment confirmation.</p>' +
       '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a>' +
     '</section>';
   }
