@@ -137,7 +137,6 @@ def main() -> int:
     }
     signing_events: list[str] = []
     browser_errors: list[str] = []
-    wallet_auth_responses: list[dict[str, Any]] = []
 
     def sign_message(address: str, message_hex: str) -> str:
         normalized = str(address).lower()
@@ -174,13 +173,6 @@ def main() -> int:
             )
             page = context.new_page()
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
-            page.on(
-                "response",
-                lambda response: wallet_auth_responses.append({
-                    "url": response.url,
-                    "status": response.status,
-                }) if "/api/account/primary-wallet/verify" in response.url else None,
-            )
             page.expose_function("__astroCrownTestSignMessage", sign_message)
             page.add_init_script(script=build_wallet_provider_script(wallets))
 
