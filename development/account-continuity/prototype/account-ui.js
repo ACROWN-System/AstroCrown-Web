@@ -2177,7 +2177,7 @@
 
   function walletSecurityNoticeMarkup() {
     return '<section class="account-wallet-security-note" aria-label="Wallet connection and signature safety">' +
-      '<p>Connecting a wallet requests address access only. Signing in or creating an AstroCrown account uses an off-chain personal message to verify control of the selected owner address; this proof does not submit an on-chain transaction, authorize a token approval or charge a network fee.</p>' +
+      '<p>Connecting a wallet requests address access only. Signing in or creating an AstroCrown account uses an off-chain wallet message to verify control of the selected primary address; this proof does not submit an on-chain transaction, authorize a token approval or charge a network fee.</p>' +
       '<p>AstroCrown never asks for your seed phrase, private key or recovery phrase. Keep your wallet recovery information private and use only the wallet provider’s own security and backup mechanisms.</p>' +
       '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a>' +
     '</section>';
@@ -2230,7 +2230,7 @@
 
   function renderCreate() {
     content.innerHTML = renderTabs("create") + renderDevelopmentNotice() +
-      '<p class="account-dialog-description">Create a permanent AstroCrown account with the wallet that will own it. This primary wallet is the account’s immutable identity and recovery authority.</p>' +
+      '<p class="account-dialog-description">Create your permanent AstroCrown account with the wallet that will own it. Account registration has no fee; the primary wallet is the account’s immutable identity and recovery authority.</p>' +
       '<form id="account-wallet-create-form" class="account-form account-create-form" autocomplete="off">' +
         '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
           '<h3 id="account-owner-wallet-warning-heading">Permanent owner-wallet requirement</h3>' +
@@ -2238,6 +2238,7 @@
           '<p><strong>Never enter or send a seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask for it.</p>' +
         '</section>' +
         '<section class="account-wallet-consent-panel" aria-labelledby="account-wallet-consent-heading">' +
+          '<h3 id="account-wallet-consent-heading">Required acknowledgements</h3>' +
           '<label class="account-consent account-required-consent" for="account-wallet-loss-accepted">' +
             '<input id="account-wallet-loss-accepted" name="walletLossAcknowledged" type="checkbox" required>' +
             '<span>I understand that this primary wallet cannot be replaced, that AstroCrown has no alternative account recovery, and that losing access to it means permanently losing access to this account.</span>' +
