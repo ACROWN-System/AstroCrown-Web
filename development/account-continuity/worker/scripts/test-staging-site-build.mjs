@@ -34,7 +34,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /astro-page-id" content="market-discovery"/);
   assert.match(homepage, /astro-page-environment" content="STAGING"/);
   assert.match(homepage, /"environment":"STAGING"/);
-  assert.match(homepage, /"noticeVersion":"market-discovery-2026-12-01-v3"/);
+  assert.match(homepage, /"noticeVersion":"market-discovery-2026-12-01-v4"/);
   const stagedHomeConfig = readPageStatusConfig(homepage);
   const accountCapability = stagedHomeConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry");
   assert.equal(accountCapability.state, "ENABLED");
@@ -50,7 +50,11 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /Market Discovery is a pre-launch preview/);
   assert.match(stagedHomeConfig.readinessDescription, /illustrative.*not a live or verified market feed/i);
   assert.match(stagedHomeConfig.launchDescription, /ACROWN Launch Day/);
-  assert.match(homepage, /2026-12-01-public-staging-v3/);
+  assert.match(homepage, /2026-12-01-public-staging-v4/);
+  assert.match(stagedHomeConfig.warningText, /account creation has no registration fee/i);
+  assert.match(stagedHomeConfig.warningText, /minimum qualifying USDT acquisition/i);
+  assert.match(stagedHomeConfig.warningText, /not a fee for account registration or the badge/i);
+  assert.match(stagedHomeConfig.warningText, /shared programme-wide purchase allowance/i);
   assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
   assert.doesNotMatch(homepage, /page-unavailable\.html/);
 
