@@ -354,7 +354,12 @@ def main() -> int:
             )
             wrong_wallet_card.wait_for(state="visible", timeout=15000)
             before_wrong_sign = len(signing_events)
-            wrong_wallet_card.click()
+            with page.expect_response(
+                lambda response: "/api/account/primary-wallet/verify" in response.url,
+                timeout=15000,
+            ) as wrong_wallet_response_info:
+                wrong_wallet_card.click()
+            wrong_wallet_response = wrong_wallet_response_info.value
             page.wait_for_function(
                 """() => {
                   const feedback = document.querySelector("#account-feedback");
@@ -365,12 +370,13 @@ def main() -> int:
             assert len(signing_events) > before_wrong_sign, (
                 "The wrong-wallet test did not exercise an actual signed browser challenge."
             )
-            wrong_wallet_verification = [
-                response for response in wallet_auth_responses
-                if response["url"].endswith("/api/account/primary-wallet/verify")
-            ]
-            assert wrong_wallet_verification and wrong_wallet_verification[-1]["status"] == 409, (
-                "The backend did not explicitly reject the linked secondary wallet with HTTP 409."
+            wrong_wallet_verification = {
+                "url": wrong_wallet_response.url,
+                "status": wrong_wallet_response.status,
+            }
+            assert wrong_wallet_verification["status"] == 409, (
+                "The backend did not explicitly reject the linked secondary wallet with HTTP 409; "
+                f"received HTTP {wrong_wallet_verification['status']}."
             )
             rejected_status = page.evaluate(
                 """async () => {
@@ -437,7 +443,7 @@ def main() -> int:
             report["signature_count"] = len(signing_events)
             report["rpc_methods"] = sorted(rpc_methods)
             report["page_errors"] = browser_errors
-            report["wrong_wallet_verification_status"] = wrong_wallet_verification[-1]["status"]
+            report["wrong_wallet_verification_status"] = wrong_wallet_verification["status"]
 
     except Exception as error:
         report["result"] = "FAILED"
