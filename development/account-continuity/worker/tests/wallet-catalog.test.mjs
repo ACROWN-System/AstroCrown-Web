@@ -477,7 +477,7 @@ test("AstroCrown account creation shows only account requirements before wallet 
   assert.ok(review >= 0 && walletStep > review && walletPicker > walletStep, "account requirements must precede wallet selection");
   assert.match(view, /Create your permanent AstroCrown account using the wallet that will own it/);
   assert.match(view, /immutable owner and identity authority for this account/);
-  assert.match(view, /losing access to this exact wallet, you permanently lose access to your AstroCrown account/);
+  assert.match(view, /If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account/);
   assert.match(view, /AstroCrown’s Terms of Use/);
   assert.doesNotMatch(view, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
   assert.doesNotMatch(css, /\.account-genesis-qualification-note/);
