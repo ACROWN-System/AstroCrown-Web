@@ -165,6 +165,13 @@ test("published Genesis profile is part of the same AstroCrown account", async (
   assert.ok(genesisConfig.restrictedActions.some((action) => /Qualifying USDT payment acceptance is DISABLED/i.test(action)));
   assert.equal(genesisConfig.actionCapabilities.find((action) => action.id === "genesis-payment-acceptance").state, "DISABLED");
   assert.match(html, /Do not send USDT or other funds/i);
+  assert.match(html, /Creating an AstroCrown account has no registration fee/i);
+  assert.match(html, /account creation alone does not qualify the wallet as a Genesis Member/i);
+  assert.match(html, /minimum qualifying USDT acquisition/i);
+  assert.match(html, /not a fee for the account or the badge/i);
+  assert.match(html, /multiplier rules/i);
+  assert.match(html, /shared, programme-wide USDT purchase-allowance pool/i);
+  assert.match(html, /Free account setup; qualifying acquisition required for Genesis Member/i);
   assert.match(html, /Ethereum \(ERC-20\), TRON \(TRC-20\) and Solana \(SPL\)/i);
   assert.match(html, /30×.*USDT 10,000.*25×.*20×.*15×.*10×/s);
   assert.match(html, /USDT 1,000,000.*USDT-denominated/s);
