@@ -644,7 +644,7 @@
     "Trezor": "trezor.svg",
     "Trust Wallet": "trust.svg",
     "UniSat": "unisat.svg",
-    "Xverse": "https://cdn.prod.website-files.com/624b08d53d7ac60ccfc11d8d/6afc600b0104ebc87cdc8d9d_xverseLogo.webp"
+    "Xverse": "xverse.svg"
   };
 
   // A compact, familiar first choice when this browser has no injected EVM wallet.
@@ -668,20 +668,19 @@
     tron: true
   });
 
-  function walletCatalogCardMarkup(wallet) {
+  function walletCatalogCardMarkup(wallet, groupLabel) {
     var initial = wallet.name.slice(0, 1).toUpperCase();
     var logoFile = WALLET_LOGO_ASSETS[wallet.name] || "";
-    var logoSource = /^https:\/\//i.test(logoFile)
-      ? logoFile
-      : "/account-continuity/prototype/wallet-logos/" + logoFile;
+    var logoSource = "/account-continuity/prototype/wallet-logos/" + logoFile;
     var logoMarkup = logoFile
-      ? '<img src="' + escapeHtml(logoSource) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+      ? '<img src="' + escapeHtml(logoSource) + '" alt="" loading="lazy" decoding="async">'
       : initial;
     var logoClass = (wallet.name === "UniSat" ? " account-wallet-logo-dark" : "") + (wallet.name === "MetaMask" ? " account-wallet-logo-follow" : "");
     return '<button class="account-wallet-card account-wallet-catalog-card" type="button"' +
       ' data-wallet-catalog-id="' + wallet.id + '"' +
       ' data-wallet-family="' + wallet.family + '"' +
       ' aria-pressed="false">' +
+      '<span class="account-wallet-sr-only">' + escapeHtml(groupLabel || "Wallet option") + '</span>' +
       '<span class="account-wallet-logo account-wallet-logo-fallback' + logoClass + '" aria-hidden="true">' + logoMarkup + '</span>' +
       '<span class="account-wallet-card-copy">' +
         '<strong>' + wallet.name + '</strong>' +
@@ -696,10 +695,9 @@
       return WALLET_AUTH_ADAPTERS_READY[wallet.family] === true;
     });
     if (!availableWallets.length) return "";
-    return '<div class="account-wallet-catalog-cluster" role="group" aria-label="' +
-      escapeHtml(group.accessibleLabel) + '">' +
-      availableWallets.map(walletCatalogCardMarkup).join("") +
-    '</div>';
+    return availableWallets.map(function (wallet) {
+      return walletCatalogCardMarkup(wallet, group.accessibleLabel);
+    }).join("");
   }
 
   function renderFeaturedWalletFallback(container, previewOnly, append) {
@@ -875,38 +873,78 @@
       // does not implement CustomEvent-based EIP-6963 discovery.
     }
 
+    var discoveryFailures = [];
     discoveredWalletProviders = Array.from(announcedEip6963Providers.values());
-    var injectedProviders = window.ethereum && Array.isArray(window.ethereum.providers)
-      ? window.ethereum.providers.filter(function (provider) {
-          return provider && typeof provider.request === "function";
-        })
-      : [];
-    injectedProviders.forEach(function (provider, index) {
-      var name = provider.isMetaMask ? "MetaMask" :
-        provider.isRabby ? "Rabby" :
-        provider.isCoinbaseWallet ? "Coinbase Wallet" :
-        provider.isTrust || provider.isTrustWallet ? "Trust Wallet" :
-        provider.isOKXWallet || provider.isOkxWallet ? "OKX Wallet" :
-        provider.isBitKeep || provider.isBitgetWallet ? "Bitget Wallet" :
-        "Browser wallet " + (index + 1);
-      addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
-    });
-    // window.ethereum is often an aggregate wrapper around providers[]. Do not
-    // add that wrapper as a second wallet when individual providers are exposed.
-    if (!injectedProviders.length && window.ethereum && typeof window.ethereum.request === "function") {
-      var fallbackName = window.ethereum.isMetaMask ? "MetaMask" :
-        window.ethereum.isCoinbaseWallet ? "Coinbase Wallet" :
-        window.ethereum.isRabby ? "Rabby" :
-        window.ethereum.isTrust || window.ethereum.isTrustWallet ? "Trust Wallet" :
-        window.ethereum.isOKXWallet || window.ethereum.isOkxWallet ? "OKX Wallet" :
-        "Injected EVM wallet";
-      addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
+
+    // Discover each wallet family independently. A faulty optional adapter must
+    // never prevent already-announced EVM wallets (or another family) from
+    // appearing in the chooser.
+    try {
+      var injectedProviders = window.ethereum && Array.isArray(window.ethereum.providers)
+        ? window.ethereum.providers.filter(function (provider) {
+            return provider && typeof provider.request === "function";
+          })
+        : [];
+      injectedProviders.forEach(function (provider, index) {
+        var name = provider.isMetaMask ? "MetaMask" :
+          provider.isRabby ? "Rabby" :
+          provider.isCoinbaseWallet ? "Coinbase Wallet" :
+          provider.isTrust || provider.isTrustWallet ? "Trust Wallet" :
+          provider.isOKXWallet || provider.isOkxWallet ? "OKX Wallet" :
+          provider.isBitKeep || provider.isBitgetWallet ? "Bitget Wallet" :
+          "Browser wallet " + (index + 1);
+        addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
+      });
+      // window.ethereum is often an aggregate wrapper around providers[]. Do not
+      // add that wrapper as a second wallet when individual providers are exposed.
+      if (!injectedProviders.length && window.ethereum && typeof window.ethereum.request === "function") {
+        var fallbackName = window.ethereum.isMetaMask ? "MetaMask" :
+          window.ethereum.isCoinbaseWallet ? "Coinbase Wallet" :
+          window.ethereum.isRabby ? "Rabby" :
+          window.ethereum.isTrust || window.ethereum.isTrustWallet ? "Trust Wallet" :
+          window.ethereum.isOKXWallet || window.ethereum.isOkxWallet ? "OKX Wallet" :
+          "Injected EVM wallet";
+        addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
+      }
+      discoverNamedEvmProviders(discoveredWalletProviders);
+      discoveredWalletProviders = deduplicateWalletProviders(discoveredWalletProviders, "evm");
+    } catch (_evmDiscoveryError) {
+      discoveryFailures.push("EVM");
     }
-    discoverNamedEvmProviders(discoveredWalletProviders);
-    discoveredWalletProviders = deduplicateWalletProviders(discoveredWalletProviders, "evm");
-    await refreshSolanaWalletStandardChoices();
-    discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
-    await refreshTronLinkProviderChoices();
+
+    try {
+      await refreshSolanaWalletStandardChoices();
+    } catch (_solanaDiscoveryError) {
+      discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values());
+      discoveryFailures.push("Solana");
+    }
+
+    try {
+      discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
+    } catch (_bitcoinDiscoveryError) {
+      discoveryFailures.push("Bitcoin");
+    }
+
+    try {
+      await refreshTronLinkProviderChoices();
+    } catch (_tronDiscoveryError) {
+      discoveredTronWalletProviders = Array.from(announcedTronWalletProviders.values());
+      if (window.tron && window.tron.isTronLink === true &&
+          typeof window.tron.request === "function" &&
+          typeof window.tron.on === "function" &&
+          typeof window.tron.removeListener === "function") {
+        discoveredTronWalletProviders.push({
+          id: "tronlink-global",
+          family: "tron",
+          kind: "tronlink",
+          provider: window.tron,
+          info: { name: "TronLink", rdns: "org.tronlink.www", icon: "" }
+        });
+      }
+      discoveredTronWalletProviders = deduplicateWalletProviders(discoveredTronWalletProviders, "tron");
+      discoveryFailures.push("TRON");
+    }
+
     discoveredPrimaryWalletProviders = deduplicateWalletProviders(
       discoveredWalletProviders.map(function (entry) {
         return Object.assign({ family: "evm" }, entry);
@@ -1010,12 +1048,14 @@
       discoveryState.textContent = walletBrandGroups.length
         ? walletBrandGroups.length + " compatible wallet app" +
           (walletBrandGroups.length === 1 ? "" : "s") + " detected." +
-          (hasMultipleNetworkAdapters ? " Choose the network connection shown on each card." : " Select one below.")
-        : "No compatible browser wallet detected. Choose a common wallet below, or open More wallets.";
+          (hasMultipleNetworkAdapters ? " Choose the network connection shown on each card." : " Select one below.") +
+          (discoveryFailures.length ? " Some optional wallet families could not be checked: " + discoveryFailures.join(", ") + "." : "")
+        : "No compatible browser wallet detected. Choose a common wallet below, or open More wallets." +
+          (discoveryFailures.length ? " Wallet checks were incomplete for: " + discoveryFailures.join(", ") + "." : "");
     }
     var help = document.getElementById("account-wallet-selection-help");
     if (help) {
-      help.textContent = "Connecting a wallet requests address access only. Signing in uses an off-chain personal message; it does not authorize a transaction, token approval or payment.";
+      help.textContent = "AstroCrown never asks for your seed phrase or private key. Keep your wallet recovery information private and use only the wallet provider’s own security and backup mechanisms.";
     }
   }
 
@@ -2097,10 +2137,10 @@
 
   function renderDevelopmentNotice() {
     if (browserPreviewMode) return "";
-    var noticeMode = workerStagingMode ? "worker-staging-wallet-test" : "local-wallet-test";
+    var noticeMode = workerStagingMode ? "worker-staging-account" : "local-wallet-account";
     var noticeText = workerStagingMode
-      ? "LIVE STAGING WALLET TEST — Use only a disposable wallet on the selected mainnet and invented account details. Never use a wallet holding real assets, reveal seed words, or sign a transaction or approval. This is not the production service."
-      : "LOCAL WALLET TEST — Primary-wallet sign-in uses a fresh off-chain message-signature challenge for the selected wallet network and address. No transaction is submitted. Use a disposable test wallet only.";
+      ? "STAGING · ASTROCROWN ACCOUNT — This is the isolated staging deployment of the AstroCrown account service. Creating an account has no registration fee. The selected wallet's off-chain ownership message is a no-cost proof of control; it does not submit an on-chain transaction or pay a network fee. The account is a permanent wallet-owned AstroCrown identity, not a disposable test account. Choose only the primary wallet you intend to retain; AstroCrown cannot replace it or restore access if you lose it."
+      : "LOCAL ACCOUNT PREVIEW — Creating an AstroCrown account has no registration fee. The selected wallet's off-chain ownership message is a no-cost proof of control; it does not submit an on-chain transaction or pay a network fee. The account is a permanent wallet-owned AstroCrown identity. Choose only the primary wallet you intend to retain; AstroCrown cannot replace it or restore access if you lose it.";
     return '<p class="account-demo-notice" id="account-demo-notice" data-mode="' + noticeMode + '">' +
       noticeText + '</p>';
   }
@@ -2109,9 +2149,10 @@
     var createPrompt = showCreatePrompt === true
       ? '<p class="account-wallet-create-prompt">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>'
       : '';
+    var heading = showCreatePrompt === true ? "Choose your wallet" : "2. Choose your primary wallet";
     return '<section class="account-wallet-picker" aria-label="Choose your AstroCrown wallet">' +
       '<div class="account-wallet-picker-header">' +
-        '<h3 class="account-wallet-picker-heading">Choose your wallet</h3>' + createPrompt +
+        '<h3 class="account-wallet-picker-heading" tabindex="-1">' + heading + '</h3>' + createPrompt +
       '</div>' +
       '<p class="account-wallet-picker-help">Select a detected wallet to continue. If it offers multiple addresses, choose the exact address you intend to make this account’s permanent owner wallet.</p>' +
       '<div class="account-wallet-detected-grid" id="account-wallet-detected-grid" hidden></div>' +
@@ -2125,21 +2166,33 @@
         '</div>' +
       '</details>' +
       '<select id="account-wallet-provider" name="walletProvider" required aria-label="Selected wallet provider" class="account-wallet-provider-native">' +
-        '<option value="">Choose a detected EVM wallet…</option>' +
+        '<option value="">Choose a detected wallet…</option>' +
       '</select>' +
       '</section>' +
       '<label class="account-field account-wallet-account-field" for="account-wallet-account" hidden>Choose the wallet address for this AstroCrown account' +
       '<select id="account-wallet-account" name="walletAccount"><option value="">Connect your wallet first</option></select>' +
       '</label>' +
-      '<p class="account-provider-note" id="account-wallet-selection-help">AstroCrown never asks for a seed phrase or private key.</p>';
+      '<p class="account-provider-note" id="account-wallet-selection-help">AstroCrown never asks for your seed phrase or private key. Keep your wallet recovery information private and use only the wallet provider’s own security and backup mechanisms.</p>';
+  }
+
+  function walletSecurityNoticeMarkup() {
+    return '<section class="account-wallet-security-note" aria-label="Wallet connection and signature safety">' +
+      '<p>Connecting a wallet requests address access only. Signing in or creating an AstroCrown account uses an off-chain personal message to verify control of the selected owner address; this proof does not submit an on-chain transaction, authorize a token approval or charge a network fee.</p>' +
+      '<p>AstroCrown never asks for your seed phrase, private key or recovery phrase. Keep your wallet recovery information private and use only the wallet provider’s own security and backup mechanisms.</p>' +
+      '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a>' +
+    '</section>';
   }
 
   function renderSignIn() {
     content.innerHTML = renderTabs("signin") + renderDevelopmentNotice() +
+      walletSecurityNoticeMarkup() +
+      '<section class="account-signin-owner-note" aria-label="Permanent owner-wallet requirement">' +
+        '<strong>Sign in with the original owner wallet.</strong>' +
+        '<p>Your account can only be accessed with the exact primary wallet used to create it. AstroCrown cannot recover or replace that wallet. Losing access to it means permanently losing access to the account. Never share a seed phrase or private key.</p>' +
+      '</section>' +
       '<div class="account-form">' +
         walletProviderMarkup(true) +
         '<p class="account-browser-recognition" id="account-browser-recognition" role="status" aria-live="polite" hidden></p>' +
-        '<p class="account-signin-help"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a></p>' +
       '</div>' +
       '<details class="account-wallet-recovery-explainer">' +
         '<summary>No alternative account recovery</summary>' +
@@ -2148,7 +2201,8 @@
         '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
       '</details>' +
       '<p class="account-signin-feedback">Feedback and case access are not enabled in this staging qualification.</p>';
-    refreshBrowserRecognition().then(function () { refreshWalletProviderChoices(); });
+    refreshBrowserRecognition();
+    refreshWalletProviderChoices();
   }
 
   async function refreshBrowserRecognition() {
@@ -2176,31 +2230,42 @@
 
   function renderCreate() {
     content.innerHTML = renderTabs("create") + renderDevelopmentNotice() +
-      '<p class="account-dialog-description">Create one AstroCrown account using the wallet that will be your primary identity. Your Genesis Programme status and any future entitlements will belong to this same account. No transaction or token approval is requested to sign in or create an account.</p>' +
-      '<form id="account-wallet-create-form" class="account-form" autocomplete="off">' +
-        walletProviderMarkup(false) +
-        '<label class="account-field" for="account-wallet-referral-id">Referral ID (Optional)' +
-          '<input id="account-wallet-referral-id" name="referralId" type="text" autocomplete="off" maxlength="64" autocapitalize="characters" spellcheck="false" placeholder="Enter referral ID...">' +
-        '</label>' +
-        '<section class="account-wallet-consent-panel" aria-labelledby="account-wallet-consent-heading">' +
-          '<h3 id="account-wallet-consent-heading">Permanent owner-wallet requirement</h3>' +
-          '<p><strong>Your designated owner wallet is the immutable owner and identity authority for this account.</strong> AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Preserve access using only the wallet provider’s own security and backup mechanisms.</p>' +
-          '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
-          '<label class="account-consent account-required-consent" for="account-wallet-loss-accepted">' +
-            '<input id="account-wallet-loss-accepted" name="walletLossAcknowledged" type="checkbox" required>' +
-            '<span>I understand that this owner wallet cannot be replaced, that AstroCrown has no alternative account recovery, and that losing access to this wallet means permanently losing access to my AstroCrown account.</span>' +
-          '</label>' +
-          '<label class="account-consent account-required-consent" for="account-wallet-terms-accepted">' +
-            '<input id="account-wallet-terms-accepted" name="termsAccepted" type="checkbox" required>' +
-            '<span>I have read, understood and agree to AstroCrown’s <a href="/account-continuity/prototype/terms-of-use.html" target="_blank" rel="noopener noreferrer">Terms of Use</a> and <a href="/account-continuity/prototype/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>' +
-          '</label>' +
+      '<p class="account-dialog-description">Create your permanent AstroCrown account using the wallet that will own it. AstroCrown account registration has no fee. Your designated primary wallet is the immutable owner and recovery authority for this account.</p>' +
+      '<form id="account-wallet-create-form" class="account-form account-create-form" autocomplete="off">' +
+        '<section class="account-create-review-step" id="account-create-review-step" aria-labelledby="account-owner-wallet-warning-heading">' +
+          '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
+            '<h3 id="account-owner-wallet-warning-heading">Permanent owner-wallet requirement</h3>' +
+            '<p><strong>Your designated owner wallet is the immutable owner and identity authority for this account.</strong> AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Preserve access using only the wallet provider’s own security and backup mechanisms.</p>' +
+            '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
+          '</section>' +
+          '<section class="account-wallet-consent-panel" aria-labelledby="account-wallet-consent-heading">' +
+            '<label class="account-consent account-required-consent" for="account-wallet-loss-accepted">' +
+              '<input id="account-wallet-loss-accepted" name="walletLossAcknowledged" type="checkbox" required>' +
+              '<span>I understand that this owner wallet cannot be replaced, that AstroCrown has no alternative account recovery, and that losing access to this wallet means permanently losing access to my AstroCrown account.</span>' +
+            '</label>' +
+            '<label class="account-consent account-required-consent" for="account-wallet-terms-accepted">' +
+              '<input id="account-wallet-terms-accepted" name="termsAccepted" type="checkbox" required>' +
+              '<span>I have read, understood and agree to AstroCrown’s <a href="/account-continuity/prototype/terms-of-use.html" target="_blank" rel="noopener noreferrer">Terms of Use</a> and <a href="/account-continuity/prototype/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>' +
+            '</label>' +
+          '</section>' +
+          '<button class="account-primary account-create-continue" type="button" data-account-create-step="wallet"' + (browserPreviewMode ? ' disabled' : '') + '>Create account with selected wallet</button>' +
+          '<p class="account-signin-help">Already have an account? <button class="account-text-button" type="button" data-account-mode="signin">Log in</button></p>' +
+          '<p class="account-security-assurance"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">How wallet identity and transaction safety work</a></p>' +
         '</section>' +
-        '<p class="account-provider-note">Click a detected wallet card above to connect and choose the exact owner address. Account creation then requires your explicit acknowledgements and an off-chain personal-message signature. It does not send a transaction, approve a token, transfer funds or authorize future payments.</p>' +
-        '<button class="account-primary" type="submit"' + (browserPreviewMode ? ' disabled' : '') + '>Create account with selected wallet</button>' +
-        '<p class="account-signin-help">Already have an account? <button class="account-text-button" type="button" data-account-mode="signin">Log in</button></p>' +
-      '</form>' +
-      '<p class="account-security-assurance"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">How wallet identity and transaction safety work</a></p>';
-    refreshWalletProviderChoices();
+        '<section class="account-create-wallet-step" id="account-create-wallet-step" aria-labelledby="account-create-wallet-heading" hidden>' +
+          '<h3 id="account-create-wallet-heading" class="account-create-wallet-heading">Choose the wallet that will permanently own this account</h3>' +
+          walletSecurityNoticeMarkup() +
+          walletProviderMarkup(false) +
+          '<label class="account-field account-referral-field" for="account-wallet-referral-id">Referral ID (Optional)' +
+            '<input id="account-wallet-referral-id" name="referralId" type="text" autocomplete="off" maxlength="64" autocapitalize="characters" spellcheck="false" placeholder="Enter referral ID...">' +
+          '</label>' +
+          '<p class="account-provider-note">After selecting the exact owner address, continue to the wallet’s off-chain message-signature prompt. This proves control of the address only; it does not authorize a transaction, token approval, transfer, payment or spending permission.</p>' +
+          '<div class="account-create-wallet-actions">' +
+            '<button class="account-primary" type="submit"' + (browserPreviewMode ? ' disabled' : '') + '>Sign message and create account</button>' +
+            '<button class="account-text-button account-create-back" type="button" data-account-create-step="review">Back to owner-wallet requirements</button>' +
+          '</div>' +
+        '</section>' +
+      '</form>';
   }
 
   function renderSuccess() {
@@ -2217,7 +2282,7 @@
         '<h3 class="account-success-heading">' + (created ? "Your wallet account is ready" : "You’re signed in") + '</h3>' +
         '<p class="account-success-copy">' + escapeHtml(message) + '</p>' +
         (address ? '<section class="account-wallet-success-identity"><span>Primary identity wallet · ' + escapeHtml(network) + '</span><strong>' + escapeHtml(address) + '</strong></section>' : '') +
-        '<p class="account-success-small">Your wallet remains under your control. The sign-in signature did not submit a transaction, approve a token or authorize spending. Genesis status and entitlements will appear under this same AstroCrown account.</p>' +
+        '<p class="account-success-small">Your wallet remains under your control. The signature did not submit a transaction, approve a token or authorize spending. Your AstroCrown account is now ready.</p>' +
         '<button class="account-primary" type="button" id="open-account-hub">Open your AstroCrown account</button>' +
       '</div>';
   }
@@ -2332,7 +2397,7 @@
         '</section>';
     }
     dashboardContent.innerHTML =
-      '<div class="account-dashboard-notice"><strong>Wallet-first AstroCrown account.</strong> Your primary wallet is your identity and the way you recover access. Genesis programme status, profile, membership and entitlements belong to this same account. There is no separate Genesis account or Genesis sign-in. This is a public staging test environment; use synthetic data only.</div>' +
+      '<div class="account-dashboard-notice"><strong>Wallet-first AstroCrown account.</strong> Your primary wallet is your identity and recovery authority. Genesis Programme enrolment is separate from AstroCrown account creation; creating this account does not enrol you or grant Genesis Member status. An existing account owner may choose to start the separate enrolment process on the Genesis Programme page. This is a public staging environment.</div>' +
       '<div class="account-dashboard-welcome">' +
         '<div class="account-dashboard-avatar account-avatar-' + normalizeAvatarId(accountState.avatarId) + '" aria-hidden="true">' +
           avatarSvg(accountState.avatarId, "account-dashboard-avatar-svg") +
@@ -2695,18 +2760,31 @@
   }
 
   async function openAccountDialog() {
-    var status = await refreshStatus();
-    if (status.authenticated) {
-      navigateToAccount();
-      return;
-    }
+    if (dialog.open) return;
+
     focusBeforeOpen = document.activeElement;
     mode = "signin";
     render();
-    if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
+
+    // Open the account entry immediately. A slow account-status request must
+    // not make the header Log In control appear unresponsive.
+    if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "open");
-    var first = content.querySelector("input, button");
+
+    var first = content.querySelector("button, input");
     if (first) first.focus();
+    if (openButton) openButton.setAttribute("aria-busy", "true");
+
+    try {
+      var status = await refreshStatus();
+      if (!dialog.open) return;
+      if (status.authenticated) {
+        closeDialog();
+        navigateToAccount();
+      }
+    } finally {
+      if (openButton) openButton.removeAttribute("aria-busy");
+    }
   }
 
   function closeDialog() {
@@ -2825,6 +2903,43 @@
             ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
             : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
       if (catalogHelp) catalogHelp.textContent = guidance;
+      return;
+    }
+    if (button.dataset.accountCreateStep === "wallet") {
+      var createForm = button.closest("#account-wallet-create-form");
+      var walletAcknowledgement = createForm && createForm.elements.namedItem("walletLossAcknowledged");
+      var termsAcknowledgement = createForm && createForm.elements.namedItem("termsAccepted");
+      if (!walletAcknowledgement || !walletAcknowledgement.checked) {
+        showFeedback("Please read the permanent owner-wallet requirement and confirm that you understand it before continuing.", "error");
+        if (walletAcknowledgement) walletAcknowledgement.focus();
+        return;
+      }
+      if (!termsAcknowledgement || !termsAcknowledgement.checked) {
+        showFeedback("Please read and accept the Terms of Use and Privacy Policy before continuing.", "error");
+        if (termsAcknowledgement) termsAcknowledgement.focus();
+        return;
+      }
+      var reviewStep = document.getElementById("account-create-review-step");
+      var walletStep = document.getElementById("account-create-wallet-step");
+      if (!reviewStep || !walletStep) return;
+      reviewStep.hidden = true;
+      walletStep.hidden = false;
+      showFeedback("", "");
+      var walletHeading = walletStep.querySelector(".account-wallet-picker-heading");
+      if (walletHeading) walletHeading.focus();
+      refreshWalletProviderChoices();
+      return;
+    }
+    if (button.dataset.accountCreateStep === "review") {
+      var previousWalletStep = document.getElementById("account-create-wallet-step");
+      var previousReviewStep = document.getElementById("account-create-review-step");
+      if (previousWalletStep && previousReviewStep) {
+        previousWalletStep.hidden = true;
+        previousReviewStep.hidden = false;
+        showFeedback("", "");
+        var requirementHeading = document.getElementById("account-owner-wallet-warning-heading");
+        if (requirementHeading) requirementHeading.focus();
+      }
       return;
     }
     if (button.dataset.walletProviderId) {

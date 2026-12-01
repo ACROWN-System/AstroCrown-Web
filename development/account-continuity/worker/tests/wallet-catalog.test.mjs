@@ -72,13 +72,22 @@ test("WalletConnect is not offered as a connection method or wallet catalogue en
   assert.match(catalog, /name: "SeedSigner"/);
 });
 
-test("the catalogue groups connection methods without visible category headings or network subheadings", () => {
+test("the catalogue retains assistive connection-method context without splitting the visual grid", () => {
   for (const type of ["browser", "mobile", "desktop", "hardware", "airgapped"]) {
     assert.ok(catalog.includes('type: "' + type + '"'), type + " grouping is missing");
   }
-  assert.doesNotMatch(catalog, /title:\s*"/);
-  assert.doesNotMatch(ui, /account-wallet-connection-group/);
-  assert.match(ui, /role="group" aria-label=/);
+  assert.ok(ui.includes("function walletCatalogCardMarkup(wallet, groupLabel)"));
+  assert.ok(ui.includes("account-wallet-sr-only"));
+  assert.ok(!ui.includes("account-wallet-catalog-cluster"));
+  assert.ok(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))"));
+  assert.ok(!css.includes("account-wallet-catalog-cluster"));
+});
+
+test("wallet catalogue groups flow into one grid so only the final row can be incomplete", () => {
+  assert.ok(ui.includes("return availableWallets.map(function (wallet) {"));
+  assert.ok(ui.includes("return walletCatalogCardMarkup(wallet, group.accessibleLabel);"));
+  assert.ok(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))"));
+  assert.ok(!css.includes("account-wallet-catalog-cluster"));
 });
 
 test("each wallet brand appears only once in the expanded catalogue", () => {
@@ -142,10 +151,13 @@ test("common catalogue wallets use locally bundled brand logos", () => {
     "trezor.svg",
     "trust.svg",
     "unisat.svg",
+    "xverse.svg",
   ]) {
     assert.ok(ui.includes('"' + asset + '"'), asset + " is not mapped to the catalogue");
   }
   assert.match(ui, /WALLET_LOGO_ASSETS/);
+  assert.ok(ui.includes('"Xverse": "xverse.svg"'));
+  assert.ok(!ui.includes("cdn.prod.website-files.com"), "Xverse logo must not depend on remote CDN");
   assert.match(ui, /wallet-logos\//);
   assert.match(ui, /loading="lazy" decoding="async"/);
   assert.match(ui, /entry\.info\.icon/);
@@ -406,6 +418,163 @@ test("wallet logos dominate the chooser and MetaMask follows the pointer", () =>
   assert.ok(ui.includes("prefers-reduced-motion: reduce"));
   assert.ok(ui.includes("gif|apng|webp|avif"), "Animated provider image types should remain supported.");
   assert.ok(ui.indexOf("var providerAnimationIcon") < ui.indexOf("var logoMarkup = providerAnimationIcon"), "Provider SVG and animated image sources take precedence over static bundled logos.");
+});
+
+test("the header Log In dialog opens before waiting for the account-status request", () => {
+  const start = ui.indexOf("async function openAccountDialog()");
+  const end = ui.indexOf("function closeDialog()", start);
+  assert.ok(start >= 0 && end > start, "header account entry handler must exist");
+  const handler = ui.slice(start, end);
+  assert.ok(handler.indexOf("dialog.showModal()") >= 0);
+  assert.ok(handler.indexOf("dialog.showModal()") < handler.indexOf("await refreshStatus()"));
+  assert.ok(handler.includes('setAttribute("aria-busy", "true")'));
+  assert.ok(css.includes(".avatar-trigger:focus-visible"));
+});
+
+test("the wallet safety explanation appears between account tabs and sign-in wallet choices", () => {
+  const start = ui.indexOf("function renderSignIn()");
+  const end = ui.indexOf("async function refreshBrowserRecognition()", start);
+  assert.ok(start >= 0 && end > start, "sign-in rendering must exist");
+  const view = ui.slice(start, end);
+  assert.ok(view.indexOf('renderTabs("signin")') < view.indexOf("walletSecurityNoticeMarkup()"));
+  assert.ok(view.indexOf("walletSecurityNoticeMarkup()") < view.indexOf("walletProviderMarkup(true)"));
+  assert.ok(view.includes("refreshBrowserRecognition();"));
+  assert.ok(view.includes("refreshWalletProviderChoices();"));
+  assert.ok(!view.includes("refreshBrowserRecognition().then"));
+  const noticeStart = ui.indexOf("function walletSecurityNoticeMarkup()");
+  const noticeEnd = ui.indexOf("function renderSignIn()", noticeStart);
+  const notice = ui.slice(noticeStart, noticeEnd);
+  assert.match(notice, /Connecting a wallet requests address access only/);
+  assert.match(notice, /off-chain personal message/);
+  assert.match(notice, /off-chain personal message to verify control of the selected owner address/);
+  assert.match(notice, /does not submit an on-chain transaction, authorize a token approval or charge a network fee/);
+  assert.match(notice, /never asks for your seed phrase, private key or recovery phrase/);
+  assert.doesNotMatch(notice, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
+  assert.match(notice, /Why wallet sign-in\?/);
+});
+
+test("the staging notice describes only the permanent AstroCrown account identity", () => {
+  const start = ui.indexOf("function renderDevelopmentNotice()");
+  const end = ui.indexOf("function walletProviderMarkup", start);
+  const notice = ui.slice(start, end);
+  assert.match(notice, /STAGING · ASTROCROWN ACCOUNT/);
+  assert.match(notice, /permanent wallet-owned AstroCrown identity, not a disposable test account/);
+  assert.match(notice, /Creating an AstroCrown account has no registration fee/);
+  assert.match(notice, /off-chain ownership message is a no-cost proof of control/);
+  assert.match(notice, /primary wallet you intend to retain/);
+  assert.match(notice, /AstroCrown cannot replace it or restore access if you lose it/);
+  assert.doesNotMatch(notice, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
+});
+
+test("AstroCrown account creation shows only account requirements before wallet selection", () => {
+  const start = ui.indexOf("function renderCreate()");
+  const end = ui.indexOf("function renderSuccess()", start);
+  assert.ok(start >= 0 && end > start, "account creation rendering must exist");
+  const view = ui.slice(start, end);
+  const review = view.indexOf("account-create-review-step");
+  const walletStep = view.indexOf("account-create-wallet-step");
+  const walletPicker = view.indexOf("walletProviderMarkup(false)");
+  assert.ok(review >= 0 && walletStep > review && walletPicker > walletStep, "account requirements must precede wallet selection");
+  assert.match(view, /Create your permanent AstroCrown account using the wallet that will own it/);
+  assert.match(view, /immutable owner and identity authority for this account/);
+  assert.match(view, /If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account/);
+  assert.match(view, /terms-of-use\.html/);
+  assert.match(view, /privacy-policy\.html/);
+  assert.doesNotMatch(view, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
+  assert.doesNotMatch(css, /\.account-genesis-qualification-note/);
+  assert.match(ui, /off-chain ownership message is a no-cost proof of control/);
+});
+
+test("permanent wallet-owned account and Genesis records are excluded from staging cleanup", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const continuity = await readFile(
+    new URL("../../PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md", import.meta.url),
+    "utf8",
+  );
+  const staging = await readFile(
+    new URL("../../PRODUCTION-PARITY-STAGING-AND-THREE-PASS-CLEANUP-REQUIREMENTS.md", import.meta.url),
+    "utf8",
+  );
+  assert.match(continuity, /An AstroCrown account is a permanent, wallet-owned platform identity/);
+  assert.match(continuity, /must not be removed by staging cleanup/);
+  assert.match(continuity, /same stable AstroCrown account ID/);
+  assert.match(continuity, /idempotent, evidence-recorded migration/);
+  assert.match(continuity, /180-days-of-inactivity clock applies only to the unused remainder/);
+  assert.match(staging, /Permanent account and Genesis records are not cleanup targets/);
+  assert.match(staging, /Use synthetic records for automated test fixtures and disposable qualification cases/);
+});
+
+test("the header Log In control retains the same compact dimensions as the Wallet control", () => {
+  assert.match(css, /\.avatar-trigger \{[\s\S]*?min-width: 35px;[\s\S]*?height: 36px;[\s\S]*?padding: 0 10px;/);
+  assert.match(homepage, /\.wallet-trigger \{[\s\S]*?height:36px;/);
+  assert.doesNotMatch(css, /\.avatar-trigger \{[\s\S]*?min-width: 76px|height: 40px/);
+});
+
+test("one optional wallet-family discovery failure cannot hide successful providers from other families", () => {
+  const start = ui.indexOf("async function refreshWalletProviderChoices()");
+  const end = ui.indexOf("async function discoverAdditionalWalletProviders()", start);
+  assert.ok(start >= 0 && end > start, "wallet discovery routine must exist");
+  const discovery = ui.slice(start, end);
+  for (const family of ["EVM", "Solana", "Bitcoin", "TRON"]) {
+    assert.ok(discovery.includes("discoveryFailures.push(\"" + family + "\")"), family + " failures must be isolated");
+  }
+  assert.match(discovery, /try \{[\s\S]*?discoverNamedEvmProviders/);
+  assert.match(discovery, /try \{[\s\S]*?await refreshSolanaWalletStandardChoices\(\)/);
+  assert.match(discovery, /try \{[\s\S]*?discoverNamedBitcoinProviders/);
+  assert.match(discovery, /try \{[\s\S]*?await refreshTronLinkProviderChoices\(\)/);
+  assert.ok(discovery.indexOf("var walletBrandGroups = walletProviderBrandGroups") > discovery.indexOf("discoveredPrimaryWalletProviders = deduplicateWalletProviders"));
+  assert.ok(discovery.includes("detectedContainer.hidden = false"));
+});
+
+test("the secondary wallet catalogue uses three columns on desktop and two on narrow screens", () => {
+  assert.match(css, /\.account-wallet-catalog \{[\s\S]*?grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(css, /@media\(max-width:520px\) \{[\s\S]*?\.account-wallet-catalog \{ grid-template-columns:repeat\(2,minmax\(0,1fr\)\); \}/);
+});
+
+test("sign-up first presents the owner requirement and acknowledgements, then replaces them with wallet choice", () => {
+  const start = ui.indexOf("function renderCreate()");
+  const end = ui.indexOf("function renderSuccess()", start);
+  assert.ok(start >= 0 && end > start, "sign-up rendering must exist");
+  const view = ui.slice(start, end);
+  const reviewStart = view.indexOf("account-create-review-step");
+  const walletStart = view.indexOf("account-create-wallet-step");
+  assert.ok(reviewStart >= 0 && walletStart > reviewStart, "review screen must precede wallet screen");
+  const review = view.slice(reviewStart, walletStart);
+  const wallet = view.slice(walletStart);
+  assert.ok(review.includes("Permanent owner-wallet requirement"));
+  assert.ok(review.includes("immutable owner and identity authority"));
+  assert.ok(review.includes("Never enter or send your seed phrase or private key"));
+  assert.ok(review.includes("walletLossAcknowledged"));
+  assert.ok(review.includes("termsAccepted"));
+  assert.ok(review.includes("Terms of Use"));
+  assert.ok(review.includes("Privacy Policy"));
+  assert.ok(review.includes('data-account-create-step="wallet"'));
+  assert.ok(review.includes("Create account with selected wallet"));
+  assert.ok(review.includes("Already have an account?"));
+  assert.ok(review.includes("How wallet identity and transaction safety work"));
+  assert.ok(!review.includes("walletProviderMarkup(false)"));
+  assert.ok(wallet.includes('id="account-create-wallet-step"') && wallet.includes("hidden"));
+  assert.ok(wallet.includes("walletSecurityNoticeMarkup()"));
+  assert.ok(wallet.indexOf("walletSecurityNoticeMarkup()") < wallet.indexOf("walletProviderMarkup(false)"));
+  assert.ok(wallet.indexOf("walletProviderMarkup(false)") < wallet.indexOf("account-wallet-referral-id"));
+  assert.ok(wallet.indexOf("account-wallet-referral-id") < wallet.indexOf("Sign message and create account"));
+  assert.ok(wallet.includes('data-account-create-step="review"'));
+  assert.ok(!view.includes("refreshWalletProviderChoices()"), "do not discover wallets on the first signup screen");
+});
+
+test("signup only reveals and discovers wallets after both required acknowledgements", () => {
+  const start = ui.indexOf('content.addEventListener("click", async function (event) {');
+  const end = ui.indexOf("\n  });", start);
+  assert.ok(start >= 0 && end > start, "account dialog click handler must exist");
+  const handler = ui.slice(start, end);
+  const stepStart = handler.indexOf('button.dataset.accountCreateStep === "wallet"');
+  assert.ok(stepStart >= 0);
+  const stepEnd = handler.indexOf('button.dataset.accountCreateStep === "review"', stepStart);
+  const step = handler.slice(stepStart, stepEnd);
+  assert.ok(step.indexOf("walletAcknowledgement.checked") < step.indexOf("reviewStep.hidden = true"));
+  assert.ok(step.indexOf("termsAcknowledgement.checked") < step.indexOf("reviewStep.hidden = true"));
+  assert.ok(step.indexOf("walletStep.hidden = false") < step.indexOf("refreshWalletProviderChoices()"));
+  assert.ok(handler.includes('button.dataset.accountCreateStep === "review"'));
 });
 
 test("wallet cards use the same shared push/release sound controller as Market Discovery", () => {

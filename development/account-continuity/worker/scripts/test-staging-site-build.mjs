@@ -34,9 +34,13 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /astro-page-id" content="market-discovery"/);
   assert.match(homepage, /astro-page-environment" content="STAGING"/);
   assert.match(homepage, /"environment":"STAGING"/);
-  assert.match(homepage, /"noticeVersion":"market-discovery-2026-12-01-v2"/);
+  assert.match(homepage, /"noticeVersion":"market-discovery-2026-12-01-v4"/);
   const stagedHomeConfig = readPageStatusConfig(homepage);
-  assert.equal(stagedHomeConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry").state, "TEST_ONLY");
+  const accountCapability = stagedHomeConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry");
+  assert.equal(accountCapability.state, "ENABLED");
+  assert.match(accountCapability.detail, /permanent wallet-owned AstroCrown account/i);
+  assert.match(accountCapability.detail, /Genesis mainnet payment acceptance is not open yet/i);
+  assert.equal(stagedHomeConfig.actionCapabilities.find((action) => action.id === "genesis-payments").state, "DISABLED");
   assert.match(homepage, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(homepage, /data-page-status-dialog/);
   assert.match(homepage, /data-page-status-actions/);
@@ -46,7 +50,11 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /Market Discovery is a pre-launch preview/);
   assert.match(stagedHomeConfig.readinessDescription, /illustrative.*not a live or verified market feed/i);
   assert.match(stagedHomeConfig.launchDescription, /ACROWN Launch Day/);
-  assert.match(homepage, /2026-12-01-public-staging-v2/);
+  assert.match(homepage, /2026-12-01-public-staging-v4/);
+  assert.match(stagedHomeConfig.warningText, /Creating an AstroCrown account has no registration fee/i);
+  assert.match(stagedHomeConfig.warningText, /does not enrol the user in Genesis/i);
+  assert.match(stagedHomeConfig.warningText, /separate process available on the dedicated Genesis page/i);
+  assert.doesNotMatch(stagedHomeConfig.warningText, /minimum qualifying USDT acquisition|multiplier rules|purchase allowance/i);
   assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
   assert.doesNotMatch(homepage, /page-unavailable\.html/);
 
@@ -54,8 +62,18 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(genesis, /astro-page-id" content="genesis-programme"/);
   assert.match(genesis, /astro-page-environment" content="STAGING"/);
   assert.match(genesis, /"environment":"STAGING"/);
-  assert.match(genesis, /"noticeVersion":"genesis-programme-2026-12-01-v2"/);
+  assert.match(genesis, /"noticeVersion":"genesis-programme-2026-12-01-v3"/);
+  assert.match(genesis, /2026-12-01-public-staging-v4/);
   const stagedGenesisConfig = readPageStatusConfig(genesis);
+  assert.match(stagedGenesisConfig.warningText, /Creating an AstroCrown account has no registration fee/i);
+  assert.match(stagedGenesisConfig.warningText, /Account creation alone does not create a Genesis profile/i);
+  assert.match(stagedGenesisConfig.warningText, /minimum qualifying USDT acquisition/i);
+  assert.match(stagedGenesisConfig.warningText, /not a fee for (?:AstroCrown )?account registration or the badge/i);
+  assert.match(stagedGenesisConfig.warningText, /shared programme-wide purchase allowance/i);
+  assert.match(stagedGenesisConfig.walletInteraction, /Genesis Programme enrolment is separate from AstroCrown account registration/i);
+  assert.match(stagedGenesisConfig.walletInteraction, /deliberately choose Enrol in the Genesis Programme/i);
+  assert.match(stagedGenesisConfig.walletInteraction, /does not submit a qualifying payment or grant Genesis Member status/i);
+  assert.match(genesis, /Separate AstroCrown account and Genesis enrolment/);
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "view-genesis-profile").state, "TEST_ONLY");
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "prove-wallet-control").state, "TEST_ONLY");
   assert.match(genesis, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
@@ -74,6 +92,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(comingSoon, /astro-page-environment" content="STAGING"/);
   assert.match(comingSoon, /"environment":"STAGING"/);
   assert.match(comingSoon, /"noticeVersion":"future-destination-2026-12-01-v2"/);
+  assert.match(comingSoon, /2026-12-01-public-staging-v4/);
   assert.match(comingSoon, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(comingSoon, /PRE-LAUNCH STATUS ONLY · SERVICE DEPENDENCY TO BE DETERMINED/);
   assert.match(comingSoon, /COMING SOON/);
@@ -118,6 +137,7 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
     "trezor.svg",
     "trust.svg",
     "unisat.svg",
+    "xverse.svg",
   ];
   for (const fileName of logoFiles) {
     const svg = await readPublic("account-continuity/prototype/wallet-logos/" + fileName);
@@ -134,6 +154,20 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
   assert.match(ui, /WALLET_LOGO_ASSETS/);
   assert.match(ui, /wallet-logos\//);
   assert.match(ui, /entry\.info\.icon/);
+  const accountOnlyFunction = (name, nextName) => {
+    const start = ui.indexOf(`function ${name}() {`);
+    const end = ui.indexOf(`function ${nextName}(`, start + 1);
+    assert.ok(start >= 0 && end > start, `Could not isolate ${name} account UI function.`);
+    return ui.slice(start, end);
+  };
+  for (const [name, nextName] of [
+    ["renderDevelopmentNotice", "walletProviderMarkup"],
+    ["walletSecurityNoticeMarkup", "renderSignIn"],
+    ["renderCreate", "renderSuccess"],
+    ["renderSuccess", "additionalWalletManagerMarkup"],
+  ]) {
+    assert.doesNotMatch(accountOnlyFunction(name, nextName), /Genesis|qualifying USDT|multiplier|purchase allowance/i);
+  }
   const notice = await readPublic("account-continuity/prototype/wallet-logos/NOTICE.md");
   const electrumLicense = await readPublic("account-continuity/prototype/wallet-logos/Electrum-MIT.txt");
   const sparrowLicense = await readPublic("account-continuity/prototype/wallet-logos/Sparrow-APACHE-2.0.txt");
@@ -143,13 +177,26 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
   assert.match(sparrowLicense, /Apache License/);
 });
 
-test("published Genesis profile is part of the same AstroCrown account", async () => {
+test("Genesis enrolment is a separate opt-in under the existing AstroCrown account", async () => {
   const html = await readPublic("supporters/index.html");
   assert.match(html, /STAGING · PRE-LAUNCH · PAYMENT ACCEPTANCE DISABLED/);
   const genesisConfig = readPageStatusConfig(html);
   assert.ok(genesisConfig.restrictedActions.some((action) => /Qualifying USDT payment acceptance is DISABLED/i.test(action)));
   assert.equal(genesisConfig.actionCapabilities.find((action) => action.id === "genesis-payment-acceptance").state, "DISABLED");
   assert.match(html, /Do not send USDT or other funds/i);
+  assert.match(html, /Creating an AstroCrown account has no registration fee/i);
+  assert.match(html, /does not create a Genesis profile, enrol the wallet in Genesis or confer Genesis Member status/i);
+  assert.match(html, /explicitly select the Genesis enrolment action on this page/i);
+  assert.match(html, /minimum qualifying USDT acquisition/i);
+  assert.match(html, /not a fee for AstroCrown account registration or the badge/i);
+  assert.match(html, /multiplier rules/i);
+  assert.match(html, /shared,? programme-wide purchase-allowance pool/i);
+  assert.match(html, /Separate AstroCrown account and Genesis enrolment/i);
+  assert.match(html, /id="supporter-genesis-enrol"/);
+  assert.match(html, /id="genesis-enrol-acknowledgement"/);
+  const publishedSupporterJs = await readPublic("supporters/supporters.js");
+  assert.match(publishedSupporterJs, /\/api\/genesis\/enrol\/challenge/);
+  assert.match(publishedSupporterJs, /\/api\/genesis\/enrol\/verify/);
   assert.match(html, /Ethereum \(ERC-20\), TRON \(TRC-20\) and Solana \(SPL\)/i);
   assert.match(html, /30×.*USDT 10,000.*25×.*20×.*15×.*10×/s);
   assert.match(html, /USDT 1,000,000.*USDT-denominated/s);
@@ -158,7 +205,7 @@ test("published Genesis profile is part of the same AstroCrown account", async (
   assert.match(html, /id="participant-network-fee-policy"/);
   assert.doesNotMatch(html, /25 ACROWN per USD₮|USDT 150 transition threshold|USDT 250,000 target/);
   assert.match(html, /USDT purchase allowance within a programme-wide limit/);
-  assert.match(html, /one shared,? programme-wide USDT purchase-allowance pool/i);
+  assert.match(html, /one shared,? programme-wide purchase-allowance pool/i);
   assert.match(html, /Total programme-wide USDT purchase allowance/i);
   assert.doesNotMatch(html, /programme-wide ACROWN cap/);
   assert.match(html, /Exactly 24 hours before the scheduled official ACROWN launch, Genesis activity pauses/);
@@ -180,9 +227,9 @@ test("published Genesis profile is part of the same AstroCrown account", async (
   assert.match(html, /id="supporter-tron-wallet-connect"/);
   assert.match(html, /id="supporter-runtime-status"/);
 
-  assert.match(html, /Your Genesis profile, display name, membership status and programme entitlements belong to your existing AstroCrown account/i);
-  assert.match(html, /there is no separate Genesis account or Genesis sign-in/i);
-  assert.match(html, /The same primary wallet is automatically recorded as your Ethereum identity/i);
+  assert.match(html, /After you explicitly enrol in the Genesis Programme, your Genesis profile, display name, membership status and programme entitlements are associated with your existing AstroCrown account/i);
+  assert.match(html, /Genesis enrolment does not create a second account or a separate login/i);
+  assert.match(html, /When you choose Enrol in the Genesis Programme below, that same primary wallet is verified for the Genesis profile/i);
   assert.match(html, /You may optionally link additional network addresses/i);
   assert.match(html, /Each additional address must independently prove control/i);
   assert.match(html, /The linked address proves control of itself only and never becomes an account login or spending authorization/i);
@@ -202,8 +249,10 @@ test("published Genesis profile is part of the same AstroCrown account", async (
   assert.doesNotMatch(html, /Continue with this primary wallet|Legacy sign-in unavailable|Disconnect wallet session|Create Genesis account|<(?:button|a)\b[^>]*>\s*Genesis registration\s*<\/(?:button|a)>/i);
 });
 
-test("published Genesis script reads the existing AstroCrown session and only links optional addresses", async () => {
+test("published Genesis script uses the existing AstroCrown session and explicit separate enrolment", async () => {
   const js = await readPublic("supporters/supporters.js");
+  const html = await readPublic("supporters/index.html");
+  assert.match(html, /I am choosing to enrol this existing AstroCrown account/i);
   assert.match(js, /eip6963:announceProvider/);
   assert.match(js, /TIP6963:announceProvider/);
   assert.match(js, /wallet-standard:app-ready/);
@@ -219,6 +268,9 @@ test("published Genesis script reads the existing AstroCrown session and only li
   assert.match(js, /\/api\/genesis\/me/);
   assert.match(js, /\/api\/genesis\/wallet-link\/challenge/);
   assert.match(js, /\/api\/genesis\/wallet-link\/verify/);
+  assert.match(js, /\/api\/genesis\/enrol\/challenge/);
+  assert.match(js, /\/api\/genesis\/enrol\/verify/);
+  assert.match(js, /Genesis enrolment is a separate, optional process/i);
   assert.doesNotMatch(js, /\/api\/genesis\/identity\/|\/api\/genesis\/logout/);
   assert.doesNotMatch(js, /\/api\/supporters\/registration\/|\/api\/supporters\/login\//);
   assert.match(js, /The network address has been independently verified and added to your primary wallet profile/i);

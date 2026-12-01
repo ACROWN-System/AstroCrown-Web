@@ -7,6 +7,8 @@
 **Related requirements:** [User and Administrator Account Requirements](USER-AND-ADMIN-ACCOUNT-REQUIREMENTS.md), [Production-Parity Staging and Three-Pass Cleanup Requirements](PRODUCTION-PARITY-STAGING-AND-THREE-PASS-CLEANUP-REQUIREMENTS.md)
 
 > **Current authority:** this is the governing ordinary-account identity and transaction-safety design from 28 November 2026. Older passkey-first and independent Genesis account documentation is historical reference only. No ordinary-user passkey login, passkey recovery key, email/password fallback or separate Genesis account/login is to remain in the active product.
+>
+> **Owner amendment — 1 December 2026:** AstroCrown accounts are permanent wallet-owned platform identities, not temporary or disposable staging accounts. Genesis profiles, verified addresses, Member status, qualifying-payment evidence, programme-wide purchase allowance events, floor-price purchases and ACROWN delivery records must remain bound to the same stable AstroCrown account ID and immutable primary wallet. The staging and production databases remain isolated, but a controlled, verified data-promotion process must preserve the same identity and records across the production transition; users must never be asked to register again or replace their primary wallet. Only synthetic qualification fixtures may be deleted during staging cleanup. See [Permanent AstroCrown Account and Genesis Data Continuity Requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md) for backup, promotion and acceptance requirements.
 
 ## 1. Core decision: one account, one primary identity wallet
 
@@ -108,19 +110,19 @@ If the original address cannot be restored, the account is permanently inaccessi
 
 AstroCrown, support staff and NOVA must never request, receive, store or handle wallet seed phrases, private keys or recovery words. The user must never enter them into AstroCrown forms or send them to staff.
 
-## 6. Genesis Programme attachment and optional additional addresses
+## 6. Separate Genesis Programme enrolment and optional additional addresses
 
-Genesis is a programme attached to the ordinary AstroCrown account. It is not an account-creation flow.
+AstroCrown account registration and Genesis Programme enrolment are distinct processes. The ordinary AstroCrown account is the permanent platform identity and wallet-ownership anchor. Creating an AstroCrown account does not create a Genesis profile, enrol the wallet in the programme or grant Genesis Member status. An account owner who chooses to participate must deliberately start the separate Genesis enrolment flow on the dedicated Genesis page and sign its fresh, domain-bound off-chain challenge with the same immutable primary wallet. The server creates or attaches the Genesis profile only after that proof is verified.
 
-- Genesis profile, unique public display name, avatar, member badge, verified payment history, programme allowance and entitlements are tied to the same AstroCrown account ID.
-- The primary identity wallet is automatically associated with the Genesis profile as its primary Ethereum address when the user first accesses Genesis.
-- The user signs in through the ordinary AstroCrown account before seeing or changing their Genesis profile.
-- No standalone Genesis register, login, logout, password, session cookie, account recovery or identity challenge may exist.
-- Additional Ethereum, TRON or Solana public addresses are optional. They may be linked to the same account for a specific payment or Solana delivery function only.
+- The user's existing AstroCrown account remains the only account and authentication authority. Genesis enrolment does not create a second account, password, account-recovery path or independent owner identity.
+- The Genesis profile, public display name, avatar, membership status, qualifying-payment records, programme allowance and entitlements are associated with the stable AstroCrown account ID only after the user explicitly enrols.
+- The existing AstroCrown primary wallet remains the permanent account login and recovery authority. It is associated with the Genesis identity only after the explicit enrolment challenge is signed and verified.
+- A Genesis profile is not created by ordinary account login, viewing the Genesis page, checking account status, querying name availability or opening a read-only profile endpoint.
+- A secondary Ethereum, TRON or Solana public address is optional. It may be linked to the same enrolled Genesis profile for a specific payment or Solana delivery function only.
 - Every additional address must independently prove control using a fresh, domain-bound off-chain message signature.
 - A secondary address cannot sign in to AstroCrown, recover the account, rename the profile, change administrator permissions or independently claim Genesis membership.
 - The same address cannot be linked twice or claimed by another AstroCrown account.
-- Keep the programme database separate where needed for programme financial records and immutable public ledger evidence. Do not create a second identity authority or separate programme login.
+- Keep the programme database separate where needed for financial records and immutable public ledger evidence. Do not create a second identity authority or separate programme login.
 
 ## 7. Authentication never authorizes spending
 
@@ -137,7 +139,7 @@ Wallet authentication must never:
 - create an automated trading or payment mandate;
 - grant an application or agent standing spending authority.
 
-Payment functionality remains disabled in the current staging environment. No qualifying Genesis payments, ACROWN floor-price purchases, transfer execution or automatic token issuance may be enabled by account authentication.
+Payment functionality remains disabled in the current staging environment. No qualifying Genesis payments, ACROWN floor-price purchases, transfer execution or automatic token issuance may be enabled by account authentication. This is the present staging activation boundary, not a decision to remove real-value Genesis payments from the product: the Genesis Programme is required to accept verified mainnet qualifying payments and later separate ACS floor-price purchases when the owner-approved activation gates pass. See the [Genesis payment and entitlement architecture](../supporter-programme/MAINNET-PAYMENT-AND-ENTITLEMENT-ARCHITECTURE.md) and [permanent account continuity requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md).
 
 ## 8. Future payment confirmation requirements
 
@@ -210,9 +212,13 @@ A public wallet address is pseudonymous, not anonymous; it may be associated wit
 
 Genesis programme records may reside in a dedicated programme database, but a unique `astro_account_id` binding connects each Genesis profile to exactly one AstroCrown account. The programme database is not a second account store.
 
-## 12. Current staging qualification
+## 12. Current staging qualification and permanent-record boundary
 
-Staging is a public, disposable test environment, not a production service. Use synthetic profile details and a disposable wallet with no valuable assets. Never connect a production wallet or send real funds for staging qualification.
+The public staging Worker is a separate pre-launch deployment, but an AstroCrown account created through the wallet-only account flow is intended to be a permanent platform identity, not a disposable test account. The selected primary wallet, stable account ID, consent receipts and Genesis binding must be preserved across deployments and the later production transition. The account and Genesis databases remain isolated from one another and from production at runtime; their records must be promoted through the controlled, integrity-checked process in [Permanent AstroCrown Account and Genesis Data Continuity Requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md).
+
+Use disposable wallets/accounts only for explicitly synthetic qualification cases. A person creating the AstroCrown account they intend to keep must use the wallet they intend to retain as its permanent owner. Never ask that person to create a temporary account or imply that the identity will be discarded. Never use a valuable wallet for automated test cases or send real funds to the current staging service.
+
+Genesis mainnet payment acceptance is not currently open. This is a temporary activation gate, not a permanent product limitation. When the Genesis Programme officially opens, eligible, independently verified mainnet USD₮ qualifying payments must be accepted and credited to the shared programme-wide purchase allowance under the final published multiplier rules. A later ACROWN floor-price purchase is a separate payment and must use the contemporaneous approved ACS floor quote. The current staging account-creation signature must never trigger either payment.
 
 Required automated checks:
 1. EIP-191 challenge includes exact origin, address, chain, nonce, expiry and request ID.
@@ -225,8 +231,11 @@ Required automated checks:
 8. Genesis profile lookup requires the existing AstroCrown account session.
 9. A Genesis profile is uniquely linked to one AstroCrown account ID.
 10. Optional additional-address link proves control independently and never creates another login.
-11. Payment acceptance and automatic issuance remain disabled.
+11. Staging payment acceptance remains disabled until Genesis mainnet activation gates pass; no synthetic payment can create a real entitlement.
 12. A wrong-origin request is rejected.
+13. Repeated application deployments preserve existing account and Genesis database identities and rows.
+14. Disposable fixture cleanup leaves permanent account, profile and ledger records unchanged.
+15. The data-promotion/restore test preserves stable account IDs, primary-wallet ownership, Genesis bindings and append-only financial history.
 
 Required real-browser qualification:
 1. Choose a provider when multiple wallet providers are installed.
@@ -234,13 +243,13 @@ Required real-browser qualification:
 3. Verify that the browser does not silently select MetaMask or the first account.
 4. Attempt signup with neither checkbox: it must be blocked.
 5. Check only one consent: signup must remain blocked.
-6. Check both consents: signup can proceed to the wallet's readable personal-message prompt.
+6. Check both consents: signup reveals wallet selection only after the user proceeds.
 7. Verify the wallet request is an off-chain message signature, not a transaction or token approval.
 8. Complete account creation, repeat sign-in with the same wallet, sign out, and reject a different wallet.
 9. Verify Genesis profile and entitlements resolve under the same account.
 10. Optionally link another supported address and verify it cannot sign in or replace the primary wallet.
 
-A successful deployment smoke test is not equivalent to completion of all real-browser qualification. Payment and automation features remain disabled until their own security review, UX acceptance tests and release approval are complete.
+A successful deployment smoke test is not equivalent to completion of real-browser qualification, backup/restore qualification or production data-promotion qualification. Mainnet payment acceptance and automatic issuance remain disabled until their own treasury, RPC/finality, programme-rule, ACS, inventory, custody, legal, security and operational gates pass.
 
 ## 13. Superseded implementations
 

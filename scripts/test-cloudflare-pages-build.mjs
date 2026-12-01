@@ -160,7 +160,7 @@ assert.doesNotMatch(supporterPage, /qualified ACS floor-price token-purchase ser
 assert.match(supporterPage, /Any eligible identity registered before the permanent cutoff may purchase any amount up to the entire remaining pool/i);
 assert.match(supporterPage, /there is no personal purchase allowance|no personal per-wallet purchase cap/i);
 assert.match(supporterPage, /USDT purchase allowance within a programme-wide limit/i);
-assert.match(supporterPage, /one shared,? programme-wide USDT purchase-allowance pool/i);
+assert.match(supporterPage, /one shared,? programme-wide purchase-allowance pool/i);
 assert.match(supporterPage, /Total programme-wide USDT purchase allowance/i);
 assert.doesNotMatch(supporterPage, /programme-wide ACROWN cap/i);
 assert.match(supporterPage, /One global allowance pool applies to everyone/i);
@@ -172,7 +172,7 @@ assert.match(supporterJs, /standard:connect/);
 assert.match(supporterPage, /No qualifying payments have been published/i);
 assert.doesNotMatch(supporterPage, /Supporter Programme|early supporter programme|supporter contribution|supporter funds/i);
 assert.match(supporterPage, /USDT transfers not enabled/i);
-assert.match(supporterPage, /The primary wallet is the sole Genesis identity, login authority and recovery anchor/i);
+assert.match(supporterPage, /After the account owner explicitly enrols in the Genesis Programme, that same wallet is also the Genesis identity and recovery anchor/i);
 assert.match(supporterPage, /it is not the owner of a personal share of the programme-wide purchase pool/i);
 assert.match(supporterPage, /Your wallet is your Genesis identity and access key/i);
 assert.match(supporterPage, /The USDT purchase allowance is one shared Genesis programme-wide pool, not an amount owned by or capped per wallet/i);

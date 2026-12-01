@@ -32,9 +32,19 @@ test("staging artifact publishes the page-specific Market Discovery notice", asy
   assert.match(pageStatus.launchDescription, /ACROWN Launch Day/);
   assert.ok(pageStatus.restrictedActions.some((action) => /Genesis qualifying payments are not accepted/i.test(action)));
   assert.ok(pageStatus.restrictedActions.some((action) => /Swap, trade execution, deposits, withdrawals, transfers and payments are disabled/i.test(action)));
-  assert.match(pageStatus.privacyText, /Staging accounts and test records may be reset/i);
-  assert.match(pageStatus.privacyText, /Do not submit personal, confidential or sensitive information/i);
-  assert.match(pageStatus.warningText, /disposable wallet without valuable assets/i);
+  assert.match(pageStatus.privacyText, /explicitly synthetic qualification fixtures may expire or be cleared/i);
+  assert.match(pageStatus.privacyText, /Permanent wallet-owned AstroCrown account identities/i);
+  assert.match(pageStatus.privacyText, /Where an account owner separately enrols in Genesis, the resulting Genesis profile/i);
+  assert.match(pageStatus.privacyText, /production data-promotion process/i);
+  assert.match(pageStatus.privacyText, /Do not submit unrelated personal, confidential or sensitive information/i);
+  assert.match(pageStatus.warningText, /Creating an AstroCrown account has no registration fee/i);
+  assert.match(pageStatus.warningText, /does not enrol the user in Genesis/i);
+  assert.match(pageStatus.warningText, /separate process available on the dedicated Genesis page/i);
+  assert.doesNotMatch(pageStatus.warningText, /minimum qualifying USDT acquisition|multiplier rules|purchase allowance|Genesis Member/i);
+  assert.match(pageStatus.warningText, /permanent owner identity/i);
+  assert.match(pageStatus.warningText, /wallet you intend to keep as that account’s primary wallet/i);
+  assert.doesNotMatch(pageStatus.warningText, /disposable wallet|disposable account/i);
+  assert.match(pageStatus.warningText, /off-chain message only/i);
   assert.match(pageStatus.warningText, /seed phrase, private key or recovery phrase/i);
 
   assert.doesNotMatch(html, /TEST NETWORKS ONLY/);
@@ -51,15 +61,19 @@ test("staging safety notice is a mandatory first-visit gate with server acknowle
   assert.match(html, /id="market-discovery-status-ack" type="checkbox" data-page-status-ack/);
   assert.match(html, /data-page-status-continue disabled/);
   assert.match(html, /Continue to Market Discovery/);
-  assert.match(html, /astro-page-notice-version" content="market-discovery-2026-12-01-v2"/);
-  assert.match(html, /astro-staging-ack-version" content="2026-12-01-public-staging-v2"/);
+  assert.match(html, /astro-page-notice-version" content="market-discovery-2026-12-01-v4"/);
+  assert.match(html, /astro-staging-ack-version" content="2026-12-01-public-staging-v4"/);
   const configMarker = '<script type="application/json" id="astro-page-status-config">';
   const configStart = html.indexOf(configMarker);
   const configEnd = html.indexOf("</script>", configStart);
   assert.ok(configStart >= 0 && configEnd > configStart, "Missing page-status config.");
   const statusConfig = JSON.parse(html.slice(configStart + configMarker.length, configEnd));
   assert.equal(statusConfig.environment, "STAGING");
-  assert.equal(statusConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry").state, "TEST_ONLY");
+  const accountCapability = statusConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry");
+  assert.equal(accountCapability.state, "ENABLED");
+  assert.match(accountCapability.detail, /permanent wallet-owned AstroCrown account/i);
+  assert.match(accountCapability.detail, /Genesis mainnet payment acceptance is not open yet/i);
+  assert.match(accountCapability.detail, /production data promotion remains a separate release gate/i);
 
   const sharedScript = await readFile(resolve(workerRoot, "public", "page-status-notice.js"), "utf8");
   assert.match(sharedScript, /dialog\.addEventListener\("cancel"/);

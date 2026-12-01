@@ -103,8 +103,11 @@ SOFTWARE.
 
 ## Xverse
 
-The Xverse mark is loaded from the official Xverse website asset CDN. It is not redistributed in this repository:
-https://www.xverse.app
+The Xverse wallet card uses a locally bundled, AstroCrown-created stylized “X” identification glyph in `xverse.svg`. It is not vendor-supplied artwork and is not presented as an official Xverse logo. It avoids a fragile remote-image dependency while helping users identify the Xverse connection option.
+
+The Xverse name and any official Xverse marks remain the property of Secret Key Labs Limited. Use on this page is solely to identify a wallet option and does not imply endorsement or partnership.
+
+Official product and brand reference: https://www.xverse.app
 
 ## Brand ownership
 
