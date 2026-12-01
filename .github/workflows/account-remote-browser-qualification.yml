@@ -173,7 +173,7 @@ jobs:
             if ! kill -0 "$worker_pid" 2>/dev/null; then
               cat "$preview_log"
               cp "$preview_log" "$evidence_dir/wrangler-remote-bindings.log"
-              echo "::error::The temporary remote Worker preview exited before becoming ready. Check the D1 remote-binding authentication and remote database connection logs."
+              echo "::error::The local Worker could not start with the isolated remote D1 bindings. Check the D1 remote-binding authentication and connection logs."
               exit 1
             fi
             sleep 1
@@ -181,7 +181,7 @@ jobs:
           if [ "$ready" != true ]; then
             cat "$preview_log"
             cp "$preview_log" "$evidence_dir/wrangler-remote-preview.log"
-            echo "::error::The temporary remote Worker preview did not become ready."
+            echo "::error::The local Worker did not become ready with its isolated remote D1 bindings."
             exit 1
           fi
           node --input-type=module - "$RUNNER_TEMP/astrocrown-remote-browser-status.json" <<'NODE'
@@ -201,7 +201,7 @@ jobs:
             --environment remote-ephemeral \
             --output-dir "$RUNNER_TEMP/account-remote-browser-qualification"
 
-      - name: Stop the temporary remote Worker preview
+      - name: Stop local Worker and capture remote D1 binding logs
         if: always()
         shell: bash
         run: |
