@@ -1,0 +1,146 @@
+name: Account Browser Wallet Qualification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "development/account-continuity/worker/**"
+      - "development/account-continuity/prototype/account-ui.js"
+      - "development/account-continuity/prototype/account-prototype.css"
+      - "development/index.html"
+      - "development/page-status-notice.js"
+      - "development/page-status-notice.css"
+      - ".github/workflows/account-browser-wallet-qualification.yml"
+  push:
+    branches: [main]
+    paths:
+      - "development/account-continuity/worker/**"
+      - "development/account-continuity/prototype/account-ui.js"
+      - "development/account-continuity/prototype/account-prototype.css"
+      - "development/index.html"
+      - "development/page-status-notice.js"
+      - "development/page-status-notice.css"
+      - ".github/workflows/account-browser-wallet-qualification.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: account-browser-wallet-qualification-${ github.ref }
+  cancel-in-progress: true
+
+jobs:
+  browser-qualification:
+    name: Chromium wallet signup, linking and owner continuity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: development/account-continuity/worker
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v6.1.0
+        with:
+          node-version: "22"
+
+      - name: Set up Python for the browser harness
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Generate the reproducible Worker dependency lock
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install locked Worker dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install pinned browser-test dependencies
+        run: |
+          python -m pip install --disable-pip-version-check "playwright==1.57.0" "eth-account==0.13.7"
+          python -m playwright install --with-deps --only-shell chromium
+
+      - name: Build the restricted static site for the Worker
+        run: npm run build:site
+
+      - name: Create only ephemeral local D1 schemas
+        run: |
+          printf 'y\n' | npx wrangler d1 migrations apply acrown-account-staging --local
+          printf 'y\n' | npx wrangler d1 migrations apply acrown-supporters-mainnet --local
+
+      - name: Start the isolated local HTTPS Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler dev --local --ip 127.0.0.1 --port 8787 --local-protocol https \
+            --var "RP_ID:127.0.0.1" \
+            --var "EXPECTED_ORIGIN:https://127.0.0.1:8787" \
+            > "$RUNNER_TEMP/acrown-account-browser-worker.log" 2>&1 &
+          worker_pid=$!
+          echo "$worker_pid" > "$RUNNER_TEMP/acrown-account-browser-worker.pid"
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl --insecure --resolve 127.0.0.1:8787:127.0.0.1 -fsS \
+              https://127.0.0.1:8787/api/account/status \
+              -o "$RUNNER_TEMP/acrown-account-browser-status.json"; then
+              ready=true
+              break
+            fi
+            if ! kill -0 "$worker_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/acrown-account-browser-worker.log"
+              echo "::error::The local Wrangler Worker exited before becoming ready."
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/acrown-account-browser-worker.log"
+            echo "::error::The local HTTPS Worker did not become ready."
+            exit 1
+          fi
+          node --input-type=module - "$RUNNER_TEMP/acrown-account-browser-status.json" <<'NODE'
+          import assert from "node:assert/strict";
+          import fs from "node:fs";
+          const status = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          assert.equal(status.authenticated, false);
+          assert.equal(status.walletSignInAvailable, true);
+          assert.equal(status.scope, "staging-test-account-only");
+          console.log("Local Worker is ready and starts without an authenticated account.");
+          NODE
+
+      - name: Run real Chromium wallet signup and account-continuity qualification
+        run: |
+          mkdir -p "$RUNNER_TEMP/account-browser-qualification"
+          python scripts/test-account-browser-qualification.py \
+            --base-url https://127.0.0.1:8787 \
+            --output-dir "$RUNNER_TEMP/account-browser-qualification"
+
+      - name: Stop the local Worker
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/acrown-account-browser-worker.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/acrown-account-browser-worker.pid")" 2>/dev/null || true
+          fi
+
+      - name: Upload browser screenshots and sanitized test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: account-browser-wallet-qualification-${ github.run_id }
+          path: ${ runner.temp }/account-browser-qualification/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload local Worker logs if the qualification fails
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: account-browser-wallet-worker-logs-${ github.run_id }
+          path: ${ runner.temp }/acrown-account-browser-worker.log
+          if-no-files-found: warn
+          retention-days: 7
