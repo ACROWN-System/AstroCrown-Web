@@ -121,7 +121,7 @@ A public test URL is not to be announced until the runtime has actually been dep
 
 ## 6. Three-pass zero-residual cleanup requirement
 
-Before public-production promotion, run three separately recorded and independently checked cleanup passes for disposable qualification material. Each must return zero for project-controlled residual test secrets, test recovery material, test sessions/tokens, synthetic personal-like test data, stale test environment variables and test-only credentials. **Permanent AstroCrown account records and Genesis financial/programme records are not cleanup targets and must never be deleted to obtain a zero-residual test result.** Their continuity and recoverability are independently verified under the [permanent account continuity requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md).
+Before public-production promotion, run three separately recorded and independently checked cleanup passes for disposable qualification material. Each must return zero for project-controlled residual test secrets, test recovery material, test sessions/tokens, synthetic personal-like test data, stale test environment variables and test-only credentials. **Permanent account and Genesis records are not cleanup targets.** Permanent AstroCrown account records and Genesis financial/programme records must never be deleted to obtain a zero-residual test result. Their continuity and recoverability are independently verified under the [permanent account continuity requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md).
 
 ### Pass 1 — Source and build artifacts
 
