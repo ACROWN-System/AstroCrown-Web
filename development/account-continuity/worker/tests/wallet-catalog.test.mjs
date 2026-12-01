@@ -478,7 +478,8 @@ test("AstroCrown account creation shows only account requirements before wallet 
   assert.match(view, /Create your permanent AstroCrown account using the wallet that will own it/);
   assert.match(view, /immutable owner and identity authority for this account/);
   assert.match(view, /If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account/);
-  assert.match(view, /AstroCrown’s Terms of Use/);
+  assert.match(view, /terms-of-use\.html/);
+  assert.match(view, /privacy-policy\.html/);
   assert.doesNotMatch(view, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
   assert.doesNotMatch(css, /\.account-genesis-qualification-note/);
   assert.match(ui, /off-chain ownership message is a no-cost proof of control/);
