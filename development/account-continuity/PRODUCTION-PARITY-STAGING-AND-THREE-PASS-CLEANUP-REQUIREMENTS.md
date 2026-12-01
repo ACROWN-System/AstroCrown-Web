@@ -6,6 +6,8 @@
 
 > **Authentication update — 28 November 2026:** the old passkey-first and temporary HTTPS passkey-tunnel implementation has been removed. The governing account requirements are [Wallet-Only Account Identity and Transaction Safety Requirements](WALLET-ONLY-ACCOUNT-AND-TRANSACTION-SAFETY-REQUIREMENTS.md). Staging now qualifies the Cloudflare Worker wallet-only runtime; no local passkey authentication server or separate Genesis sign-in is retained. The production-parity principles in this document remain applicable, but passkey-specific implementation details below are historical and non-normative.
 
+> **Owner amendment — 1 December 2026:** staging and production remain separate runtime/database environments, but AstroCrown account identities and Genesis programme records are permanent records, not disposable staging fixtures. Staging account and Genesis D1 records must survive routine deployments and be promoted through a controlled, integrity-checked migration to production without changing account IDs, primary wallets, Genesis bindings or financial history. Only explicitly synthetic qualification fixtures may be deleted. The three-pass cleanup and eight-day retention quarantine must never delete or classify real wallet-owned account records, Genesis profiles, verified payments, programme-wide allowance events, floor-price purchases or delivery history as test residue. See [Permanent AstroCrown Account and Genesis Data Continuity Requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md).
+
 ## 1. Accepted architectural direction
 
 AstroCrown's shared browser-test website is to be built as a **production-shaped staging deployment**. A temporary local server plus HTTPS tunnel can help diagnose an origin/ceremony issue, but it is not the principal development or release-validation environment.
@@ -21,8 +23,8 @@ Maintain three explicit, separate operating contexts:
 | Environment | Purpose | Data | Access |
 |---|---|---|---|
 | Local development | Unit tests, deterministic integration tests, developer debugging | Synthetic fixtures only | Local operator |
-| Staging | Deployed browser and end-to-end validation of the public architecture | Synthetic, disposable records and credentials only | Explicitly authorized testers |
-| Production | Real public service after release approval | Real user records under approved policy | Public users under production controls |
+| Staging | Public pre-launch account service and deployed browser/end-to-end qualification | Durable wallet-owned AstroCrown account and Genesis programme records, plus separately identified synthetic qualification fixtures | Public account access under staging notice and controls; real payment routes remain closed |
+| Production | Official public service after release approval and data promotion | The same permanent user identities and Genesis history promoted from staging, plus subsequent production records | Public users under production controls |
 
 Staging and production must use the same:
 - application source and application artifact format;
@@ -42,7 +44,7 @@ The intended differences are limited to explicit environment values and isolated
 - environment-appropriate telemetry/retention settings;
 - resource limits appropriate to staging and production, without changing security semantics.
 
-No staging runtime, account, database, passkey, recovery key, wallet key, session or secret may be shared with production. Staging must never be configured to fall back to production bindings or credentials if its own setting is missing. Missing staging configuration must fail closed.
+No staging runtime, database, secrets, cookies, sessions, challenges, signing keys or API credentials may be shared with production, and staging must never be configured to fall back to production bindings. Permanent account and Genesis records are transferred only through the reviewed data-promotion procedure in the continuity requirements; the databases are never shared at runtime. Missing staging configuration must fail closed.
 
 ## 3. Build and promotion parity
 
@@ -50,7 +52,7 @@ No staging runtime, account, database, passkey, recovery key, wallet key, sessio
 2. Test that artifact locally, then deploy the same artifact to staging without rebuilding it with different source or dependency versions.
 3. Record the commit, dependency-lock hashes, build artifact digest, schema migration version, environment configuration version and deployment identifier.
 4. Run the complete API, database, browser, recovery, negative-security and operational tests against staging.
-5. Apply the three-pass cleanup protocol when a test cycle or release-candidate cycle is complete.
+5. Apply the three-pass cleanup protocol only to synthetic qualification fixtures, test-only credentials and other disposable test residue. Permanent wallet-owned account and Genesis programme records are explicitly excluded and must remain recoverable.
 6. Promote the same artifact and approved migration set to production only after explicit release authorization. Production secrets, database identifiers, RP ID and origin are injected from production-only secret/configuration stores at deploy time; they are never embedded in the artifact.
 7. Keep staging/production rollback targets and database migration compatibility explicit. A code rollback must not silently roll back or corrupt account data.
 
@@ -58,7 +60,7 @@ A staging access gate is an additional protection, not a replacement for the acc
 
 ## 4. Test-data and key separation
 
-Only invented, non-identifying, synthetic records may be used in staging. The following are prohibited in staging:
+Use synthetic records for automated test fixtures and disposable qualification cases. The public staging account service may also hold durable wallet-owned AstroCrown account identities and their attached Genesis records; those records are not test data and must be preserved. The following remain prohibited in staging:
 - real user's personal details or production account identifiers;
 - production passkeys, recovery keys or recovery phrases;
 - any production signing, encryption, session, deployment, API or database credential;
@@ -119,7 +121,7 @@ A public test URL is not to be announced until the runtime has actually been dep
 
 ## 6. Three-pass zero-residual cleanup requirement
 
-Before public-production promotion, run three separately recorded and independently checked cleanup passes. Each must return zero for all project-controlled residual test secrets, test recovery material, test sessions/tokens, test passkey records, synthetic personal-like data, stale environment variables and test-only credentials.
+Before public-production promotion, run three separately recorded and independently checked cleanup passes for disposable qualification material. Each must return zero for project-controlled residual test secrets, test recovery material, test sessions/tokens, synthetic personal-like test data, stale test environment variables and test-only credentials. **Permanent AstroCrown account records and Genesis financial/programme records are not cleanup targets and must never be deleted to obtain a zero-residual test result.** Their continuity and recoverability are independently verified under the [permanent account continuity requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md).
 
 ### Pass 1 — Source and build artifacts
 
@@ -127,7 +129,7 @@ Scan current source, all tracked files, Git history, branch refs, deployment man
 
 ### Pass 2 — Runtime and storage surfaces
 
-Delete disposable staging accounts/credentials/challenges/sessions, revoke staged keys, clear caches and test objects, remove the staging database/resource when the test cycle ends, and inspect application/provider logs and provider-managed snapshots/backups against published retention rules. Resource deletion is not proof that every provider-managed backup copy is instantly erased.
+Delete only explicitly identified synthetic disposable test accounts, test credentials/challenges/sessions, test objects and test-only keys; clear test caches and inspect application/provider logs and provider-managed snapshots/backups against published retention rules. Never delete the staging account D1, Genesis D1, permanent account rows, Genesis profiles, verified payment evidence, allowance state/events, purchases, delivery records or audit history as part of test cleanup. If a separate resource contains only synthetic fixtures, it may be deleted under the approved cleanup/quarantine process. Resource deletion is not proof that every provider-managed backup copy is instantly erased.
 
 ### Pass 3 — Independent verification
 
@@ -186,18 +188,20 @@ Passing CI alone is not sufficient. This document does not authorize a merge, pa
 
 ### 8.1 Mandatory first-screen notice
 
-The production-parity staging build must transform the current visual-preview notice into a staging-specific notice. Do not add a second competing popup. Reuse the existing accessible `#development-notice` modal and its explicit acknowledgement control, but change its copy for the environment.
+**Owner amendment — 1 December 2026:** the earlier test-only notice was written for a passkey-era disposable test environment and is superseded for the wallet-only account service. The current account experience must not call a real intended AstroCrown account temporary, disposable or test-only, and must not instruct its owner to use a disposable wallet. The account is a permanent wallet-owned identity. The chosen primary wallet, stable account ID, consent evidence and any attached Genesis profile and verified programme records must be preserved through deployments and the later production transition.
 
-The notice must state, in clear language and before any account or wallet interaction, that:
+The current account dialog must identify the service as the public pre-launch **staging** deployment while explaining the permanent account model. It must state that:
+- the primary wallet selected by the user is the permanent account owner and recovery authority;
+- Genesis profile, verified payment addresses, Genesis Member qualification, qualifying-payment records, programme-wide purchase allowance events, later floor-price purchases and ACROWN delivery history remain attached to the same stable AstroCrown account ID;
+- environment separation does not make the account disposable; production promotion must preserve the same account ID and primary wallet and must not require a new account registration or owner-wallet replacement;
+- the current public endpoint is a staging deployment and some services are not yet open; it must not be represented as the final production service;
+- Genesis mainnet payment acceptance is not open yet. When Genesis officially opens, qualifying mainnet USD₮ payments must be independently verified and credited using the final published multiplier/rules version. A later ACROWN floor-price purchase is a separate transaction using a contemporaneous approved ACS floor quote;
+- connecting a wallet and signing the account-ownership message do not submit a blockchain transaction, token approval, qualifying payment, floor-price purchase or spending authorization;
+- no user must ever enter or send a seed phrase, private key or recovery words to AstroCrown, NOVA, support staff or another person.
 
-- This is a public **staging/test environment**, not the production AstroCrown service. Features may be incomplete, experimental, inaccurate, simulated, interrupted or changed without notice.
-- Test accounts are temporary test identities, not permanent customer accounts. Accounts, passkeys registered for the staging origin, test recovery keys, sessions, profiles, posts and other test records may be reset or deleted at any time. Do not rely on their continued existence or use them as the only copy of important information.
-- No personal, identifying, sensitive, confidential or otherwise private information should be submitted. Users must assume that anything entered, posted, uploaded or transmitted may be accessible to other testers or service operators, may be publicly visible depending on the feature, and may be present in operational/security logs or provider-retained backups. Do not assume private messages, profile fields, account metadata or uploaded material are confidential in this staging environment.
-- Only explicitly supported blockchain **test networks** and valueless test tokens may be used. Never use mainnet, real assets, real funds, real payments, valuable approvals or a wallet holding assets of value. Use a separate disposable test wallet and obtain test tokens only from appropriate testnet faucets. Never provide a seed phrase, private key, production recovery material or production wallet authorization.
-- Account registration must use a passkey created specifically for the staging origin and a staging-only recovery key. Never reuse a production credential, passkey, recovery key or wallet.
-- The environment is offered for testing and evaluation, without production-service, availability, data-retention or account-persistence guarantees.
+The public staging environment must continue to fail closed for real Genesis payments until the applicable mainnet treasury-control, canonical-token/decimals, independent RPC/finality, exact-principal, approved multiplier/rules, ACS quote, inventory/delivery, operational and legal gates pass. The account itself is permanent by design; the current disabled payment state is an activation gate, not a decision that the Genesis Programme will never accept real value.
 
-The wording must not falsely say that all transactions are prohibited: qualified testnet interactions are permitted only after the relevant network and transaction controls have actually passed qualification. If testnet functionality is not yet deployed/qualified, the notice and UI must state that it is unavailable rather than imply that it works.
+Synthetic disposable wallets/accounts remain appropriate for automated and controlled manual test cases only. They must be clearly designated as synthetic fixtures and must never be confused with a user-created account intended for long-term AstroCrown/Genesis use.
 
 ### 8.2 Enforced acknowledgement and interaction order
 
