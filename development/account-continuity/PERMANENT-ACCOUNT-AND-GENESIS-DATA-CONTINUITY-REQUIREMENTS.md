@@ -76,6 +76,8 @@ Permanence requires a recoverable record, not merely a database that happens to 
 
 ## 6. Genesis real-value payment requirement and activation boundary
 
+Creating the permanent AstroCrown account has no registration fee, and the wallet-owner proof is an off-chain message rather than an on-chain payment. This does not make Genesis Member status automatically free on account creation. Genesis Member qualification requires at least the published minimum qualifying USDT acquisition to be independently verified and finalized. This is not a fee for the AstroCrown account or for the badge; it is an acquisition processed under the approved multiplier rules, adding USDT-denominated purchase capacity to the shared programme-wide allowance for eligible identities to use in later, separate ACROWN purchases at the approved ACS pure floor. The exact minimum, multiplier allocation, resulting allowance, destination and separate network fee must be displayed before payment confirmation.
+
 Real Genesis payment acceptance is a required programme capability, not a feature that is intended to remain permanently disabled. When the Genesis Programme officially opens its qualifying-payment and later ACROWN floor-purchase stages, it must accept the approved real mainnet USD₮ payments on the explicitly enabled networks and process the associated programme rights.
 
 The two participant stages remain distinct:
