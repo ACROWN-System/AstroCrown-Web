@@ -36,7 +36,11 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /"environment":"STAGING"/);
   assert.match(homepage, /"noticeVersion":"market-discovery-2026-12-01-v3"/);
   const stagedHomeConfig = readPageStatusConfig(homepage);
-  assert.equal(stagedHomeConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry").state, "TEST_ONLY");
+  const accountCapability = stagedHomeConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry");
+  assert.equal(accountCapability.state, "ENABLED");
+  assert.match(accountCapability.detail, /permanent wallet-owned AstroCrown account/i);
+  assert.match(accountCapability.detail, /Genesis mainnet payment acceptance is not open yet/i);
+  assert.equal(stagedHomeConfig.actionCapabilities.find((action) => action.id === "genesis-payments").state, "DISABLED");
   assert.match(homepage, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(homepage, /data-page-status-dialog/);
   assert.match(homepage, /data-page-status-actions/);
