@@ -487,7 +487,7 @@ test("Genesis qualifying acquisition is disclosed before wallet selection during
   const qualification = view.indexOf("account-genesis-qualification-note");
   const walletStep = view.indexOf("account-create-wallet-step");
   const walletPicker = view.indexOf("walletProviderMarkup(false)");
-  assert.ok(review >= 0 && qualification > review, "qualification disclosure must appear on the first review screen");
+  assert.ok(review >= 0 && qualification > review, "qualification disclosure must appear inside the first review screen");
   assert.ok(walletStep > qualification && walletPicker > walletStep, "qualification disclosure must precede wallet selection");
   assert.match(view, /Creating this account and signing the off-chain ownership message do not themselves qualify you as a Genesis Member/);
   assert.match(view, /minimum qualifying USDT acquisition/);
@@ -495,7 +495,7 @@ test("Genesis qualifying acquisition is disclosed before wallet selection during
   assert.match(view, /multiplier rules/);
   assert.match(view, /shared programme-wide allowance/);
   assert.match(view, /exact minimum amount, applicable multiplier allocation, resulting allowance, payment destination and separate network fee/);
-  assert.match(ui, /wallet ownership proof is an off-chain message/);
+  assert.match(ui, /off-chain ownership message is a no-cost proof of control/);
 });
 
 test("permanent wallet-owned account and Genesis records are excluded from staging cleanup", async () => {
