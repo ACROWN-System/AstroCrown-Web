@@ -72,7 +72,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(stagedGenesisConfig.warningText, /shared programme-wide purchase allowance/i);
   assert.match(stagedGenesisConfig.walletInteraction, /Genesis Programme enrolment is separate from AstroCrown account registration/i);
   assert.match(stagedGenesisConfig.walletInteraction, /deliberately choose Enrol in the Genesis Programme/i);
-  assert.match(stagedGenesisConfig.walletInteraction, /does not submit a payment or grant Genesis Member status/i);
+  assert.match(stagedGenesisConfig.walletInteraction, /does not submit a qualifying payment or grant Genesis Member status/i);
   assert.match(genesis, /Separate AstroCrown account and Genesis enrolment/);
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "view-genesis-profile").state, "TEST_ONLY");
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "prove-wallet-control").state, "TEST_ONLY");
