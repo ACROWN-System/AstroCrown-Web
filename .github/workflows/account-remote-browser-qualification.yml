@@ -100,6 +100,34 @@ jobs:
       - name: Build the restricted staging asset set
         run: npm run build:site
 
+      - name: Prepare browser evidence directory
+        run: |
+          mkdir -p "$RUNNER_TEMP/account-remote-browser-qualification"
+          printf 'AstroCrown remote browser qualification run %s attempt %s\\n' \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            > "$RUNNER_TEMP/account-remote-browser-qualification/run-context.txt"
+
+      - name: Verify isolated Cloudflare credentials are configured
+        env:
+          CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
+          CLOUDFLARE_REMOTE_PREVIEW_TOKEN: ${{ secrets.CLOUDFLARE_REMOTE_PREVIEW_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
+        run: |
+          set -eu
+          test -n "$CLOUDFLARE_D1_API_TOKEN" || {
+            echo "::error::Missing protected D1 management token CLOUDFLARE_API_TOKEN_02."
+            exit 1
+          }
+          test -n "$CLOUDFLARE_REMOTE_PREVIEW_TOKEN" || {
+            echo "::error::Missing protected CLOUDFLARE_REMOTE_PREVIEW_TOKEN. Add an account-owned token with Workers Scripts Write permission at account scope."
+            exit 1
+          }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || {
+            echo "::error::Missing protected Cloudflare account ID."
+            exit 1
+          }
+          echo "D1 management and separate Worker preview credentials are configured."
+
       - name: Provision two disposable remote D1 databases
         id: resources
         env:
@@ -128,13 +156,15 @@ jobs:
       - name: Start the temporary remote Worker preview
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_REMOTE_PREVIEW_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
         run: |
           set -euo pipefail
+          preview_log="$RUNNER_TEMP/astrocrown-remote-browser-worker.log"
+          evidence_dir="$RUNNER_TEMP/account-remote-browser-qualification"
           npx wrangler dev --remote --ip 127.0.0.1 --port 8787 --local-protocol https \
             --config wrangler.remote-browser-qualification.jsonc \
-            > "$RUNNER_TEMP/astrocrown-remote-browser-worker.log" 2>&1 &
+            > "$preview_log" 2>&1 &
           worker_pid=$!
           echo "$worker_pid" > "$RUNNER_TEMP/astrocrown-remote-browser-worker.pid"
           ready=false
@@ -146,14 +176,16 @@ jobs:
               break
             fi
             if ! kill -0 "$worker_pid" 2>/dev/null; then
-              cat "$RUNNER_TEMP/astrocrown-remote-browser-worker.log"
-              echo "::error::The temporary remote Worker preview exited before becoming ready."
+              cat "$preview_log"
+              cp "$preview_log" "$evidence_dir/wrangler-remote-preview.log"
+              echo "::error::The temporary remote Worker preview exited before becoming ready. Check Workers Scripts Write permission and account-wide token scope."
               exit 1
             fi
             sleep 1
           done
           if [ "$ready" != true ]; then
-            cat "$RUNNER_TEMP/astrocrown-remote-browser-worker.log"
+            cat "$preview_log"
+            cp "$preview_log" "$evidence_dir/wrangler-remote-preview.log"
             echo "::error::The temporary remote Worker preview did not become ready."
             exit 1
           fi
@@ -169,7 +201,6 @@ jobs:
 
       - name: Run complete Chromium wallet signup and continuity qualification
         run: |
-          mkdir -p "$RUNNER_TEMP/account-remote-browser-qualification"
           python scripts/test-account-browser-qualification.py \
             --base-url https://127.0.0.1:8787 \
             --environment remote-ephemeral \
@@ -182,6 +213,14 @@ jobs:
           if [ -s "$RUNNER_TEMP/astrocrown-remote-browser-worker.pid" ]; then
             worker_pid="$(cat "$RUNNER_TEMP/astrocrown-remote-browser-worker.pid")"
             kill "$worker_pid" 2>/dev/null || true
+          fi
+          if [ -s "$RUNNER_TEMP/astrocrown-remote-browser-worker.log" ]; then
+            cp "$RUNNER_TEMP/astrocrown-remote-browser-worker.log" \
+              "$RUNNER_TEMP/account-remote-browser-qualification/wrangler-remote-preview.log"
+          fi
+          if [ -s "$RUNNER_TEMP/astrocrown-remote-browser-status.json" ]; then
+            cp "$RUNNER_TEMP/astrocrown-remote-browser-status.json" \
+              "$RUNNER_TEMP/account-remote-browser-qualification/initial-account-status.json"
           fi
 
       - name: Delete only this run's temporary D1 databases and local secrets
