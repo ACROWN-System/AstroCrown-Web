@@ -220,7 +220,7 @@ for (const [sourcePath, destinationPath] of genesisProgrammeFiles) {
       config.restrictedActions = config.restrictedActions.filter((item) =>
         !item.includes("not available in this development preview")
       );
-      config.walletInteraction = "Where the staging account service explicitly requests wallet ownership proof, the request is an off-chain message signature only. It does not submit a blockchain transaction, transfer assets, create a token allowance, authorize spending or require gas. Public wallet addresses and explorer history remain visible on their networks.";
+      config.walletInteraction = "Creating an AstroCrown account has no registration fee. Where the staging account service explicitly requests wallet ownership proof, the request is a no-cost off-chain message signature; it does not submit a blockchain transaction, transfer assets, create a token allowance, authorize spending or require gas. This proof establishes identity only and does not qualify the wallet as a Genesis Member. Genesis Member status requires a separate minimum qualifying USDT acquisition to be independently verified and finalized. That qualifying acquisition is not a registration or badge fee; it receives the published multiplier treatment and adds USDT-denominated capacity to the shared programme-wide purchase allowance for later, separate ACROWN purchases at the approved ACS pure floor. Public wallet addresses and explorer history remain visible on their networks.";
     }, "staging Genesis Programme page");
 
     html = replaceExactlyOnce(html,
