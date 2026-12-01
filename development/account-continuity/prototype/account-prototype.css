@@ -754,30 +754,12 @@
   outline-offset:3px;
   border-radius:2px;
 }
-.account-create-form { display:grid; gap:0; }
-.account-create-review-step,
-.account-create-wallet-step { display:grid; gap:13px; }
-.account-create-review-step[hidden],
-.account-create-wallet-step[hidden] { display:none!important; }
-.account-create-wallet-heading {
-  margin:0;
-  color:#f3e6b6;
-  font-size:13px;
-  line-height:1.4;
-}
-.account-create-continue { width:100%; min-height:44px; }
+.account-create-form { display:grid; gap:13px; }
 .account-create-wallet-actions {
   display:grid;
   gap:8px;
 }
 .account-create-wallet-actions .account-primary { width:100%; min-height:44px; }
-.account-create-back {
-  justify-self:center;
-  min-height:32px;
-  color:#d4c28f;
-  font-size:11px;
-}
-.account-create-back:hover { color:#fff0bd; }
 /* Wallet-first account creation: explicit, readable consent and wallet choice. */
 .account-wallet-consent-panel {
   display:grid;
