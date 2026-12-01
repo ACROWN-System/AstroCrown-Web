@@ -121,7 +121,7 @@ Cloudflare reference material used for the design:
 - [D1 database creation API](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/create/) — exact database creation and location/replication settings.
 - [Local development environment variables and secrets](https://developers.cloudflare.com/workers/local-development/environment-variables/) — keep development secrets in a local `.dev.vars` file rather than plaintext Wrangler variables.
 
-**Current state:** the manual workflow is merged, but its first remote-preview approach failed at Worker upload authorization before the browser harness started. The updated remote-D1-binding approach is now being prepared for review. Live MetaMask/Rabby extension, hardware-wallet and non-EVM wallet-provider compatibility remain separate qualifications.
+**Historical state after run #11:** the manual workflow's first remote-preview approach failed at Worker upload authorization before the browser harness started. The remote-D1-binding correction was subsequently merged as commit `4fe66b556d2532d19b5572a1d7b5e830d2a1742e`; run #12 then exercised the updated startup path and exposed a separate readiness-probe mismatch, recorded in section 13. Live MetaMask/Rabby extension, hardware-wallet and non-EVM wallet-provider compatibility remain separate qualifications.
 
 
 ## 12. Remote qualification run #11 failure and credential-scope correction
@@ -160,4 +160,37 @@ This keeps Cloudflare permissions limited to the existing D1-management capabili
 
 **Qualification boundary:** this path tests the AstroCrown account code against actual remote Cloudflare D1 databases and verifies real remote data persistence through Chromium. The application code executes in the local Wrangler runtime, not on Cloudflare's edge. The already-deployed shared staging Worker has passed its separate HTTP/API smoke checks, but a new edge-runtime preview test would require a dedicated pre-created Worker or additional Worker-management authorization and is not part of this low-privilege test.
 
-**Current state:** the remote-binding correction is prepared on a separate branch for PR review. No new Cloudflare secret is required. The code has not yet been manually rerun after the correction.
+**State at the end of run #11:** the remote-binding correction was merged as commit `4fe66b556d2532d19b5572a1d7b5e830d2a1742e`, using the existing D1 credential without a new Cloudflare secret. The first manually authorized rerun is documented in section 13.
+
+
+## 13. Remote browser qualification run #12: staging acknowledgement readiness-probe mismatch
+
+**Run:** [AstroCrown remote browser qualification 46702993083.1](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46702993083)  
+**Commit:** `4fe66b556d2532d19b5572a1d7b5e830d2a1742e`  
+**Result:** the local Worker process started and Wrangler established the remote-binding connection; the Chromium browser harness was not reached because the workflow's preliminary readiness probe treated the intentional staging safety response as a server-start failure.
+
+The run successfully:
+- Provisioned the two run-specific D1 databases and applied all account and Genesis migrations.
+- Generated a Wrangler configuration showing `DB` and `SUPPORTERS_DB` as D1 bindings in `remote` mode.
+- Logged `Establishing remote connection`, `Starting local server` and `Ready on https://127.0.0.1:8787`.
+- Entered the local Worker's account API route, which returned HTTP 428 for the unauthenticated `GET /api/account/status` readiness request.
+- Completed cleanup and deleted only the exact temporary databases created by this run.
+
+The HTTP 428 is intentional application security behaviour, not a D1 failure. For public staging, the Worker requires the visitor to acknowledge the current, versioned page-specific safety notice before account APIs are available. Until the acknowledgement cookie is issued, the request guard deliberately returns HTTP 428. The Chromium harness already follows the correct user journey: it opens the homepage, verifies the staging notice, checks the acknowledgement control, selects Continue, and only then requests `/api/account/status`.
+
+The workflow's startup probe was incorrect: it called the protected account-status endpoint before the browser had a chance to acknowledge the notice, and `curl -f` treats HTTP 428 as a failure. It then repeated the same protected request until its readiness timeout. The browser step was consequently skipped. No account was created and no wallet signature was requested.
+
+### Exact cleanup evidence
+
+- Temporary account D1: `acrown-rbq-46702993083-1-account`, UUID `5f90d564-83c4-45a1-b31a-15c4df7c2a0b` — deleted.
+- Temporary Genesis D1: `acrown-rbq-46702993083-1-genesis`, UUID `9340263a-46f9-4dfb-97b0-e90fce72bb29` — deleted.
+- Wrangler log and run-context evidence were uploaded as artifact [15515364217](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46702993083/artifacts/15515364217).
+- The shared account staging D1, shared Genesis D1, public staging Worker and production resources were not used or changed. No billing, subscription or payment-method setting was changed.
+
+### Corrective change
+
+The readiness probe must use the public homepage (`GET /`) and validate the static Worker runtime and page-status dialog markers. It must not call `/api/account/status` or issue a staging acknowledgement on the user's behalf. Chromium remains responsible for acknowledging the notice through the real UI before it exercises account endpoints. This preserves the required user consent and keeps the server-side 428 guard intact.
+
+A regression test is added to ensure the readiness step checks only the public homepage and that the browser harness still explicitly checks and continues through the current staging notice. The later authenticated and unauthenticated account-status assertions remain in the browser test, after the acknowledgement flow.
+
+**Qualification boundary after run #12:** Wrangler's configuration and logs confirm that both bindings were configured as remote and the local server started. Migrations were applied through the D1 management API. The Chromium test did not run, so remote D1 application queries/writes, browser signup, account continuity and the complete remote-persistence scenario are still **outstanding**. The correction changes only the workflow's preflight probe; it does not weaken application access control or change the deployed staging Worker.

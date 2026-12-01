@@ -260,8 +260,10 @@ test("local Worker uses remote D1 bindings without uploading a temporary Worker"
   const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
   const workflowPath = join(repositoryRoot, ".github", "workflows", "account-remote-browser-qualification.yml");
   const managerPath = join(repositoryRoot, "development", "account-continuity", "worker", "scripts", "manage-remote-browser-qualification-resources.mjs");
+  const browserHarnessPath = join(repositoryRoot, "development", "account-continuity", "worker", "scripts", "test-account-browser-qualification.py");
   const workflow = await readFile(workflowPath, "utf8");
   const manager = await readFile(managerPath, "utf8");
+  const browserHarness = await readFile(browserHarnessPath, "utf8");
   const remoteBindingStep = workflow.slice(
     workflow.indexOf("      - name: Start local Worker with isolated remote D1 bindings"),
     workflow.indexOf("      - name: Run complete Chromium wallet signup and continuity qualification"),
@@ -275,6 +277,11 @@ test("local Worker uses remote D1 bindings without uploading a temporary Worker"
   assert.match(remoteBindingStep, /CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}/);
   assert.match(remoteBindingStep, /npx wrangler dev --ip 127\.0\.0\.1/);
   assert.doesNotMatch(remoteBindingStep, /wrangler dev --remote/);
+  assert.ok(remoteBindingStep.includes("https://127.0.0.1:8787/"), "The startup probe must check the public homepage.");
+  assert.ok(!remoteBindingStep.includes("/api/account/status"), "The startup probe must not call an account API before the notice is acknowledged.");
+  assert.ok(remoteBindingStep.includes("page-status-notice"), "The homepage response must contain the mandatory staging notice.");
+  assert.ok(browserHarness.includes('notice.locator("[data-page-status-ack]").check()'), "Chromium must acknowledge the notice through its checkbox.");
+  assert.ok(browserHarness.includes('notice.locator("[data-page-status-continue]").click()'), "Chromium must continue through the actual notice dialog.");
   assert.match(manager, /binding: "DB",[\s\S]*?remote: true/);
   assert.match(manager, /binding: "SUPPORTERS_DB",[\s\S]*?remote: true/);
   assert.doesNotMatch(workflow, /CLOUDFLARE_REMOTE_PREVIEW_TOKEN/);
