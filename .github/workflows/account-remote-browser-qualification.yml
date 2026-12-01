@@ -1,5 +1,5 @@
 name: Account Remote Browser Qualification
-run-name: "AstroCrown remote browser qualification \${{ github.run_id }}.\${{ github.run_attempt }}"
+run-name: "AstroCrown remote browser qualification ${{ github.run_id }}.${{ github.run_attempt }}"
 
 on:
   workflow_dispatch:
@@ -36,9 +36,9 @@ jobs:
     steps:
       - name: Require main branch and both owner confirmations
         env:
-          SELECTED_REF: \${{ github.ref }}
-          FREE_CONFIRMATION: \${{ inputs.free_no_card_confirmation }}
-          QUALIFICATION_CONFIRMATION: \${{ inputs.ephemeral_remote_qualification_authorization }}
+          SELECTED_REF: ${{ github.ref }}
+          FREE_CONFIRMATION: ${{ inputs.free_no_card_confirmation }}
+          QUALIFICATION_CONFIRMATION: ${{ inputs.ephemeral_remote_qualification_authorization }}
         run: |
           set -eu
           if [ "$SELECTED_REF" != "refs/heads/main" ]; then
@@ -71,7 +71,7 @@ jobs:
       run:
         working-directory: development/account-continuity/worker
     env:
-      ASTROCROWN_REMOTE_QUAL_MANIFEST: \${{ runner.temp }}/astrocrown-remote-qualification-\${{ github.run_id }}-\${{ github.run_attempt }}.json
+      ASTROCROWN_REMOTE_QUAL_MANIFEST: ${{ runner.temp }}/astrocrown-remote-qualification-${{ github.run_id }}-${{ github.run_attempt }}.json
     steps:
       - name: Checkout reviewed main source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,20 +105,20 @@ jobs:
       - name: Provision two disposable remote D1 databases
         id: resources
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
-          ASTROCROWN_CONFIRM_WORKERS_FREE_NO_CARD: \${{ inputs.free_no_card_confirmation }}
-          ASTROCROWN_CONFIRM_REMOTE_QUALIFICATION: \${{ inputs.ephemeral_remote_qualification_authorization }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
+          ASTROCROWN_CONFIRM_WORKERS_FREE_NO_CARD: ${{ inputs.free_no_card_confirmation }}
+          ASTROCROWN_CONFIRM_REMOTE_QUALIFICATION: ${{ inputs.ephemeral_remote_qualification_authorization }}
         run: |
           set -eu
           node scripts/manage-remote-browser-qualification-resources.mjs provision
 
       - name: Apply migrations only to the two disposable remote databases
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
-          ACCOUNT_DATABASE_NAME: \${{ steps.resources.outputs.account_database_name }}
-          GENESIS_DATABASE_NAME: \${{ steps.resources.outputs.genesis_database_name }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
+          ACCOUNT_DATABASE_NAME: ${{ steps.resources.outputs.account_database_name }}
+          GENESIS_DATABASE_NAME: ${{ steps.resources.outputs.genesis_database_name }}
         run: |
           set -eu
           test -n "$ACCOUNT_DATABASE_NAME"
@@ -129,8 +129,8 @@ jobs:
       - name: Start the temporary remote Worker preview
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
         run: |
           set -euo pipefail
           npx wrangler dev --remote --ip 127.0.0.1 --port 8787 --local-protocol https \
@@ -188,8 +188,8 @@ jobs:
       - name: Delete only this run's temporary D1 databases and local secrets
         if: always()
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
         run: |
           node scripts/manage-remote-browser-qualification-resources.mjs cleanup
 
@@ -197,7 +197,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: account-remote-browser-qualification-\${{ github.run_id }}-\${{ github.run_attempt }}
-          path: \${{ runner.temp }}/account-remote-browser-qualification/
+          name: account-remote-browser-qualification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/account-remote-browser-qualification/
           if-no-files-found: warn
           retention-days: 7
