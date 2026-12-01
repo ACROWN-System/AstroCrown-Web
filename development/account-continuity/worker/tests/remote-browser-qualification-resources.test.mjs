@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
   cleanupResources,
@@ -213,4 +214,22 @@ test("resource names are unique to the workflow attempt", () => {
   const second = deriveResourceNames(makeEnvironment({ GITHUB_RUN_ATTEMPT: "3" }));
   assert.notEqual(first.resources.account, second.resources.account);
   assert.notEqual(first.workerName, second.workerName);
+});
+
+
+test("remote browser workflow is manual-only and requires explicit resource authorization", async () => {
+  const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+  const workflowPath = join(repositoryRoot, ".github", "workflows", "account-remote-browser-qualification.yml");
+  const workflow = await readFile(workflowPath, "utf8");
+
+  assert.match(workflow, /^on:\s*\n\s+workflow_dispatch:/m);
+  assert.doesNotMatch(workflow, /^\s+(push|pull_request|schedule):/m);
+  assert.match(workflow, /I_CONFIRMED_WORKERS_FREE_NO_CARD/);
+  assert.match(workflow, /I_AUTHORIZE_EPHEMERAL_REMOTE_QUALIFICATION/);
+  assert.match(workflow, /environment:\s*\n\s+name: cloudflare-staging/);
+  assert.match(workflow, /wrangler dev --remote/);
+  assert.match(workflow, /--remote --config wrangler\.remote-browser-qualification\.jsonc/);
+  assert.match(workflow, /manage-remote-browser-qualification-resources\.mjs provision/);
+  assert.match(workflow, /manage-remote-browser-qualification-resources\.mjs cleanup/);
+  assert.doesNotMatch(workflow, /acrown-account-staging|acrown-supporters-mainnet|ASTROCROWN_STAGING_D1_DATABASE_ID|ASTROCROWN_SUPPORTERS_D1_DATABASE_ID/);
 });
