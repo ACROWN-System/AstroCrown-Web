@@ -335,8 +335,9 @@ def main() -> int:
                 }""",
                 timeout=15000,
             )
+            page.locator("#account-dashboard").wait_for(state="hidden", timeout=15000)
             assert not page.locator("#account-dashboard").is_visible()
-            record("Explicit sign-out ended the server account session")
+            record("Explicit sign-out ended the server account session and returned the browser to the public view")
 
             # A linked wallet is still not the owner wallet and cannot sign in or recover the account.
             page.locator("#open-account-dialog").click()
