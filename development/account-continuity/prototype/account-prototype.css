@@ -199,7 +199,7 @@
 .account-loading { min-height:70px; display:grid; place-items:center; color:#9aa9be; font-size:12px; }
 
 @media (max-width:560px) {
-  .avatar-trigger { min-width:68px; min-height:36px; height:36px; padding:0 9px; gap:6px; font-size:11px; }
+  .avatar-trigger { min-width:35px; min-height:33px; height:33px; padding:0 8px; gap:5px; font-size:10px; }
   .account-dialog-shell { padding:16px; }
   .account-form-actions { align-items:stretch; flex-direction:column; }
   .account-form-actions > * { width:100%; }
