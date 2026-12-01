@@ -191,8 +191,8 @@ test("partial provisioning failure can be cleaned by exact run-specific name", a
 test("refuses deletion when Cloudflare's database identity does not match its exact name", async (t) => {
   const workspace = await makeWorkspace(t);
   const env = makeEnvironment();
-  const mock = makeCloudflareMock();
   const identity = deriveResourceNames(env);
+  const mock = makeCloudflareMock({ mismatchedDetail: true });
   mock.databases.push({ name: identity.resources.account, uuid: IDS.account });
 
   await assert.rejects(
@@ -200,7 +200,7 @@ test("refuses deletion when Cloudflare's database identity does not match its ex
       env,
       workerRoot: workspace.workerRoot,
       manifestPath: workspace.manifestPath,
-      fetchImpl: makeCloudflareMock({ mismatchedDetail: true }).fetchImpl,
+      fetchImpl: mock.fetchImpl,
     }),
     /identity check failed/,
   );
