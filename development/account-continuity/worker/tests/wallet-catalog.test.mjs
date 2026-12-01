@@ -86,7 +86,7 @@ test("the catalogue retains assistive connection-method context without splittin
 test("wallet catalogue groups flow into one grid so only the final row can be incomplete", () => {
   assert.ok(ui.includes("return availableWallets.map(function (wallet) {"));
   assert.ok(ui.includes("return walletCatalogCardMarkup(wallet, group.accessibleLabel);"));
-  assert.ok(css.includes("grid-template-columns:repeat(auto-fit,minmax(102px,1fr))"));
+  assert.ok(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))"));
   assert.ok(!css.includes("account-wallet-catalog-cluster"));
 });
 
@@ -454,7 +454,7 @@ test("the staging account notice explains permanent identity without directing u
   const start = ui.indexOf("function renderDevelopmentNotice()");
   const end = ui.indexOf("function walletProviderMarkup", start);
   const notice = ui.slice(start, end);
-  assert.match(notice, /STAGING · WALLET-OWNED ACCOUNT QUALIFICATION/);
+  assert.match(notice, /STAGING · PERMANENT WALLET-OWNED ACCOUNT QUALIFICATION/);
   assert.match(notice, /permanent owner identity/);
   assert.match(notice, /off-chain personal-message signature/);
   assert.doesNotMatch(notice, /disposable wallet|wallet test|invented account details/i);
