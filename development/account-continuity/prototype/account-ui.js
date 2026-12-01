@@ -2149,7 +2149,7 @@
     var createPrompt = showCreatePrompt === true
       ? '<p class="account-wallet-create-prompt">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>'
       : '';
-    var heading = showCreatePrompt === true ? "Choose your wallet" : "2. Choose your primary wallet";
+    var heading = showCreatePrompt === true ? "Choose your wallet" : "Choose your primary wallet";
     return '<section class="account-wallet-picker" aria-label="Choose your AstroCrown wallet">' +
       '<div class="account-wallet-picker-header">' +
         '<h3 class="account-wallet-picker-heading" tabindex="-1">' + heading + '</h3>' + createPrompt +
@@ -2232,7 +2232,7 @@
     content.innerHTML = renderTabs("create") + renderDevelopmentNotice() +
       '<p class="account-dialog-description">Create your permanent AstroCrown account using the wallet that will own it. AstroCrown account registration has no fee. Your designated primary wallet is the immutable owner and recovery authority for this account.</p>' +
       '<form id="account-wallet-create-form" class="account-form account-create-form" autocomplete="off">' +
-        '<section class="account-create-review-step" id="account-create-review-step" aria-labelledby="account-owner-wallet-warning-heading">' +
+        '<section class="account-create-screen" aria-label="Create your AstroCrown account">' +
           '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
             '<h3 id="account-owner-wallet-warning-heading">Permanent owner-wallet requirement</h3>' +
             '<p><strong>Your designated owner wallet is the immutable owner and identity authority for this account.</strong> AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Preserve access using only the wallet provider’s own security and backup mechanisms.</p>' +
@@ -2248,24 +2248,22 @@
               '<span>I have read, understood and agree to AstroCrown’s <a href="/account-continuity/prototype/terms-of-use.html" target="_blank" rel="noopener noreferrer">Terms of Use</a> and <a href="/account-continuity/prototype/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>' +
             '</label>' +
           '</section>' +
-          '<button class="account-primary account-create-continue" type="button" data-account-create-step="wallet"' + (browserPreviewMode ? ' disabled' : '') + '>Create account with selected wallet</button>' +
-          '<p class="account-signin-help">Already have an account? <button class="account-text-button" type="button" data-account-mode="signin">Log in</button></p>' +
-          '<p class="account-security-assurance"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">How wallet identity and transaction safety work</a></p>' +
-        '</section>' +
-        '<section class="account-create-wallet-step" id="account-create-wallet-step" aria-labelledby="account-create-wallet-heading" hidden>' +
-          '<h3 id="account-create-wallet-heading" class="account-create-wallet-heading">Choose the wallet that will permanently own this account</h3>' +
           walletSecurityNoticeMarkup() +
           walletProviderMarkup(false) +
           '<label class="account-field account-referral-field" for="account-wallet-referral-id">Referral ID (Optional)' +
             '<input id="account-wallet-referral-id" name="referralId" type="text" autocomplete="off" maxlength="64" autocapitalize="characters" spellcheck="false" placeholder="Enter referral ID...">' +
           '</label>' +
-          '<p class="account-provider-note">After selecting the exact owner address, continue to the wallet’s off-chain message-signature prompt. This proves control of the address only; it does not authorize a transaction, token approval, transfer, payment or spending permission.</p>' +
+          '<p class="account-provider-note">After selecting the exact owner address, sign the wallet’s off-chain authentication message. This proves control of the address only; it does not authorize a transaction, token approval, transfer, payment or spending permission.</p>' +
           '<div class="account-create-wallet-actions">' +
             '<button class="account-primary" type="submit"' + (browserPreviewMode ? ' disabled' : '') + '>Sign message and create account</button>' +
-            '<button class="account-text-button account-create-back" type="button" data-account-create-step="review">Back to owner-wallet requirements</button>' +
           '</div>' +
+          '<p class="account-signin-help">Already have an account? <button class="account-text-button" type="button" data-account-mode="signin">Log in</button></p>' +
+          '<p class="account-security-assurance"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">How wallet identity and transaction safety work</a></p>' +
         '</section>' +
       '</form>';
+    // Start discovery as soon as signup opens, while the owner requirements are reviewed.
+    // Discovery is read-only; address access is requested only after an explicit wallet choice.
+    refreshWalletProviderChoices();
   }
 
   function renderSuccess() {
@@ -2808,11 +2806,6 @@
     if (form.id !== "account-wallet-create-form") return;
     event.preventDefault();
     if (busy) return;
-    if (!selectedWalletProviderId || !selectedWalletAddress) {
-      showFeedback("Click a detected wallet card first. The wallet will connect directly and display the address or addresses available to choose.", "error");
-      return;
-    }
-
     var walletLossInput = form.elements.namedItem("walletLossAcknowledged");
     var termsInput = form.elements.namedItem("termsAccepted");
     if (!walletLossInput || !walletLossInput.checked) {
@@ -2823,6 +2816,10 @@
     if (!termsInput || !termsInput.checked) {
       showFeedback("Read and accept the Terms of Use and Privacy Policy before creating an account.", "error");
       if (termsInput) termsInput.focus();
+      return;
+    }
+    if (!selectedWalletProviderId || !selectedWalletAddress) {
+      showFeedback("Choose a detected wallet and select the exact address that will own this account.", "error");
       return;
     }
     setBusy(true);
@@ -2903,43 +2900,6 @@
             ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
             : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
       if (catalogHelp) catalogHelp.textContent = guidance;
-      return;
-    }
-    if (button.dataset.accountCreateStep === "wallet") {
-      var createForm = button.closest("#account-wallet-create-form");
-      var walletAcknowledgement = createForm && createForm.elements.namedItem("walletLossAcknowledged");
-      var termsAcknowledgement = createForm && createForm.elements.namedItem("termsAccepted");
-      if (!walletAcknowledgement || !walletAcknowledgement.checked) {
-        showFeedback("Please read the permanent owner-wallet requirement and confirm that you understand it before continuing.", "error");
-        if (walletAcknowledgement) walletAcknowledgement.focus();
-        return;
-      }
-      if (!termsAcknowledgement || !termsAcknowledgement.checked) {
-        showFeedback("Please read and accept the Terms of Use and Privacy Policy before continuing.", "error");
-        if (termsAcknowledgement) termsAcknowledgement.focus();
-        return;
-      }
-      var reviewStep = document.getElementById("account-create-review-step");
-      var walletStep = document.getElementById("account-create-wallet-step");
-      if (!reviewStep || !walletStep) return;
-      reviewStep.hidden = true;
-      walletStep.hidden = false;
-      showFeedback("", "");
-      var walletHeading = walletStep.querySelector(".account-wallet-picker-heading");
-      if (walletHeading) walletHeading.focus();
-      refreshWalletProviderChoices();
-      return;
-    }
-    if (button.dataset.accountCreateStep === "review") {
-      var previousWalletStep = document.getElementById("account-create-wallet-step");
-      var previousReviewStep = document.getElementById("account-create-review-step");
-      if (previousWalletStep && previousReviewStep) {
-        previousWalletStep.hidden = true;
-        previousReviewStep.hidden = false;
-        showFeedback("", "");
-        var requirementHeading = document.getElementById("account-owner-wallet-warning-heading");
-        if (requirementHeading) requirementHeading.focus();
-      }
       return;
     }
     if (button.dataset.walletProviderId) {
