@@ -4,6 +4,8 @@
 **Status:** Authoritative product and implementation direction. The wallet-native identity schema and staging API are under implementation; payment acceptance remains disabled.  
 **Supersedes:** Earlier user-facing descriptions of Genesis member registration, separate member login, pseudonym-based member accounts, email/passkey recovery, and contribution/supporter language.
 
+> **Owner amendment — 1 December 2026:** A Genesis identity is a permanent programme identity attached to the user's one permanent AstroCrown wallet-owned account. The Genesis profile, linked and verified payment/delivery addresses, Genesis Member status, badge, qualifying-payment history, programme-wide purchase-allowance ledger, ACROWN floor-price purchase history and delivery evidence must remain tied to the same stable AstroCrown account ID. Staging/production separation is a database and runtime boundary, not an expiry or deletion rule. A verified data-promotion process must preserve the same account ID and primary wallet without requiring a new registration. The 180-days-of-inactivity clock affects only unused shared purchase allowance; it does not delete the identity or its history. The Genesis Programme is required to accept real mainnet USD₮ qualifying payments when it officially opens after all activation gates pass. Until then, the staging API's disabled payment state remains in force. See [Permanent AstroCrown Account and Genesis Data Continuity Requirements](../account-continuity/PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md).
+
 ## 1. Foundational rule: the wallet is the identity
 
 Genesis does not create or register a conventional user account.
