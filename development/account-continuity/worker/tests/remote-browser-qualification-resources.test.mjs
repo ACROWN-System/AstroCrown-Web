@@ -252,3 +252,27 @@ test("cleanup leaves pre-existing local secrets untouched when this run did not 
   });
   assert.equal(await readFile(devVarsPath, "utf8"), preExisting);
 });
+
+
+test("remote preview uses a separate account-scoped Worker Scripts token and always saves startup logs", async () => {
+  const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+  const workflowPath = join(repositoryRoot, ".github", "workflows", "account-remote-browser-qualification.yml");
+  const workflow = await readFile(workflowPath, "utf8");
+  const previewStep = workflow.slice(
+    workflow.indexOf("      - name: Start the temporary remote Worker preview"),
+    workflow.indexOf("      - name: Run complete Chromium wallet signup and continuity qualification"),
+  );
+  const d1ProvisionStep = workflow.slice(
+    workflow.indexOf("      - name: Provision two disposable remote D1 databases"),
+    workflow.indexOf("      - name: Apply migrations only to the two disposable remote databases"),
+  );
+
+  assert.match(workflow, /CLOUDFLARE_REMOTE_PREVIEW_TOKEN/);
+  assert.match(workflow, /Workers Scripts Write permission at account scope/);
+  assert.match(d1ProvisionStep, /CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}/);
+  assert.match(previewStep, /CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_REMOTE_PREVIEW_TOKEN }}/);
+  assert.doesNotMatch(previewStep, /CLOUDFLARE_API_TOKEN_02/);
+  assert.match(workflow, /Prepare browser evidence directory/);
+  assert.match(workflow, /wrangler-remote-preview\.log/);
+  assert.match(workflow, /if-no-files-found: warn/);
+});
