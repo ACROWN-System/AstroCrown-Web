@@ -122,3 +122,38 @@ Cloudflare reference material used for the design:
 - [Local development environment variables and secrets](https://developers.cloudflare.com/workers/local-development/environment-variables/) — keep development secrets in a local `.dev.vars` file rather than plaintext Wrangler variables.
 
 **Current state:** workflow and resource-manager code are prepared for review; execution remains pending explicit manual dispatch after merge. Live MetaMask/Rabby extension, hardware-wallet and non-EVM wallet-provider compatibility remain separate qualifications.
+
+
+## 12. Remote qualification run #11 failure and credential-scope correction
+
+**Run:** [AstroCrown remote browser qualification 46698361726.1](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46698361726)  
+**Commit:** \`1fc1f941c9b5a4ec38bcdd6e9371568aec3c9fa8\`  
+**Result:** remote Worker preview did not start; the browser harness was not reached.
+
+The run successfully provisioned both isolated D1 databases:
+- Account: \`acrown-rbq-46698361726-1-account\`, UUID \`050987c6-b92e-4b58-9c55-164db2c768f4\`
+- Genesis: \`acrown-rbq-46698361726-1-genesis\`, UUID \`4996566e-43a0-47d7-99de-10d194ee469b\`
+
+All seven account migrations and all seven Genesis migrations completed successfully. Wrangler then failed while opening its temporary Worker asset upload session at \`/accounts/{account_id}/workers/scripts/acrown-rbq-46698361726-1/assets-upload-session\`, returning **"No access to the specified resource."** The log shows that both remote D1 bindings and the generated local HMAC secret were loaded correctly. The failure therefore occurred at Cloudflare Worker preview upload authorization, before the AstroCrown Worker could start or any account/browser test could run.
+
+The workflow completed its cleanup job and deleted both exact temporary D1 databases listed above. The shared account staging D1, shared Genesis D1, public staging Worker and production resources were not used or changed. No payment, billing or subscription setting was changed.
+
+Cloudflare's current documentation explains that remote development uploads Worker code to a temporary preview environment. Wrangler authorization follows the API token's Worker permissions, and a token scoped to an individual Worker cannot perform operations on a different Worker. Cloudflare's API-token documentation identifies \`Workers Scripts Write\` as the permission for writing Worker scripts; its Workers preview GitHub Actions guidance likewise requires Worker Scripts edit permission and access to preview resources:
+- [Cloudflare remote development](https://developers.cloudflare.com/workers/local-development/)
+- [Cloudflare Workers roles and permissions](https://developers.cloudflare.com/workers/authorization/)
+- [Cloudflare API token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)
+- [Cloudflare Workers preview GitHub Actions guidance](https://developers.cloudflare.com/workers/previews/examples/)
+
+The likely cause is that the existing \`CLOUDFLARE_API_TOKEN_02\` is sufficient for the isolated D1 operations and the already-existing staging Worker, but is not scoped to create/upload a different generated Worker preview name. The failure response alone does not reveal the token's complete permission policy, so this remains a permission-scope diagnosis rather than a claim that the token's settings were directly inspected.
+
+### Workflow correction
+
+The manual workflow is being changed to use two separate credentials:
+- \`CLOUDFLARE_API_TOKEN_02\`: remains the D1 management credential for creating, migrating and deleting only the per-run disposable D1 databases.
+- \`CLOUDFLARE_REMOTE_PREVIEW_TOKEN\`: a separate account-owned token used only by \`wrangler dev --remote\`, with \`Workers Scripts Write\` at the account scope so the generated run-specific preview Worker name can be uploaded.
+
+The account-wide Workers Scripts scope is necessary because each preview gets a new generated Worker name. The new token is not used for D1 administration, routes, KV, R2, billing, account settings or production deployment. It is supplied only to the protected \`cloudflare-staging\` Actions environment. The existing D1 token is not broadened by this change.
+
+The workflow now checks that both credential variables are present before creating D1 resources, creates the browser evidence directory before preview startup, and copies Wrangler's startup log into the evidence artifact on both success and failure. A missing new secret will therefore stop the job before any Cloudflare resource is provisioned. The exact token permission is exercised only by the separately authorized workflow run.
+
+**Current state:** permission-scope correction is prepared on a separate branch for PR review. The new token has not been created or supplied in this code change, and the remote qualification has not been rerun. A repository/environment owner must add the separate \`CLOUDFLARE_REMOTE_PREVIEW_TOKEN\` secret to the protected \`cloudflare-staging\` environment before the next manual run. The Workers Scripts Write scope must be account-level rather than restricted to the existing staging Worker.
