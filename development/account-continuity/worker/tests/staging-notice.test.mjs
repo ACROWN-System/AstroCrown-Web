@@ -37,6 +37,13 @@ test("staging artifact publishes the page-specific Market Discovery notice", asy
   assert.match(pageStatus.privacyText, /Genesis profiles, verified payment records/i);
   assert.match(pageStatus.privacyText, /production data-promotion process/i);
   assert.match(pageStatus.privacyText, /Do not submit unrelated personal, confidential or sensitive information/i);
+  assert.match(pageStatus.warningText, /account creation has no registration fee/i);
+  assert.match(pageStatus.warningText, /does not qualify the wallet as a Genesis Member/i);
+  assert.match(pageStatus.warningText, /minimum qualifying USDT acquisition/i);
+  assert.match(pageStatus.warningText, /not a fee for account registration or the badge/i);
+  assert.match(pageStatus.warningText, /multiplier rules/i);
+  assert.match(pageStatus.warningText, /shared programme-wide purchase allowance/i);
+  assert.match(pageStatus.warningText, /separate network fee/i);
   assert.match(pageStatus.warningText, /permanent owner identity/i);
   assert.match(pageStatus.warningText, /wallet you intend to keep as that account’s primary wallet/i);
   assert.doesNotMatch(pageStatus.warningText, /disposable wallet|disposable account/i);
@@ -57,8 +64,8 @@ test("staging safety notice is a mandatory first-visit gate with server acknowle
   assert.match(html, /id="market-discovery-status-ack" type="checkbox" data-page-status-ack/);
   assert.match(html, /data-page-status-continue disabled/);
   assert.match(html, /Continue to Market Discovery/);
-  assert.match(html, /astro-page-notice-version" content="market-discovery-2026-12-01-v3"/);
-  assert.match(html, /astro-staging-ack-version" content="2026-12-01-public-staging-v3"/);
+  assert.match(html, /astro-page-notice-version" content="market-discovery-2026-12-01-v4"/);
+  assert.match(html, /astro-staging-ack-version" content="2026-12-01-public-staging-v4"/);
   const configMarker = '<script type="application/json" id="astro-page-status-config">';
   const configStart = html.indexOf(configMarker);
   const configEnd = html.indexOf("</script>", configStart);
