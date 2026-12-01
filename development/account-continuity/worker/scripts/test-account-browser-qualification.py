@@ -203,7 +203,7 @@ def main() -> int:
             page.locator("#open-account-dialog").click()
             account_dialog = page.locator("#account-dialog")
             account_dialog.wait_for(state="visible", timeout=10000)
-            page.locator('#account-content [data-account-mode="create"]').click()
+            page.get_by_role("tab", name="Sign Up", exact=True).click()
             review_step = page.locator("#account-create-review-step")
             review_step.wait_for(state="visible", timeout=10000)
             page.locator('[data-account-create-step="wallet"]').click()
