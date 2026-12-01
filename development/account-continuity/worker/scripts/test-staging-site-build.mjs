@@ -69,6 +69,10 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(stagedGenesisConfig.warningText, /minimum qualifying USDT acquisition/i);
   assert.match(stagedGenesisConfig.warningText, /not a fee for account registration or the badge/i);
   assert.match(stagedGenesisConfig.warningText, /shared programme-wide purchase allowance/i);
+  assert.match(stagedGenesisConfig.walletInteraction, /account creation has no registration fee/i);
+  assert.match(stagedGenesisConfig.walletInteraction, /does not qualify the wallet as a Genesis Member/i);
+  assert.match(stagedGenesisConfig.walletInteraction, /minimum qualifying USDT acquisition/i);
+  assert.match(stagedGenesisConfig.walletInteraction, /not a registration or badge fee/i);
   assert.match(genesis, /Free account setup; qualifying acquisition required for Genesis Member/);
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "view-genesis-profile").state, "TEST_ONLY");
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "prove-wallet-control").state, "TEST_ONLY");
