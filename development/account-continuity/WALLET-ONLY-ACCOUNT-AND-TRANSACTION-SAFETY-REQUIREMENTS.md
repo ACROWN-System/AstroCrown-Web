@@ -2,17 +2,19 @@
 
 **Decision date:** 2026-11-28  
 **Status:** OWNER-ACCEPTED ARCHITECTURE / STAGING IMPLEMENTATION IN QUALIFICATION  
-**Scope:** AstroCrown ordinary-user account identity, Genesis programme attachment, wallet consent, transaction authorization and future automation  
+**Scope:** AstroCrown account identity and ownership (human- or AI-operated), Genesis programme attachment, wallet consent, transaction authorization and future automation  
 **Supersedes:** Passkey-first account authentication, passkey recovery keys, email/password account access, and the separate Genesis member sign-in model  
 **Related requirements:** [User and Administrator Account Requirements](USER-AND-ADMIN-ACCOUNT-REQUIREMENTS.md), [Production-Parity Staging and Three-Pass Cleanup Requirements](PRODUCTION-PARITY-STAGING-AND-THREE-PASS-CLEANUP-REQUIREMENTS.md)
 
-> **Current authority:** this is the governing ordinary-account identity and transaction-safety design from 28 November 2026. Older passkey-first and independent Genesis account documentation is historical reference only. No ordinary-user passkey login, passkey recovery key, email/password fallback or separate Genesis account/login is to remain in the active product.
+> **Current authority:** this is the governing AstroCrown account identity and transaction-safety design from 28 November 2026, as amended on 1 December 2026. Older passkey-first and independent Genesis account documentation is historical reference only. No ordinary-account passkey login, passkey recovery key, email/password fallback or separate Genesis account/login is to remain in the active product.
+>
+> **Owner amendment — 1 December 2026 (human- and AI-neutral ownership):** AstroCrown accounts are wallet-owned, not human-exclusive. A human, bot, AI agent or other authorised software system may independently own an account through its own designated primary wallet and the applicable cryptographic authentication ceremony. An AI agent may also operate another account through separately granted permissions without becoming that account's owner. Account ownership, delegated operation and transaction authority are distinct. This technical architecture does not itself establish a controller's legal identity, legal capacity or eligibility for a particular service; any feature-specific legal or eligibility requirement must be handled separately and must not be invented as a universal signup requirement.
 >
 > **Owner amendment — 1 December 2026:** AstroCrown accounts are permanent wallet-owned platform identities, not temporary or disposable staging accounts. Genesis profiles, verified addresses, Member status, qualifying-payment evidence, programme-wide purchase allowance events, floor-price purchases and ACROWN delivery records must remain bound to the same stable AstroCrown account ID and immutable primary wallet. The staging and production databases remain isolated, but a controlled, verified data-promotion process must preserve the same identity and records across the production transition; users must never be asked to register again or replace their primary wallet. Only synthetic qualification fixtures may be deleted during staging cleanup. See [Permanent AstroCrown Account and Genesis Data Continuity Requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md) for backup, promotion and acceptance requirements.
 
 ## 1. Core decision: one account, one primary identity wallet
 
-Each ordinary AstroCrown user has one account identified and controlled by one primary wallet address.
+Each ordinary AstroCrown account has one designated primary wallet address that identifies and controls it. The account owner/controller may be a human, bot, AI agent or other authorised software system; the wallet-based identity model does not assume that every account is human-controlled.
 
 The primary wallet is simultaneously:
 - the ordinary account's sign-in identity;
@@ -23,6 +25,10 @@ The primary wallet is simultaneously:
 There is no second Genesis account, Genesis login, Genesis recovery system or separate programme identity to manage. Genesis may retain separate programme tables and ledger records for financial/accounting purposes, but those records must be bound to the same AstroCrown account ID. Database separation is data/domain separation, not a second account or authentication authority.
 
 An account ID is an internal stable identifier. It is not a separate authentication factor. A Genesis profile's `astro_account_id` binding must be unique: no Genesis profile can be bound to two AstroCrown accounts, and one AstroCrown account cannot accumulate multiple independent Genesis profiles.
+
+A human or AI agent may create and operate its own account using its own designated primary wallet, subject to the same wallet-proof, disclosure and account-security requirements. An AI agent may instead be granted scoped operating authority over an existing account; that delegation does not transfer ownership or replace the account's primary wallet. **A bot is not categorically barred from being an account owner.** Conversely, ordinary sign-in or access to an account session does not grant an agent authority over another account's primary wallet or funds.
+
+Keep account creation fast and neutral: do not add a human-versus-AI owner selector, bot configuration, delegation wizard or spending-authorisation screen to signup. Account creation remains wallet authentication plus the required disclosures and acknowledgements. It must not create Genesis enrolment, initiate a payment, or grant spending authority.
 
 ## 2. Primary wallet selection and connection experience
 
@@ -175,6 +181,24 @@ If such functionality is introduced, it requires a separate design, explicit opt
 
 No open-ended, unlimited or indefinite authorization is permitted by default. No automated spending permission is implemented or active in the staging release. Delegated authorization must be off by default and must never be included in the wallet account creation or sign-in message.
 
+### Persistent permission register and long-duration grants (future capability)
+
+When delegated permissions are implemented, AstroCrown must keep a durable, account-linked Permission and Delegation Register. The record must identify:
+- the granting account and the exact grantor authority used;
+- the grantee's stable identity (for example, wallet/public key plus an application or agent identifier, where available);
+- the purpose and allowed actions;
+- permitted assets, networks, contract methods, destinations and other relevant resource boundaries;
+- per-action, per-transaction and cumulative limits where applicable;
+- the start time, expiry time, review date and current status;
+- the grant version, creation evidence, changes, revocation and execution/audit history;
+- notification preferences and the last/next reminder or review event.
+
+A grant must be enforced by the server and the relevant execution/contract layer, not merely displayed in the interface. Expiry and revocation must stop the permission at the authority-enforcement layer. A reminder is not a renewal, and no permission may be silently extended because a reminder was ignored, an agent remains active or a review date passes. Longer-lived grants must have an explicit expiry and a review schedule. Reminders should be spaced, configurable and informative rather than repeatedly interrupting normal activity; the owner and, where appropriate, the grantee should be able to see the active scope, remaining limits, review date and expiry.
+
+The register must support both human and AI account owners and both human and AI grantees. An agent may grant permissions from an account it independently owns only through that account's authorised grant process. Do not assume that authority can be re-delegated: onward delegation must be separately and explicitly included in the grant. Never use unrestricted access to another owner's primary private key as a substitute for scoped delegation.
+
+This is a future architecture requirement only. It does not activate automation, add signup steps or authorise any current staging transaction.
+
 ## 10. Ordinary account and administrator governance boundary
 
 The primary wallet proves ordinary account ownership. It does not confer administrator authority.
@@ -198,7 +222,8 @@ The ordinary account database may store:
 - Terms/Privacy accepted version and timestamp;
 - wallet-loss notice version and acknowledgement timestamp;
 - profile fields needed for the service;
-- governance roles, permissions and append-only audit records.
+- governance roles, permissions and append-only audit records;
+- when implemented, delegated-permission grants, grantee identifiers, scopes, limits, expiry/review dates, revocation state, versioned grant receipts and notification/audit metadata.
 
 It must never store:
 - wallet private keys;
@@ -216,7 +241,7 @@ Genesis programme records may reside in a dedicated programme database, but a un
 
 The public staging Worker is a separate pre-launch deployment, but an AstroCrown account created through the wallet-only account flow is intended to be a permanent platform identity, not a disposable test account. The selected primary wallet, stable account ID, consent receipts and Genesis binding must be preserved across deployments and the later production transition. The account and Genesis databases remain isolated from one another and from production at runtime; their records must be promoted through the controlled, integrity-checked process in [Permanent AstroCrown Account and Genesis Data Continuity Requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md).
 
-Use disposable wallets/accounts only for explicitly synthetic qualification cases. A person creating the AstroCrown account they intend to keep must use the wallet they intend to retain as its permanent owner. Never ask that person to create a temporary account or imply that the identity will be discarded. Never use a valuable wallet for automated test cases or send real funds to the current staging service.
+Use disposable wallets/accounts only for explicitly synthetic qualification cases. An account owner creating the AstroCrown account intended for permanent use must use the wallet intended to remain its primary owner. Never ask that person to create a temporary account or imply that the identity will be discarded. Never use a valuable wallet for automated test cases or send real funds to the current staging service.
 
 Genesis mainnet payment acceptance is not currently open. This is a temporary activation gate, not a permanent product limitation. When the Genesis Programme officially opens, eligible, independently verified mainnet USD₮ qualifying payments must be accepted and credited to the shared programme-wide purchase allowance under the final published multiplier rules. A later ACROWN floor-price purchase is a separate payment and must use the contemporaneous approved ACS floor quote. The current staging account-creation signature must never trigger either payment.
 
@@ -236,6 +261,10 @@ Required automated checks:
 13. Repeated application deployments preserve existing account and Genesis database identities and rows.
 14. Disposable fixture cleanup leaves permanent account, profile and ledger records unchanged.
 15. The data-promotion/restore test preserves stable account IDs, primary-wallet ownership, Genesis bindings and append-only financial history.
+16. Account identity and authentication do not assume the wallet controller is necessarily human.
+17. An agent delegated to a different account cannot replace its primary wallet or obtain permissions outside the recorded grant.
+18. Expired and revoked grants fail at the execution/authorization layer, even if a client or agent still holds an old session.
+19. Long-duration grants produce the configured review/expiry reminders, and reminder delivery never renews or widens the grant.
 
 Required real-browser qualification:
 1. Choose a provider when multiple wallet providers are installed.
@@ -248,6 +277,8 @@ Required real-browser qualification:
 8. Complete account creation, repeat sign-in with the same wallet, sign out, and reject a different wallet.
 9. Verify Genesis profile and entitlements resolve under the same account.
 10. Optionally link another supported address and verify it cannot sign in or replace the primary wallet.
+11. Verify that signup does not ask the owner to classify the account as human- or AI-operated or configure delegation.
+12. Verify that an AI agent can independently create and authenticate its own account using its own supported primary wallet, once that owner type is enabled by the applicable product policy.
 
 A successful deployment smoke test is not equivalent to completion of real-browser qualification, backup/restore qualification or production data-promotion qualification. Mainnet payment acceptance and automatic issuance remain disabled until their own treasury, RPC/finality, programme-rule, ACS, inventory, custody, legal, security and operational gates pass.
 
