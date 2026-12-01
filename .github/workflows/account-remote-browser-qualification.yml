@@ -103,7 +103,7 @@ jobs:
       - name: Prepare browser evidence directory
         run: |
           mkdir -p "$RUNNER_TEMP/account-remote-browser-qualification"
-          printf 'AstroCrown remote browser qualification run %s attempt %s\\n' \
+          printf 'AstroCrown remote browser qualification run %s attempt %s\n' \
             "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
             > "$RUNNER_TEMP/account-remote-browser-qualification/run-context.txt"
 
