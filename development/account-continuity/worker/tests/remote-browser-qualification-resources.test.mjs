@@ -260,8 +260,10 @@ test("local Worker uses remote D1 bindings without uploading a temporary Worker"
   const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
   const workflowPath = join(repositoryRoot, ".github", "workflows", "account-remote-browser-qualification.yml");
   const managerPath = join(repositoryRoot, "development", "account-continuity", "worker", "scripts", "manage-remote-browser-qualification-resources.mjs");
+  const browserHarnessPath = join(repositoryRoot, "development", "account-continuity", "worker", "scripts", "test-account-browser-qualification.py");
   const workflow = await readFile(workflowPath, "utf8");
   const manager = await readFile(managerPath, "utf8");
+  const browserHarness = await readFile(browserHarnessPath, "utf8");
   const remoteBindingStep = workflow.slice(
     workflow.indexOf("      - name: Start local Worker with isolated remote D1 bindings"),
     workflow.indexOf("      - name: Run complete Chromium wallet signup and continuity qualification"),
