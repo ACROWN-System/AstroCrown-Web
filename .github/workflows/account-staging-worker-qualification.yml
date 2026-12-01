@@ -119,6 +119,7 @@ jobs:
           node --input-type=module - "$base" "$RUNNER_TEMP/account-status.json" <<'NODE'
           import assert from "node:assert/strict";
           import fs from "node:fs";
+          import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
           const base = process.argv[2];
           const status = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -157,6 +158,88 @@ jobs:
           assert.equal(challenge.chainId, 1);
           assert.ok(challenge.message.includes(new URL(base).origin));
           assert.ok(challenge.message.includes("does not authorize a blockchain transaction"));
+
+          // Exercise a complete account signup with a short-lived CI-only key.
+          // This identity exists only in the ephemeral local D1 database and is
+          // never a user wallet, production account or funded address.
+          const ciWallet = privateKeyToAccount(generatePrivateKey());
+          const signupOptionsResponse = await fetch(base + "/api/account/primary-wallet/options", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify({ address: ciWallet.address, chainId: 1 }),
+          });
+          assert.equal(signupOptionsResponse.status, 200);
+          const signupChallenge = await signupOptionsResponse.json();
+          assert.equal(signupChallenge.signatureOnly, true);
+          assert.equal(signupChallenge.transactionAuthorized, false);
+          const signupSignature = await ciWallet.signMessage({ message: signupChallenge.message });
+          const signupResponse = await fetch(base + "/api/account/primary-wallet/verify", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              challengeId: signupChallenge.challengeId,
+              message: signupChallenge.message,
+              signature: signupSignature,
+              createAccount: true,
+              termsAccepted: true,
+              termsVersion: "development-terms-2026-10-31-v0.3",
+              walletLossAcknowledged: true,
+              walletLossNoticeVersion: "wallet-loss-warning-2026-11-28-v2",
+              referralId: "",
+            }),
+          });
+          assert.equal(signupResponse.status, 200);
+          const createdAccount = await signupResponse.json();
+          assert.equal(createdAccount.authenticated, true);
+          assert.equal(createdAccount.walletAccountCreated, true);
+          assert.match(createdAccount.accountIdentifier, /^AC-[A-F0-9]{10}$/);
+          assert.equal(createdAccount.primaryIdentityWallet.address.toLowerCase(), ciWallet.address.toLowerCase());
+          const setCookie = signupResponse.headers.get("set-cookie");
+          assert.ok(setCookie, "successful account creation must issue an account session cookie");
+          const sessionCookie = setCookie.split(";", 1)[0];
+
+          const persistedStatusResponse = await fetch(base + "/api/account/status", {
+            headers: { Cookie: sessionCookie },
+          });
+          assert.equal(persistedStatusResponse.status, 200);
+          const persistedStatus = await persistedStatusResponse.json();
+          assert.equal(persistedStatus.authenticated, true);
+          assert.equal(persistedStatus.accountIdentifier, createdAccount.accountIdentifier);
+          assert.equal(persistedStatus.primaryIdentityWallet.address.toLowerCase(), ciWallet.address.toLowerCase());
+
+          // The account exists, but it is not automatically a Genesis enrolment.
+          const notEnrolledResponse = await fetch(base + "/api/genesis/me", {
+            headers: { Cookie: sessionCookie },
+          });
+          assert.equal(notEnrolledResponse.status, 200);
+          const notEnrolled = await notEnrolledResponse.json();
+          assert.equal(notEnrolled.enrolled, false);
+          assert.equal(notEnrolled.status, "NOT_ENROLLED");
+
+          const signinOptionsResponse = await fetch(base + "/api/account/primary-wallet/options", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify({ address: ciWallet.address, chainId: 1 }),
+          });
+          assert.equal(signinOptionsResponse.status, 200);
+          const signinChallenge = await signinOptionsResponse.json();
+          const signinSignature = await ciWallet.signMessage({ message: signinChallenge.message });
+          const signinResponse = await fetch(base + "/api/account/primary-wallet/verify", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              challengeId: signinChallenge.challengeId,
+              message: signinChallenge.message,
+              signature: signinSignature,
+              createAccount: false,
+            }),
+          });
+          assert.equal(signinResponse.status, 200);
+          const signedInAccount = await signinResponse.json();
+          assert.equal(signedInAccount.authenticated, true);
+          assert.equal(signedInAccount.walletAccountCreated, false);
+          assert.equal(signedInAccount.accountIdentifier, createdAccount.accountIdentifier);
+          assert.equal(signedInAccount.primaryIdentityWallet.address.toLowerCase(), ciWallet.address.toLowerCase());
 
           const bitcoinChallengeResponse = await fetch(base + "/api/account/primary-wallet/bitcoin/options", {
             method: "POST",
@@ -289,17 +372,17 @@ jobs:
           const genesisStatusStart = genesisPage.indexOf(pageStatusMarker);
           const genesisStatusEnd = genesisPage.indexOf("</script>", genesisStatusStart);
           assert.ok(genesisStatusStart >= 0 && genesisStatusEnd > genesisStatusStart, "Genesis page status configuration must be present.");
-          const genesisStatus = JSON.parse(genesisPage.slice(genesisStatusStart + pageStatusMarker.length, genesisStatusEnd));
-          assert.ok(genesisStatus.warningText.includes("minimum qualifying USDT acquisition"));
-          assert.ok(genesisStatus.warningText.includes("published multiplier"));
-          assert.ok(genesisStatus.warningText.includes("separate network fee"));
+          const genesisPageStatus = JSON.parse(genesisPage.slice(genesisStatusStart + pageStatusMarker.length, genesisStatusEnd));
+          assert.ok(genesisPageStatus.warningText.includes("minimum qualifying USDT acquisition"));
+          assert.ok(genesisPageStatus.warningText.includes("published multiplier"));
+          assert.ok(genesisPageStatus.warningText.includes("separate network fee"));
           assert.ok(genesisPage.includes("Genesis enrolment does not create a second account or a separate login"));
           assert.ok(genesisPage.includes('id="supporter-genesis-enrol"'));
           assert.ok(genesisPage.includes('id="genesis-enrol-acknowledgement"'));
           assert.ok(genesisPage.includes("Sign in to your AstroCrown account"));
           assert.ok(genesisPage.includes("Verify and link additional address"));
 
-          console.log("Wallet-only local Worker API qualification passed. No account, private key, payment or transfer was created.");
+          console.log("Wallet-only local Worker qualification passed, including ephemeral account creation, persistent-session verification, repeat sign-in and independent Genesis status. No user or production account, payment or transfer was created.");
           NODE
 
       - name: Parse the manual Cloudflare deployment workflow
