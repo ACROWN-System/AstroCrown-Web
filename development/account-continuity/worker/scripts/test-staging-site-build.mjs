@@ -64,12 +64,12 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(genesis, /"environment":"STAGING"/);
   assert.match(genesis, /"noticeVersion":"genesis-programme-2026-12-01-v3"/);
   assert.match(genesis, /2026-12-01-public-staging-v3/);
+  const stagedGenesisConfig = readPageStatusConfig(genesis);
   assert.match(stagedGenesisConfig.warningText, /account creation has no registration fee/i);
   assert.match(stagedGenesisConfig.warningText, /minimum qualifying USDT acquisition/i);
   assert.match(stagedGenesisConfig.warningText, /not a fee for account registration or the badge/i);
   assert.match(stagedGenesisConfig.warningText, /shared programme-wide purchase allowance/i);
   assert.match(genesis, /Free account setup; qualifying acquisition required for Genesis Member/);
-  const stagedGenesisConfig = readPageStatusConfig(genesis);
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "view-genesis-profile").state, "TEST_ONLY");
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "prove-wallet-control").state, "TEST_ONLY");
   assert.match(genesis, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
