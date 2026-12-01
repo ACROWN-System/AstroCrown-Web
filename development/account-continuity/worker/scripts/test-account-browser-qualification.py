@@ -1,0 +1,471 @@
+#!/usr/bin/env python3
+"""Real-browser qualification for the wallet-owned AstroCrown account flow.
+
+All wallet keys and D1 data are generated inside an ephemeral CI runner.
+The browser connects only to a local Wrangler Worker over local HTTPS.
+No Cloudflare credentials, remote database, funded wallet or blockchain RPC
+is used by this test.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import traceback
+from pathlib import Path
+from typing import Any
+
+from eth_account import Account
+from eth_account.messages import encode_defunct
+from playwright.sync_api import sync_playwright
+
+
+BASE_URL = "https://127.0.0.1:8787"
+EXPECTED_ACCOUNT_ID = re.compile(r"^AC-[A-F0-9]{10}$")
+
+
+def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
+    """Install two isolated EIP-1193 test providers before application scripts."""
+    safe_wallets = json.dumps(
+        [{"address": wallet["address"], "brand": wallet["brand"]} for wallet in wallets]
+    )
+    return r"""
+(() => {
+  "use strict";
+  const walletDefinitions = __WALLETS__;
+  window.__astroCrownTestRpcMethods = [];
+  function makeProvider(definition) {
+    const listeners = new Map();
+    const provider = {
+      isMetaMask: definition.brand === "MetaMask",
+      isRabby: definition.brand === "Rabby",
+      isConnected: () => true,
+      on(eventName, listener) {
+        if (!listeners.has(eventName)) listeners.set(eventName, new Set());
+        listeners.get(eventName).add(listener);
+        return provider;
+      },
+      removeListener(eventName, listener) {
+        const group = listeners.get(eventName);
+        if (group) group.delete(listener);
+        return provider;
+      },
+      async request(payload) {
+        const method = payload && payload.method;
+        const params = payload && Array.isArray(payload.params) ? payload.params : [];
+        window.__astroCrownTestRpcMethods.push(String(method || ""));
+        if (method === "wallet_requestPermissions") {
+          return [{
+            parentCapability: "eth_accounts",
+            caveats: [{
+              type: "restrictReturnedAccounts",
+              value: [definition.address]
+            }]
+          }];
+        }
+        if (method === "eth_accounts" || method === "eth_requestAccounts") {
+          return [definition.address];
+        }
+        if (method === "eth_chainId") return "0x1";
+        if (method === "net_version") return "1";
+        if (method === "personal_sign") {
+          const messageHex = params[0];
+          const requestedAddress = params[1];
+          if (typeof messageHex !== "string" || !/^0x(?:[0-9a-f]{2})+$/i.test(messageHex)) {
+            throw Object.assign(new Error("The test wallet received a malformed personal_sign payload."), { code: -32602 });
+          }
+          if (typeof requestedAddress !== "string" ||
+              requestedAddress.toLowerCase() !== definition.address.toLowerCase()) {
+            throw Object.assign(new Error("The test wallet was asked to sign for a different address."), { code: 4100 });
+          }
+          return window.__astroCrownTestSignMessage(requestedAddress, messageHex);
+        }
+        throw Object.assign(
+          new Error("The isolated qualification wallet does not support " + String(method) + "."),
+          { code: -32601 }
+        );
+      }
+    };
+    return provider;
+  }
+  const providers = walletDefinitions.map(makeProvider);
+  const aggregate = {
+    providers,
+    request(payload) {
+      return providers[0].request(payload);
+    }
+  };
+  Object.defineProperty(window, "ethereum", {
+    configurable: true,
+    enumerable: true,
+    writable: false,
+    value: aggregate
+  });
+})();
+""".replace("__WALLETS__", safe_wallets)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base-url", default=BASE_URL)
+    parser.add_argument("--output-dir", required=True)
+    args = parser.parse_args()
+
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    report: dict[str, Any] = {
+        "test": "AstroCrown wallet-owned account browser qualification",
+        "environment": "ephemeral local Wrangler Worker and local D1",
+        "remote_cloudflare_access": False,
+        "funded_wallets": False,
+        "blockchain_transactions": False,
+        "steps": [],
+        "result": "NOT_COMPLETED",
+    }
+
+    # Fresh ephemeral EVM identities are created for each workflow run.
+    owner = Account.create()
+    secondary = Account.create()
+    wallets = [
+        {"brand": "MetaMask", "address": owner.address, "private_key": owner.key.hex()},
+        {"brand": "Rabby", "address": secondary.address, "private_key": secondary.key.hex()},
+    ]
+    key_by_address = {
+        wallet["address"].lower(): wallet["private_key"] for wallet in wallets
+    }
+    signing_events: list[str] = []
+    browser_errors: list[str] = []
+    wallet_auth_responses: list[dict[str, Any]] = []
+
+    def sign_message(address: str, message_hex: str) -> str:
+        normalized = str(address).lower()
+        private_key = key_by_address.get(normalized)
+        if private_key is None:
+            raise ValueError("The synthetic wallet was asked to sign for an unknown test address.")
+        if not isinstance(message_hex, str) or not re.fullmatch(r"0x(?:[0-9a-fA-F]{2})+", message_hex):
+            raise ValueError("The synthetic wallet received a malformed message.")
+        message = bytes.fromhex(message_hex[2:]).decode("utf-8")
+        signed = Account.sign_message(
+            encode_defunct(text=message),
+            private_key=private_key,
+        )
+        signing_events.append(normalized)
+        return "0x" + bytes(signed.signature).hex()
+
+    def record(step: str, **details: Any) -> None:
+        entry = {"step": step}
+        entry.update(details)
+        report["steps"].append(entry)
+        print("PASS:", step, flush=True)
+
+    browser = None
+    page = None
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(
+                headless=True,
+                args=["--no-sandbox", "--disable-dev-shm-usage"],
+            )
+            context = browser.new_context(
+                ignore_https_errors=True,
+                viewport={"width": 1440, "height": 1000},
+            )
+            page = context.new_page()
+            page.on("pageerror", lambda error: browser_errors.append(str(error)))
+            page.on(
+                "response",
+                lambda response: wallet_auth_responses.append({
+                    "url": response.url,
+                    "status": response.status,
+                }) if "/api/account/primary-wallet/verify" in response.url else None,
+            )
+            page.expose_function("__astroCrownTestSignMessage", sign_message)
+            page.add_init_script(script=build_wallet_provider_script(wallets))
+
+            response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
+            assert response is not None and response.status == 200, (
+                "The local Worker homepage did not return HTTP 200."
+            )
+            assert page.locator('meta[name="astro-account-runtime"]').get_attribute("content") == "worker-staging", (
+                "The restricted staging site build did not include the account Worker runtime marker."
+            )
+            record("Browser opened the HTTPS local Worker homepage")
+
+            # Confirm the page-specific safety notice and the server-side acknowledgement.
+            notice = page.locator("[data-page-status-dialog]")
+            notice.wait_for(state="visible", timeout=20000)
+            assert notice.locator("[data-page-status-environment]").inner_text().startswith("STAGING"), (
+                "The page-status dialog did not identify the hosted non-production candidate."
+            )
+            notice.locator("[data-page-status-ack]").check()
+            notice.locator("[data-page-status-continue]").click()
+            page.wait_for_function(
+                "() => !document.querySelector('[data-page-status-dialog]').open",
+                timeout=15000,
+            )
+            record("Page-specific notice acknowledged through the local Worker")
+
+            # Open account creation and prove both acknowledgements gate progression.
+            page.locator("#open-account-dialog").click()
+            account_dialog = page.locator("#account-dialog")
+            account_dialog.wait_for(state="visible", timeout=10000)
+            page.get_by_role("tab", name="Sign Up", exact=True).click()
+            review_step = page.locator("#account-create-review-step")
+            review_step.wait_for(state="visible", timeout=10000)
+            page.locator('[data-account-create-step="wallet"]').click()
+            assert review_step.is_visible(), (
+                "Account creation advanced without the two required acknowledgements."
+            )
+            feedback = page.locator("#account-feedback")
+            assert "confirm" in feedback.inner_text().lower() or "accept" in feedback.inner_text().lower(), (
+                "The missing-consent guard did not explain why account creation cannot continue."
+            )
+            page.locator("#account-wallet-loss-accepted").check()
+            page.locator("#account-wallet-terms-accepted").check()
+            page.locator('[data-account-create-step="wallet"]').click()
+            page.locator("#account-create-wallet-step").wait_for(state="visible", timeout=10000)
+            record("Both owner-wallet loss and Terms/Privacy acknowledgements are required")
+
+            # Select the synthetic owner wallet through real injected-provider discovery.
+            owner_card = page.locator(
+                '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
+            )
+            owner_card.wait_for(state="visible", timeout=15000)
+            owner_card.click()
+            owner_address = page.locator("#account-wallet-account")
+            owner_address.wait_for(state="visible", timeout=10000)
+            assert owner_address.input_value().lower() == owner.address.lower(), (
+                "The wallet chooser did not preserve the exact synthetic primary address."
+            )
+            page.locator('#account-wallet-create-form button[type="submit"]').click()
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+                timeout=20000,
+            )
+
+            status = page.evaluate(
+                """async () => {
+                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  return { status: response.status, body: await response.json() };
+                }"""
+            )
+            assert status["status"] == 200 and status["body"].get("authenticated") is True, (
+                "The real browser signup did not establish an authenticated server session."
+            )
+            account_id = status["body"].get("accountIdentifier", "")
+            assert EXPECTED_ACCOUNT_ID.fullmatch(account_id), (
+                "The newly created account did not return a valid AstroCrown account identifier."
+            )
+            primary = status["body"].get("primaryIdentityWallet") or {}
+            assert primary.get("address", "").lower() == owner.address.lower(), (
+                "The account server did not persist the selected synthetic owner as the immutable primary wallet."
+            )
+            assert primary.get("immutable") is True, (
+                "The account status did not identify the primary owner wallet as immutable."
+            )
+            record("Real browser signup created a wallet-owned account", account_identifier=account_id)
+
+            # The application presents a success acknowledgement after signup.
+            # Complete that intended UI step before interacting with dashboard controls.
+            success_dialog = page.locator("dialog.account-result-dialog")
+            success_dialog.wait_for(state="visible", timeout=10000)
+            success_dialog.get_by_role("button", name="Continue", exact=True).click()
+            success_dialog.wait_for(state="hidden", timeout=10000)
+            record("Signup success dialog acknowledged before dashboard actions")
+
+            # The new standard account is not automatically a Genesis enrolment.
+            genesis_profile = page.evaluate(
+                """async () => {
+                  const response = await fetch("/api/genesis/me", { credentials: "same-origin", cache: "no-store" });
+                  return { status: response.status, body: await response.json() };
+                }"""
+            )
+            assert genesis_profile["status"] == 200, (
+                "The authenticated account could not access its own Genesis profile endpoint."
+            )
+            assert genesis_profile["body"].get("enrolled") is False, (
+                "A standard AstroCrown account was incorrectly enrolled into Genesis automatically."
+            )
+            assert genesis_profile["body"].get("status") == "NOT_ENROLLED", (
+                "The Genesis profile did not report the correct separate-programme status."
+            )
+            record("Same account can access its Genesis profile without automatic enrolment")
+
+            # Link a separate wallet only after both the owner and candidate wallet sign.
+            linked_provider = page.locator("#account-linked-wallet-provider")
+            linked_provider.wait_for(state="visible", timeout=15000)
+            linked_provider.select_option(value="injected-1")
+            page.locator("#account-linked-wallet-connect").click()
+            linked_address = page.locator("#account-linked-wallet-address")
+            linked_address.wait_for(state="visible", timeout=10000)
+            assert linked_address.locator("option").count() >= 2, (
+                "The secondary wallet address was not offered for explicit selection."
+            )
+            linked_address.select_option(value=secondary.address)
+            page.locator("#account-linked-wallet-permission").check()
+            page.locator("#account-linked-wallet-link").click()
+            page.wait_for_function(
+                """() => {
+                  const node = document.querySelector("#account-linked-wallet-feedback");
+                  return node && /linked|authorized/i.test(node.textContent);
+                }""",
+                timeout=20000,
+            )
+            after_link = page.evaluate(
+                """async () => {
+                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  return { status: response.status, body: await response.json() };
+                }"""
+            )
+            assert after_link["status"] == 200 and after_link["body"].get("authenticated") is True
+            assert after_link["body"].get("accountIdentifier") == account_id, (
+                "Linking a secondary wallet changed the AstroCrown account identity."
+            )
+            assert after_link["body"].get("primaryIdentityWallet", {}).get("address", "").lower() == owner.address.lower(), (
+                "Linking a secondary wallet replaced the immutable owner."
+            )
+            linked_wallets = after_link["body"].get("linkedWallets") or []
+            assert any(wallet.get("address", "").lower() == secondary.address.lower() for wallet in linked_wallets), (
+                "The second wallet did not appear as a linked wallet after dual-signature authorization."
+            )
+            record("Additional wallet linked only after owner and secondary off-chain signatures")
+
+            # Sign out; browser recognition must not preserve an account session.
+            page.on("dialog", lambda dialog: dialog.accept())
+            page.locator("#account-signout").click()
+            page.wait_for_function(
+                """async () => {
+                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const body = await response.json();
+                  return body.authenticated === false;
+                }""",
+                timeout=15000,
+            )
+            assert not page.locator("#account-dashboard").is_visible()
+            record("Explicit sign-out ended the server account session")
+
+            # A linked wallet is still not the owner wallet and cannot sign in or recover the account.
+            page.locator("#open-account-dialog").click()
+            account_dialog.wait_for(state="visible", timeout=10000)
+            wrong_wallet_card = page.locator(
+                '.account-wallet-detected-card[data-wallet-provider-id="injected-1"]'
+            )
+            wrong_wallet_card.wait_for(state="visible", timeout=15000)
+            before_wrong_sign = len(signing_events)
+            wrong_wallet_card.click()
+            page.wait_for_function(
+                """() => {
+                  const feedback = document.querySelector("#account-feedback");
+                  return feedback && feedback.textContent.trim().length > 0;
+                }""",
+                timeout=15000,
+            )
+            assert len(signing_events) > before_wrong_sign, (
+                "The wrong-wallet test did not exercise an actual signed browser challenge."
+            )
+            wrong_wallet_verification = [
+                response for response in wallet_auth_responses
+                if response["url"].endswith("/api/account/primary-wallet/verify")
+            ]
+            assert wrong_wallet_verification and wrong_wallet_verification[-1]["status"] == 409, (
+                "The backend did not explicitly reject the linked secondary wallet with HTTP 409."
+            )
+            rejected_status = page.evaluate(
+                """async () => {
+                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  return { status: response.status, body: await response.json() };
+                }"""
+            )
+            assert rejected_status["status"] == 200 and rejected_status["body"].get("authenticated") is False, (
+                "The already-linked secondary wallet improperly authenticated as the owner account."
+            )
+            assert not page.locator("#account-dashboard").is_visible(), (
+                "The dashboard remained accessible after an incorrect owner-wallet login attempt."
+            )
+            record("Linked secondary wallet was rejected as a substitute for the permanent owner")
+
+            # Re-authenticate using the original primary wallet; the same account must return.
+            page.locator(
+                '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
+            ).click()
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+                timeout=20000,
+            )
+            restored = page.evaluate(
+                """async () => {
+                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  return { status: response.status, body: await response.json() };
+                }"""
+            )
+            assert restored["status"] == 200 and restored["body"].get("authenticated") is True
+            assert restored["body"].get("accountIdentifier") == account_id, (
+                "Signing in again with the original owner wallet did not restore the same account."
+            )
+            assert restored["body"].get("primaryIdentityWallet", {}).get("address", "").lower() == owner.address.lower(), (
+                "The restored account has a different owner wallet."
+            )
+            assert any(
+                wallet.get("address", "").lower() == secondary.address.lower()
+                for wallet in (restored["body"].get("linkedWallets") or [])
+            ), "The secondary wallet link did not persist across sign-out and sign-in."
+            record("Original owner wallet signed back into the exact same account")
+
+            rpc_methods = set(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            forbidden = {
+                "eth_sendTransaction",
+                "eth_signTransaction",
+                "wallet_sendCalls",
+                "eth_sendRawTransaction",
+            }
+            assert not (rpc_methods & forbidden), (
+                "The account workflow unexpectedly requested a transaction-capable wallet method."
+            )
+            assert signing_events, "No EIP-191 personal_sign operation was performed."
+            assert not browser_errors, "The browser emitted uncaught JavaScript errors: " + "; ".join(browser_errors)
+            record("The browser used off-chain EIP-191 signatures only and raised no uncaught JavaScript errors")
+
+            page.screenshot(path=str(output_dir / "account-browser-qualification.png"), full_page=True)
+            report["result"] = "PASSED"
+            report["account_identifier"] = account_id
+            report["owner_wallet_immutable"] = True
+            report["secondary_wallet_linked"] = True
+            report["secondary_wallet_cannot_authenticate"] = True
+            report["genesis_enrolment_remains_separate"] = True
+            report["signature_count"] = len(signing_events)
+            report["rpc_methods"] = sorted(rpc_methods)
+            report["page_errors"] = browser_errors
+            report["wrong_wallet_verification_status"] = wrong_wallet_verification[-1]["status"]
+
+    except Exception as error:
+        report["result"] = "FAILED"
+        report["error"] = str(error)
+        report["traceback"] = traceback.format_exc()
+        try:
+            if page is not None:
+                page.screenshot(path=str(output_dir / "account-browser-qualification-failure.png"), full_page=True)
+        except Exception:
+            pass
+        print(report["traceback"], file=sys.stderr, flush=True)
+    finally:
+        if browser is not None:
+            try:
+                browser.close()
+            except Exception:
+                pass
+        # Never write private keys or full wallet addresses into test artifacts.
+        wallets.clear()
+        key_by_address.clear()
+        (output_dir / "report.json").write_text(
+            json.dumps(report, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    print("Browser qualification result:", report["result"], flush=True)
+    return 0 if report["result"] == "PASSED" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
