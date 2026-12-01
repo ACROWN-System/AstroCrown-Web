@@ -13,7 +13,7 @@ An AstroCrown account is a permanent, wallet-owned platform identity. It is not 
 - The first explicitly selected and successfully verified primary wallet is the immutable account owner and authentication/recovery authority.
 - The internal AstroCrown account ID is stable for the life of that account.
 - A code deployment, hostname change, database migration, platform upgrade, Genesis launch or production cutover must not require the user to create a replacement account, choose a new owner wallet or repeat registration.
-- The same stable account ID and exact primary wallet remain associated after environment promotion.
+- The same stable AstroCrown account ID and exact primary wallet remain associated after environment promotion.
 - The existing no-recovery rule remains in force: if the original primary wallet and all provider-side restoration methods are irretrievably lost, the user loses access to that identity. This is not permission to transfer the identity to another wallet.
 
 ## 2. Genesis belongs to the same permanent account
