@@ -2231,14 +2231,15 @@
   function renderCreate() {
     content.innerHTML = renderTabs("create") + renderDevelopmentNotice() +
       '<p class="account-dialog-description">Your AstroCrown account is owned by one designated wallet and has no AstroCrown registration fee. The same permanent account is intended to hold your AstroCrown and eligible Genesis Programme identity and future platform entitlements.</p>' +
-      '<section class="account-genesis-qualification-note" aria-labelledby="account-genesis-qualification-heading">' +
-        '<h3 id="account-genesis-qualification-heading">Genesis Programme qualification</h3>' +
-        '<p>Creating this account and signing the off-chain ownership message do not themselves qualify you as a Genesis Member. Genesis Member status requires at least the published minimum qualifying USDT acquisition, independently verified and finalized by the programme.</p>' +
-        '<p>This is not a fee for opening your AstroCrown account or for receiving the badge. The qualifying payment is an acquisition processed under the multiplier rules. It adds USDT-denominated purchase capacity to the shared programme-wide allowance, which eligible Genesis identities may later use for separate ACROWN purchases at the approved ACS pure floor.</p>' +
-        '<p>The exact minimum amount, applicable multiplier allocation, resulting allowance, payment destination and separate network fee must be shown for your review before you confirm any qualifying payment. Genesis mainnet payment acceptance is not open in this staging environment.</p>' +
-      '</section>' +
       '<form id="account-wallet-create-form" class="account-form account-create-form" autocomplete="off">' +
         '<section class="account-create-review-step" id="account-create-review-step" aria-labelledby="account-owner-wallet-warning-heading">' +
+                '<section class="account-genesis-qualification-note" aria-labelledby="account-genesis-qualification-heading">' +
+                  '<h3 id="account-genesis-qualification-heading">Genesis Programme qualification</h3>' +
+                  '<p>Creating this account and signing the off-chain ownership message do not themselves qualify you as a Genesis Member. Genesis Member status requires at least the published minimum qualifying USDT acquisition, independently verified and finalized by the programme.</p>' +
+                  '<p>This is not a fee for opening your AstroCrown account or for receiving the badge. The qualifying payment is an acquisition processed under the multiplier rules. It adds USDT-denominated purchase capacity to the shared programme-wide allowance, which eligible Genesis identities may later use for separate ACROWN purchases at the approved ACS pure floor.</p>' +
+                  '<p>The exact minimum amount, applicable multiplier allocation, resulting allowance, payment destination and separate network fee must be shown for your review before you confirm any qualifying payment. Genesis mainnet payment acceptance is not open in this staging environment.</p>' +
+                '</section>' +
+          
           '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
             '<h3 id="account-owner-wallet-warning-heading">Permanent owner-wallet requirement</h3>' +
             '<p><strong>Your designated owner wallet is the immutable owner and identity authority for this account.</strong> AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Preserve access using only the wallet provider’s own security and backup mechanisms.</p>' +
