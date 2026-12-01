@@ -270,9 +270,11 @@ jobs:
           assert.ok(homepage.includes('astro-page-id" content="market-discovery"'));
           assert.ok(homepage.includes('"environment":"STAGING"'));
           assert.ok(homepage.includes('"noticeVersion":"market-discovery-2026-12-01-v4"'));
-          const marketStatusMatch = homepage.match(/<script type="application\\/json" id="astro-page-status-config">([\\s\\S]*?)<\\/script>/);
-          assert.ok(marketStatusMatch, "Market Discovery page status configuration must be present.");
-          const marketStatus = JSON.parse(marketStatusMatch[1]);
+          const pageStatusMarker = '<script type="application/json" id="astro-page-status-config">';
+          const marketStatusStart = homepage.indexOf(pageStatusMarker);
+          const marketStatusEnd = homepage.indexOf("</script>", marketStatusStart);
+          assert.ok(marketStatusStart >= 0 && marketStatusEnd > marketStatusStart, "Market Discovery page status configuration must be present.");
+          const marketStatus = JSON.parse(homepage.slice(marketStatusStart + pageStatusMarker.length, marketStatusEnd));
           assert.ok(marketStatus.warningText.includes("Creating an AstroCrown account has no registration fee"));
           assert.ok(marketStatus.warningText.includes("does not enrol the user in Genesis"));
           assert.ok(marketStatus.warningText.includes("separate process available on the dedicated Genesis page"));
@@ -284,9 +286,10 @@ jobs:
           const genesisPageResponse = await fetch(base + "/supporters/");
           assert.equal(genesisPageResponse.status, 200);
           const genesisPage = await genesisPageResponse.text();
-          const genesisStatusMatch = genesisPage.match(/<script type="application\\/json" id="astro-page-status-config">([\\s\\S]*?)<\\/script>/);
-          assert.ok(genesisStatusMatch, "Genesis page status configuration must be present.");
-          const genesisStatus = JSON.parse(genesisStatusMatch[1]);
+          const genesisStatusStart = genesisPage.indexOf(pageStatusMarker);
+          const genesisStatusEnd = genesisPage.indexOf("</script>", genesisStatusStart);
+          assert.ok(genesisStatusStart >= 0 && genesisStatusEnd > genesisStatusStart, "Genesis page status configuration must be present.");
+          const genesisStatus = JSON.parse(genesisPage.slice(genesisStatusStart + pageStatusMarker.length, genesisStatusEnd));
           assert.ok(genesisStatus.warningText.includes("minimum qualifying USDT acquisition"));
           assert.ok(genesisStatus.warningText.includes("published multiplier"));
           assert.ok(genesisStatus.warningText.includes("separate network fee"));
