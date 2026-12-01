@@ -447,55 +447,40 @@ test("the wallet safety explanation appears between account tabs and sign-in wal
   assert.match(notice, /Connecting a wallet requests address access only/);
   assert.match(notice, /off-chain personal message/);
   assert.match(notice, /off-chain personal message to verify control of the selected owner address/);
-  assert.match(notice, /does not submit an on-chain transaction or charge a network fee/);
-  assert.match(notice, /does not automatically qualify the wallet as a Genesis Member/);
-  assert.match(notice, /minimum qualifying USDT acquisition/);
-  assert.match(notice, /not a registration or badge fee/);
-  assert.match(notice, /shared programme-wide purchase allowance/);
+  assert.match(notice, /does not submit an on-chain transaction, authorize a token approval or charge a network fee/);
+  assert.match(notice, /never asks for your seed phrase, private key or recovery phrase/);
+  assert.doesNotMatch(notice, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
   assert.match(notice, /Why wallet sign-in\?/);
 });
 
-test("the staging notice describes permanent account identity and future Genesis value", () => {
+test("the staging notice describes only the permanent AstroCrown account identity", () => {
   const start = ui.indexOf("function renderDevelopmentNotice()");
   const end = ui.indexOf("function walletProviderMarkup", start);
   const notice = ui.slice(start, end);
   assert.match(notice, /STAGING · ASTROCROWN ACCOUNT/);
-  assert.match(notice, /permanent wallet-owned identity, not a temporary Genesis or test account/);
-  assert.match(notice, /same stable AstroCrown account ID and primary wallet/);
-  assert.match(notice, /preserved through platform upgrades and the later production transition/);
-  assert.match(notice, /Genesis mainnet payment acceptance is not open yet/);
-  assert.match(notice, /independently verified and credited under the published multiplier rules/);
-  assert.match(notice, /shared programme-wide purchase allowance/);
-  assert.match(notice, /separate transaction, priced using the contemporaneous approved ACS floor/);
+  assert.match(notice, /permanent wallet-owned AstroCrown identity, not a disposable test account/);
   assert.match(notice, /Creating an AstroCrown account has no registration fee/);
-  assert.match(notice, /no-cost proof of control/);
-  assert.match(notice, /Account creation alone does not qualify the wallet as a Genesis Member/);
-  assert.match(notice, /minimum qualifying USDT acquisition/);
-  assert.match(notice, /not a fee for account registration or for the badge/);
-  assert.match(notice, /published multiplier rules/);
-  assert.match(notice, /shared programme-wide allowance/);
-  assert.match(notice, /separate network fee/);
-  assert.doesNotMatch(notice, /disposable wallet|disposable account|not automatically transferred/i);
+  assert.match(notice, /off-chain ownership message is a no-cost proof of control/);
+  assert.match(notice, /primary wallet you intend to retain/);
+  assert.match(notice, /AstroCrown cannot replace it or restore access if you lose it/);
+  assert.doesNotMatch(notice, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
 });
 
-test("Genesis qualifying acquisition is disclosed before wallet selection during account creation", () => {
+test("AstroCrown account creation shows only account requirements before wallet selection", () => {
   const start = ui.indexOf("function renderCreate()");
   const end = ui.indexOf("function renderSuccess()", start);
   assert.ok(start >= 0 && end > start, "account creation rendering must exist");
   const view = ui.slice(start, end);
   const review = view.indexOf("account-create-review-step");
-  const qualification = view.indexOf("account-genesis-qualification-note");
   const walletStep = view.indexOf("account-create-wallet-step");
   const walletPicker = view.indexOf("walletProviderMarkup(false)");
-  assert.ok(review >= 0 && qualification > review, "qualification disclosure must appear inside the first review screen");
-  assert.ok(walletStep > qualification && walletPicker > walletStep, "qualification disclosure must precede wallet selection");
-  assert.match(view, /Creating this account and signing the off-chain ownership message do not themselves qualify you as a Genesis Member/);
-  assert.match(view, /minimum qualifying USDT acquisition/);
-  assert.match(view, /This is not a fee for opening your AstroCrown account or for receiving the badge/);
-  assert.match(view, /multiplier rules/);
-  assert.match(view, /shared programme-wide allowance/);
-  assert.match(view, /exact minimum amount, applicable multiplier allocation, resulting allowance, payment destination and separate network fee/);
-  assert.match(css, /\.account-genesis-qualification-note/);
+  assert.ok(review >= 0 && walletStep > review && walletPicker > walletStep, "account requirements must precede wallet selection");
+  assert.match(view, /Create your permanent AstroCrown account using the wallet that will own it/);
+  assert.match(view, /immutable owner and identity authority for this account/);
+  assert.match(view, /losing access to this exact wallet, you permanently lose access to your AstroCrown account/);
+  assert.match(view, /AstroCrown’s Terms of Use/);
+  assert.doesNotMatch(view, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
+  assert.doesNotMatch(css, /\.account-genesis-qualification-note/);
   assert.match(ui, /off-chain ownership message is a no-cost proof of control/);
 });
 
