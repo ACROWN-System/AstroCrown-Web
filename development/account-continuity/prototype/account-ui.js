@@ -2139,8 +2139,8 @@
     if (browserPreviewMode) return "";
     var noticeMode = workerStagingMode ? "worker-staging-account" : "local-wallet-account";
     var noticeText = workerStagingMode
-      ? "STAGING · ASTROCROWN ACCOUNT — Creating an AstroCrown account has no registration fee. The selected wallet's off-chain ownership message is a no-cost proof of control; it does not submit an on-chain transaction or pay a network fee. The resulting account is a permanent wallet-owned identity, not a temporary Genesis or test account. Its Genesis Programme profile, verified network addresses, Genesis Member qualification, qualifying-payment evidence, programme-wide purchase-allowance events, later floor-price purchases and ACROWN delivery records remain bound to the same stable AstroCrown account ID and primary wallet and must be preserved through deployments and production promotion. Account creation alone does not qualify the wallet as a Genesis Member. Genesis Member status is awarded only after the wallet completes at least the published minimum qualifying USDT acquisition and that payment is independently verified and finalized. This is not a fee for account registration or for the badge: the qualifying payment is an acquisition processed under the published multiplier rules, adding USDT-denominated purchase capacity to the shared programme-wide allowance for later, separate ACROWN purchases at the approved ACS pure floor. The exact minimum, multiplier allocation, resulting allowance, destination and separate network fee must be shown before any qualifying payment is confirmed. This service currently runs in an isolated staging environment; Genesis mainnet payment acceptance is not open yet."
-      : "LOCAL ACCOUNT PREVIEW — Creating an AstroCrown account has no registration fee. The selected wallet's off-chain ownership message is a no-cost proof of control, not an on-chain payment or transaction. The resulting account is a permanent wallet-owned identity. Account creation alone does not qualify the wallet as a Genesis Member: Genesis Member status requires the published minimum qualifying USDT acquisition to be independently verified and finalized. That payment is not a separate registration or badge fee; it is an acquisition processed under the multiplier rules to add USDT-denominated purchase capacity to the shared programme-wide allowance for later, separate ACROWN purchases at the approved ACS pure floor. The exact minimum and multiplier outcome must be disclosed before payment confirmation.";
+      ? "STAGING · ASTROCROWN ACCOUNT — This is the isolated staging deployment of the AstroCrown account service. Creating an account has no registration fee. The selected wallet's off-chain ownership message is a no-cost proof of control; it does not submit an on-chain transaction or pay a network fee. The account is a permanent wallet-owned AstroCrown identity, not a disposable test account. Choose only the primary wallet you intend to retain; AstroCrown cannot replace it or restore access if you lose it."
+      : "LOCAL ACCOUNT PREVIEW — Creating an AstroCrown account has no registration fee. The selected wallet's off-chain ownership message is a no-cost proof of control; it does not submit an on-chain transaction or pay a network fee. The account is a permanent wallet-owned AstroCrown identity. Choose only the primary wallet you intend to retain; AstroCrown cannot replace it or restore access if you lose it.";
     return '<p class="account-demo-notice" id="account-demo-notice" data-mode="' + noticeMode + '">' +
       noticeText + '</p>';
   }
@@ -2177,8 +2177,8 @@
 
   function walletSecurityNoticeMarkup() {
     return '<section class="account-wallet-security-note" aria-label="Wallet connection and signature safety">' +
-      '<p>Connecting a wallet requests address access only. Signing in and creating an AstroCrown account use an off-chain personal message to verify control of the selected owner address; this proof does not submit an on-chain transaction or charge a network fee.</p>' +
-      '<p>Account registration itself has no fee, but creating an account does not automatically qualify the wallet as a Genesis Member. Genesis Member status requires a separate, independently verified minimum qualifying USDT acquisition under the published programme rules. This is not a registration or badge fee: the qualifying acquisition is processed under the multiplier rules and adds USDT-denominated capacity to the shared programme-wide purchase allowance for later, separate ACROWN purchases at the approved ACS pure floor. The exact minimum, multiplier allocation and resulting allowance must be displayed before payment confirmation.</p>' +
+      '<p>Connecting a wallet requests address access only. Signing in or creating an AstroCrown account uses an off-chain personal message to verify control of the selected owner address; this proof does not submit an on-chain transaction, authorize a token approval or charge a network fee.</p>' +
+      '<p>AstroCrown never asks for your seed phrase, private key or recovery phrase. Keep your wallet recovery information private and use only the wallet provider’s own security and backup mechanisms.</p>' +
       '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a>' +
     '</section>';
   }
@@ -2230,16 +2230,9 @@
 
   function renderCreate() {
     content.innerHTML = renderTabs("create") + renderDevelopmentNotice() +
-      '<p class="account-dialog-description">Your AstroCrown account is owned by one designated wallet and has no AstroCrown registration fee. The same permanent account is intended to hold your AstroCrown and eligible Genesis Programme identity and future platform entitlements.</p>' +
+      '<p class="account-dialog-description">Create your permanent AstroCrown account using the wallet that will own it. AstroCrown account registration has no fee. Your designated primary wallet is the immutable owner and recovery authority for this account.</p>' +
       '<form id="account-wallet-create-form" class="account-form account-create-form" autocomplete="off">' +
         '<section class="account-create-review-step" id="account-create-review-step" aria-labelledby="account-owner-wallet-warning-heading">' +
-                '<section class="account-genesis-qualification-note" aria-labelledby="account-genesis-qualification-heading">' +
-                  '<h3 id="account-genesis-qualification-heading">Genesis Programme qualification</h3>' +
-                  '<p>Creating this account and signing the off-chain ownership message do not themselves qualify you as a Genesis Member. Genesis Member status requires at least the published minimum qualifying USDT acquisition, independently verified and finalized by the programme.</p>' +
-                  '<p>This is not a fee for opening your AstroCrown account or for receiving the badge. The qualifying payment is an acquisition processed under the multiplier rules. It adds USDT-denominated purchase capacity to the shared programme-wide allowance, which eligible Genesis identities may later use for separate ACROWN purchases at the approved ACS pure floor.</p>' +
-                  '<p>The exact minimum amount, applicable multiplier allocation, resulting allowance, payment destination and separate network fee must be shown for your review before you confirm any qualifying payment. Genesis mainnet payment acceptance is not open in this staging environment.</p>' +
-                '</section>' +
-          
           '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
             '<h3 id="account-owner-wallet-warning-heading">Permanent owner-wallet requirement</h3>' +
             '<p><strong>Your designated owner wallet is the immutable owner and identity authority for this account.</strong> AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Preserve access using only the wallet provider’s own security and backup mechanisms.</p>' +
@@ -2289,7 +2282,7 @@
         '<h3 class="account-success-heading">' + (created ? "Your wallet account is ready" : "You’re signed in") + '</h3>' +
         '<p class="account-success-copy">' + escapeHtml(message) + '</p>' +
         (address ? '<section class="account-wallet-success-identity"><span>Primary identity wallet · ' + escapeHtml(network) + '</span><strong>' + escapeHtml(address) + '</strong></section>' : '') +
-        '<p class="account-success-small">Your wallet remains under your control. The sign-in signature did not submit a transaction, approve a token or authorize spending. Genesis status and entitlements will appear under this same AstroCrown account.</p>' +
+        '<p class="account-success-small">Your wallet remains under your control. The signature did not submit a transaction, approve a token or authorize spending. Your AstroCrown account is now ready.</p>' +
         '<button class="account-primary" type="button" id="open-account-hub">Open your AstroCrown account</button>' +
       '</div>';
   }
@@ -2404,7 +2397,7 @@
         '</section>';
     }
     dashboardContent.innerHTML =
-      '<div class="account-dashboard-notice"><strong>Wallet-first AstroCrown account.</strong> Your primary wallet is your identity and the way you recover access. Genesis programme status, profile, membership and entitlements belong to this same account. There is no separate Genesis account or Genesis sign-in. This is a public staging test environment; use synthetic data only.</div>' +
+      '<div class="account-dashboard-notice"><strong>Wallet-first AstroCrown account.</strong> Your primary wallet is your identity and recovery authority. Genesis Programme enrolment is separate from AstroCrown account creation; creating this account does not enrol you or grant Genesis Member status. An existing account owner may choose to start the separate enrolment process on the Genesis Programme page. This is a public staging environment.</div>' +
       '<div class="account-dashboard-welcome">' +
         '<div class="account-dashboard-avatar account-avatar-' + normalizeAvatarId(accountState.avatarId) + '" aria-hidden="true">' +
           avatarSvg(accountState.avatarId, "account-dashboard-avatar-svg") +
