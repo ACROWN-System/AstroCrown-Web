@@ -110,19 +110,19 @@ If the original address cannot be restored, the account is permanently inaccessi
 
 AstroCrown, support staff and NOVA must never request, receive, store or handle wallet seed phrases, private keys or recovery words. The user must never enter them into AstroCrown forms or send them to staff.
 
-## 6. Genesis Programme attachment and optional additional addresses
+## 6. Separate Genesis Programme enrolment and optional additional addresses
 
-Genesis is a programme attached to the ordinary AstroCrown account. It is not an account-creation flow.
+AstroCrown account registration and Genesis Programme enrolment are distinct processes. The ordinary AstroCrown account is the permanent platform identity and wallet-ownership anchor. Creating an AstroCrown account does not create a Genesis profile, enrol the wallet in the programme or grant Genesis Member status. An account owner who chooses to participate must deliberately start the separate Genesis enrolment flow on the dedicated Genesis page and sign its fresh, domain-bound off-chain challenge with the same immutable primary wallet. The server creates or attaches the Genesis profile only after that proof is verified.
 
-- Genesis profile, unique public display name, avatar, member badge, verified payment history, programme allowance and entitlements are tied to the same AstroCrown account ID.
-- The primary identity wallet is automatically associated with the Genesis profile as its primary Ethereum address when the user first accesses Genesis.
-- The user signs in through the ordinary AstroCrown account before seeing or changing their Genesis profile.
-- No standalone Genesis register, login, logout, password, session cookie, account recovery or identity challenge may exist.
-- Additional Ethereum, TRON or Solana public addresses are optional. They may be linked to the same account for a specific payment or Solana delivery function only.
+- The user's existing AstroCrown account remains the only account and authentication authority. Genesis enrolment does not create a second account, password, account-recovery path or independent owner identity.
+- The Genesis profile, public display name, avatar, membership status, qualifying-payment records, programme allowance and entitlements are associated with the stable AstroCrown account ID only after the user explicitly enrols.
+- The existing AstroCrown primary wallet remains the permanent account login and recovery authority. It is associated with the Genesis identity only after the explicit enrolment challenge is signed and verified.
+- A Genesis profile is not created by ordinary account login, viewing the Genesis page, checking account status, querying name availability or opening a read-only profile endpoint.
+- A secondary Ethereum, TRON or Solana public address is optional. It may be linked to the same enrolled Genesis profile for a specific payment or Solana delivery function only.
 - Every additional address must independently prove control using a fresh, domain-bound off-chain message signature.
 - A secondary address cannot sign in to AstroCrown, recover the account, rename the profile, change administrator permissions or independently claim Genesis membership.
 - The same address cannot be linked twice or claimed by another AstroCrown account.
-- Keep the programme database separate where needed for programme financial records and immutable public ledger evidence. Do not create a second identity authority or separate programme login.
+- Keep the programme database separate where needed for financial records and immutable public ledger evidence. Do not create a second identity authority or separate programme login.
 
 ## 7. Authentication never authorizes spending
 

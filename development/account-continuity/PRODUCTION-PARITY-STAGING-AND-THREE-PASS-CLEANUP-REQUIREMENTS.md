@@ -192,14 +192,15 @@ Passing CI alone is not sufficient. This document does not authorize a merge, pa
 
 **Owner amendment — 1 December 2026:** the earlier test-only notice was written for a passkey-era disposable test environment and is superseded for the wallet-only account service. The current account experience must not call a real intended AstroCrown account temporary, disposable or test-only, and must not instruct its owner to use a disposable wallet. The account is a permanent wallet-owned identity. The chosen primary wallet, stable account ID, consent evidence and any attached Genesis profile and verified programme records must be preserved through deployments and the later production transition.
 
-The current account dialog must identify the service as the public pre-launch **staging** deployment while explaining the permanent account model. It must state that:
-- the primary wallet selected by the user is the permanent account owner and recovery authority;
-- Genesis profile, verified payment addresses, Genesis Member qualification, qualifying-payment records, programme-wide purchase allowance events, later floor-price purchases and ACROWN delivery history remain attached to the same stable AstroCrown account ID;
+The current AstroCrown account dialog must identify the service as the public pre-launch **staging** deployment while explaining only the permanent account model. It must state that:
+- the primary wallet selected by the user is the permanent account owner, identity and recovery authority;
+- AstroCrown account registration has no fee, and proving control of the selected owner wallet uses a fresh off-chain message signature only; it does not submit a blockchain transaction, token approval, payment or spending authorization;
+- AstroCrown provides no alternative account recovery, owner-wallet replacement or transfer. Losing access to the exact owner wallet means permanently losing access to the account;
 - environment separation does not make the account disposable; production promotion must preserve the same account ID and primary wallet and must not require a new account registration or owner-wallet replacement;
 - the current public endpoint is a staging deployment and some services are not yet open; it must not be represented as the final production service;
-- Genesis mainnet payment acceptance is not open yet. When Genesis officially opens, qualifying mainnet USD₮ payments must be independently verified and credited using the final published multiplier/rules version. A later ACROWN floor-price purchase is a separate transaction using a contemporaneous approved ACS floor quote;
-- connecting a wallet and signing the account-ownership message do not submit a blockchain transaction, token approval, qualifying payment, floor-price purchase or spending authorization;
 - no user must ever enter or send a seed phrase, private key or recovery words to AstroCrown, NOVA, support staff or another person.
+
+Genesis-specific programme qualification, the minimum qualifying acquisition, multiplier allocation, resulting purchase allowance, receiving destination, separate network fee, and payment-acceptance state belong only in the dedicated Genesis Programme page and its separate enrolment/payment flow. A newly created AstroCrown account does not create a Genesis profile or grant Genesis Member status. The Genesis page must require the account owner to deliberately start enrolment and prove the same primary wallet before creating or attaching the Genesis profile.
 
 The public staging environment must continue to fail closed for real Genesis payments until the applicable mainnet treasury-control, canonical-token/decimals, independent RPC/finality, exact-principal, approved multiplier/rules, ACS quote, inventory/delivery, operational and legal gates pass. The account itself is permanent by design; the current disabled payment state is an activation gate, not a decision that the Genesis Programme will never accept real value.
 
