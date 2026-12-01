@@ -7,6 +7,7 @@ on:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
       - "development/account-continuity/prototype/account-prototype.css"
+      - "development/account-continuity/WALLET-ONLY-ACCOUNT-AND-TRANSACTION-SAFETY-REQUIREMENTS.md"
       - "development/index.html"
       - "development/page-status-notice.js"
       - "development/page-status-notice.css"
