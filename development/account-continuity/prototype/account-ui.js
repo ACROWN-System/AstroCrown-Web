@@ -2139,8 +2139,8 @@
     if (browserPreviewMode) return "";
     var noticeMode = workerStagingMode ? "worker-staging-account" : "local-wallet-account";
     var noticeText = workerStagingMode
-      ? "STAGING · WALLET-OWNED ACCOUNT QUALIFICATION — The wallet you select becomes the permanent owner identity of this AstroCrown account. This is not a disposable-wallet exercise. Connecting and creating the account use address access and an off-chain personal-message signature only; no blockchain transaction, token approval, transfer or payment is requested. Genesis payment acceptance and other production transaction services remain unavailable until their official launch."
-      : "LOCAL ACCOUNT PREVIEW — The selected wallet address is intended to be this AstroCrown account’s permanent owner identity. Wallet connection requests address access, and account creation or sign-in uses an off-chain personal-message signature only. No blockchain transaction, token approval, transfer or payment is submitted.";
+      ? "STAGING · PERMANENT WALLET-OWNED ACCOUNT QUALIFICATION — Choose the wallet you intend to keep as the permanent owner identity of your AstroCrown account. This creates an account record in the isolated staging environment, separate from production; staging accounts and entitlements are not automatically transferred to production. Connection and account authentication use address access and an off-chain personal-message signature only. No blockchain transaction, token approval, transfer or payment is requested. Genesis payment acceptance and production transaction services are not active in staging."
+      : "LOCAL ACCOUNT PREVIEW — Choose the wallet you intend to keep as the permanent owner identity of your AstroCrown account. Connection and account authentication use address access and an off-chain personal-message signature only. No blockchain transaction, token approval, transfer or payment is submitted.";
     return '<p class="account-demo-notice" id="account-demo-notice" data-mode="' + noticeMode + '">' +
       noticeText + '</p>';
   }
@@ -2229,6 +2229,7 @@
 
   function renderCreate() {
     content.innerHTML = renderTabs("create") + renderDevelopmentNotice() +
+      '<p class="account-dialog-description">Your AstroCrown account is owned by one designated wallet. The same account is intended to hold your AstroCrown and eligible Genesis Programme identity and future platform entitlements.</p>' +
       '<form id="account-wallet-create-form" class="account-form account-create-form" autocomplete="off">' +
         '<section class="account-create-review-step" id="account-create-review-step" aria-labelledby="account-owner-wallet-warning-heading">' +
           '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
