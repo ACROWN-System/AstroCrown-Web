@@ -482,7 +482,7 @@ test("permanent wallet-owned account and Genesis records are excluded from stagi
   assert.match(continuity, /idempotent, evidence-recorded migration/);
   assert.match(continuity, /180-days-of-inactivity clock applies only to the unused remainder/);
   assert.match(staging, /Permanent account and Genesis records are not cleanup targets/);
-  assert.match(staging, /Only explicitly identified synthetic disposable test accounts/);
+  assert.match(staging, /Use synthetic records for automated test fixtures and disposable qualification cases/);
 });
 
 test("the header Log In control retains the same compact dimensions as the Wallet control", () => {
