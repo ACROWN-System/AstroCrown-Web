@@ -233,3 +233,22 @@ test("remote browser workflow is manual-only and requires explicit resource auth
   assert.match(workflow, /manage-remote-browser-qualification-resources\.mjs cleanup/);
   assert.doesNotMatch(workflow, /acrown-account-staging|acrown-supporters-mainnet|ASTROCROWN_STAGING_D1_DATABASE_ID|ASTROCROWN_SUPPORTERS_D1_DATABASE_ID/);
 });
+
+
+test("cleanup leaves pre-existing local secrets untouched when this run did not create them", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const env = makeEnvironment();
+  const mock = makeCloudflareMock();
+  const devVarsPath = join(workspace.workerRoot, ".dev.vars");
+  const marker = "# AstroCrown remote browser qualification 987654321/2\n";
+  const preExisting = marker + "RATE_LIMIT_HMAC_KEY=" + "A".repeat(43) + "\n";
+  await (await import("node:fs/promises")).writeFile(devVarsPath, preExisting, { mode: 0o600 });
+
+  await cleanupResources({
+    env,
+    workerRoot: workspace.workerRoot,
+    manifestPath: workspace.manifestPath,
+    fetchImpl: mock.fetchImpl,
+  });
+  assert.equal(await readFile(devVarsPath, "utf8"), preExisting);
+});
