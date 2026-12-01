@@ -272,7 +272,7 @@ Required real-browser qualification:
 3. Verify that the browser does not silently select MetaMask or the first account.
 4. Attempt signup with neither checkbox: it must be blocked.
 5. Check only one consent: signup must remain blocked.
-6. Check both consents: signup reveals wallet selection only after the user proceeds.
+6. Verify the permanent-owner warning, both independent acknowledgements and wallet selection appear together on one signup screen; read-only provider discovery may begin while the disclosures are reviewed, but public-address access requires explicit wallet selection.
 7. Verify the wallet request is an off-chain message signature, not a transaction or token approval.
 8. Complete account creation, repeat sign-in with the same wallet, sign out, and reject a different wallet.
 9. Verify Genesis profile and entitlements resolve under the same account.
