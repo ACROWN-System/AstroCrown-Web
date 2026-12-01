@@ -88,6 +88,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(comingSoon, /astro-page-environment" content="STAGING"/);
   assert.match(comingSoon, /"environment":"STAGING"/);
   assert.match(comingSoon, /"noticeVersion":"future-destination-2026-12-01-v2"/);
+  assert.match(comingSoon, /2026-12-01-public-staging-v4/);
   assert.match(comingSoon, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(comingSoon, /PRE-LAUNCH STATUS ONLY · SERVICE DEPENDENCY TO BE DETERMINED/);
   assert.match(comingSoon, /COMING SOON/);
