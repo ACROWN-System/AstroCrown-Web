@@ -137,6 +137,7 @@ def main() -> int:
     }
     signing_events: list[str] = []
     browser_errors: list[str] = []
+    wallet_auth_responses: list[dict[str, Any]] = []
 
     def sign_message(address: str, message_hex: str) -> str:
         normalized = str(address).lower()
@@ -173,6 +174,13 @@ def main() -> int:
             )
             page = context.new_page()
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
+            page.on(
+                "response",
+                lambda response: wallet_auth_responses.append({
+                    "url": response.url,
+                    "status": response.status,
+                }) if "/api/account/primary-wallet/verify" in response.url else None,
+            )
             page.expose_function("__astroCrownTestSignMessage", sign_message)
             page.add_init_script(script=build_wallet_provider_script(wallets))
 
@@ -258,6 +266,14 @@ def main() -> int:
                 "The account status did not identify the primary owner wallet as immutable."
             )
             record("Real browser signup created a wallet-owned account", account_identifier=account_id)
+
+            # The application presents a success acknowledgement after signup.
+            # Complete that intended UI step before interacting with dashboard controls.
+            success_dialog = page.locator("dialog.account-result-dialog")
+            success_dialog.wait_for(state="visible", timeout=10000)
+            success_dialog.get_by_role("button", name="Continue", exact=True).click()
+            success_dialog.wait_for(state="hidden", timeout=10000)
+            record("Signup success dialog acknowledged before dashboard actions")
 
             # The new standard account is not automatically a Genesis enrolment.
             genesis_profile = page.evaluate(
@@ -349,6 +365,13 @@ def main() -> int:
             assert len(signing_events) > before_wrong_sign, (
                 "The wrong-wallet test did not exercise an actual signed browser challenge."
             )
+            wrong_wallet_verification = [
+                response for response in wallet_auth_responses
+                if response["url"].endswith("/api/account/primary-wallet/verify")
+            ]
+            assert wrong_wallet_verification and wrong_wallet_verification[-1]["status"] == 409, (
+                "The backend did not explicitly reject the linked secondary wallet with HTTP 409."
+            )
             rejected_status = page.evaluate(
                 """async () => {
                   const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
@@ -414,6 +437,7 @@ def main() -> int:
             report["signature_count"] = len(signing_events)
             report["rpc_methods"] = sorted(rpc_methods)
             report["page_errors"] = browser_errors
+            report["wrong_wallet_verification_status"] = wrong_wallet_verification[-1]["status"]
 
     except Exception as error:
         report["result"] = "FAILED"
