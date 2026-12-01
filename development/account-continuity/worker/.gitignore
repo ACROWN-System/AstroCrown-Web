@@ -3,5 +3,6 @@ public/
 .wrangler-out/
 .wrangler/
 .wrangler.remote-staging.jsonc
+wrangler.remote-browser-qualification.jsonc
 .dev.vars*
 .env*
