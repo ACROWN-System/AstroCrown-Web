@@ -12,9 +12,9 @@
 - **Staging deployment run:** [46675622886](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46675622886)
 - **Changed paths:** account prototype UI/CSS, browser qualification and regression tests, prototype README, governing account requirements, CI workflow triggers, and this qualification record
 - **Date:** 2026-12-01
-- **Development stage:** Merged to main / staging deployment and initial remote smoke checks complete
+- **Development stage:** Merged to main / staging deployed / isolated remote-D1 browser qualification passed
 - **Environment:** Local Worker/D1 browser qualification plus separately authorized Cloudflare staging Worker and isolated remote D1 databases
-- **Work state:** MERGED / STAGING DEPLOYED / REMOTE BROWSER QUALIFICATION OUTSTANDING
+- **Work state:** MERGED / STAGING DEPLOYED / REMOTE D1 BROWSER QUALIFIED / LIVE WALLET-EXTENSION COMPATIBILITY OUTSTANDING
 
 ## 2. Intended outcome
 
@@ -61,7 +61,7 @@ The signup screen should present the permanent-owner disclosure, both required a
 | Security/negative path | Verify no session/account from wallet connection alone; block missing or partial consent; retain server-side versioned consent validation; confirm no transaction-capable wallet request. | PASS | Browser run plus [Worker qualification 46669566216](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566216); no live funds or remote D1 |
 | Regression | Complete signup, acknowledge success, verify Genesis remains separate, link a secondary wallet, sign out, reject secondary-wallet login and restore the same account using the original owner wallet. | PASS | Covered by browser run 46669566528 and [account UI/case tests 46669566310](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566310) |
 | Publication/security pipeline | Verify restricted Pages preview, CodeQL, NOVA RSI and external review pipeline. | PASS | [Pages preview 46669566480](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566480), [CodeQL 46669566791](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566791), [NOVA RSI 46669566361](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566361), [external review 46669566338](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566338) |
-| Remote integration | Verify the deployed staging Worker, readiness notices, account API and Genesis activation boundaries. | PASS — initial smoke checks only | [Cloudflare staging deployment run 46675622886](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46675622886); full remote browser account creation/continuity and real wallet-extension compatibility remain outstanding |
+| Remote integration | Verify the deployed staging Worker, readiness notices, account API and Genesis activation boundaries. | PASS — staging smoke checks and isolated remote-D1 Chromium application qualification | [Staging deployment run 46675622886](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46675622886); [remote-D1 browser qualification run 46707087475](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46707087475). The browser run used a local Wrangler Worker with both D1 bindings connected to isolated Cloudflare D1 databases; it did not execute Worker code on Cloudflare's edge. Live wallet-extension compatibility remains outstanding |
 
 ## 7. Scope and limitations
 
@@ -74,7 +74,7 @@ The current backend stores the verified primary wallet identity and account sess
 - Browser qualification completed successfully on source commit `d6ed715c99e7e7164c7d6eca9a3934a0aab25dd4` and again on the squash merge commit `72a827a0f05ace4291a55789491f81f7e31deff4`.
 - All applicable pull-request and post-merge main-branch checks completed successfully; the single review finding was corrected and its thread resolved.
 - The separately authorized Cloudflare staging deployment completed successfully from merge commit `72a827a0f05ace4291a55789491f81f7e31deff4`; see section 10.
-- A full remote browser account-creation and continuity qualification using synthetic identities and explicit test-data retention/cleanup controls remains outstanding. Live MetaMask/Rabby extension and hardware-wallet compatibility are not yet proven.
+- A full remote-D1 browser account-creation and continuity qualification using synthetic identities and exact test-data cleanup controls passed on 2026-12-01; see section 14. This verifies the application code against real Cloudflare D1 persistence while the Worker executes locally under Wrangler. It does not qualify Cloudflare edge execution. Live MetaMask/Rabby extension and hardware-wallet compatibility are not yet proven.
 - Any later change to account UI, Worker behavior, consent handling or browser qualification must repeat the applicable checks before merge or deployment.
 
 
@@ -99,7 +99,7 @@ The current backend stores the verified primary wallet identity and account sess
 
 ## 9. Current decision
 
-**MERGED AND DEPLOYED TO STAGING — INITIAL REMOTE SMOKE CHECKS PASSED.** The one-screen account-creation change is merged to `main`, and the corresponding Worker was deployed to the public staging origin. Local Chromium/Worker/D1 qualification passed on both the candidate and merge commit. The deployment workflow separately applied the isolated staging migrations, uploaded the Worker and verified the initial HTTP/API smoke checks. This does not establish full remote browser account creation/continuity, live browser-extension compatibility, production readiness or delegated execution.
+**MERGED AND DEPLOYED TO STAGING — LOCAL AND REMOTE-D1 BROWSER QUALIFICATION PASSED.** The one-screen account-creation change is merged to `main`, and the corresponding Worker was deployed to the public staging origin. Local Chromium/Worker/D1 qualification passed on both the candidate and merge commit. The deployment workflow separately applied the shared staging migrations, uploaded the Worker and verified its initial HTTP/API smoke checks. A later manually authorized Chromium qualification also passed against two isolated disposable Cloudflare D1 databases, verifying signup, separate Genesis status, secondary-wallet linking, logout, wrong-wallet rejection and restoration through the original owner wallet. In that remote-D1 test the Worker code ran locally under Wrangler; Cloudflare edge-runtime execution, live browser-extension compatibility, production readiness and delegated execution remain separate qualifications.
 
 
 ## 11. Safe full remote-browser qualification path
@@ -114,7 +114,7 @@ The workflow starts a local Wrangler Worker process, with both the account D1 bi
 
 Cleanup runs even when qualification steps fail. It inventories D1 databases and considers only the two exact names derived from that workflow run ID and attempt. Before deletion, it fetches each database by UUID and requires the returned UUID and name to match the expected pair. It does not delete by a broad prefix and will refuse mismatched identities. The generated local Wrangler configuration and temporary `.dev.vars` secret file are removed only when their content matches this run's expected identity marker.
 
-The workflow is deliberately `workflow_dispatch` only. It has not been dispatched as part of this code change, and this follow-up has created no Cloudflare resources. The public staging Worker has not been redeployed or modified by this qualification preparation.
+The workflow is deliberately `workflow_dispatch` only. At the time this workflow was introduced it had not yet been dispatched. Its first successful end-to-end remote-D1 browser run is recorded in section 14. The workflow provisions and removes only its exact run-specific disposable D1 databases; it does not create or deploy a Cloudflare Worker script. The public staging Worker is not changed by this qualification path.
 
 Cloudflare reference material used for the design:
 - [Remote development with Wrangler](https://developers.cloudflare.com/workers/local-development/) — code runs in a temporary preview environment, and bindings connect to remote resources.
@@ -193,4 +193,59 @@ The readiness probe must use the public homepage (`GET /`) and validate the stat
 
 A regression test is added to ensure the readiness step checks only the public homepage and that the browser harness still explicitly checks and continues through the current staging notice. The later authenticated and unauthenticated account-status assertions remain in the browser test, after the acknowledgement flow.
 
-**Qualification boundary after run #12:** Wrangler's configuration and logs confirm that both bindings were configured as remote and the local server started. Migrations were applied through the D1 management API. The Chromium test did not run, so remote D1 application queries/writes, browser signup, account continuity and the complete remote-persistence scenario are still **outstanding**. The correction changes only the workflow's preflight probe; it does not weaken application access control or change the deployed staging Worker.
+**Historical qualification boundary after run #12:** Wrangler's configuration and logs confirmed that both bindings were configured as remote and the local server started. Migrations were applied through the D1 management API, but the Chromium test did not run because of the premature HTTP 428 probe. That outstanding work was completed successfully in run #13, section 14. The correction changed only the workflow's preflight probe; it did not weaken application access control or change the deployed staging Worker.
+
+
+## 14. Remote browser qualification run #13: end-to-end application qualification passed
+
+**Run:** [AstroCrown remote browser qualification 46707087475.1](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46707087475)  
+**Date:** 2026-12-01  
+**Branch / commit:** `main` / `296e59c711c15dc269a63a6e13baf57c6ac428dc`  
+**Trigger:** `workflow_dispatch`, with both required owner confirmations accepted  
+**Duration:** 1 minute 41 seconds  
+**Result:** **SUCCESS** — authorization, resource provisioning, migrations, Wrangler startup with remote D1 bindings, complete Chromium browser qualification, Worker shutdown, resource cleanup and evidence upload all completed successfully.
+
+### Isolated Cloudflare resources and cleanup
+
+- Account D1: `acrown-rbq-46707087475-1-account`, UUID `8364c754-ad72-4131-a85a-c7527e81ab78` — created for this run, migrated, used by the browser scenario, and deleted by cleanup.
+- Genesis D1: `acrown-rbq-46707087475-1-genesis`, UUID `162ce76b-b35b-45b8-85ff-c529704d9086` — created for this run, migrated, used by the browser scenario, and deleted by cleanup.
+- Temporary Wrangler configuration used only `DB` and `SUPPORTERS_DB` bindings to those exact database UUIDs, both in `remote` mode. The Wrangler log explicitly identifies the account and Genesis database names and reports both as D1 Database / remote.
+- The run-specific local Worker process name was `acrown-rbq-46707087475-1`. It ran on the GitHub runner; no Cloudflare Worker script was uploaded or deployed.
+- The workflow stopped the local Worker, removed both exact disposable D1 databases and removed the run's locally owned temporary configuration/secrets. Both database deletion actions are recorded as successful in the workflow summary.
+- Shared account staging D1, shared Genesis D1 and production databases were not accessed. No funded wallets, blockchain transactions, billing, subscription or payment-method changes occurred.
+
+### Browser evidence: all 13 assertions passed
+
+The uploaded `report.json` records `result: PASSED`, `remote_cloudflare_access: true`, `shared_staging_database_access: false`, `production_database_access: false`, `funded_wallets: false` and `blockchain_transactions: false`.
+
+The 13 recorded browser checks were:
+1. Open the HTTPS local Worker homepage.
+2. Acknowledge the page-specific staging notice through the real UI and local Worker.
+3. Confirm the single-screen signup presents the permanent-owner warning, both required acknowledgements and wallet choice.
+4. Connect a wallet and expose its selected address without creating an account or authenticated session.
+5. Confirm the wallet-loss and Terms/Privacy acknowledgements remain independently mandatory.
+6. Acknowledge the successful account-creation dialog before using dashboard actions.
+7. Confirm a valid account identifier and the selected permanent primary owner after signup.
+8. Access the account's Genesis profile and confirm the account is not automatically enrolled.
+9. Link a secondary wallet only after the owner and secondary wallet both provide off-chain signatures.
+10. Sign out and confirm the server account session is ended.
+11. Attempt sign-in with the linked secondary wallet and confirm rejection; the verification response was HTTP 409.
+12. Sign in again with the original owner wallet and confirm restoration of the exact same account and owner identity.
+13. Confirm that only off-chain EIP-191 signing methods were used and that the browser recorded no uncaught JavaScript errors.
+
+The report confirms:
+- Synthetic test account identifier: `AC-8FBAF0BC86`.
+- `owner_wallet_immutable: true`.
+- `secondary_wallet_linked: true`.
+- `secondary_wallet_cannot_authenticate: true`.
+- `genesis_enrolment_remains_separate: true`.
+- Five message-signing events were recorded.
+- Wallet RPC methods were limited to `eth_accounts`, `eth_chainId`, `eth_requestAccounts`, `personal_sign` and `wallet_requestPermissions`. No transaction-capable RPC method appears in the report.
+
+### Evidence artifact and scope
+
+- GitHub artifact: [account-remote-browser-qualification-46707087475-1](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46707087475/artifacts/15519551139)
+- Artifact ID: `15519551139`; reported archive size: approximately 1.18 MB.
+- Contents include the sanitized browser report, full-page account screenshot, homepage response, run context and Wrangler remote-binding log.
+
+**Qualification conclusion:** this is the first successful end-to-end browser signup and owner-continuity qualification while using actual isolated Cloudflare D1 databases for account and Genesis persistence. It closes the remote-D1 application/browser qualification outstanding after run #12. It does **not** establish Cloudflare edge-runtime execution because the Worker code ran locally under Wrangler; nor does it establish compatibility with live MetaMask/Rabby extensions, hardware wallets or Solana/Bitcoin/TRON wallet providers. Those remain separate test scopes. The public staging Worker and its shared databases were not modified by this run.
