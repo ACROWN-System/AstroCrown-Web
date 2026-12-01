@@ -162,11 +162,12 @@ jobs:
             > "$preview_log" 2>&1 &
           worker_pid=$!
           echo "$worker_pid" > "$RUNNER_TEMP/astrocrown-remote-browser-worker.pid"
+          homepage_path="$RUNNER_TEMP/astrocrown-remote-browser-homepage.html"
           ready=false
           for attempt in $(seq 1 90); do
             if curl --insecure --resolve 127.0.0.1:8787:127.0.0.1 -fsS \
-              https://127.0.0.1:8787/api/account/status \
-              -o "$RUNNER_TEMP/astrocrown-remote-browser-status.json"; then
+              https://127.0.0.1:8787/ \
+              -o "$homepage_path"; then
               ready=true
               break
             fi
@@ -184,14 +185,13 @@ jobs:
             echo "::error::The local Worker did not become ready with its isolated remote D1 bindings."
             exit 1
           fi
-          node --input-type=module - "$RUNNER_TEMP/astrocrown-remote-browser-status.json" <<'NODE'
+          node --input-type=module - "$homepage_path" <<'NODE'
           import assert from "node:assert/strict";
           import fs from "node:fs";
-          const status = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-          assert.equal(status.authenticated, false);
-          assert.equal(status.walletSignInAvailable, true);
-          assert.equal(status.scope, "staging-test-account-only");
-          console.log("Remote preview is ready and has no authenticated account.");
+          const html = fs.readFileSync(process.argv[2], "utf8");
+          assert.match(html, /<meta name="astro-account-runtime" content="worker-staging">/);
+          assert.match(html, /<dialog id="page-status-notice"/);
+          console.log("Local Worker homepage is ready. Chromium must acknowledge the current staging notice before account APIs are exercised.");
           NODE
 
       - name: Run complete Chromium wallet signup and continuity qualification
@@ -213,9 +213,9 @@ jobs:
             cp "$RUNNER_TEMP/astrocrown-remote-browser-worker.log" \
               "$RUNNER_TEMP/account-remote-browser-qualification/wrangler-remote-preview.log"
           fi
-          if [ -s "$RUNNER_TEMP/astrocrown-remote-browser-status.json" ]; then
-            cp "$RUNNER_TEMP/astrocrown-remote-browser-status.json" \
-              "$RUNNER_TEMP/account-remote-browser-qualification/initial-account-status.json"
+          if [ -s "$RUNNER_TEMP/astrocrown-remote-browser-homepage.html" ]; then
+            cp "$RUNNER_TEMP/astrocrown-remote-browser-homepage.html" \
+              "$RUNNER_TEMP/account-remote-browser-qualification/worker-homepage-response.html"
           fi
 
       - name: Delete only this run's temporary D1 databases and local secrets
