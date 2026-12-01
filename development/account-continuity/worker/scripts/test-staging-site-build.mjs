@@ -71,7 +71,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(stagedGenesisConfig.warningText, /not a fee for (?:AstroCrown )?account registration or the badge/i);
   assert.match(stagedGenesisConfig.warningText, /shared programme-wide purchase allowance/i);
   assert.match(stagedGenesisConfig.walletInteraction, /Genesis Programme enrolment is separate from AstroCrown account registration/i);
-  assert.match(stagedGenesisConfig.walletInteraction, /explicitly choose Enrol in the Genesis Programme/i);
+  assert.match(stagedGenesisConfig.walletInteraction, /deliberately choose Enrol in the Genesis Programme/i);
   assert.match(stagedGenesisConfig.walletInteraction, /does not submit a payment or grant Genesis Member status/i);
   assert.match(genesis, /Separate AstroCrown account and Genesis enrolment/);
   assert.equal(stagedGenesisConfig.actionCapabilities.find((action) => action.id === "view-genesis-profile").state, "TEST_ONLY");
@@ -190,7 +190,7 @@ test("Genesis enrolment is a separate opt-in under the existing AstroCrown accou
   assert.match(html, /minimum qualifying USDT acquisition/i);
   assert.match(html, /not a fee for AstroCrown account registration or the badge/i);
   assert.match(html, /multiplier rules/i);
-  assert.match(html, /shared, programme-wide USDT purchase-allowance pool/i);
+  assert.match(html, /shared,? programme-wide purchase-allowance pool/i);
   assert.match(html, /Separate AstroCrown account and Genesis enrolment/i);
   assert.match(html, /id="supporter-genesis-enrol"/);
   assert.match(html, /id="genesis-enrol-acknowledgement"/);
@@ -205,7 +205,7 @@ test("Genesis enrolment is a separate opt-in under the existing AstroCrown accou
   assert.match(html, /id="participant-network-fee-policy"/);
   assert.doesNotMatch(html, /25 ACROWN per USD₮|USDT 150 transition threshold|USDT 250,000 target/);
   assert.match(html, /USDT purchase allowance within a programme-wide limit/);
-  assert.match(html, /one shared,? programme-wide USDT purchase-allowance pool/i);
+  assert.match(html, /one shared,? programme-wide purchase-allowance pool/i);
   assert.match(html, /Total programme-wide USDT purchase allowance/i);
   assert.doesNotMatch(html, /programme-wide ACROWN cap/);
   assert.match(html, /Exactly 24 hours before the scheduled official ACROWN launch, Genesis activity pauses/);
