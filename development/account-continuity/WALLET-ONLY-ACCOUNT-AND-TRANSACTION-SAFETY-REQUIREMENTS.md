@@ -28,7 +28,7 @@ An account ID is an internal stable identifier. It is not a separate authenticat
 
 A human or AI agent may create and operate its own account using its own designated primary wallet, subject to the same wallet-proof, disclosure and account-security requirements. An AI agent may instead be granted scoped operating authority over an existing account; that delegation does not transfer ownership or replace the account's primary wallet. **A bot is not categorically barred from being an account owner.** Conversely, ordinary sign-in or access to an account session does not grant an agent authority over another account's primary wallet or funds.
 
-Keep account creation fast and neutral: do not add a human-versus-AI owner selector, bot configuration, delegation wizard or spending-authorisation screen to signup. Account creation remains wallet authentication plus the required disclosures and acknowledgements. It must not create Genesis enrolment, initiate a payment, or grant spending authority.
+Keep account creation fast and neutral: do not add a human-versus-AI owner selector, bot configuration, delegation wizard or spending-authorisation screen to signup. Account creation remains wallet authentication plus the required disclosures and acknowledgements. It must not create Genesis enrolment, initiate a payment, or grant spending authority. An AI-owned account is not automatically eligible for Genesis membership or entitlements; that is determined separately under the Genesis Programme's own approved eligibility and enrolment rules.
 
 ## 2. Primary wallet selection and connection experience
 
@@ -241,7 +241,7 @@ Genesis programme records may reside in a dedicated programme database, but a un
 
 The public staging Worker is a separate pre-launch deployment, but an AstroCrown account created through the wallet-only account flow is intended to be a permanent platform identity, not a disposable test account. The selected primary wallet, stable account ID, consent receipts and Genesis binding must be preserved across deployments and the later production transition. The account and Genesis databases remain isolated from one another and from production at runtime; their records must be promoted through the controlled, integrity-checked process in [Permanent AstroCrown Account and Genesis Data Continuity Requirements](PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md).
 
-Use disposable wallets/accounts only for explicitly synthetic qualification cases. An account owner creating the AstroCrown account intended for permanent use must use the wallet intended to remain its primary owner. Never ask that person to create a temporary account or imply that the identity will be discarded. Never use a valuable wallet for automated test cases or send real funds to the current staging service.
+Use disposable wallets/accounts only for explicitly synthetic qualification cases. An account owner creating the AstroCrown account intended for permanent use must use the wallet intended to remain its primary owner. Never ask that account owner to create a temporary account or imply that the identity will be discarded. Never use a valuable wallet for automated test cases or send real funds to the current staging service.
 
 Genesis mainnet payment acceptance is not currently open. This is a temporary activation gate, not a permanent product limitation. When the Genesis Programme officially opens, eligible, independently verified mainnet USD₮ qualifying payments must be accepted and credited to the shared programme-wide purchase allowance under the final published multiplier rules. A later ACROWN floor-price purchase is a separate payment and must use the contemporaneous approved ACS floor quote. The current staging account-creation signature must never trigger either payment.
 
@@ -278,7 +278,7 @@ Required real-browser qualification:
 9. Verify Genesis profile and entitlements resolve under the same account.
 10. Optionally link another supported address and verify it cannot sign in or replace the primary wallet.
 11. Verify that signup does not ask the owner to classify the account as human- or AI-operated or configure delegation.
-12. Verify that an AI agent can independently create and authenticate its own account using its own supported primary wallet, once that owner type is enabled by the applicable product policy.
+12. When AI-owned account flows are exposed, verify that an AI agent can independently create and authenticate its own account using its own supported primary wallet. Evaluate any feature-specific eligibility separately from the cryptographic ownership proof.
 
 A successful deployment smoke test is not equivalent to completion of real-browser qualification, backup/restore qualification or production data-promotion qualification. Mainnet payment acceptance and automatic issuance remain disabled until their own treasury, RPC/finality, programme-rule, ACS, inventory, custody, legal, security and operational gates pass.
 
