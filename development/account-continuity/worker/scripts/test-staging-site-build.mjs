@@ -34,7 +34,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /astro-page-id" content="market-discovery"/);
   assert.match(homepage, /astro-page-environment" content="STAGING"/);
   assert.match(homepage, /"environment":"STAGING"/);
-  assert.match(homepage, /"noticeVersion":"market-discovery-2026-12-01-v2"/);
+  assert.match(homepage, /"noticeVersion":"market-discovery-2026-12-01-v3"/);
   const stagedHomeConfig = readPageStatusConfig(homepage);
   assert.equal(stagedHomeConfig.actionCapabilities.find((action) => action.id === "wallet-account-entry").state, "TEST_ONLY");
   assert.match(homepage, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
