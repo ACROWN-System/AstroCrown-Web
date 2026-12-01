@@ -65,7 +65,9 @@ The proposed programme schedule uses a decreasing multiplier applied to successi
 | USDT 40,000–50,000 | 10× | USDT 100 | USDT 100,000 |
 | **Total** | **20× weighted average** | — | **USDT 1,000,000** |
 
-The schedule is a proposed owner-directed ruleset; payment activation remains blocked until its exact version, boundary semantics, minimum payment, rounding, expiry, reservation, inventory/ACS compatibility and legal disclosures are approved and published.
+The schedule is a proposed owner-directed ruleset; payment activation remains blocked until its exact version, boundary semantics, minimum qualifying-payment threshold, rounding, expiry, reservation, inventory/ACS compatibility and legal disclosures are approved and published.
+
+**Registration is not the paid acquisition.** Creating the permanent AstroCrown wallet-owned account and proving its owner address with an off-chain message carry no AstroCrown registration fee and do not submit an on-chain transaction. They also do not automatically qualify the wallet as a Genesis Member. Genesis Member qualification requires at least the published minimum qualifying USDT acquisition, independently verified and finalized. The qualifying principal is not a stand-alone membership or badge fee: it is an acquisition whose multiplier allocation adds USDT-denominated purchase capacity to the shared programme-wide pool. Eligible pre-freeze Genesis identities may later use that pool for separate ACROWN purchases at the approved contemporaneous ACS pure floor. The precise minimum, tranche allocation, resulting allowance, destination and separate network fee must be disclosed before confirmation; none may be inferred from account creation or wallet signing.
 
 Rules:
 - The tiers are **global**. The programme-wide counter advances only by exact, finalized, eligible Genesis qualifying-payment principal received at the designated Genesis treasury. It is not restarted for each wallet or payment.
