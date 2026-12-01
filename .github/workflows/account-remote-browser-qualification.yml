@@ -70,8 +70,6 @@ jobs:
     defaults:
       run:
         working-directory: development/account-continuity/worker
-    env:
-      ASTROCROWN_REMOTE_QUAL_MANIFEST: ${{ runner.temp }}/astrocrown-remote-qualification-${{ github.run_id }}-${{ github.run_attempt }}.json
     steps:
       - name: Checkout reviewed main source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,6 +107,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
           ASTROCROWN_CONFIRM_WORKERS_FREE_NO_CARD: ${{ inputs.free_no_card_confirmation }}
           ASTROCROWN_CONFIRM_REMOTE_QUALIFICATION: ${{ inputs.ephemeral_remote_qualification_authorization }}
+          ASTROCROWN_REMOTE_QUAL_MANIFEST: ${{ runner.temp }}/astrocrown-remote-qualification-${{ github.run_id }}-${{ github.run_attempt }}.json
         run: |
           set -eu
           node scripts/manage-remote-browser-qualification-resources.mjs provision
@@ -190,6 +189,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
+          ASTROCROWN_REMOTE_QUAL_MANIFEST: ${{ runner.temp }}/astrocrown-remote-qualification-${{ github.run_id }}-${{ github.run_attempt }}.json
         run: |
           node scripts/manage-remote-browser-qualification-resources.mjs cleanup
 
