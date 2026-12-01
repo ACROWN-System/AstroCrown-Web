@@ -458,7 +458,7 @@ test("the staging account notice explains permanent identity without directing u
   assert.match(notice, /permanent owner identity/);
   assert.match(notice, /off-chain personal-message signature/);
   assert.doesNotMatch(notice, /disposable wallet|wallet test|invented account details/i);
-  assert.match(notice, /isolated staging environment, separate from production/);
+  assert.match(notice, /isolated staging environment[\s\S]*staging account service is separate from production/);
   assert.match(notice, /not automatically transferred to production/);
   assert.match(notice, /Genesis payment acceptance and production transaction services are not active in staging/);
 });
