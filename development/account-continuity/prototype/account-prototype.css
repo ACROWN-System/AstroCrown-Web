@@ -702,8 +702,8 @@
   border-radius:10px;
   background:linear-gradient(135deg,rgba(255,215,0,.075),rgba(255,255,255,.02));
   color:#d7e0ed;
-  font-size:11.5px;
-  line-height:1.65;
+  font-size:12px;
+  line-height:1.7;
 }
 .account-signin-owner-note strong,
 .account-owner-wallet-warning h3 {
@@ -737,9 +737,9 @@
   border-left:3px solid rgba(216,181,59,.9);
   border-radius:9px;
   background:rgba(255,215,0,.045);
-  color:#d1dbea;
-  font-size:11px;
-  line-height:1.6;
+  color:#e0e8f3;
+  font-size:12px;
+  line-height:1.7;
 }
 .account-wallet-security-note p { margin:0; }
 .account-wallet-security-note a {
@@ -810,9 +810,9 @@
   border:1px solid rgba(153,178,213,.24);
   border-radius:9px;
   background:rgba(2,10,20,.32);
-  color:#e0e8f3;
-  font-size:11px;
-  line-height:1.6;
+  color:#e6edf6;
+  font-size:12px;
+  line-height:1.65;
   cursor:pointer;
 }
 .account-required-consent input {
