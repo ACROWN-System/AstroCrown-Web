@@ -63,7 +63,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(genesis, /astro-page-environment" content="STAGING"/);
   assert.match(genesis, /"environment":"STAGING"/);
   assert.match(genesis, /"noticeVersion":"genesis-programme-2026-12-01-v3"/);
-  assert.match(genesis, /2026-12-01-public-staging-v3/);
+  assert.match(genesis, /2026-12-01-public-staging-v4/);
   const stagedGenesisConfig = readPageStatusConfig(genesis);
   assert.match(stagedGenesisConfig.warningText, /account creation has no registration fee/i);
   assert.match(stagedGenesisConfig.warningText, /minimum qualifying USDT acquisition/i);
