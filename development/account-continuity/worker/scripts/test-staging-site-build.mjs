@@ -228,7 +228,7 @@ test("Genesis enrolment is a separate opt-in under the existing AstroCrown accou
   assert.match(html, /id="supporter-runtime-status"/);
 
   assert.match(html, /After you explicitly enrol in the Genesis Programme, your Genesis profile, display name, membership status and programme entitlements are associated with your existing AstroCrown account/i);
-  assert.match(html, /there is no separate Genesis account or Genesis sign-in/i);
+  assert.match(html, /Genesis enrolment does not create a second account or a separate login/i);
   assert.match(html, /When you choose Enrol in the Genesis Programme below, that same primary wallet is verified for the Genesis profile/i);
   assert.match(html, /You may optionally link additional network addresses/i);
   assert.match(html, /Each additional address must independently prove control/i);

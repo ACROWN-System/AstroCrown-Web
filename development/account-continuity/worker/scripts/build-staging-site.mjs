@@ -209,18 +209,18 @@ for (const [sourcePath, destinationPath] of genesisProgrammeFiles) {
         if (action) {
           action.state = "TEST_ONLY";
           action.detail = id === "view-genesis-profile"
-            ? "Controlled staging profile preview under the existing AstroCrown account. There is no separate Genesis account."
-            : "Off-chain message signature only when requested by the staging account service. No transaction, transfer, approval, spending permission or gas.";
+            ? "Read-only Genesis profile status under the existing AstroCrown account. The profile is available only after the owner explicitly enrols; viewing or checking status never creates it."
+            : "Fresh off-chain message signature only when the account owner explicitly enrols in Genesis or performs a separately requested wallet-control proof. No payment, transaction, transfer, token approval, spending permission or gas.";
         }
       }
       config.availableActions.push(
-        "Where staging account functions are available, view the Genesis profile under the existing AstroCrown account.",
-        "Prove wallet control with an off-chain message signature only when the staging service requests it."
+        "Review Genesis Programme information and current payment-acceptance status.",
+        "An authenticated AstroCrown account owner may explicitly enrol in Genesis by proving the same immutable primary wallet with an off-chain message signature."
       );
       config.restrictedActions = config.restrictedActions.filter((item) =>
         !item.includes("not available in this development preview")
       );
-      config.walletInteraction = "Creating an AstroCrown account has no registration fee. Where the staging account service explicitly requests wallet ownership proof, the request is a no-cost off-chain message signature; it does not submit a blockchain transaction, transfer assets, create a token allowance, authorize spending or require gas. This proof establishes identity only and does not qualify the wallet as a Genesis Member. Genesis Member status requires a separate minimum qualifying USDT acquisition to be independently verified and finalized. That qualifying acquisition is not a registration or badge fee; it receives the published multiplier treatment and adds USDT-denominated capacity to the shared programme-wide purchase allowance for later, separate ACROWN purchases at the approved ACS pure floor. Public wallet addresses and explorer history remain visible on their networks.";
+      config.walletInteraction = "Genesis Programme enrolment is separate from AstroCrown account registration. An existing AstroCrown account owner must deliberately choose Enrol in the Genesis Programme on this page, acknowledge the separate process and prove control of the same immutable primary wallet with a fresh, domain-bound off-chain message signature. The staging server creates or attaches the Genesis profile only after it verifies that signature. Enrolment creates the programme profile only; it does not submit a qualifying payment or grant Genesis Member status. Member status requires a separate minimum qualifying USDT acquisition to be independently verified and finalized. The qualifying principal is not a fee for AstroCrown account registration or the badge; it receives the published multiplier treatment and adds USDT-denominated capacity to the shared programme-wide purchase allowance for later, separate ACROWN purchases at the approved ACS pure floor. Public wallet addresses and explorer history remain visible on their networks.";
     }, "staging Genesis Programme page");
 
     html = replaceExactlyOnce(html,
