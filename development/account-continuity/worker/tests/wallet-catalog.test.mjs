@@ -518,6 +518,7 @@ test("sign-up first presents the owner requirement and acknowledgements, then re
   assert.ok(wallet.indexOf("walletProviderMarkup(false)") < wallet.indexOf("account-wallet-referral-id"));
   assert.ok(wallet.indexOf("account-wallet-referral-id") < wallet.indexOf("Sign message and create account"));
   assert.ok(wallet.includes('data-account-create-step="review"'));
+  assert.ok(!view.includes("refreshWalletProviderChoices()"), "do not discover wallets on the first signup screen");
 });
 
 test("signup only reveals and discovers wallets after both required acknowledgements", () => {
