@@ -717,6 +717,27 @@
 .account-owner-wallet-warning p { margin:0; }
 .account-owner-wallet-warning h3 { margin-bottom:1px; }
 .account-owner-wallet-warning p strong { color:#fff0bd; }
+.account-genesis-qualification-note {
+  display:grid;
+  gap:8px;
+  margin:12px 0 14px;
+  padding:13px 14px;
+  border:1px solid rgba(132,176,214,.3);
+  border-left:3px solid #80a9cf;
+  border-radius:10px;
+  background:linear-gradient(135deg,rgba(69,121,165,.12),rgba(255,255,255,.02));
+  color:#d7e2ef;
+  font-size:12px;
+  line-height:1.7;
+}
+.account-genesis-qualification-note h3 {
+  margin:0;
+  color:#d9e9fb;
+  font-size:12px;
+  line-height:1.45;
+  font-weight:850;
+}
+.account-genesis-qualification-note p { margin:0; }
 .account-wallet-sr-only {
   position:absolute!important;
   width:1px!important;
