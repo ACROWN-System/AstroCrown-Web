@@ -68,7 +68,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(stagedGenesisConfig.warningText, /Creating an AstroCrown account has no registration fee/i);
   assert.match(stagedGenesisConfig.warningText, /Account creation alone does not create a Genesis profile/i);
   assert.match(stagedGenesisConfig.warningText, /minimum qualifying USDT acquisition/i);
-  assert.match(stagedGenesisConfig.warningText, /not a fee for account registration or the badge/i);
+  assert.match(stagedGenesisConfig.warningText, /not a fee for (?:AstroCrown )?account registration or the badge/i);
   assert.match(stagedGenesisConfig.warningText, /shared programme-wide purchase allowance/i);
   assert.match(stagedGenesisConfig.walletInteraction, /Genesis Programme enrolment is separate from AstroCrown account registration/i);
   assert.match(stagedGenesisConfig.walletInteraction, /explicitly choose Enrol in the Genesis Programme/i);
@@ -188,7 +188,7 @@ test("Genesis enrolment is a separate opt-in under the existing AstroCrown accou
   assert.match(html, /does not create a Genesis profile, enrol the wallet in Genesis or confer Genesis Member status/i);
   assert.match(html, /explicitly select the Genesis enrolment action on this page/i);
   assert.match(html, /minimum qualifying USDT acquisition/i);
-  assert.match(html, /not a fee for the account or the badge/i);
+  assert.match(html, /not a fee for AstroCrown account registration or the badge/i);
   assert.match(html, /multiplier rules/i);
   assert.match(html, /shared, programme-wide USDT purchase-allowance pool/i);
   assert.match(html, /Separate AstroCrown account and Genesis enrolment/i);
@@ -251,6 +251,8 @@ test("Genesis enrolment is a separate opt-in under the existing AstroCrown accou
 
 test("published Genesis script uses the existing AstroCrown session and explicit separate enrolment", async () => {
   const js = await readPublic("supporters/supporters.js");
+  const html = await readPublic("supporters/index.html");
+  assert.match(html, /I am choosing to enrol this existing AstroCrown account/i);
   assert.match(js, /eip6963:announceProvider/);
   assert.match(js, /TIP6963:announceProvider/);
   assert.match(js, /wallet-standard:app-ready/);
@@ -268,7 +270,6 @@ test("published Genesis script uses the existing AstroCrown session and explicit
   assert.match(js, /\/api\/genesis\/wallet-link\/verify/);
   assert.match(js, /\/api\/genesis\/enrol\/challenge/);
   assert.match(js, /\/api\/genesis\/enrol\/verify/);
-  assert.match(js, /I am choosing to enrol this existing AstroCrown account/i);
   assert.match(js, /Genesis enrolment is a separate, optional process/i);
   assert.doesNotMatch(js, /\/api\/genesis\/identity\/|\/api\/genesis\/logout/);
   assert.doesNotMatch(js, /\/api\/supporters\/registration\/|\/api\/supporters\/login\//);
