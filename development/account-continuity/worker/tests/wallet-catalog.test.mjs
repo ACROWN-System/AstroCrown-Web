@@ -79,7 +79,7 @@ test("the catalogue retains assistive connection-method context without splittin
   assert.ok(ui.includes("function walletCatalogCardMarkup(wallet, groupLabel)"));
   assert.ok(ui.includes("account-wallet-sr-only"));
   assert.ok(!ui.includes("account-wallet-catalog-cluster"));
-  assert.ok(css.includes("grid-template-columns:repeat(auto-fit,minmax(102px,1fr))"));
+  assert.ok(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))"));
   assert.ok(!css.includes("account-wallet-catalog-cluster"));
 });
 
@@ -464,6 +464,22 @@ test("the header Log In control retains the same compact dimensions as the Walle
   assert.match(css, /\.avatar-trigger \{[\s\S]*?min-width: 35px;[\s\S]*?height: 36px;[\s\S]*?padding: 0 10px;/);
   assert.match(homepage, /\.wallet-trigger \{[\s\S]*?height:36px;/);
   assert.doesNotMatch(css, /\.avatar-trigger \{[\s\S]*?min-width: 76px|height: 40px/);
+});
+
+test("one optional wallet-family discovery failure cannot hide successful providers from other families", () => {
+  const start = ui.indexOf("async function refreshWalletProviderChoices()");
+  const end = ui.indexOf("async function discoverAdditionalWalletProviders()", start);
+  assert.ok(start >= 0 && end > start, "wallet discovery routine must exist");
+  const discovery = ui.slice(start, end);
+  for (const family of ["EVM", "Solana", "Bitcoin", "TRON"]) {
+    assert.ok(discovery.includes("discoveryFailures.push(\"" + family + "\")"), family + " failures must be isolated");
+  }
+  assert.match(discovery, /try \{[\s\S]*?discoverNamedEvmProviders/);
+  assert.match(discovery, /try \{[\s\S]*?await refreshSolanaWalletStandardChoices\(\)/);
+  assert.match(discovery, /try \{[\s\S]*?discoverNamedBitcoinProviders/);
+  assert.match(discovery, /try \{[\s\S]*?await refreshTronLinkProviderChoices\(\)/);
+  assert.ok(discovery.indexOf("var walletBrandGroups = walletProviderBrandGroups") > discovery.indexOf("discoveredPrimaryWalletProviders = deduplicateWalletProviders"));
+  assert.ok(discovery.includes("detectedContainer.hidden = false"));
 });
 
 test("the secondary wallet catalogue uses three columns on desktop and two on narrow screens", () => {
