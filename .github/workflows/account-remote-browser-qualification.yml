@@ -13,7 +13,7 @@ on:
           - I_CONFIRMED_WORKERS_FREE_NO_CARD
         default: DO_NOT_RUN
       ephemeral_remote_qualification_authorization:
-        description: Authorize temporary remote Worker preview plus two disposable D1 databases for browser qualification only. Shared staging and production databases will not be used.
+        description: Authorize a temporary local Worker process connected to two disposable remote Cloudflare D1 databases for browser qualification only. No new Worker is deployed; shared staging and production databases will not be used.
         required: true
         type: choice
         options:
@@ -56,7 +56,7 @@ jobs:
           echo "Manual authorization passed. This job has no Cloudflare credentials."
 
   remote-browser-qualification:
-    name: Chromium signup and owner continuity on temporary Cloudflare preview
+    name: Chromium signup and owner continuity using disposable remote Cloudflare D1
     needs: authorization
     if: >-
       github.ref == 'refs/heads/main' &&
@@ -107,10 +107,9 @@ jobs:
             "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
             > "$RUNNER_TEMP/account-remote-browser-qualification/run-context.txt"
 
-      - name: Verify isolated Cloudflare credentials are configured
+      - name: Verify isolated Cloudflare D1 credential is configured
         env:
           CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
-          CLOUDFLARE_REMOTE_PREVIEW_TOKEN: ${{ secrets.CLOUDFLARE_REMOTE_PREVIEW_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
         run: |
           set -eu
@@ -118,15 +117,11 @@ jobs:
             echo "::error::Missing protected D1 management token CLOUDFLARE_API_TOKEN_02."
             exit 1
           }
-          test -n "$CLOUDFLARE_REMOTE_PREVIEW_TOKEN" || {
-            echo "::error::Missing protected CLOUDFLARE_REMOTE_PREVIEW_TOKEN. Add an account-owned token with Workers Scripts Write permission at account scope."
-            exit 1
-          }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || {
             echo "::error::Missing protected Cloudflare account ID."
             exit 1
           }
-          echo "D1 management and separate Worker preview credentials are configured."
+          echo "The existing D1 management credential is configured. No Worker Scripts permission is needed for remote D1 bindings."
 
       - name: Provision two disposable remote D1 databases
         id: resources
@@ -153,16 +148,16 @@ jobs:
           printf 'y\n' | npx wrangler d1 migrations apply "$ACCOUNT_DATABASE_NAME" --remote --config wrangler.remote-browser-qualification.jsonc
           printf 'y\n' | npx wrangler d1 migrations apply "$GENESIS_DATABASE_NAME" --remote --config wrangler.remote-browser-qualification.jsonc
 
-      - name: Start the temporary remote Worker preview
+      - name: Start local Worker with isolated remote D1 bindings
         shell: bash
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_REMOTE_PREVIEW_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
         run: |
           set -euo pipefail
           preview_log="$RUNNER_TEMP/astrocrown-remote-browser-worker.log"
           evidence_dir="$RUNNER_TEMP/account-remote-browser-qualification"
-          npx wrangler dev --remote --ip 127.0.0.1 --port 8787 --local-protocol https \
+          npx wrangler dev --ip 127.0.0.1 --port 8787 --local-protocol https \
             --config wrangler.remote-browser-qualification.jsonc \
             > "$preview_log" 2>&1 &
           worker_pid=$!
@@ -177,8 +172,8 @@ jobs:
             fi
             if ! kill -0 "$worker_pid" 2>/dev/null; then
               cat "$preview_log"
-              cp "$preview_log" "$evidence_dir/wrangler-remote-preview.log"
-              echo "::error::The temporary remote Worker preview exited before becoming ready. Check Workers Scripts Write permission and account-wide token scope."
+              cp "$preview_log" "$evidence_dir/wrangler-remote-bindings.log"
+              echo "::error::The temporary remote Worker preview exited before becoming ready. Check the D1 remote-binding authentication and remote database connection logs."
               exit 1
             fi
             sleep 1
