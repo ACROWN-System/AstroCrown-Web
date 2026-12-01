@@ -450,17 +450,39 @@ test("the wallet safety explanation appears between account tabs and sign-in wal
   assert.match(notice, /Why wallet sign-in\?/);
 });
 
-test("the staging account notice explains permanent identity without directing users to disposable wallets", () => {
+test("the staging notice describes permanent account identity and future Genesis value", () => {
   const start = ui.indexOf("function renderDevelopmentNotice()");
   const end = ui.indexOf("function walletProviderMarkup", start);
   const notice = ui.slice(start, end);
   assert.match(notice, /STAGING · ASTROCROWN ACCOUNT/);
-  assert.match(notice, /permanent owner identity/);
-  assert.match(notice, /off-chain personal-message signature/);
-  assert.doesNotMatch(notice, /disposable wallet|wallet test|invented account details/i);
-  assert.match(notice, /isolated staging environment[\s\S]*staging account service is separate from production/);
-  assert.match(notice, /not automatically transferred to production/);
-  assert.match(notice, /Genesis payment acceptance and production transaction services are not active in staging/);
+  assert.match(notice, /permanent wallet-owned identity, not a temporary Genesis or test account/);
+  assert.match(notice, /same stable AstroCrown account ID and primary wallet/);
+  assert.match(notice, /preserved through platform upgrades and the later production transition/);
+  assert.match(notice, /Genesis mainnet payment acceptance is not open yet/);
+  assert.match(notice, /independently verified and credited under the published multiplier rules/);
+  assert.match(notice, /shared programme-wide purchase allowance/);
+  assert.match(notice, /separate transaction, priced using the contemporaneous approved ACS floor/);
+  assert.match(notice, /does not make a payment, approve tokens, transfer funds or authorize spending/);
+  assert.doesNotMatch(notice, /disposable wallet|disposable account|not automatically transferred/i);
+});
+
+test("permanent wallet-owned account and Genesis records are excluded from staging cleanup", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const continuity = await readFile(
+    new URL("../../PERMANENT-ACCOUNT-AND-GENESIS-DATA-CONTINUITY-REQUIREMENTS.md", import.meta.url),
+    "utf8",
+  );
+  const staging = await readFile(
+    new URL("../../PRODUCTION-PARITY-STAGING-AND-THREE-PASS-CLEANUP-REQUIREMENTS.md", import.meta.url),
+    "utf8",
+  );
+  assert.match(continuity, /An AstroCrown account is a permanent, wallet-owned platform identity/);
+  assert.match(continuity, /must not be removed by staging cleanup/);
+  assert.match(continuity, /same stable AstroCrown account ID/);
+  assert.match(continuity, /idempotent, evidence-recorded migration/);
+  assert.match(continuity, /180-days-of-inactivity clock applies only to the unused remainder/);
+  assert.match(staging, /Permanent account and Genesis records are not cleanup targets/);
+  assert.match(staging, /Only explicitly identified synthetic disposable test accounts/);
 });
 
 test("the header Log In control retains the same compact dimensions as the Wallet control", () => {
