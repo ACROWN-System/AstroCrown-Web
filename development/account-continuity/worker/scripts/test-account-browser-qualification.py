@@ -110,6 +110,7 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default=BASE_URL)
+    parser.add_argument("--environment", choices=("local", "remote-ephemeral"), default="local")
     parser.add_argument("--output-dir", required=True)
     args = parser.parse_args()
 
@@ -117,8 +118,14 @@ def main() -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     report: dict[str, Any] = {
         "test": "AstroCrown wallet-owned account browser qualification",
-        "environment": "ephemeral local Wrangler Worker and local D1",
-        "remote_cloudflare_access": False,
+        "environment": (
+            "ephemeral Cloudflare remote Worker preview with disposable remote D1"
+            if args.environment == "remote-ephemeral"
+            else "ephemeral local Wrangler Worker and local D1"
+        ),
+        "remote_cloudflare_access": args.environment == "remote-ephemeral",
+        "shared_staging_database_access": False,
+        "production_database_access": False,
         "funded_wallets": False,
         "blockchain_transactions": False,
         "steps": [],

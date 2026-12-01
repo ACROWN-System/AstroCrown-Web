@@ -385,9 +385,11 @@ jobs:
           console.log("Wallet-only local Worker qualification passed, including ephemeral account creation, persistent-session verification, repeat sign-in and independent Genesis status. No user or production account, payment or transfer was created.");
           NODE
 
-      - name: Parse the manual Cloudflare deployment workflow
+      - name: Parse the manual Cloudflare deployment and remote qualification workflows
         run: |
-          ruby -e 'require "yaml"; YAML.load_file("../../../.github/workflows/cloudflare-staging-deployment.yml"); puts "Cloudflare deployment workflow YAML parsed successfully."'
+          ruby -e 'require "yaml"; ARGV.each { |path| YAML.load_file(path); puts path + " parsed successfully." }' \
+            "../../../.github/workflows/cloudflare-staging-deployment.yml" \
+            "../../../.github/workflows/account-remote-browser-qualification.yml"
 
       - name: Verify the Account 02 preflight remains read-only
         run: |

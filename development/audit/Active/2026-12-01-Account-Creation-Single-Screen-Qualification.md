@@ -100,3 +100,25 @@ The current backend stores the verified primary wallet identity and account sess
 ## 9. Current decision
 
 **MERGED AND DEPLOYED TO STAGING — INITIAL REMOTE SMOKE CHECKS PASSED.** The one-screen account-creation change is merged to `main`, and the corresponding Worker was deployed to the public staging origin. Local Chromium/Worker/D1 qualification passed on both the candidate and merge commit. The deployment workflow separately applied the isolated staging migrations, uploaded the Worker and verified the initial HTTP/API smoke checks. This does not establish full remote browser account creation/continuity, live browser-extension compatibility, production readiness or delegated execution.
+
+
+## 11. Safe full remote-browser qualification path
+
+The shared staging account database is not suitable for synthetic account creation. The account schema intentionally protects the permanent primary-wallet identity: the primary-wallet and wallet-identity registry tables reject deletion. Normal foreign-key cascade cleanup therefore cannot safely remove a synthetic test account from that shared database. The shared Genesis database also contains append-only programme and public-ledger records. No synthetic registration was made against either shared staging database.
+
+A separate, manual-only qualification workflow has been prepared at `.github/workflows/account-remote-browser-qualification.yml`. It is restricted to `main` and requires both the current Free/no-card confirmation and a separate explicit authorization for this temporary remote qualification. The credential-free authorization job checks both gates before the protected `cloudflare-staging` environment supplies Cloudflare credentials.
+
+For one workflow run and attempt, the resource manager generates unique names and provisions two fresh D1 databases through the Cloudflare D1 API: one for account records and one for the Genesis programme schema. Both use an APAC primary-location hint and disabled read replication. A run-specific Wrangler configuration binds only those two returned database UUIDs. It does not bind the shared staging database UUIDs or any production database. The Genesis schema remains in its default prelaunch state; no payment or token-transfer flow is invoked.
+
+The workflow starts `wrangler dev --remote` with a unique temporary Worker preview name. The existing Chromium browser harness then runs with newly generated synthetic EIP-1193 wallets and a per-run random HMAC key. The browser test continues to cover signup consent, owner-wallet signature, separate Genesis status, secondary-wallet linking, sign-out, wrong-wallet rejection and restoration of the same account with its original owner. It does not request a transaction-capable wallet method or use funded addresses. The report now labels this mode as a Cloudflare remote preview with disposable remote D1 and explicitly marks shared staging and production database access as false.
+
+Cleanup runs even when qualification steps fail. It inventories D1 databases and considers only the two exact names derived from that workflow run ID and attempt. Before deletion, it fetches each database by UUID and requires the returned UUID and name to match the expected pair. It does not delete by a broad prefix and will refuse mismatched identities. The generated local Wrangler configuration and temporary `.dev.vars` secret file are removed only when their content matches this run's expected identity marker.
+
+The workflow is deliberately `workflow_dispatch` only. It has not been dispatched as part of this code change, and this follow-up has created no Cloudflare resources. The public staging Worker has not been redeployed or modified by this qualification preparation.
+
+Cloudflare reference material used for the design:
+- [Remote development with Wrangler](https://developers.cloudflare.com/workers/local-development/) — code runs in a temporary preview environment, and bindings connect to remote resources.
+- [D1 database creation API](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/create/) — exact database creation and location/replication settings.
+- [Local development environment variables and secrets](https://developers.cloudflare.com/workers/local-development/environment-variables/) — keep development secrets in a local `.dev.vars` file rather than plaintext Wrangler variables.
+
+**Current state:** workflow and resource-manager code are prepared for review; execution remains pending explicit manual dispatch after merge. Live MetaMask/Rabby extension, hardware-wallet and non-EVM wallet-provider compatibility remain separate qualifications.
