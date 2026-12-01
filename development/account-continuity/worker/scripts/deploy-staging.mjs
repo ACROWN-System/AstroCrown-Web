@@ -453,7 +453,26 @@ async function setSecret(name, value) {
   );
 }
 
-async function smokeTest(origin) {
+async function getStagingNoticeVersion() {
+  const [workerSource, homepageSource] = await Promise.all([
+    readFile(join(workerRoot, "src/index.js"), "utf8"),
+    readFile(join(workerRoot, "public/index.html"), "utf8"),
+  ]);
+  const workerVersion = workerSource.match(/const STAGING_NOTICE_VERSION = ["']([^"']+)["'];/);
+  const homepageVersion = homepageSource.match(/<meta name="astro-staging-ack-version" content="([^"]+)">/);
+  if (!workerVersion || !homepageVersion) {
+    fail("The Worker or built Market Discovery homepage is missing its staging acknowledgement version.");
+  }
+  if (workerVersion[1] !== homepageVersion[1]) {
+    fail(
+      "The Worker acknowledgement version (" + workerVersion[1] + ") does not match " +
+      "the built Market Discovery homepage (" + homepageVersion[1] + "). Rebuild and align both before deployment."
+    );
+  }
+  return workerVersion[1];
+}
+
+async function smokeTest(origin, stagingNoticeVersion) {
   const homeResponse = await fetch(origin + "/", { signal: AbortSignal.timeout(30000) });
   if (homeResponse.status !== 200) fail("Public staging homepage check failed (HTTP " + homeResponse.status + ").");
   const homepage = await homeResponse.text();
@@ -462,7 +481,7 @@ async function smokeTest(origin) {
     !homepage.includes("astro-account-runtime") ||
     !homepage.includes('astro-page-id" content="market-discovery"') ||
     !homepage.includes("data-page-status-dialog") ||
-    !homepage.includes("2026-12-01-public-staging-v2") ||
+    !homepage.includes(stagingNoticeVersion) ||
     !homepage.includes("Market Discovery is a pre-launch preview") ||
     homepage.includes("TEST NETWORKS ONLY")
   ) fail("Public staging homepage is missing its accurate page-specific readiness notice or contains the retired blanket test-network warning.");
@@ -520,12 +539,12 @@ async function smokeTest(origin) {
   const acknowledgement = await fetch(origin + "/api/staging/acknowledge", {
     method: "POST",
     headers: { Origin: origin, "Content-Type": "application/json" },
-    body: JSON.stringify({ noticeVersion: "2026-12-01-public-staging-v2" }),
+    body: JSON.stringify({ noticeVersion: stagingNoticeVersion }),
     signal: AbortSignal.timeout(30000),
   });
   if (acknowledgement.status !== 200) fail("Remote staging notice acknowledgement failed (HTTP " + acknowledgement.status + ").");
   const acknowledgementBody = await acknowledgement.json();
-  if (acknowledgementBody.acknowledged !== true) fail("Remote staging did not confirm the notice acknowledgement.");
+  if (acknowledgementBody.acknowledged !== true || acknowledgementBody.noticeVersion !== stagingNoticeVersion) fail("Remote staging did not confirm the exact current notice acknowledgement version.");
   const setCookie = acknowledgement.headers.get("Set-Cookie") || "";
   const cookie = setCookie.split(";")[0];
   if (!cookie.startsWith("acrown_staging_notice_ack=")) fail("Remote staging did not issue the signed acknowledgement cookie.");
@@ -667,6 +686,8 @@ async function main() {
   runNpm(["test"]);
   runNpm(["run", "build:site"]);
   runNpm(["run", "check:worker"]);
+  const stagingNoticeVersion = await getStagingNoticeVersion();
+  console.log("Staging acknowledgement version is aligned across the built homepage and Worker: " + stagingNoticeVersion + ".");
 
   const subdomainResponse = await cloudflare("GET", "/accounts/" + accountId + "/workers/subdomain");
   const subdomain = validateSubdomain(subdomainResponse?.subdomain);
@@ -735,7 +756,7 @@ async function main() {
   await setSecret("RATE_LIMIT_HMAC_KEY", rateLimitKey);
 
   console.log("Checking public homepage access, notice acknowledgement, wallet-first challenge, same-account Genesis access, retired passkey-route removal and wrong-Origin rejection.");
-  const evidence = await smokeTest(configInfo.origin);
+  const evidence = await smokeTest(configInfo.origin, stagingNoticeVersion);
 
   console.log("");
   console.log("REMOTE STAGING DEPLOYED — INITIAL SMOKE CHECKS PASSED");
