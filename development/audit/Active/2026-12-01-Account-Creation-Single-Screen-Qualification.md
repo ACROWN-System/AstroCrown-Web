@@ -8,11 +8,13 @@
 - **Branch:** feature/single-screen-account-signup
 - **Base commit:** ad2c17677b0f7474fc9f8969a3b8d91f16126fee
 - **Qualified candidate source commit:** `d6ed715c99e7e7164c7d6eca9a3934a0aab25dd4`
+- **Squash merge commit:** `72a827a0f05ace4291a55789491f81f7e31deff4`
+- **Staging deployment run:** [46675622886](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46675622886)
 - **Changed paths:** account prototype UI/CSS, browser qualification and regression tests, prototype README, governing account requirements, CI workflow triggers, and this qualification record
 - **Date:** 2026-12-01
-- **Development stage:** Integrated feature / browser and regression qualification complete
-- **Environment:** Local Worker and local D1 in CI; no remote staging deployment
-- **Work state:** QUALIFIED / READY TO MERGE
+- **Development stage:** Merged to main / staging deployment and initial remote smoke checks complete
+- **Environment:** Local Worker/D1 browser qualification plus separately authorized Cloudflare staging Worker and isolated remote D1 databases
+- **Work state:** MERGED / STAGING DEPLOYED / REMOTE BROWSER QUALIFICATION OUTSTANDING
 
 ## 2. Intended outcome
 
@@ -31,7 +33,7 @@ The signup screen should present the permanent-owner disclosure, both required a
 | A-005 | Account creation still completes only after the selected primary wallet signs the off-chain challenge. | Local Worker + Chromium synthetic-provider qualification |
 | A-006 | Account signup does not enrol in Genesis or authorize payment, token approval, transfer or spending. | Existing Worker/API boundaries and browser regression |
 | A-007 | No human-versus-AI owner selector or delegation setup is added to signup. | Source review |
-| A-008 | No remote D1 mutation, paid service, Cloudflare staging deployment or production promotion occurs. | Workflow/source review |
+| A-008 | The signup qualification workflow itself performs no remote D1 mutation; any later staging deployment is separate and manually authorized. | CI workflow/source review and deployment record in section 10 |
 
 ## 4. Applicable project requirements
 
@@ -59,20 +61,42 @@ The signup screen should present the permanent-owner disclosure, both required a
 | Security/negative path | Verify no session/account from wallet connection alone; block missing or partial consent; retain server-side versioned consent validation; confirm no transaction-capable wallet request. | PASS | Browser run plus [Worker qualification 46669566216](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566216); no live funds or remote D1 |
 | Regression | Complete signup, acknowledge success, verify Genesis remains separate, link a secondary wallet, sign out, reject secondary-wallet login and restore the same account using the original owner wallet. | PASS | Covered by browser run 46669566528 and [account UI/case tests 46669566310](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566310) |
 | Publication/security pipeline | Verify restricted Pages preview, CodeQL, NOVA RSI and external review pipeline. | PASS | [Pages preview 46669566480](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566480), [CodeQL 46669566791](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566791), [NOVA RSI 46669566361](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566361), [external review 46669566338](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566338) |
-| Remote integration | Test deployed staging Worker and live wallets. | N/A for this change | No remote deployment, remote D1 mutation or live wallet integration was performed; Cloudflare staging remains explicitly manual and separately authorized |
+| Remote integration | Verify the deployed staging Worker, readiness notices, account API and Genesis activation boundaries. | PASS — initial smoke checks only | [Cloudflare staging deployment run 46675622886](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46675622886); full remote browser account creation/continuity and real wallet-extension compatibility remain outstanding |
 
 ## 7. Scope and limitations
 
 The browser qualification uses synthetic EIP-1193 wallet-provider shims and local ephemeral databases. It does not establish live MetaMask/Rabby extension compatibility, hardware-wallet support, Solana/Bitcoin/TRON provider integration, production readiness, legal approval, or completion of the future Permission and Delegation Register. The browser setup installs only the pinned Chromium headless shell and avoids extra apt package downloads; the hosted Ubuntu runner successfully launched Chromium and completed the entire test.
 
-The current backend stores the verified primary wallet identity and account session; this UX change does not add an owner-type field or delegation system.
+The current backend stores the verified primary wallet identity and account session; this UX change does not add an owner-type field or delegation system. The staging Worker was deployed from the merged main commit. Deployment smoke checks are HTTP/API integration checks, not a real-browser registration test against the remote databases.
 
 ## 8. Re-test and continuation
 
-- Browser qualification completed successfully on source commit `d6ed715c99e7e7164c7d6eca9a3934a0aab25dd4`.
-- All applicable pull-request checks completed successfully; the single review finding was corrected and its thread resolved.
+- Browser qualification completed successfully on source commit `d6ed715c99e7e7164c7d6eca9a3934a0aab25dd4` and again on the squash merge commit `72a827a0f05ace4291a55789491f81f7e31deff4`.
+- All applicable pull-request and post-merge main-branch checks completed successfully; the single review finding was corrected and its thread resolved.
+- The separately authorized Cloudflare staging deployment completed successfully from merge commit `72a827a0f05ace4291a55789491f81f7e31deff4`; see section 10.
+- A full remote browser account-creation and continuity qualification using synthetic identities and explicit test-data retention/cleanup controls remains outstanding. Live MetaMask/Rabby extension and hardware-wallet compatibility are not yet proven.
 - Any later change to account UI, Worker behavior, consent handling or browser qualification must repeat the applicable checks before merge or deployment.
+
+
+## 10. Separate Cloudflare staging deployment evidence
+
+- **Workflow:** [AstroCrown staging deployment on main #24](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46675622886)
+- **Result:** Success; authorization and deploy jobs both completed successfully.
+- **Checked-out branch/commit:** `main` / `72a827a0f05ace4291a55789491f81f7e31deff4` (the one-screen signup squash merge).
+- **Manual gates:** Both exact confirmations were present: `I_CONFIRMED_WORKERS_FREE_NO_CARD` and `I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY`.
+- **Worker:** `astrocrown-account-staging-staging`
+- **Staging origin:** https://astrocrown-account-staging-staging.workers.dev/
+- **Account D1:** `acrown-account-staging`, UUID `7c86d920-f370-4f7b-bbd7-0fceaee5f9e5`
+- **Genesis/Supporter Programme D1:** `acrown-supporters-mainnet`, UUID `dd0ccbe8-9b54-4470-a352-07d5bc3ef398`
+- **Cloudflare Workers usage model reported by account settings:** `standard`. This setting does not itself prove subscription or payment-method status; the owner supplied the free/no-card confirmation through the manual workflow gate.
+- **D1 migrations:** Both isolated remote schemas were applied successfully.
+- **Worker deployment:** Wrangler uploaded 5 files (35 already uploaded); the staging-only `RATE_LIMIT_HMAC_KEY` secret was installed.
+- **Initial remote smoke checks:** Passed. These covered the Market Discovery and Genesis readiness pages, Coming Soon 404 fallback, public Genesis prelaunch status, staging acknowledgement enforcement, unauthenticated account status, signature-only wallet challenge, four wallet-authentication-family diagnostics, retired passkey-route 404, Genesis profile authentication boundary, three-network programme status with payment intake disabled, and wrong-Origin rejection.
+- **Payment/billing/production boundary:** Deployment log confirms no billing changes, payment-method addition, paid upgrade, production deployment or automatic resource deletion.
+- **Outstanding:** Full remote browser account-creation, sign-in, logout, wrong-wallet rejection and continuity qualification with synthetic identities; live wallet-extension compatibility remains separate.
+- **Non-blocking warnings:** The deployment run emitted a Node.js 20 action-runtime warning for the pinned `actions/setup-node` v6.1.0 action. This follow-up updates all five affected workflows to the official Node.js 24-compatible `actions/setup-node` v7.1.0 release, pinned to commit `949feb2413d6458794dcd2491c4babbbce0c15c1`. Wrangler also emitted a generic multi-environment warning during the top-level non-targeted dry-run; the subsequent explicit `--env staging` dry-run and actual staging deployment succeeded. Node's `punycode` and experimental SQLite warnings were non-fatal.
+
 
 ## 9. Current decision
 
-**QUALIFIED — READY TO MERGE.** The exact candidate source commit passed the real-browser local Worker/D1 qualification and all applicable CI checks. This qualifies the one-screen account-creation change for merge; it does not qualify live browser-extension compatibility, multi-chain account authentication, production readiness or delegated execution. Do not deploy the Cloudflare staging Worker as part of this change.
+**MERGED AND DEPLOYED TO STAGING — INITIAL REMOTE SMOKE CHECKS PASSED.** The one-screen account-creation change is merged to `main`, and the corresponding Worker was deployed to the public staging origin. Local Chromium/Worker/D1 qualification passed on both the candidate and merge commit. The deployment workflow separately applied the isolated staging migrations, uploaded the Worker and verified the initial HTTP/API smoke checks. This does not establish full remote browser account creation/continuity, live browser-extension compatibility, production readiness or delegated execution.
