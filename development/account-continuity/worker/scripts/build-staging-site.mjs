@@ -82,11 +82,11 @@ for (const relativePath of allowlist) {
       "Market Discovery candidate build version");
     html = replaceExactlyOnce(html,
       'content="market-discovery-2026-12-01-v1"',
-      'content="market-discovery-2026-12-01-v3"',
+      'content="market-discovery-2026-12-01-v4"',
       "Market Discovery notice version");
     html = replaceExactlyOnce(html,
       '"noticeVersion":"market-discovery-2026-12-01-v1"',
-      '"noticeVersion":"market-discovery-2026-12-01-v3"',
+      '"noticeVersion":"market-discovery-2026-12-01-v4"',
       "Market Discovery status config notice version");
     html = replaceExactlyOnce(
       html,
