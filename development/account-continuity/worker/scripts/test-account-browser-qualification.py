@@ -199,38 +199,50 @@ def main() -> int:
             )
             record("Page-specific notice acknowledged through the local Worker")
 
-            # Open account creation and prove both acknowledgements gate progression.
+            # Open the single-screen signup and prove both acknowledgements gate wallet access.
             page.locator("#open-account-dialog").click()
             account_dialog = page.locator("#account-dialog")
             account_dialog.wait_for(state="visible", timeout=10000)
             page.get_by_role("tab", name="Sign Up", exact=True).click()
-            review_step = page.locator("#account-create-review-step")
-            review_step.wait_for(state="visible", timeout=10000)
-            page.locator('[data-account-create-step="wallet"]').click()
-            assert review_step.is_visible(), (
-                "Account creation advanced without the two required acknowledgements."
-            )
-            feedback = page.locator("#account-feedback")
-            assert "confirm" in feedback.inner_text().lower() or "accept" in feedback.inner_text().lower(), (
-                "The missing-consent guard did not explain why account creation cannot continue."
-            )
-            page.locator("#account-wallet-loss-accepted").check()
-            page.locator("#account-wallet-terms-accepted").check()
-            page.locator('[data-account-create-step="wallet"]').click()
-            page.locator("#account-create-wallet-step").wait_for(state="visible", timeout=10000)
-            record("Both owner-wallet loss and Terms/Privacy acknowledgements are required")
-
-            # Select the synthetic owner wallet through real injected-provider discovery.
+            create_form = page.locator("#account-wallet-create-form")
+            create_form.wait_for(state="visible", timeout=10000)
             owner_card = page.locator(
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
             )
             owner_card.wait_for(state="visible", timeout=15000)
+
+            # The wallet can be discovered, but no provider request is allowed before both acknowledgements.
+            assert page.locator('[data-account-create-step]').count() == 0, (
+                "The obsolete extra signup step is still present."
+            )
+            owner_card.click()
+            feedback = page.locator("#account-feedback")
+            assert "acknowledge" in feedback.inner_text().lower() or "accept" in feedback.inner_text().lower(), (
+                "The wallet connection was not blocked with a clear consent message."
+            )
+            methods_before_consent = page.evaluate("window.__astroCrownTestRpcMethods.slice()")
+            assert methods_before_consent == [], (
+                "A wallet-provider request occurred before the required acknowledgements."
+            )
+            assert page.locator("#account-wallet-account").is_hidden(), (
+                "The owner address selector became available before the required acknowledgements."
+            )
+            page.locator("#account-wallet-loss-accepted").check()
+            page.locator("#account-wallet-terms-accepted").check()
             owner_card.click()
             owner_address = page.locator("#account-wallet-account")
             owner_address.wait_for(state="visible", timeout=10000)
             assert owner_address.input_value().lower() == owner.address.lower(), (
                 "The wallet chooser did not preserve the exact synthetic primary address."
             )
+            methods_after_connect = page.evaluate("window.__astroCrownTestRpcMethods.slice()")
+            assert "personal_sign" not in methods_after_connect, (
+                "The wallet was asked to sign before the user submitted account creation."
+            )
+            assert "wallet_requestPermissions" in methods_after_connect or "eth_requestAccounts" in methods_after_connect, (
+                "The selected wallet did not receive an explicit address-access request."
+            )
+            record("One-screen signup preserves consent gates and postpones the off-chain signature until submit")
             page.locator('#account-wallet-create-form button[type="submit"]').click()
             page.wait_for_function(
                 "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
