@@ -1,0 +1,203 @@
+name: Account Remote Browser Qualification
+run-name: "AstroCrown remote browser qualification \${{ github.run_id }}.\${{ github.run_attempt }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      free_no_card_confirmation:
+        description: Confirm Workers Free and D1 Free, no active Workers Paid subscription or payment method, and no paid product will be enabled.
+        required: true
+        type: choice
+        options:
+          - DO_NOT_RUN
+          - I_CONFIRMED_WORKERS_FREE_NO_CARD
+        default: DO_NOT_RUN
+      ephemeral_remote_qualification_authorization:
+        description: Authorize temporary remote Worker preview plus two disposable D1 databases for browser qualification only. Shared staging and production databases will not be used.
+        required: true
+        type: choice
+        options:
+          - DO_NOT_RUN
+          - I_AUTHORIZE_EPHEMERAL_REMOTE_QUALIFICATION
+        default: DO_NOT_RUN
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astrocrown-account-remote-browser-qualification
+  cancel-in-progress: false
+
+jobs:
+  authorization:
+    name: Verify explicit remote qualification authorization
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require main branch and both owner confirmations
+        env:
+          SELECTED_REF: \${{ github.ref }}
+          FREE_CONFIRMATION: \${{ inputs.free_no_card_confirmation }}
+          QUALIFICATION_CONFIRMATION: \${{ inputs.ephemeral_remote_qualification_authorization }}
+        run: |
+          set -eu
+          if [ "$SELECTED_REF" != "refs/heads/main" ]; then
+            echo "::error::Remote browser qualification is restricted to the reviewed main branch."
+            exit 1
+          fi
+          if [ "$FREE_CONFIRMATION" != "I_CONFIRMED_WORKERS_FREE_NO_CARD" ]; then
+            echo "::error::Free/no-card confirmation was not supplied. No Cloudflare resource was created."
+            exit 1
+          fi
+          if [ "$QUALIFICATION_CONFIRMATION" != "I_AUTHORIZE_EPHEMERAL_REMOTE_QUALIFICATION" ]; then
+            echo "::error::Explicit temporary remote qualification authorization was not supplied. No Cloudflare resource was created."
+            exit 1
+          fi
+          echo "Manual authorization passed. This job has no Cloudflare credentials."
+
+  remote-browser-qualification:
+    name: Chromium signup and owner continuity on temporary Cloudflare preview
+    needs: authorization
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      inputs.free_no_card_confirmation == 'I_CONFIRMED_WORKERS_FREE_NO_CARD' &&
+      inputs.ephemeral_remote_qualification_authorization == 'I_AUTHORIZE_EPHEMERAL_REMOTE_QUALIFICATION' &&
+      needs.authorization.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment:
+      name: cloudflare-staging
+    defaults:
+      run:
+        working-directory: development/account-continuity/worker
+    env:
+      ASTROCROWN_REMOTE_QUAL_MANIFEST: \${{ runner.temp }}/astrocrown-remote-qualification-\${{ github.run_id }}-\${{ github.run_attempt }}.json
+    steps:
+      - name: Checkout reviewed main source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Set up Python for the browser harness
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install locked Worker dependencies
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+
+      - name: Install pinned browser-test dependencies
+        run: |
+          python -m pip install --disable-pip-version-check "playwright==1.57.0" "eth-account==0.13.7"
+          python -m playwright install --only-shell chromium
+
+      - name: Build the restricted staging asset set
+        run: npm run build:site
+
+      - name: Provision two disposable remote D1 databases
+        id: resources
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
+          ASTROCROWN_CONFIRM_WORKERS_FREE_NO_CARD: \${{ inputs.free_no_card_confirmation }}
+          ASTROCROWN_CONFIRM_REMOTE_QUALIFICATION: \${{ inputs.ephemeral_remote_qualification_authorization }}
+        run: |
+          set -eu
+          node scripts/manage-remote-browser-qualification-resources.mjs provision
+
+      - name: Apply migrations only to the two disposable remote databases
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
+          ACCOUNT_DATABASE_NAME: \${{ steps.resources.outputs.account_database_name }}
+          GENESIS_DATABASE_NAME: \${{ steps.resources.outputs.genesis_database_name }}
+        run: |
+          set -eu
+          test -n "$ACCOUNT_DATABASE_NAME"
+          test -n "$GENESIS_DATABASE_NAME"
+          printf 'y\n' | npx wrangler d1 migrations apply "$ACCOUNT_DATABASE_NAME" --remote --config wrangler.remote-browser-qualification.jsonc
+          printf 'y\n' | npx wrangler d1 migrations apply "$GENESIS_DATABASE_NAME" --remote --config wrangler.remote-browser-qualification.jsonc
+
+      - name: Start the temporary remote Worker preview
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
+        run: |
+          set -euo pipefail
+          npx wrangler dev --remote --ip 127.0.0.1 --port 8787 --local-protocol https \
+            --config wrangler.remote-browser-qualification.jsonc \
+            > "$RUNNER_TEMP/astrocrown-remote-browser-worker.log" 2>&1 &
+          worker_pid=$!
+          echo "$worker_pid" > "$RUNNER_TEMP/astrocrown-remote-browser-worker.pid"
+          ready=false
+          for attempt in $(seq 1 90); do
+            if curl --insecure --resolve 127.0.0.1:8787:127.0.0.1 -fsS \
+              https://127.0.0.1:8787/api/account/status \
+              -o "$RUNNER_TEMP/astrocrown-remote-browser-status.json"; then
+              ready=true
+              break
+            fi
+            if ! kill -0 "$worker_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/astrocrown-remote-browser-worker.log"
+              echo "::error::The temporary remote Worker preview exited before becoming ready."
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/astrocrown-remote-browser-worker.log"
+            echo "::error::The temporary remote Worker preview did not become ready."
+            exit 1
+          fi
+          node --input-type=module - "$RUNNER_TEMP/astrocrown-remote-browser-status.json" <<'NODE'
+          import assert from "node:assert/strict";
+          import fs from "node:fs";
+          const status = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          assert.equal(status.authenticated, false);
+          assert.equal(status.walletSignInAvailable, true);
+          assert.equal(status.scope, "staging-test-account-only");
+          console.log("Remote preview is ready and has no authenticated account.");
+          NODE
+
+      - name: Run complete Chromium wallet signup and continuity qualification
+        run: |
+          mkdir -p "$RUNNER_TEMP/account-remote-browser-qualification"
+          python scripts/test-account-browser-qualification.py \
+            --base-url https://127.0.0.1:8787 \
+            --environment remote-ephemeral \
+            --output-dir "$RUNNER_TEMP/account-remote-browser-qualification"
+
+      - name: Stop the temporary remote Worker preview
+        if: always()
+        shell: bash
+        run: |
+          if [ -s "$RUNNER_TEMP/astrocrown-remote-browser-worker.pid" ]; then
+            worker_pid="$(cat "$RUNNER_TEMP/astrocrown-remote-browser-worker.pid")"
+            kill "$worker_pid" 2>/dev/null || true
+          fi
+
+      - name: Delete only this run's temporary D1 databases and local secrets
+        if: always()
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
+        run: |
+          node scripts/manage-remote-browser-qualification-resources.mjs cleanup
+
+      - name: Upload sanitized browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: account-remote-browser-qualification-\${{ github.run_id }}-\${{ github.run_attempt }}
+          path: \${{ runner.temp }}/account-remote-browser-qualification/
+          if-no-files-found: warn
+          retention-days: 7
