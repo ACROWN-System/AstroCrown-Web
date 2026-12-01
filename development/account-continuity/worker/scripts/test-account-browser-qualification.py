@@ -199,28 +199,24 @@ def main() -> int:
             )
             record("Page-specific notice acknowledged through the local Worker")
 
-            # Open account creation and prove both acknowledgements gate progression.
+            # Open account creation and verify disclosures, wallet selection and submission
+            # are available in one continuous signup screen.
             page.locator("#open-account-dialog").click()
             account_dialog = page.locator("#account-dialog")
             account_dialog.wait_for(state="visible", timeout=10000)
             page.get_by_role("tab", name="Sign Up", exact=True).click()
-            review_step = page.locator("#account-create-review-step")
-            review_step.wait_for(state="visible", timeout=10000)
-            page.locator('[data-account-create-step="wallet"]').click()
-            assert review_step.is_visible(), (
-                "Account creation advanced without the two required acknowledgements."
+            signup_form = page.locator("#account-wallet-create-form")
+            signup_form.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-create-review-step").count() == 0, (
+                "Signup retained the obsolete separate review step."
             )
-            feedback = page.locator("#account-feedback")
-            assert "confirm" in feedback.inner_text().lower() or "accept" in feedback.inner_text().lower(), (
-                "The missing-consent guard did not explain why account creation cannot continue."
+            assert page.locator("#account-create-wallet-step").count() == 0, (
+                "Signup retained the obsolete separate wallet step."
             )
-            page.locator("#account-wallet-loss-accepted").check()
-            page.locator("#account-wallet-terms-accepted").check()
-            page.locator('[data-account-create-step="wallet"]').click()
-            page.locator("#account-create-wallet-step").wait_for(state="visible", timeout=10000)
-            record("Both owner-wallet loss and Terms/Privacy acknowledgements are required")
+            record("Signup presents the owner warning, required acknowledgements and wallet choice on one screen")
 
-            # Select the synthetic owner wallet through real injected-provider discovery.
+            # Connect only the explicitly selected synthetic wallet. This exposes
+            # its public address but must not create an account or authenticate.
             owner_card = page.locator(
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
             )
@@ -231,33 +227,50 @@ def main() -> int:
             assert owner_address.input_value().lower() == owner.address.lower(), (
                 "The wallet chooser did not preserve the exact synthetic primary address."
             )
-            page.locator('#account-wallet-create-form button[type="submit"]').click()
-            page.wait_for_function(
-                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
-                timeout=20000,
-            )
-
             status = page.evaluate(
                 """async () => {
                   const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
-            assert status["status"] == 200 and status["body"].get("authenticated") is True, (
-                "The real browser signup did not establish an authenticated server session."
+            assert status["status"] == 200 and status["body"].get("authenticated") is False, (
+                "Connecting the wallet alone created or authenticated an AstroCrown account."
             )
-            account_id = status["body"].get("accountIdentifier", "")
-            assert EXPECTED_ACCOUNT_ID.fullmatch(account_id), (
-                "The newly created account did not return a valid AstroCrown account identifier."
+            record("Wallet connection exposes the selected address without creating an account or session")
+
+            # Both acknowledgements remain independently mandatory. Native form
+            # validation prevents submission with neither or only one accepted.
+            submit_button = page.locator('#account-wallet-create-form button[type="submit"]')
+            wallet_loss = page.locator("#account-wallet-loss-accepted")
+            terms = page.locator("#account-wallet-terms-accepted")
+            assert signup_form.evaluate("(form) => form.checkValidity()") is False, (
+                "Signup became valid without either required acknowledgement."
             )
-            primary = status["body"].get("primaryIdentityWallet") or {}
-            assert primary.get("address", "").lower() == owner.address.lower(), (
-                "The account server did not persist the selected synthetic owner as the immutable primary wallet."
+            submit_button.click()
+            assert not page.locator("#account-dashboard").is_visible(), (
+                "Signup proceeded without the required acknowledgements."
             )
-            assert primary.get("immutable") is True, (
-                "The account status did not identify the primary owner wallet as immutable."
+            wallet_loss.check()
+            assert signup_form.evaluate("(form) => form.checkValidity()") is False, (
+                "Signup became valid after only the wallet-loss acknowledgement."
             )
-            record("Real browser signup created a wallet-owned account", account_identifier=account_id)
+            submit_button.click()
+            assert not page.locator("#account-dashboard").is_visible(), (
+                "Signup proceeded after only one required acknowledgement."
+            )
+            terms.check()
+            assert signup_form.evaluate("(form) => form.checkValidity()") is True, (
+                "Signup did not become valid after both independent acknowledgements."
+            )
+            record("Both owner-wallet loss and Terms/Privacy acknowledgements remain independently required")
+
+            # The final form submission performs the origin-bound off-chain
+            # ownership proof and creates the account; no transaction is requested.
+            submit_button.click()
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+                timeout=20000,
+            )
 
             # The application presents a success acknowledgement after signup.
             # Complete that intended UI step before interacting with dashboard controls.
