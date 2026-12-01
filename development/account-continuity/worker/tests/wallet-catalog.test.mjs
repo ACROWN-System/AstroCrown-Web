@@ -454,7 +454,7 @@ test("the staging account notice explains permanent identity without directing u
   const start = ui.indexOf("function renderDevelopmentNotice()");
   const end = ui.indexOf("function walletProviderMarkup", start);
   const notice = ui.slice(start, end);
-  assert.match(notice, /STAGING · PERMANENT WALLET-OWNED ACCOUNT QUALIFICATION/);
+  assert.match(notice, /STAGING · ASTROCROWN ACCOUNT/);
   assert.match(notice, /permanent owner identity/);
   assert.match(notice, /off-chain personal-message signature/);
   assert.doesNotMatch(notice, /disposable wallet|wallet test|invented account details/i);
