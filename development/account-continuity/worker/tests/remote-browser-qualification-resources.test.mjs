@@ -275,6 +275,11 @@ test("local Worker uses remote D1 bindings without uploading a temporary Worker"
   assert.match(remoteBindingStep, /CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}/);
   assert.match(remoteBindingStep, /npx wrangler dev --ip 127\.0\.0\.1/);
   assert.doesNotMatch(remoteBindingStep, /wrangler dev --remote/);
+  assert.ok(remoteBindingStep.includes("https://127.0.0.1:8787/"), "The startup probe must check the public homepage.");
+  assert.ok(!remoteBindingStep.includes("/api/account/status"), "The startup probe must not call an account API before the notice is acknowledged.");
+  assert.ok(remoteBindingStep.includes("page-status-notice"), "The homepage response must contain the mandatory staging notice.");
+  assert.ok(browserHarness.includes('notice.locator("[data-page-status-ack]").check()'), "Chromium must acknowledge the notice through its checkbox.");
+  assert.ok(browserHarness.includes('notice.locator("[data-page-status-continue]").click()'), "Chromium must continue through the actual notice dialog.");
   assert.match(manager, /binding: "DB",[\s\S]*?remote: true/);
   assert.match(manager, /binding: "SUPPORTERS_DB",[\s\S]*?remote: true/);
   assert.doesNotMatch(workflow, /CLOUDFLARE_REMOTE_PREVIEW_TOKEN/);
