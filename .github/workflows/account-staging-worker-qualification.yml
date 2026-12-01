@@ -270,15 +270,29 @@ jobs:
           assert.ok(homepage.includes('astro-page-id" content="market-discovery"'));
           assert.ok(homepage.includes('"environment":"STAGING"'));
           assert.ok(homepage.includes('"noticeVersion":"market-discovery-2026-12-01-v4"'));
-          assert.ok(homepage.includes("account creation has no registration fee"));
-          assert.ok(homepage.includes("minimum qualifying USDT acquisition"));
-          assert.ok(homepage.includes("not a fee for account registration or the badge"));
+          const marketStatusMatch = homepage.match(/<script type="application\\/json" id="astro-page-status-config">([\\s\\S]*?)<\\/script>/);
+          assert.ok(marketStatusMatch, "Market Discovery page status configuration must be present.");
+          const marketStatus = JSON.parse(marketStatusMatch[1]);
+          assert.ok(marketStatus.warningText.includes("Creating an AstroCrown account has no registration fee"));
+          assert.ok(marketStatus.warningText.includes("does not enrol the user in Genesis"));
+          assert.ok(marketStatus.warningText.includes("separate process available on the dedicated Genesis page"));
+          assert.doesNotMatch(marketStatus.warningText, /minimum qualifying USDT acquisition|multiplier rules|purchase allowance/i);
+          assert.ok(marketStatus.walletInteraction.includes("This action creates only the AstroCrown account"));
+          assert.doesNotMatch(marketStatus.walletInteraction, /Genesis Member|qualifying USDT|multiplier|purchase allowance/i);
           assert.ok(homepage.includes("data-page-status-dialog"));
 
           const genesisPageResponse = await fetch(base + "/supporters/");
           assert.equal(genesisPageResponse.status, 200);
           const genesisPage = await genesisPageResponse.text();
-          assert.ok(genesisPage.includes("there is no separate Genesis account or Genesis sign-in"));
+          const genesisStatusMatch = genesisPage.match(/<script type="application\\/json" id="astro-page-status-config">([\\s\\S]*?)<\\/script>/);
+          assert.ok(genesisStatusMatch, "Genesis page status configuration must be present.");
+          const genesisStatus = JSON.parse(genesisStatusMatch[1]);
+          assert.ok(genesisStatus.warningText.includes("minimum qualifying USDT acquisition"));
+          assert.ok(genesisStatus.warningText.includes("published multiplier"));
+          assert.ok(genesisStatus.warningText.includes("separate network fee"));
+          assert.ok(genesisPage.includes("Genesis enrolment does not create a second account or a separate login"));
+          assert.ok(genesisPage.includes('id="supporter-genesis-enrol"'));
+          assert.ok(genesisPage.includes('id="genesis-enrol-acknowledgement"'));
           assert.ok(genesisPage.includes("Sign in to your AstroCrown account"));
           assert.ok(genesisPage.includes("Verify and link additional address"));
 
