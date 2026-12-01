@@ -36,7 +36,7 @@ test("staging artifact publishes the page-specific Market Discovery notice", asy
   assert.match(pageStatus.privacyText, /Permanent wallet-owned AstroCrown account identities/i);
   assert.match(pageStatus.privacyText, /Genesis profiles, verified payment records/i);
   assert.match(pageStatus.privacyText, /production data-promotion process/i);
-  assert.match(pageStatus.privacyText, /Do not submit personal, confidential or sensitive information/i);
+  assert.match(pageStatus.privacyText, /Do not submit unrelated personal, confidential or sensitive information/i);
   assert.match(pageStatus.warningText, /permanent owner identity/i);
   assert.match(pageStatus.warningText, /wallet you intend to keep as that account’s primary wallet/i);
   assert.doesNotMatch(pageStatus.warningText, /disposable wallet|disposable account/i);
