@@ -7,12 +7,12 @@
 - **Repository:** ACROWN-System/AstroCrown-Web
 - **Branch:** feature/single-screen-account-signup
 - **Base commit:** ad2c17677b0f7474fc9f8969a3b8d91f16126fee
-- **Candidate commit:** Pending pull-request qualification
-- **Changed paths:** account prototype UI/CSS, browser qualification script, prototype README
+- **Qualified candidate source commit:** `d6ed715c99e7e7164c7d6eca9a3934a0aab25dd4`
+- **Changed paths:** account prototype UI/CSS, browser qualification and regression tests, prototype README, governing account requirements, CI workflow triggers, and this qualification record
 - **Date:** 2026-12-01
-- **Development stage:** Integrated feature / feature qualification
+- **Development stage:** Integrated feature / browser and regression qualification complete
 - **Environment:** Local Worker and local D1 in CI; no remote staging deployment
-- **Work state:** IN DEVELOPMENT
+- **Work state:** QUALIFIED / READY TO MERGE
 
 ## 2. Intended outcome
 
@@ -54,25 +54,25 @@ The signup screen should present the permanent-owner disclosure, both required a
 
 | Evidence class | Check | Result | Evidence / limitation |
 |---|---|---|---|
-| Static/source | Inspect changed UI, submit validation, event handling and CSS diff. | IN DEVELOPMENT | Review on the pull-request candidate |
-| Browser/manual | Run Chromium signup test against local HTTPS Worker and local D1 with synthetic EIP-1193 wallets. | BLOCKED pending CI | Does not prove compatibility with installed MetaMask, Rabby, hardware wallets or non-EVM providers |
-| Security/negative path | Verify no session/account from wallet connection alone; block missing or partial consent; server continues enforcing exact consent versions. | BLOCKED pending CI | Existing server checks are unchanged |
-| Regression | Complete signup, acknowledge success, verify Genesis remains separate, verify primary-wallet continuity and logout behavior. | BLOCKED pending CI | Exact candidate commit must pass workflow |
-| Remote integration | Test deployed staging Worker and live wallets. | N/A for this change | No remote deployment or live wallet integration is required or authorized by this UX-only task |
+| Static/source | Inspect changed signup UI, submit validation, event handling, CSS and governing account requirements. | PASS | Candidate source commit `d6ed715c99e7e7164c7d6eca9a3934a0aab25dd4`; obsolete multi-step test-plan wording corrected |
+| Browser/manual | Run Chromium signup test against local HTTPS Worker and local D1 with synthetic EIP-1193 wallets. | PASS | [Browser qualification run 46669566528](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566528); all 13 recorded browser assertions passed |
+| Security/negative path | Verify no session/account from wallet connection alone; block missing or partial consent; retain server-side versioned consent validation; confirm no transaction-capable wallet request. | PASS | Browser run plus [Worker qualification 46669566216](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566216); no live funds or remote D1 |
+| Regression | Complete signup, acknowledge success, verify Genesis remains separate, link a secondary wallet, sign out, reject secondary-wallet login and restore the same account using the original owner wallet. | PASS | Covered by browser run 46669566528 and [account UI/case tests 46669566310](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566310) |
+| Publication/security pipeline | Verify restricted Pages preview, CodeQL, NOVA RSI and external review pipeline. | PASS | [Pages preview 46669566480](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566480), [CodeQL 46669566791](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566791), [NOVA RSI 46669566361](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566361), [external review 46669566338](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46669566338) |
+| Remote integration | Test deployed staging Worker and live wallets. | N/A for this change | No remote deployment, remote D1 mutation or live wallet integration was performed; Cloudflare staging remains explicitly manual and separately authorized |
 
 ## 7. Scope and limitations
 
-The browser qualification uses synthetic wallet-provider shims and local ephemeral databases. It does not establish live MetaMask/Rabby extension compatibility, hardware-wallet support, Solana/Bitcoin/TRON provider integration, production readiness, legal approval, or completion of the future Permission and Delegation Register.
+The browser qualification uses synthetic EIP-1193 wallet-provider shims and local ephemeral databases. It does not establish live MetaMask/Rabby extension compatibility, hardware-wallet support, Solana/Bitcoin/TRON provider integration, production readiness, legal approval, or completion of the future Permission and Delegation Register. The browser setup installs only the pinned Chromium headless shell and avoids extra apt package downloads; the hosted Ubuntu runner successfully launched Chromium and completed the entire test.
 
 The current backend stores the verified primary wallet identity and account session; this UX change does not add an owner-type field or delegation system.
 
 ## 8. Re-test and continuation
 
-- Repeat the existing browser wallet qualification on the exact pull-request candidate.
-- Inspect all required checks and any failing job logs.
-- Re-test the complete signup and account-continuity flow if any correction is made.
-- Update this record with the exact tested commit and evidence links after checks complete.
+- Browser qualification completed successfully on source commit `d6ed715c99e7e7164c7d6eca9a3934a0aab25dd4`.
+- All applicable pull-request checks completed successfully; the single review finding was corrected and its thread resolved.
+- Any later change to account UI, Worker behavior, consent handling or browser qualification must repeat the applicable checks before merge or deployment.
 
 ## 9. Current decision
 
-**Continue with restrictions.** The one-screen implementation is a candidate only. Do not merge or promote it until the exact browser qualification and applicable required checks have passed. Do not deploy the Cloudflare staging Worker as part of this change.
+**QUALIFIED — READY TO MERGE.** The exact candidate source commit passed the real-browser local Worker/D1 qualification and all applicable CI checks. This qualifies the one-screen account-creation change for merge; it does not qualify live browser-extension compatibility, multi-chain account authentication, production readiness or delegated execution. Do not deploy the Cloudflare staging Worker as part of this change.
