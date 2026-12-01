@@ -873,38 +873,78 @@
       // does not implement CustomEvent-based EIP-6963 discovery.
     }
 
+    var discoveryFailures = [];
     discoveredWalletProviders = Array.from(announcedEip6963Providers.values());
-    var injectedProviders = window.ethereum && Array.isArray(window.ethereum.providers)
-      ? window.ethereum.providers.filter(function (provider) {
-          return provider && typeof provider.request === "function";
-        })
-      : [];
-    injectedProviders.forEach(function (provider, index) {
-      var name = provider.isMetaMask ? "MetaMask" :
-        provider.isRabby ? "Rabby" :
-        provider.isCoinbaseWallet ? "Coinbase Wallet" :
-        provider.isTrust || provider.isTrustWallet ? "Trust Wallet" :
-        provider.isOKXWallet || provider.isOkxWallet ? "OKX Wallet" :
-        provider.isBitKeep || provider.isBitgetWallet ? "Bitget Wallet" :
-        "Browser wallet " + (index + 1);
-      addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
-    });
-    // window.ethereum is often an aggregate wrapper around providers[]. Do not
-    // add that wrapper as a second wallet when individual providers are exposed.
-    if (!injectedProviders.length && window.ethereum && typeof window.ethereum.request === "function") {
-      var fallbackName = window.ethereum.isMetaMask ? "MetaMask" :
-        window.ethereum.isCoinbaseWallet ? "Coinbase Wallet" :
-        window.ethereum.isRabby ? "Rabby" :
-        window.ethereum.isTrust || window.ethereum.isTrustWallet ? "Trust Wallet" :
-        window.ethereum.isOKXWallet || window.ethereum.isOkxWallet ? "OKX Wallet" :
-        "Injected EVM wallet";
-      addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
+
+    // Discover each wallet family independently. A faulty optional adapter must
+    // never prevent already-announced EVM wallets (or another family) from
+    // appearing in the chooser.
+    try {
+      var injectedProviders = window.ethereum && Array.isArray(window.ethereum.providers)
+        ? window.ethereum.providers.filter(function (provider) {
+            return provider && typeof provider.request === "function";
+          })
+        : [];
+      injectedProviders.forEach(function (provider, index) {
+        var name = provider.isMetaMask ? "MetaMask" :
+          provider.isRabby ? "Rabby" :
+          provider.isCoinbaseWallet ? "Coinbase Wallet" :
+          provider.isTrust || provider.isTrustWallet ? "Trust Wallet" :
+          provider.isOKXWallet || provider.isOkxWallet ? "OKX Wallet" :
+          provider.isBitKeep || provider.isBitgetWallet ? "Bitget Wallet" :
+          "Browser wallet " + (index + 1);
+        addDirectEvmProvider(discoveredWalletProviders, "injected-" + index, name, "", provider);
+      });
+      // window.ethereum is often an aggregate wrapper around providers[]. Do not
+      // add that wrapper as a second wallet when individual providers are exposed.
+      if (!injectedProviders.length && window.ethereum && typeof window.ethereum.request === "function") {
+        var fallbackName = window.ethereum.isMetaMask ? "MetaMask" :
+          window.ethereum.isCoinbaseWallet ? "Coinbase Wallet" :
+          window.ethereum.isRabby ? "Rabby" :
+          window.ethereum.isTrust || window.ethereum.isTrustWallet ? "Trust Wallet" :
+          window.ethereum.isOKXWallet || window.ethereum.isOkxWallet ? "OKX Wallet" :
+          "Injected EVM wallet";
+        addDirectEvmProvider(discoveredWalletProviders, "injected-default", fallbackName, "", window.ethereum);
+      }
+      discoverNamedEvmProviders(discoveredWalletProviders);
+      discoveredWalletProviders = deduplicateWalletProviders(discoveredWalletProviders, "evm");
+    } catch (_evmDiscoveryError) {
+      discoveryFailures.push("EVM");
     }
-    discoverNamedEvmProviders(discoveredWalletProviders);
-    discoveredWalletProviders = deduplicateWalletProviders(discoveredWalletProviders, "evm");
-    await refreshSolanaWalletStandardChoices();
-    discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
-    await refreshTronLinkProviderChoices();
+
+    try {
+      await refreshSolanaWalletStandardChoices();
+    } catch (_solanaDiscoveryError) {
+      discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values());
+      discoveryFailures.push("Solana");
+    }
+
+    try {
+      discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
+    } catch (_bitcoinDiscoveryError) {
+      discoveryFailures.push("Bitcoin");
+    }
+
+    try {
+      await refreshTronLinkProviderChoices();
+    } catch (_tronDiscoveryError) {
+      discoveredTronWalletProviders = Array.from(announcedTronWalletProviders.values());
+      if (window.tron && window.tron.isTronLink === true &&
+          typeof window.tron.request === "function" &&
+          typeof window.tron.on === "function" &&
+          typeof window.tron.removeListener === "function") {
+        discoveredTronWalletProviders.push({
+          id: "tronlink-global",
+          family: "tron",
+          kind: "tronlink",
+          provider: window.tron,
+          info: { name: "TronLink", rdns: "org.tronlink.www", icon: "" }
+        });
+      }
+      discoveredTronWalletProviders = deduplicateWalletProviders(discoveredTronWalletProviders, "tron");
+      discoveryFailures.push("TRON");
+    }
+
     discoveredPrimaryWalletProviders = deduplicateWalletProviders(
       discoveredWalletProviders.map(function (entry) {
         return Object.assign({ family: "evm" }, entry);
@@ -1008,8 +1048,10 @@
       discoveryState.textContent = walletBrandGroups.length
         ? walletBrandGroups.length + " compatible wallet app" +
           (walletBrandGroups.length === 1 ? "" : "s") + " detected." +
-          (hasMultipleNetworkAdapters ? " Choose the network connection shown on each card." : " Select one below.")
-        : "No compatible browser wallet detected. Choose a common wallet below, or open More wallets.";
+          (hasMultipleNetworkAdapters ? " Choose the network connection shown on each card." : " Select one below.") +
+          (discoveryFailures.length ? " Some optional wallet families could not be checked: " + discoveryFailures.join(", ") + "." : "")
+        : "No compatible browser wallet detected. Choose a common wallet below, or open More wallets." +
+          (discoveryFailures.length ? " Wallet checks were incomplete for: " + discoveryFailures.join(", ") + "." : "");
     }
     var help = document.getElementById("account-wallet-selection-help");
     if (help) {
