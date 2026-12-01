@@ -110,7 +110,7 @@ A separate, manual-only qualification workflow has been prepared at `.github/wor
 
 For one workflow run and attempt, the resource manager generates unique names and provisions two fresh D1 databases through the Cloudflare D1 API: one for account records and one for the Genesis programme schema. Both use an APAC primary-location hint and disabled read replication. A run-specific Wrangler configuration binds only those two returned database UUIDs. It does not bind the shared staging database UUIDs or any production database. The Genesis schema remains in its default prelaunch state; no payment or token-transfer flow is invoked.
 
-The workflow starts `wrangler dev --remote` with a unique temporary Worker preview name. The existing Chromium browser harness then runs with newly generated synthetic EIP-1193 wallets and a per-run random HMAC key. The browser test continues to cover signup consent, owner-wallet signature, separate Genesis status, secondary-wallet linking, sign-out, wrong-wallet rejection and restoration of the same account with its original owner. It does not request a transaction-capable wallet method or use funded addresses. The report now labels this mode as a Cloudflare remote preview with disposable remote D1 and explicitly marks shared staging and production database access as false.
+The workflow starts a local Wrangler Worker process, with both the account D1 binding and Genesis D1 binding configured as remote bindings (`remote: true`). The AstroCrown Worker code executes locally on the GitHub runner, while its database operations are sent to the isolated D1 databases on Cloudflare. This avoids uploading or creating a temporary Worker script and does not require Workers Scripts or Workers Admin permissions. The existing Chromium browser harness then runs with newly generated synthetic EIP-1193 wallets and a per-run random HMAC key. The browser test covers signup consent, owner-wallet signature, separate Genesis status, secondary-wallet linking, sign-out, wrong-wallet rejection and restoration of the same account with its original owner. It does not request a transaction-capable wallet method or use funded addresses. The report explicitly marks shared staging and production database access as false. This qualifies application logic against real remote D1 persistence, but it does not qualify execution on Cloudflare's edge runtime; that remains a separate test.
 
 Cleanup runs even when qualification steps fail. It inventories D1 databases and considers only the two exact names derived from that workflow run ID and attempt. Before deletion, it fetches each database by UUID and requires the returned UUID and name to match the expected pair. It does not delete by a broad prefix and will refuse mismatched identities. The generated local Wrangler configuration and temporary `.dev.vars` secret file are removed only when their content matches this run's expected identity marker.
 
@@ -121,4 +121,43 @@ Cloudflare reference material used for the design:
 - [D1 database creation API](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/create/) — exact database creation and location/replication settings.
 - [Local development environment variables and secrets](https://developers.cloudflare.com/workers/local-development/environment-variables/) — keep development secrets in a local `.dev.vars` file rather than plaintext Wrangler variables.
 
-**Current state:** workflow and resource-manager code are prepared for review; execution remains pending explicit manual dispatch after merge. Live MetaMask/Rabby extension, hardware-wallet and non-EVM wallet-provider compatibility remain separate qualifications.
+**Current state:** the manual workflow is merged, but its first remote-preview approach failed at Worker upload authorization before the browser harness started. The updated remote-D1-binding approach is now being prepared for review. Live MetaMask/Rabby extension, hardware-wallet and non-EVM wallet-provider compatibility remain separate qualifications.
+
+
+## 12. Remote qualification run #11 failure and credential-scope correction
+
+**Run:** [AstroCrown remote browser qualification 46698361726.1](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/46698361726)  
+**Commit:** `1fc1f941c9b5a4ec38bcdd6e9371568aec3c9fa8`  
+**Result:** remote Worker preview did not start; the browser harness was not reached.
+
+The run successfully provisioned both isolated D1 databases:
+- Account: `acrown-rbq-46698361726-1-account`, UUID `050987c6-b92e-4b58-9c55-164db2c768f4`
+- Genesis: `acrown-rbq-46698361726-1-genesis`, UUID `4996566e-43a0-47d7-99de-10d194ee469b`
+
+All seven account migrations and all seven Genesis migrations completed successfully. Wrangler then failed while opening its temporary Worker asset upload session at `/accounts/{account_id}/workers/scripts/acrown-rbq-46698361726-1/assets-upload-session`, returning **"No access to the specified resource."** The log shows that both remote D1 bindings and the generated local HMAC secret were loaded correctly. The failure therefore occurred at Cloudflare Worker preview upload authorization, before the AstroCrown Worker could start or any account/browser test could run.
+
+The workflow completed its cleanup job and deleted both exact temporary D1 databases listed above. The shared account staging D1, shared Genesis D1, public staging Worker and production resources were not used or changed. No payment, billing or subscription setting was changed.
+
+Cloudflare's current documentation explains that remote development uploads Worker code to a temporary preview environment. Wrangler authorization follows the API token's Worker permissions, and a token scoped to an individual Worker cannot perform operations on a different Worker. Cloudflare's API-token documentation identifies `Workers Scripts Write` as the permission for writing Worker scripts; its Workers preview GitHub Actions guidance likewise requires Worker Scripts edit permission and access to preview resources:
+- [Cloudflare remote development](https://developers.cloudflare.com/workers/local-development/)
+- [Cloudflare Workers roles and permissions](https://developers.cloudflare.com/workers/authorization/)
+- [Cloudflare API token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)
+- [Cloudflare Workers preview GitHub Actions guidance](https://developers.cloudflare.com/workers/previews/examples/)
+
+The likely cause is that the existing `CLOUDFLARE_API_TOKEN_02` is sufficient for the isolated D1 operations and the already-existing staging Worker, but is not scoped to create/upload a different generated Worker preview name. The failure response alone does not reveal the token's complete permission policy, so this remains a permission-scope diagnosis rather than a claim that the token's settings were directly inspected.
+
+### Workflow correction
+
+After reviewing Cloudflare's updated granular role model, the workflow avoids requesting Workers Scripts Write or Workers Admin access for a test that only needs real D1 persistence. Cloudflare recommends local Worker execution with remote bindings for most development workflows; D1 supports remote binding connections in `wrangler dev`.
+
+The revised approach is:
+- `CLOUDFLARE_API_TOKEN_02` remains the only Cloudflare API token used. It already provisions and migrates D1 successfully in run #11.
+- The generated Wrangler config marks both temporary D1 bindings `remote: true`. The local Worker calls those exact temporary D1 resources on Cloudflare.
+- The Worker itself runs locally on the GitHub runner. `wrangler dev --remote` is not used, no Worker script is uploaded, and no Cloudflare Worker is created or changed.
+- The workflow prepares the evidence directory before any remote resource work and retains Wrangler's remote-binding startup log on both success and failure.
+
+This keeps Cloudflare permissions limited to the existing D1-management capability used to create, migrate, query and remove these disposable databases. It does not expand access to any Worker, route, KV namespace, R2 bucket, billing setting or production resource.
+
+**Qualification boundary:** this path tests the AstroCrown account code against actual remote Cloudflare D1 databases and verifies real remote data persistence through Chromium. The application code executes in the local Wrangler runtime, not on Cloudflare's edge. The already-deployed shared staging Worker has passed its separate HTTP/API smoke checks, but a new edge-runtime preview test would require a dedicated pre-created Worker or additional Worker-management authorization and is not part of this low-privilege test.
+
+**Current state:** the remote-binding correction is prepared on a separate branch for PR review. No new Cloudflare secret is required. The code has not yet been manually rerun after the correction.

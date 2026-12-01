@@ -118,6 +118,7 @@ test("provisions two isolated D1 databases and deletes only those exact resource
   assert.equal(config.vars.ENVIRONMENT, "staging");
   assert.equal(config.vars.STAGING_ACCESS_MODE, "public");
   assert.equal(config.vars.EXPECTED_ORIGIN, "https://127.0.0.1:8787");
+  assert.equal(config.d1_databases.every((database) => database.remote === true), true);
   assert.deepEqual(
     config.d1_databases.map((database) => [database.binding, database.database_name]),
     [
@@ -227,7 +228,8 @@ test("remote browser workflow is manual-only and requires explicit resource auth
   assert.match(workflow, /I_CONFIRMED_WORKERS_FREE_NO_CARD/);
   assert.match(workflow, /I_AUTHORIZE_EPHEMERAL_REMOTE_QUALIFICATION/);
   assert.match(workflow, /environment:\s*\n\s+name: cloudflare-staging/);
-  assert.match(workflow, /wrangler dev --remote/);
+  assert.match(workflow, /wrangler dev --ip 127\.0\.0\.1/);
+  assert.doesNotMatch(workflow, /wrangler dev --remote/);
   assert.match(workflow, /--remote --config wrangler\.remote-browser-qualification\.jsonc/);
   assert.match(workflow, /manage-remote-browser-qualification-resources\.mjs provision/);
   assert.match(workflow, /manage-remote-browser-qualification-resources\.mjs cleanup/);
@@ -251,4 +253,32 @@ test("cleanup leaves pre-existing local secrets untouched when this run did not 
     fetchImpl: mock.fetchImpl,
   });
   assert.equal(await readFile(devVarsPath, "utf8"), preExisting);
+});
+
+
+test("local Worker uses remote D1 bindings without uploading a temporary Worker", async () => {
+  const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+  const workflowPath = join(repositoryRoot, ".github", "workflows", "account-remote-browser-qualification.yml");
+  const managerPath = join(repositoryRoot, "development", "account-continuity", "worker", "scripts", "manage-remote-browser-qualification-resources.mjs");
+  const workflow = await readFile(workflowPath, "utf8");
+  const manager = await readFile(managerPath, "utf8");
+  const remoteBindingStep = workflow.slice(
+    workflow.indexOf("      - name: Start local Worker with isolated remote D1 bindings"),
+    workflow.indexOf("      - name: Run complete Chromium wallet signup and continuity qualification"),
+  );
+  const d1ProvisionStep = workflow.slice(
+    workflow.indexOf("      - name: Provision two disposable remote D1 databases"),
+    workflow.indexOf("      - name: Apply migrations only to the two disposable remote databases"),
+  );
+
+  assert.match(d1ProvisionStep, /CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}/);
+  assert.match(remoteBindingStep, /CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN_02 }}/);
+  assert.match(remoteBindingStep, /npx wrangler dev --ip 127\.0\.0\.1/);
+  assert.doesNotMatch(remoteBindingStep, /wrangler dev --remote/);
+  assert.match(manager, /binding: "DB",[\s\S]*?remote: true/);
+  assert.match(manager, /binding: "SUPPORTERS_DB",[\s\S]*?remote: true/);
+  assert.doesNotMatch(workflow, /CLOUDFLARE_REMOTE_PREVIEW_TOKEN/);
+  assert.match(workflow, /Prepare browser evidence directory/);
+  assert.match(workflow, /wrangler-remote-bindings\.log/);
+  assert.match(workflow, /if-no-files-found: warn/);
 });
