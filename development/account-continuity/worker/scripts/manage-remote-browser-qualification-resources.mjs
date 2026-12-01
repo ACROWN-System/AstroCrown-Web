@@ -218,12 +218,12 @@ export async function provisionResources({
   const varsMarker = "# AstroCrown remote browser qualification " + identity.runId + "/" + identity.attempt + "\n";
   const varsText = varsMarker + "RATE_LIMIT_HMAC_KEY=" + secret + "\n";
 
+  manifest.localFilesOwned = true;
+  await persistManifest(manifestPath, manifest);
   await writeFile(configPath, configText, { encoding: "utf8", mode: 0o600, flag: "wx" });
   await chmod(configPath, 0o600);
   await writeFile(devVarsPath, varsText, { encoding: "utf8", mode: 0o600, flag: "wx" });
   await chmod(devVarsPath, 0o600);
-  manifest.localFilesCreated = true;
-  await persistManifest(manifestPath, manifest);
 
   await writeGitHubOutputs(env, {
     account_database_name: accountDatabase.name,
@@ -243,7 +243,8 @@ export async function provisionResources({
   return { identity, manifest, configPath, devVarsPath };
 }
 
-async function removeOwnedLocalFiles(workerRoot, identity) {
+async function removeOwnedLocalFiles(workerRoot, identity, locallyOwned) {
+  if (!locallyOwned) return;
   const configPath = join(workerRoot, CONFIG_FILE);
   const devVarsPath = join(workerRoot, DEV_VARS_FILE);
   const errors = [];
@@ -284,7 +285,25 @@ export async function cleanupResources({
   if (!manifestPath) fail("The runner-temporary resource manifest path is not configured for cleanup.");
   const identity = deriveResourceNames(env);
   let failure = null;
+  let localFilesOwned = false;
   const deleted = [];
+
+  try {
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    if (
+      manifest?.version !== 1 ||
+      manifest.accountId !== accountId ||
+      manifest.runId !== identity.runId ||
+      manifest.attempt !== identity.attempt ||
+      manifest.prefix !== identity.prefix ||
+      manifest.workerName !== identity.workerName
+    ) {
+      throw new Error("The temporary resource manifest did not match this workflow run; local files were left untouched.");
+    }
+    localFilesOwned = manifest.localFilesOwned === true;
+  } catch (error) {
+    if (error?.code !== "ENOENT") failure = error;
+  }
 
   try {
     const inventory = await listDatabases(fetchImpl, token, accountId);
@@ -321,7 +340,7 @@ export async function cleanupResources({
   }
 
   try {
-    await removeOwnedLocalFiles(workerRoot, identity);
+    await removeOwnedLocalFiles(workerRoot, identity, localFilesOwned);
   } catch (error) {
     failure = failure ? new Error(failure.message + " " + error.message) : error;
   }
