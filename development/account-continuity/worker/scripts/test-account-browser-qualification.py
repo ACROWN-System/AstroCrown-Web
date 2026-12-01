@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Real-browser qualification for the wallet-owned AstroCrown account flow.
 
-All wallet keys and D1 data are generated inside an ephemeral CI runner.
-The browser connects only to a local Wrangler Worker over local HTTPS.
-No Cloudflare credentials, remote database, funded wallet or blockchain RPC
-is used by this test.
+Synthetic wallet keys are generated inside an ephemeral CI runner. The browser
+connects only to a local Wrangler Worker over local HTTPS. The Worker uses local
+D1 in local mode or two per-run disposable Cloudflare D1 databases in
+remote-ephemeral mode; shared staging and production databases are never used.
+The browser receives no Cloudflare credentials. No funded wallet, blockchain
+transaction or external blockchain RPC is used by this test.
 """
 
 from __future__ import annotations
