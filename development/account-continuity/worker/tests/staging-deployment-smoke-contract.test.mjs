@@ -15,6 +15,11 @@ const wranglerConfig = JSON.parse(await readFile(
   "utf8",
 ));
 
+const homepageSource = await readFile(
+  new URL("../../../index.html", import.meta.url),
+  "utf8",
+);
+
 const walletFamilies = [
   "evm-eoa",
   "solana-wallet-standard",
@@ -72,6 +77,20 @@ test("staging smoke diagnostics identify the actual fallback response and valida
   assert.ok(stagingDryRunIndex > remoteConfigIndex, "the exact remote staging config must be dry-run after it is generated");
   assert.ok(firstRemoteMigrationIndex > stagingDryRunIndex, "the named staging dry-run must pass before any remote D1 migration");
   assert.ok(deployment.includes('"--env", "staging", "--config", ".wrangler.remote-staging.jsonc"'));
+});
+
+test("staging acknowledgement version stays aligned across the source homepage, Worker and deployment smoke test", () => {
+  const workerVersion = worker.match(/const STAGING_NOTICE_VERSION = "([^"]+)";/);
+  const homepageVersion = homepageSource.match(/<meta name="astro-staging-ack-version" content="([^"]+)">/);
+  assert.ok(workerVersion, "Worker must declare its staging acknowledgement version");
+  assert.ok(homepageVersion, "Market Discovery must declare its staging acknowledgement version");
+  assert.equal(workerVersion[1], homepageVersion[1], "homepage and Worker acknowledgement versions must match");
+  assert.match(deployment, /async function getStagingNoticeVersion\(\)/);
+  assert.match(deployment, /workerVersion\[1\] !== homepageVersion\[1\]/);
+  assert.match(deployment, /homepage\.includes\(stagingNoticeVersion\)/);
+  assert.match(deployment, /noticeVersion: stagingNoticeVersion/);
+  assert.match(deployment, /acknowledgementBody\.noticeVersion !== stagingNoticeVersion/);
+  assert.doesNotMatch(deployment, /2026-12-01-public-staging-v2/);
 });
 
 test("Worker asset routing explicitly preserves document fallback control", () => {
