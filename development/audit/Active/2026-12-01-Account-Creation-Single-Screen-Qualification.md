@@ -85,7 +85,7 @@ The current backend stores the verified primary wallet identity and account sess
 - **Checked-out branch/commit:** `main` / `72a827a0f05ace4291a55789491f81f7e31deff4` (the one-screen signup squash merge).
 - **Manual gates:** Both exact confirmations were present: `I_CONFIRMED_WORKERS_FREE_NO_CARD` and `I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY`.
 - **Worker:** `astrocrown-account-staging-staging`
-- **Staging origin:** https://astrocrown-account-staging-staging.workers.dev/
+- **Staging origin:** https://astrocrown-account-staging-staging.sylvainbradford3.workers.dev/
 - **Account D1:** `acrown-account-staging`, UUID `7c86d920-f370-4f7b-bbd7-0fceaee5f9e5`
 - **Genesis/Supporter Programme D1:** `acrown-supporters-mainnet`, UUID `dd0ccbe8-9b54-4470-a352-07d5bc3ef398`
 - **Cloudflare Workers usage model reported by account settings:** `standard`. This setting does not itself prove subscription or payment-method status; the owner supplied the free/no-card confirmation through the manual workflow gate.
