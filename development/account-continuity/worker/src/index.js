@@ -2137,6 +2137,10 @@ async function recordWalletOnlyAgreement(db, env, request, payload) {
     throw fail(400, error && error.message ? error.message : "The wallet address or network could not be validated.");
   }
 
+  // Bound wallet-only consent writes by originating IP before deriving a
+  // wallet-specific bucket. Varying public addresses must not bypass this cap
+  // and create an unbounded number of permanent consent-ledger rows.
+  await rateLimit(db, env, request, "wallet-only-agreement-ip", "shared", 60, 300);
   const identityDigest = await walletIdentityAgreementDigest(env, identityData);
   await rateLimit(db, env, request, "wallet-only-agreement", identityDigest, 20, 300);
   const acceptedAt = new Date().toISOString();
