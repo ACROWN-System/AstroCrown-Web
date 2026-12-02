@@ -2352,7 +2352,7 @@
     return '<section class="account-new-owner-panel" id="account-new-owner-panel" hidden>' +
       '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
         '<h3 id="account-owner-wallet-warning-heading">Permanent owner-wallet requirement</h3>' +
-        '<p><strong>Your designated owner wallet is the immutable owner and identity authority for this account.</strong> AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Preserve access using only the wallet provider’s own security and backup mechanisms.</p>' +
+        '<p><strong>Your designated owner wallet is the permanent owner and identity authority for this account.</strong> AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Preserve access using only the wallet provider’s own security and backup mechanisms.</p>' +
         '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
       '</section>' +
       '<label class="account-consent account-required-consent" for="account-wallet-loss-accepted">' +
