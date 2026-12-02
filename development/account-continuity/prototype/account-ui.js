@@ -2347,7 +2347,6 @@
 
   function renderSignIn() {
     content.innerHTML =
-      '<h2 class="account-dialog-heading">Wallet account</h2>' +
       '<p class="account-dialog-description">Create or access your AstroCrown account using your permanent owner wallet. Account registration is free.</p>' +
       agreementMarkup("account") +
       renderDevelopmentNotice() +
@@ -2576,7 +2575,6 @@
 
   function renderWalletOnly() {
     content.innerHTML =
-      '<h2 class="account-dialog-heading">Connect your wallet</h2>' +
       '<p class="account-dialog-description">Connect and select wallets independently of an AstroCrown account.</p>' +
       agreementMarkup("wallet") +
       '<section class="wallet-session-section" aria-labelledby="wallet-session-heading">' +
