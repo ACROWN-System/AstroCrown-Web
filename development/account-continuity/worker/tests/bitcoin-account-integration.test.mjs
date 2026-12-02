@@ -89,7 +89,7 @@ test("Bitcoin provider adapters use documented direct wallet APIs and fail close
   assert.match(ui, /provider\.request\("getAddresses"/);
   assert.match(ui, /type: "bip322"/);
   assert.match(ui, /paymentType: account\.addressFormat === "bitcoin-p2tr-single-key" \? "p2tr" : "p2wpkh"/);
-  assert.match(ui, /if \(Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
+  assert.match(ui, /if \(forceRefresh !== true && entry\.bitcoinNetwork === "mainnet" &&\s*Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
   assert.match(ui, /typeof item\.derivationPath !== "string"/);
 });
 
