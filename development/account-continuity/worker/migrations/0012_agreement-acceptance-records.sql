@@ -29,3 +29,17 @@ CREATE INDEX IF NOT EXISTS auth_agreement_acceptances_wallet_digest_idx
 
 CREATE INDEX IF NOT EXISTS auth_agreement_acceptances_scope_idx
   ON auth_agreement_acceptances(consent_scope, accepted_at);
+
+-- Preserve the original acceptance evidence. Corrections or superseding
+-- acceptances are represented by new rows, never by overwriting history.
+CREATE TRIGGER IF NOT EXISTS auth_agreement_acceptances_no_update
+BEFORE UPDATE ON auth_agreement_acceptances
+BEGIN
+  SELECT RAISE(ABORT, 'agreement acceptance records are append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS auth_agreement_acceptances_no_delete
+BEFORE DELETE ON auth_agreement_acceptances
+BEGIN
+  SELECT RAISE(ABORT, 'agreement acceptance records are append-only');
+END;
