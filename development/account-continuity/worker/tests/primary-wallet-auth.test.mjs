@@ -146,6 +146,10 @@ test("primary-wallet API verifies one-use challenges and never treats a wallet c
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(worker, /\/api\/account\/primary-wallet\/options/);
   assert.match(worker, /\/api\/account\/primary-wallet\/verify/);
+  assert.match(worker, /async function issuePrimaryWalletAuthenticationChallenge\(db, env, request, payload, config\)[\s\S]*?validateAccountAgreement\(payload\)/);
+  assert.match(worker, /async function issueSolanaPrimaryWalletAuthenticationChallenge\(db, env, request, payload, config\)[\s\S]*?validateAccountAgreement\(payload\)/);
+  assert.match(worker, /async function issueBitcoinPrimaryWalletAuthenticationChallenge\(db, env, request, payload, config\)[\s\S]*?validateAccountAgreement\(payload\)/);
+  assert.match(worker, /async function issueTronPrimaryWalletAuthenticationChallenge\(db, env, request, payload, config\)[\s\S]*?validateAccountAgreement\(payload\)/);
   assert.match(worker, /auth_wallet_identity_challenges WHERE challenge_id = \? AND used_at IS NULL AND expires_at > \?/);
   assert.match(worker, /UPDATE auth_wallet_identity_challenges SET used_at = \?/);
   assert.match(worker, /primaryWalletAuthAdapter\(challenge\.chain_namespace, challenge\.proof_method\)/);
