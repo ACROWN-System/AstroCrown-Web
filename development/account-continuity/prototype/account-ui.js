@@ -2555,6 +2555,7 @@
       select.value = provider.id;
       select.dispatchEvent(new Event("change", { bubbles: true }));
     }
+    selectedWalletAddress = wallet.address;
     setBusy(true);
     try {
       // Reconfirm the provider's current public address and network before
