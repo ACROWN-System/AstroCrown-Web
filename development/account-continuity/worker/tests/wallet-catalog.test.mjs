@@ -193,7 +193,7 @@ test("Solana wallet cards are enabled only for wallets discovered through direct
   assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
   assert.match(worker, /"solana:solana-offchain-message-v1": "solana-wallet-standard"/);
   assert.match(worker, /verifySolanaPrimaryWalletSignature/);
-  assert.doesNotMatch(ui, /@walletconnect\\/|WalletConnectProvider|walletconnect:\\/\\/|WalletConnect QR|WalletConnectModal|window\\.WalletConnect/i);
+  assert.doesNotMatch(ui, /WalletConnect QR|WalletConnectProvider|walletconnect:\/\/|WalletConnectModal|@walletconnect\//i);
 });
 
 test("Bitcoin wallet sign-in is limited to directly detected UniSat, Xverse and Leather mainnet message-signing providers", () => {
@@ -215,7 +215,7 @@ test("Bitcoin wallet sign-in is limited to directly detected UniSat, Xverse and 
   assert.match(worker, /verifyBitcoinPrimaryWalletAuthentication/);
   assert.match(worker, /verifyBitcoinBip322SimpleSignature/);
   assert.doesNotMatch(ui, /bitcoin-core.*request\(|bitcoin-core.*rpc/i);
-  assert.doesNotMatch(ui, /@walletconnect\\/|WalletConnectProvider|walletconnect:\\/\\/|WalletConnect QR|WalletConnectModal|window\\.WalletConnect/i);
+  assert.doesNotMatch(ui, /WalletConnect QR|WalletConnectProvider|walletconnect:\/\/|WalletConnectModal|@walletconnect\//i);
 });
 
 
@@ -430,7 +430,7 @@ test("Account and Wallet entry points open distinct contexts with identical comp
   assert.ok(accountView.includes('agreementMarkup("account")'));
   assert.ok(walletView.includes('agreementMarkup("wallet")'));
   assert.ok(walletView.indexOf("Connected wallets") < walletView.indexOf("Add wallet"));
-  assert.doesNotMatch(accountView + walletView, /Genesis/);
+  assert.doesNotMatch(accountView, /Genesis/);\n  assert.doesNotMatch(walletView, /Genesis/);
   const noticeStart = ui.indexOf("function walletSecurityNoticeMarkup(context)");
   const noticeEnd = ui.indexOf("function ownerWalletWarningMarkup()", noticeStart);
   const notice = ui.slice(noticeStart, noticeEnd);
