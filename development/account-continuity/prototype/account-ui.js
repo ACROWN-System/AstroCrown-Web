@@ -2122,6 +2122,14 @@
     return requestJson("/api/account/primary-wallet/verify", requestPayload);
   }
 
+  function resetAgreementGate(context) {
+    var walletOnly = context === "wallet";
+    var checkbox = document.getElementById(walletOnly ? "wallet-connection-agreement-accepted" : "account-agreement-accepted");
+    var notice = document.getElementById(walletOnly ? "wallet-agreement-error" : "account-agreement-error");
+    if (checkbox) checkbox.checked = false;
+    if (notice) notice.hidden = true;
+  }
+
   function showAgreementGate(context) {
     var walletOnly = context === "wallet";
     var checkbox = document.getElementById(walletOnly ? "wallet-connection-agreement-accepted" : "account-agreement-accepted");
@@ -2167,6 +2175,7 @@
         showFeedback("This wallet does not yet own an AstroCrown account. Review and acknowledge the permanent owner-wallet warning, then choose Create account.", "info");
         if (ownerCheckbox) ownerCheckbox.focus();
       } else {
+        resetAgreementGate("account");
         showFeedback(message, "error");
       }
     } finally {
@@ -2487,6 +2496,7 @@
         connectedAt: new Date().toISOString()
       };
       await recordWalletOnlyAgreement(wallet);
+      resetAgreementGate("wallet");
       var existingIndex = walletOnlyConnections.findIndex(function (candidate) {
         return candidate.connectionId === wallet.connectionId;
       });
@@ -2537,6 +2547,7 @@
       wallet.providerKey = walletProviderIdentityKey(liveEntry, liveEntry.family);
       wallet.providerName = walletProviderLabel(liveEntry).name;
       await recordWalletOnlyAgreement(wallet);
+      resetAgreementGate("wallet");
       dispatchWalletSessionSelection(wallet);
       showFeedback("Wallet selected for the current browser session. No account was created or linked, and no transaction was authorized.", "success");
     } catch (error) {
