@@ -269,6 +269,15 @@ test("agreement acceptance migration separates wallet-only and account scopes in
     insert.run("account-1", "account-123", "account", "b".repeat(64), "solana", "mainnet", "phantom",
       "account-terms-v1", "wallet-terms-v1", "privacy-v1", "2026-12-02T00:01:00.000Z");
     assert.equal(db.prepare("SELECT COUNT(*) AS count FROM auth_agreement_acceptances").get().count, 2);
+    assert.throws(
+      () => db.prepare("UPDATE auth_agreement_acceptances SET accepted_at = ? WHERE acceptance_id = ?").run("2026-12-03T00:00:00.000Z", "wallet-1"),
+      /append-only/i,
+    );
+    assert.throws(
+      () => db.prepare("DELETE FROM auth_agreement_acceptances WHERE acceptance_id = ?").run("wallet-1"),
+      /append-only/i,
+    );
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM auth_agreement_acceptances").get().count, 2);
     assert.throws(() => insert.run("bad-scope", null, "account", "c".repeat(64), "eip155", "1", "metamask", null,
       "wallet-terms-v1", "privacy-v1", "2026-12-02T00:02:00.000Z"), /CHECK constraint failed/i);
     assert.throws(() => insert.run("bad-wallet", "account-123", "wallet", "d".repeat(64), "eip155", "1", "metamask", null,
