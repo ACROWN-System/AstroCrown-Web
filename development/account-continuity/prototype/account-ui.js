@@ -2176,16 +2176,39 @@
       noticeText + '</p>';
   }
 
-  function walletProviderMarkup(showCreatePrompt) {
+  function agreementMarkup(context) {
+    var walletOnly = context === "wallet";
+    var termsHref = walletOnly
+      ? "/account-continuity/prototype/wallet-connection-terms.html"
+      : "/account-continuity/prototype/terms-of-use.html";
+    var checkboxId = walletOnly ? "wallet-connection-agreement-accepted" : "account-agreement-accepted";
+    return '<section class="account-agreement" aria-label="Terms and Privacy Policy agreement">' +
+      '<label class="account-consent account-required-consent" for="' + checkboxId + '">' +
+        '<input id="' + checkboxId + '" name="agreementAccepted" type="checkbox">' +
+        '<span>I agree to the <a href="' + termsHref + '" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> and acknowledge the <a href="/account-continuity/prototype/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>' +
+      '</label>' +
+      '<div class="account-agreement-dates">' +
+        '<span>Terms &amp; Conditions · Last updated: ' + agreementLastUpdated + '</span>' +
+        '<span>Privacy Policy · Last updated: ' + agreementLastUpdated + '</span>' +
+      '</div>' +
+      '<p class="account-agreement-error" id="' + (walletOnly ? "wallet-agreement-error" : "account-agreement-error") + '" role="alert" hidden>Please agree to the Terms &amp; Conditions before connecting your wallet.</p>' +
+    '</section>';
+  }
+
+  function walletProviderMarkup(showCreatePrompt, context) {
+    var walletOnly = context === "wallet";
     var createPrompt = showCreatePrompt === true
       ? '<p class="account-wallet-create-prompt">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>'
       : '';
-    var heading = showCreatePrompt === true ? "Choose your wallet" : "Choose your primary wallet";
-    return '<section class="account-wallet-picker" aria-label="Choose your AstroCrown wallet">' +
+    var heading = walletOnly ? "Add a wallet" : "Choose your owner wallet";
+    var help = walletOnly
+      ? "Select a detected compatible wallet to connect it for supported AstroCrown operations. Connecting a wallet does not create or access an AstroCrown account."
+      : "Select a detected wallet. If it offers multiple addresses, choose the exact address you intend to make the permanent owner wallet for your AstroCrown account.";
+    return '<section class="account-wallet-picker" aria-label="' + (walletOnly ? "Add a compatible wallet" : "Choose your AstroCrown owner wallet") + '">' +
       '<div class="account-wallet-picker-header">' +
         '<h3 class="account-wallet-picker-heading" tabindex="-1">' + heading + '</h3>' + createPrompt +
       '</div>' +
-      '<p class="account-wallet-picker-help">Select a detected wallet to continue. If it offers multiple addresses, choose the exact address you intend to make this account’s permanent owner wallet.</p>' +
+      '<p class="account-wallet-picker-help">' + help + '</p>' +
       '<div class="account-wallet-detected-grid" id="account-wallet-detected-grid" hidden></div>' +
       '<p class="account-wallet-discovery-state" id="account-wallet-discovery-state" role="status" aria-live="polite">Checking for compatible wallets…</p>' +
       '<details class="account-wallet-more">' +
@@ -2200,39 +2223,96 @@
         '<option value="">Choose a detected wallet…</option>' +
       '</select>' +
       '</section>' +
-      '<label class="account-field account-wallet-account-field" for="account-wallet-account" hidden>Choose the wallet address for this AstroCrown account' +
-      '<select id="account-wallet-account" name="walletAccount"><option value="">Connect your wallet first</option></select>' +
+      '<label class="account-field account-wallet-account-field" for="account-wallet-account" hidden>' +
+        (walletOnly ? "Choose the wallet address to connect" : "Choose the permanent owner wallet address") +
+        '<select id="account-wallet-account" name="walletAccount"><option value="">Connect your wallet first</option></select>' +
       '</label>' +
       '<p class="account-provider-note" id="account-wallet-selection-help">AstroCrown never asks for your seed phrase or private key. Keep your wallet recovery information private and use only the wallet provider’s own security and backup mechanisms.</p>';
   }
 
-  function walletSecurityNoticeMarkup() {
+  function walletSecurityNoticeMarkup(context) {
+    if (context === "wallet") {
+      return '<section class="account-wallet-security-note" aria-label="Wallet connection safety">' +
+        '<p>Connecting or selecting a wallet exposes public address and network information only. It does not create an AstroCrown account, link the wallet to an account or authorize a transaction.</p>' +
+        '<p>AstroCrown never asks for your seed phrase, private key or recovery phrase. Every transaction or signature required for a later operation must be reviewed and authorized separately.</p>' +
+      '</section>';
+    }
     return '<section class="account-wallet-security-note" aria-label="Wallet connection and signature safety">' +
-      '<p>Connecting a wallet requests address access only. Signing in or creating an AstroCrown account uses an off-chain personal message to verify control of the selected owner address; this proof does not submit an on-chain transaction, authorize a token approval or charge a network fee.</p>' +
-      '<p>AstroCrown never asks for your seed phrase, private key or recovery phrase. Keep your wallet recovery information private and use only the wallet provider’s own security and backup mechanisms.</p>' +
+      '<p>Connecting a wallet exposes its public address. Account access requires a separate off-chain message signature to prove control of the permanent owner wallet. That proof does not submit an on-chain transaction, authorize a token approval or charge a network fee.</p>' +
+      '<p>AstroCrown never asks for your seed phrase, private key or recovery phrase. Keep your wallet recovery information private.</p>' +
       '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a>' +
     '</section>';
   }
 
-  function renderSignIn() {
-    content.innerHTML = renderTabs("signin") + renderDevelopmentNotice() +
-      walletSecurityNoticeMarkup() +
-      '<section class="account-signin-owner-note" aria-label="Permanent owner-wallet requirement">' +
-        '<strong>Sign in with the original owner wallet.</strong>' +
-        '<p>Your account can only be accessed with the exact primary wallet used to create it. AstroCrown cannot recover or replace that wallet. Losing access to it means permanently losing access to the account. Never share a seed phrase or private key.</p>' +
+  function ownerWalletWarningMarkup() {
+    return '<section class="account-new-owner-panel" id="account-new-owner-panel" hidden>' +
+      '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
+        '<h3 id="account-owner-wallet-warning-heading">Permanent owner-wallet requirement</h3>' +
+        '<p><strong>Your designated owner wallet is the immutable owner and identity authority for this account.</strong> AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Preserve access using only the wallet provider’s own security and backup mechanisms.</p>' +
+        '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
       '</section>' +
+      '<label class="account-consent account-required-consent" for="account-wallet-loss-accepted">' +
+        '<input id="account-wallet-loss-accepted" name="walletLossAcknowledged" type="checkbox">' +
+        '<span>I understand that this owner wallet cannot be replaced, that AstroCrown has no alternative account recovery, and that losing access to it means permanently losing access to my AstroCrown account.</span>' +
+      '</label>' +
+      '<label class="account-field account-referral-field" for="account-wallet-referral-id">Referral ID (Optional)' +
+        '<input id="account-wallet-referral-id" name="referralId" type="text" autocomplete="off" maxlength="64" autocapitalize="characters" spellcheck="false" placeholder="Enter referral ID...">' +
+      '</label>' +
+      '<button class="account-primary" type="button" id="account-create-confirmed">Create account</button>' +
+    '</section>';
+  }
+
+  function renderSignIn() {
+    content.innerHTML =
+      '<h2 class="account-dialog-heading">Wallet account</h2>' +
+      '<p class="account-dialog-description">Create or access your AstroCrown account using your permanent owner wallet. Account registration is free.</p>' +
+      agreementMarkup("account") +
+      renderDevelopmentNotice() +
+      walletSecurityNoticeMarkup("account") +
       '<div class="account-form">' +
-        walletProviderMarkup(true) +
+        walletProviderMarkup(false, "account") +
+        ownerWalletWarningMarkup() +
         '<p class="account-browser-recognition" id="account-browser-recognition" role="status" aria-live="polite" hidden></p>' +
       '</div>' +
       '<details class="account-wallet-recovery-explainer">' +
         '<summary>No alternative account recovery</summary>' +
         '<p>Your designated owner wallet is the immutable owner and identity authority for this AstroCrown account. AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. No administrator, support worker or additional linked wallet can restore or replace the owner wallet.</p>' +
         '<p>If you permanently lose access to the exact owner wallet, you permanently lose access to the associated AstroCrown account. Only the wallet provider’s own backup and restoration mechanisms may help you regain access to that same wallet; this is not an AstroCrown account-recovery path.</p>' +
-        '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
-      '</details>' +
-      '<p class="account-signin-feedback">Feedback and case access are not enabled in this staging qualification.</p>';
+      '</details>';
     refreshBrowserRecognition();
+    refreshWalletProviderChoices();
+  }
+
+  function walletSessionListMarkup() {
+    if (!walletOnlyConnections.length) {
+      return '<p class="wallet-session-empty">No wallets connected in this browser session yet.</p>';
+    }
+    return '<ul class="wallet-session-list">' + walletOnlyConnections.map(function (wallet) {
+      var selected = wallet.connectionId === activeWalletOnlyConnectionId;
+      return '<li><button class="wallet-session-item' + (selected ? ' is-active' : '') +
+        '" type="button" data-wallet-session-id="' + escapeHtml(wallet.connectionId) + '" aria-pressed="' + (selected ? "true" : "false") + '">' +
+        '<span class="wallet-session-item-main"><strong>' + escapeHtml(wallet.providerName) + '</strong><small>' +
+        escapeHtml(wallet.address) + '</small></span><span class="wallet-session-item-network">' +
+        escapeHtml(wallet.familyLabel) + '</span></button></li>';
+    }).join("") + '</ul>';
+  }
+
+  function renderWalletOnly() {
+    content.innerHTML =
+      '<h2 class="account-dialog-heading">Connect your wallet</h2>' +
+      '<p class="account-dialog-description">Connect and select wallets independently of an AstroCrown account.</p>' +
+      agreementMarkup("wallet") +
+      '<section class="wallet-session-section" aria-labelledby="wallet-session-heading">' +
+        '<h3 id="wallet-session-heading">Connected wallets</h3>' +
+        '<div id="wallet-session-list">' + walletSessionListMarkup() + '</div>' +
+      '</section>' +
+      '<details class="wallet-add-section" open>' +
+        '<summary><span>Add wallet</span></summary>' +
+        '<div class="wallet-add-section-content">' +
+          walletProviderMarkup(false, "wallet") +
+        '</div>' +
+      '</details>' +
+      walletSecurityNoticeMarkup("wallet");
     refreshWalletProviderChoices();
   }
 
