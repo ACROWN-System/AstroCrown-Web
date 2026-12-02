@@ -34,7 +34,9 @@
   var walletTermsVersion = "wallet-connection-terms-draft-0.1-2026-12-02";
   var privacyPolicyVersion = "privacy-policy-draft-0.5-2026-12-02";
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
-  var agreementLastUpdated = "02/12/26";
+  var accountTermsLastUpdated = "02/12/26";
+  var walletTermsLastUpdated = "02/12/26";
+  var privacyPolicyLastUpdated = "02/12/26";
   var discoveredWalletProviders = [];
   var discoveredSolanaWalletProviders = [];
   var discoveredBitcoinWalletProviders = [];
@@ -2286,14 +2288,15 @@
       ? "/account-continuity/prototype/wallet-connection-terms.html"
       : "/account-continuity/prototype/terms-of-use.html";
     var checkboxId = walletOnly ? "wallet-connection-agreement-accepted" : "account-agreement-accepted";
+    var termsDate = walletOnly ? walletTermsLastUpdated : accountTermsLastUpdated;
     return '<section class="account-agreement" aria-label="Terms and Privacy Policy agreement">' +
       '<label class="account-consent account-required-consent" for="' + checkboxId + '">' +
         '<input id="' + checkboxId + '" name="agreementAccepted" type="checkbox">' +
         '<span>I agree to the <a href="' + termsHref + '" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> and acknowledge the <a href="/account-continuity/prototype/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>' +
       '</label>' +
       '<div class="account-agreement-dates">' +
-        '<span>Terms &amp; Conditions · Last updated: ' + agreementLastUpdated + '</span>' +
-        '<span>Privacy Policy · Last updated: ' + agreementLastUpdated + '</span>' +
+        '<span>Terms &amp; Conditions · Last updated: ' + termsDate + '</span>' +
+        '<span>Privacy Policy · Last updated: ' + privacyPolicyLastUpdated + '</span>' +
       '</div>' +
       '<p class="account-agreement-error" id="' + (walletOnly ? "wallet-agreement-error" : "account-agreement-error") + '" role="alert" hidden>Please agree to the Terms &amp; Conditions before connecting your wallet.</p>' +
     '</section>';
