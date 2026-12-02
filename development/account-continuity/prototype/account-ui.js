@@ -1638,8 +1638,11 @@
     };
   }
 
-  async function connectBitcoinWallet(entry) {
-    if (Array.isArray(entry.bitcoinAccounts)) return entry.bitcoinAccounts;
+  async function connectBitcoinWallet(entry, forceRefresh) {
+    if (forceRefresh !== true && Array.isArray(entry.bitcoinAccounts)) return entry.bitcoinAccounts;
+    // Clear previous network evidence before reading the provider again. A failed
+    // refresh must never leave a stale "mainnet" result available for selection.
+    entry.bitcoinNetwork = "";
     var provider = entry.provider;
     var accounts = [];
 
@@ -1664,9 +1667,11 @@
       var addressRows = Array.isArray(connected.addresses) ? connected.addresses
         : Array.isArray(connected.addressses) ? connected.addressses : [];
       var networkIsMainnet = bitcoinNetworkIsMainnet(connected.network);
+      if (!networkIsMainnet) {
+        throw new Error("Xverse must be connected to Bitcoin Mainnet. AstroCrown will not accept Testnet, Signet or another Bitcoin network.");
+      }
       accounts = addressRows.map(function (item) {
-        if (!item || (item.network && !bitcoinNetworkIsMainnet(item.network)) ||
-            (!item.network && !networkIsMainnet)) return null;
+        if (!item || (item.network && !bitcoinNetworkIsMainnet(item.network))) return null;
         return canonicalBitcoinAccount(item.address, item);
       }).filter(Boolean);
     } else if (entry.kind === "leather") {
@@ -1677,6 +1682,15 @@
       });
       var leather = unwrapBitcoinProviderResult(leatherResponse, "Leather");
       var leatherRows = leather && Array.isArray(leather.addresses) ? leather.addresses : [];
+      var leatherNetwork = leather && (leather.network || leather.bitcoinNetwork || leather.currentNetwork);
+      if (leatherNetwork && !bitcoinNetworkIsMainnet(leatherNetwork)) {
+        throw new Error("Leather must be connected to Bitcoin Mainnet. AstroCrown will not accept Testnet, Signet or another Bitcoin network.");
+      }
+      if (leatherRows.some(function (item) {
+        return item && item.network && !bitcoinNetworkIsMainnet(item.network);
+      })) {
+        throw new Error("Leather returned an address on a non-mainnet Bitcoin network.");
+      }
       accounts = leatherRows.map(function (item) {
         if (!item || typeof item.derivationPath !== "string") return null;
         var match = item.derivationPath.match(/^m\/(84|86)['h]\/0['h]\/([0-9]+)['h]\//);
@@ -1698,6 +1712,10 @@
       if (!unique.some(function (existing) { return existing.address === account.address; })) unique.push(account);
     });
     entry.bitcoinAccounts = unique;
+    // UniSat and Xverse provide explicit live network metadata. Leather's
+    // address response is accepted only when it yields canonical bc1 mainnet
+    // addresses (and any network metadata it supplies also says mainnet).
+    entry.bitcoinNetwork = "mainnet";
     if (!unique.length) {
       throw new Error("The selected wallet did not expose a supported Bitcoin mainnet P2WPKH or P2TR single-key address. Legacy and script-spend addresses are not enabled for AstroCrown sign-in.");
     }
@@ -1758,7 +1776,7 @@
     if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
 
     var requestedAddress = accountSelect.value || selectedWalletAddress;
-    var accounts = await connectBitcoinWallet(entry);
+    var accounts = await connectBitcoinWallet(entry, true);
     accountSelect.innerHTML = '<option value="">Choose a Bitcoin mainnet address…</option>';
     accounts.forEach(function (account) {
       var option = document.createElement("option");
@@ -2442,6 +2460,16 @@
 
   async function walletNetworkForEntry(entry) {
     if (!entry) throw new Error("Choose a detected wallet before connecting.");
+    if (entry.family === "bitcoin") {
+      var accountSelect = document.getElementById("account-wallet-account");
+      var selectedAddress = accountSelect && accountSelect.value || selectedWalletAddress;
+      var liveAccounts = Array.isArray(entry.bitcoinAccounts) ? entry.bitcoinAccounts : [];
+      if (entry.bitcoinNetwork !== "mainnet" || !selectedAddress ||
+          !liveAccounts.some(function (account) { return account.address === selectedAddress; })) {
+        throw new Error("The Bitcoin provider's current mainnet and selected address could not be verified. Reconnect the wallet and select the exact address again.");
+      }
+      return { chainNamespace: "bip122", chainReference: "000000000019d6689c085ae165831e93" };
+    }
     if (entry.family === "evm") {
       var chainHex = await entry.provider.request({ method: "eth_chainId" });
       var chainId = typeof chainHex === "string" && /^0x[0-9a-f]+$/i.test(chainHex)
@@ -2450,7 +2478,6 @@
       return { chainNamespace: "eip155", chainReference: String(chainId) };
     }
     if (entry.family === "solana") return { chainNamespace: "solana", chainReference: "mainnet" };
-    if (entry.family === "bitcoin") return { chainNamespace: "bip122", chainReference: "000000000019d6689c085ae165831e93" };
     if (entry.family === "tron") return { chainNamespace: "tron", chainReference: TRON_MAINNET_CHAIN_ID };
     throw new Error("This wallet family does not yet have a supported connection record.");
   }
@@ -2569,7 +2596,8 @@
       }
       var liveEntry = selectedPrimaryWalletEntryFromForm();
       var liveNetwork = await walletNetworkForEntry(liveEntry);
-      if (liveNetwork.chainNamespace !== wallet.chainNamespace) {
+      if (liveNetwork.chainNamespace !== wallet.chainNamespace ||
+          liveNetwork.chainReference !== wallet.chainReference) {
         throw new Error("The wallet's current network family differs from the saved session connection. Reconnect it using Add wallet.");
       }
       wallet.providerId = selectedWalletProviderId;
