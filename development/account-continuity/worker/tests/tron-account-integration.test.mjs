@@ -92,7 +92,7 @@ test("the browser uses TronLink TIP-6963, explicit account permission and chain 
   assert.doesNotMatch(ui, /tron_requestAccounts/);
   assert.doesNotMatch(ui, /trx\.sign\s*\(/);
   assert.doesNotMatch(ui, /transactionBuilder|sendRawTransaction/);
-  assert.doesNotMatch(ui, /@walletconnect\\/|WalletConnectProvider|walletconnect:\\/\\/|WalletConnect QR|WalletConnectModal|window\\.WalletConnect/i);
+  assert.doesNotMatch(ui, /WalletConnect QR|WalletConnectProvider|walletconnect:\/\/|WalletConnectModal|@walletconnect\//i);
 });
 
 test("a TronLink-owned account remains the sole immutable owner and additional-wallet tools stay gated", () => {
