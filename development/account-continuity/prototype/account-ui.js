@@ -2047,8 +2047,8 @@
         previouslySelectedAddress
           ? "Your previously selected wallet address is no longer available. Review the current addresses and explicitly choose one again. AstroCrown will not silently replace your selected owner identity."
           : connectOnly === true
-            ? "This wallet exposes more than one address. Choose the exact address you want as your permanent AstroCrown owner identity, then review and accept the account-creation requirements before continuing."
-            : "This wallet exposes more than one address. Choose the exact address you want as your AstroCrown identity; selecting it will continue the sign-in request.",
+            ? "This wallet exposes more than one address. Choose the exact address you want to connect for supported AstroCrown operations."
+            : "This wallet exposes more than one address. Choose the exact address you want as your permanent AstroCrown owner identity; selecting it will continue account authentication.",
         "info"
       );
       return null;
@@ -3210,13 +3210,15 @@
       var catalogHelp = document.getElementById("account-wallet-selection-help");
       var walletName = button.querySelector(".account-wallet-card-copy strong");
       var selectedName = walletName ? walletName.textContent : "This wallet";
-      var guidance = family === "evm"
-        ? selectedName + " was not detected in this browser. Install or enable its official extension, or open AstroCrown inside that wallet's supported browser, then reopen the wallet selector."
-        : family.indexOf("bitcoin") === 0
-          ? selectedName + " was not detected as a direct Bitcoin browser wallet. Open its official extension and reopen the wallet selector. AstroCrown will not use Bitcoin Core RPC credentials or a relay connection."
-          : family === "solana"
-            ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
-            : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
+      var guidance = button.dataset.walletCatalogId === "bitcoin-core"
+        ? "Bitcoin Core is a desktop/full-node application, not a browser-injected wallet. Direct website connection is not supported. AstroCrown will not expose Bitcoin Core RPC credentials or use an unauthenticated RPC endpoint; any future connector requires a separately reviewed, locally controlled integration."
+        : family === "evm"
+          ? selectedName + " was not detected in this browser. Install or enable its official extension, or open AstroCrown inside that wallet's supported browser, then reopen the wallet selector."
+          : family.indexOf("bitcoin") === 0
+            ? selectedName + " was not detected as a direct Bitcoin browser wallet. Open its official extension and reopen the wallet selector. AstroCrown will not use Bitcoin Core RPC credentials or a relay connection."
+            : family === "solana"
+              ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
+              : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
       if (catalogHelp) catalogHelp.textContent = guidance;
       return;
     }
