@@ -2397,6 +2397,7 @@
         return {
           connectionId: wallet.connectionId,
           providerId: wallet.providerId,
+          providerKey: wallet.providerKey,
           providerName: wallet.providerName,
           family: wallet.family,
           familyLabel: wallet.familyLabel,
@@ -2489,6 +2490,7 @@
       var wallet = {
         connectionId: entry.family + ":" + network.chainNamespace + ":" + network.chainReference + ":" + connected.address,
         providerId: selectedWalletProviderId,
+        providerKey: walletProviderIdentityKey(entry, entry.family),
         providerName: walletProviderLabel(entry).name,
         family: entry.family,
         familyLabel: walletFamilyLabel(entry.family) + (entry.family === "evm" ? " · Chain " + network.chainReference : " · Mainnet"),
@@ -2521,14 +2523,18 @@
     }
     var wallet = walletOnlyConnections.find(function (candidate) { return candidate.connectionId === connectionId; });
     if (!wallet) return;
-    var provider = discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === wallet.providerId; });
+    var provider = discoveredPrimaryWalletProviders.find(function (entry) {
+      return wallet.providerKey
+        ? walletProviderIdentityKey(entry, wallet.family) === wallet.providerKey
+        : entry.id === wallet.providerId;
+    });
     if (!provider) {
       showFeedback("This wallet is not currently detected. Use Add wallet to reconnect it before selecting it for an operation.", "error");
       return;
     }
     var select = document.getElementById("account-wallet-provider");
     if (select) {
-      select.value = wallet.providerId;
+      select.value = provider.id;
       select.dispatchEvent(new Event("change", { bubbles: true }));
     }
     setBusy(true);
@@ -2539,6 +2545,10 @@
       if (!connected || connected.connected !== true || connected.address !== wallet.address) {
         throw new Error("The wallet did not reconnect to the exact address previously selected. Review the address and connect again.");
       }
+      var liveEntry = selectedPrimaryWalletEntryFromForm();
+      wallet.providerId = selectedWalletProviderId;
+      wallet.providerKey = walletProviderIdentityKey(liveEntry, liveEntry.family);
+      wallet.providerName = walletProviderLabel(liveEntry).name;
       await recordWalletOnlyAgreement(wallet);
       dispatchWalletSessionSelection(wallet);
       showFeedback("Wallet selected for the current browser session. No account was created or linked, and no transaction was authorized.", "success");
