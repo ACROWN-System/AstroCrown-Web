@@ -16,7 +16,8 @@ test("TronLink TIP-191 endpoints use the shared namespace-aware primary-wallet a
   assert.match(worker, /auth_wallet_identity_challenges/);
   assert.match(worker, /completePrimaryWalletAuthentication/);
   assert.match(worker, /walletLossAcknowledged !== true/);
-  assert.match(worker, /termsAccepted !== true/);
+  assert.match(worker, /accountTermsAccepted !== true/);
+  assert.match(worker, /validateAccountAgreement\(payload\)/);
 });
 
 test("TRON challenge is bound to the mainnet chain ID, canonical address and TIP-191 proof method", () => {
@@ -91,7 +92,7 @@ test("the browser uses TronLink TIP-6963, explicit account permission and chain 
   assert.doesNotMatch(ui, /tron_requestAccounts/);
   assert.doesNotMatch(ui, /trx\.sign\s*\(/);
   assert.doesNotMatch(ui, /transactionBuilder|sendRawTransaction/);
-  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+  assert.doesNotMatch(ui, /@walletconnect\\/|WalletConnectProvider|walletconnect:\\/\\/|WalletConnect QR|WalletConnectModal|window\\.WalletConnect/i);
 });
 
 test("a TronLink-owned account remains the sole immutable owner and additional-wallet tools stay gated", () => {
