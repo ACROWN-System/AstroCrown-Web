@@ -168,7 +168,7 @@ test("the single Wallet account dialog separates returning authentication from g
   assert.match(ui, /function renderSignIn\(\)/);
   assert.match(ui, /Wallet account/);
   assert.match(ui, /var termsHref = walletOnly \?\s*"\/account-continuity\/prototype\/wallet-connection-terms\.html"\s*:\s*"\/account-continuity\/prototype\/terms-of-use\.html"/);
-  assert.match(ui, /I agree to the <a href="\x27 \+ termsHref/);
+  assert.ok(ui.includes("`<span>I agree to the <a href=\"` + termsHref + `\" target=\"_blank\""));
   assert.match(ui, /Terms &amp; Conditions · Last updated: /);
   assert.match(ui, /Privacy Policy · Last updated: /);
   assert.match(ui, /id="account-agreement-accepted"/);
