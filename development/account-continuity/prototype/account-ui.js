@@ -23,6 +23,7 @@
   var successKind = "signup";
   var walletOnlyConnections = [];
   var activeWalletOnlyConnectionId = "";
+  var walletSessionHydrated = false;
   var accountState = { authenticated: false };
   var focusBeforeOpen = null;
   var busy = false;
@@ -2365,7 +2366,191 @@
     refreshWalletProviderChoices();
   }
 
+  function hydrateWalletSessionConnections() {
+    if (walletSessionHydrated) return;
+    walletSessionHydrated = true;
+    try {
+      var stored = sessionStorage.getItem("astrocrown.wallet-session.v1");
+      var parsed = stored ? JSON.parse(stored) : [];
+      walletOnlyConnections = Array.isArray(parsed) ? parsed.filter(function (wallet) {
+        return wallet && typeof wallet.connectionId === "string" &&
+          typeof wallet.providerId === "string" &&
+          typeof wallet.providerName === "string" &&
+          typeof wallet.family === "string" &&
+          typeof wallet.address === "string" &&
+          typeof wallet.chainNamespace === "string" &&
+          typeof wallet.chainReference === "string";
+      }).slice(0, 12) : [];
+      activeWalletOnlyConnectionId = sessionStorage.getItem("astrocrown.wallet-session.active") || "";
+    } catch (_error) {
+      walletOnlyConnections = [];
+      activeWalletOnlyConnectionId = "";
+    }
+  }
+
+  function persistWalletSessionConnections() {
+    try {
+      // Persist only public addresses and provider/network labels for this tab.
+      // Provider objects, signatures, secrets and account session credentials
+      // are deliberately excluded from sessionStorage.
+      sessionStorage.setItem("astrocrown.wallet-session.v1", JSON.stringify(walletOnlyConnections.map(function (wallet) {
+        return {
+          connectionId: wallet.connectionId,
+          providerId: wallet.providerId,
+          providerName: wallet.providerName,
+          family: wallet.family,
+          familyLabel: wallet.familyLabel,
+          address: wallet.address,
+          chainNamespace: wallet.chainNamespace,
+          chainReference: wallet.chainReference,
+          connectedAt: wallet.connectedAt
+        };
+      })));
+      sessionStorage.setItem("astrocrown.wallet-session.active", activeWalletOnlyConnectionId);
+    } catch (_error) {
+      // A restricted session-storage environment falls back to in-memory state.
+    }
+  }
+
+  function walletFamilyLabel(family) {
+    return family === "evm" ? "EVM"
+      : family === "solana" ? "Solana"
+        : family === "bitcoin" ? "Bitcoin"
+          : family === "tron" ? "TRON" : "Wallet";
+  }
+
+  async function walletNetworkForEntry(entry) {
+    if (!entry) throw new Error("Choose a detected wallet before connecting.");
+    if (entry.family === "evm") {
+      var chainHex = await entry.provider.request({ method: "eth_chainId" });
+      var chainId = typeof chainHex === "string" && /^0x[0-9a-f]+$/i.test(chainHex)
+        ? Number.parseInt(chainHex, 16) : NaN;
+      if (!Number.isSafeInteger(chainId) || chainId <= 0) throw new Error("The selected wallet did not return a valid network identifier.");
+      return { chainNamespace: "eip155", chainReference: String(chainId) };
+    }
+    if (entry.family === "solana") return { chainNamespace: "solana", chainReference: "mainnet" };
+    if (entry.family === "bitcoin") return { chainNamespace: "bip122", chainReference: "000000000019d6689c085ae165831e93" };
+    if (entry.family === "tron") return { chainNamespace: "tron", chainReference: TRON_MAINNET_CHAIN_ID };
+    throw new Error("This wallet family does not yet have a supported connection record.");
+  }
+
+  async function recordWalletOnlyAgreement(wallet) {
+    var result = await requestJson("/api/wallet/connection/consent", {
+      walletTermsAccepted: true,
+      walletTermsVersion: walletTermsVersion,
+      privacyAcknowledged: true,
+      privacyPolicyVersion: privacyPolicyVersion,
+      address: wallet.address,
+      chainNamespace: wallet.chainNamespace,
+      chainReference: wallet.chainReference,
+      walletProviderId: wallet.providerId
+    });
+    if (result.accepted !== true || result.transactionAuthorized !== false ||
+        result.accountCreated !== false || result.accountLinked !== false) {
+      throw new Error("The wallet connection agreement record could not be confirmed. The wallet has not been added to the AstroCrown session.");
+    }
+    return result;
+  }
+
+  function dispatchWalletSessionSelection(wallet) {
+    activeWalletOnlyConnectionId = wallet.connectionId;
+    persistWalletSessionConnections();
+    document.dispatchEvent(new CustomEvent("astrocrown:wallet-session-changed", {
+      detail: {
+        wallet: {
+          providerId: wallet.providerId,
+          providerName: wallet.providerName,
+          family: wallet.family,
+          address: wallet.address,
+          chainNamespace: wallet.chainNamespace,
+          chainReference: wallet.chainReference
+        },
+        accountCreated: false,
+        accountLinked: false,
+        transactionAuthorized: false
+      }
+    }));
+    var list = document.getElementById("wallet-session-list");
+    if (list) list.innerHTML = walletSessionListMarkup();
+  }
+
+  async function connectWalletOnlyFromCurrentSelection() {
+    if (busy || mode !== "wallet") return;
+    if (!showAgreementGate("wallet")) {
+      showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+      return;
+    }
+    setBusy(true);
+    try {
+      var connected = await authenticateWithPrimaryWallet(false, "", null, true);
+      if (!connected || connected.connected !== true) return;
+      var entry = selectedPrimaryWalletEntryFromForm();
+      var network = await walletNetworkForEntry(entry);
+      var wallet = {
+        connectionId: entry.family + ":" + network.chainNamespace + ":" + network.chainReference + ":" + connected.address,
+        providerId: selectedWalletProviderId,
+        providerName: walletProviderLabel(entry).name,
+        family: entry.family,
+        familyLabel: walletFamilyLabel(entry.family) + (entry.family === "evm" ? " · Chain " + network.chainReference : " · Mainnet"),
+        address: connected.address,
+        chainNamespace: network.chainNamespace,
+        chainReference: network.chainReference,
+        connectedAt: new Date().toISOString()
+      };
+      await recordWalletOnlyAgreement(wallet);
+      var existingIndex = walletOnlyConnections.findIndex(function (candidate) {
+        return candidate.connectionId === wallet.connectionId;
+      });
+      if (existingIndex >= 0) walletOnlyConnections[existingIndex] = wallet;
+      else walletOnlyConnections.unshift(wallet);
+      walletOnlyConnections = walletOnlyConnections.slice(0, 12);
+      dispatchWalletSessionSelection(wallet);
+      showFeedback("Wallet connected for this browser session. No AstroCrown account was created or linked, and no transaction was authorized.", "success");
+    } catch (error) {
+      showFeedback(error.message || "The wallet could not be connected for this session.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function selectWalletOnlyConnection(connectionId) {
+    if (busy || mode !== "wallet") return;
+    if (!showAgreementGate("wallet")) {
+      showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+      return;
+    }
+    var wallet = walletOnlyConnections.find(function (candidate) { return candidate.connectionId === connectionId; });
+    if (!wallet) return;
+    var provider = discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === wallet.providerId; });
+    if (!provider) {
+      showFeedback("This wallet is not currently detected. Use Add wallet to reconnect it before selecting it for an operation.", "error");
+      return;
+    }
+    var select = document.getElementById("account-wallet-provider");
+    if (select) {
+      select.value = wallet.providerId;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    setBusy(true);
+    try {
+      // Reconfirm the provider's current public address and network before
+      // selecting a prior session record for a new operation.
+      var connected = await authenticateWithPrimaryWallet(false, "", null, true);
+      if (!connected || connected.connected !== true || connected.address !== wallet.address) {
+        throw new Error("The wallet did not reconnect to the exact address previously selected. Review the address and connect again.");
+      }
+      await recordWalletOnlyAgreement(wallet);
+      dispatchWalletSessionSelection(wallet);
+      showFeedback("Wallet selected for the current browser session. No account was created or linked, and no transaction was authorized.", "success");
+    } catch (error) {
+      showFeedback(error.message || "The previously connected wallet could not be reselected.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function walletSessionListMarkup() {
+    hydrateWalletSessionConnections();
     if (!walletOnlyConnections.length) {
       return '<p class="wallet-session-empty">No wallets connected in this browser session yet.</p>';
     }
