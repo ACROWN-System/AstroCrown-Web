@@ -123,6 +123,13 @@ jobs:
 
           const base = process.argv[2];
           const status = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+          const agreementFields = {
+            accountTermsAccepted: true,
+            accountTermsVersion: "account-terms-draft-0.5-2026-12-02",
+            walletTermsVersion: "wallet-connection-terms-draft-0.1-2026-12-02",
+            privacyAcknowledged: true,
+            privacyPolicyVersion: "privacy-policy-draft-0.5-2026-12-02",
+          };
           assert.equal(status.authenticated, false);
           assert.equal(status.walletSignInAvailable, true);
           assert.equal(status.walletAuthFamily, "qualified-multi-family");
@@ -139,15 +146,23 @@ jobs:
           assert.equal(diagnostics.signInAuthorizesTransaction, false);
           assert.equal(diagnostics.paymentAcceptanceEnabled, false);
 
-          const challengeResponse = await fetch(base + "/api/account/primary-wallet/options", {
+          const missingAgreementResponse = await fetch(base + "/api/account/primary-wallet/options", {
             method: "POST",
-            headers: {
-              Origin: base,
-              "Content-Type": "application/json",
-            },
+            headers: { Origin: base, "Content-Type": "application/json" },
             body: JSON.stringify({
               address: "0x0000000000000000000000000000000000000001",
               chainId: 1,
+            }),
+          });
+          assert.equal(missingAgreementResponse.status, 400, "The Worker must reject a wallet challenge without the current Account agreement.");
+
+          const challengeResponse = await fetch(base + "/api/account/primary-wallet/options", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              address: "0x0000000000000000000000000000000000000001",
+              chainId: 1,
+              ...agreementFields,
             }),
           });
           assert.equal(challengeResponse.status, 200);
@@ -166,7 +181,7 @@ jobs:
           const signupOptionsResponse = await fetch(base + "/api/account/primary-wallet/options", {
             method: "POST",
             headers: { Origin: base, "Content-Type": "application/json" },
-            body: JSON.stringify({ address: ciWallet.address, chainId: 1 }),
+            body: JSON.stringify({ address: ciWallet.address, chainId: 1, ...agreementFields }),
           });
           assert.equal(signupOptionsResponse.status, 200);
           const signupChallenge = await signupOptionsResponse.json();
@@ -181,8 +196,8 @@ jobs:
               message: signupChallenge.message,
               signature: signupSignature,
               createAccount: true,
-              termsAccepted: true,
-              termsVersion: "development-terms-2026-10-31-v0.3",
+              ...agreementFields,
+              walletProviderId: "ci-ephemeral-wallet",
               walletLossAcknowledged: true,
               walletLossNoticeVersion: "wallet-loss-warning-2026-11-28-v2",
               referralId: "",
@@ -219,7 +234,7 @@ jobs:
           const signinOptionsResponse = await fetch(base + "/api/account/primary-wallet/options", {
             method: "POST",
             headers: { Origin: base, "Content-Type": "application/json" },
-            body: JSON.stringify({ address: ciWallet.address, chainId: 1 }),
+            body: JSON.stringify({ address: ciWallet.address, chainId: 1, ...agreementFields }),
           });
           assert.equal(signinOptionsResponse.status, 200);
           const signinChallenge = await signinOptionsResponse.json();
@@ -232,6 +247,8 @@ jobs:
               message: signinChallenge.message,
               signature: signinSignature,
               createAccount: false,
+              ...agreementFields,
+              walletProviderId: "ci-ephemeral-wallet",
             }),
           });
           assert.equal(signinResponse.status, 200);
@@ -249,6 +266,7 @@ jobs:
             },
             body: JSON.stringify({
               address: "bc1q9vza2e8x573nczrlzms0wvx3gsqjx7vavgkx0l",
+              ...agreementFields,
             }),
           });
           assert.equal(bitcoinChallengeResponse.status, 200);
@@ -271,6 +289,7 @@ jobs:
             },
             body: JSON.stringify({
               address: "37qyp7jQAzqb2rCBpMvVtLDuuzKAUCVnJb",
+              ...agreementFields,
             }),
           });
           assert.equal(unsupportedBitcoinAddress.status, 400);
@@ -284,6 +303,7 @@ jobs:
             },
             body: JSON.stringify({
               address: "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+              ...agreementFields,
             }),
           });
           assert.equal(tronChallengeResponse.status, 200);
@@ -304,7 +324,7 @@ jobs:
               Origin: base,
               "Content-Type": "application/json",
             },
-            body: JSON.stringify({ address: "not-a-tron-address" }),
+            body: JSON.stringify({ address: "not-a-tron-address", ...agreementFields }),
           });
           assert.equal(unsupportedTronAddress.status, 400);
 
