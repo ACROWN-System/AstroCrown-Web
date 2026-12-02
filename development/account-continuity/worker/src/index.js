@@ -2218,7 +2218,6 @@ async function api(request, env, config) {
   if (url.pathname === "/api/account/browser-recognition" && request.method === "GET") return browserRecognitionStatus(db, request);
   if (url.pathname === "/api/account/primary-wallet/options" && request.method === "POST") {
     const payload = await bodyJson(request);
-  if (url.pathname === "/api/wallet/connection/consent") return recordWalletOnlyAgreement(db, env, request, payload);
     return issuePrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
   }
   if (url.pathname === "/api/account/primary-wallet/solana/options" && request.method === "POST") {
@@ -2254,6 +2253,7 @@ async function api(request, env, config) {
   if (request.method === "GET" || request.method === "HEAD") throw fail(404, "The account endpoint does not exist.");
   if (request.method !== "POST") throw fail(405, "The account endpoint requires POST.");
   const payload = await bodyJson(request);
+  if (url.pathname === "/api/wallet/connection/consent") return recordWalletOnlyAgreement(db, env, request, payload);
   if (url.pathname === "/api/account/browser-recognition/enable") return enableBrowserRecognition(db, env, request, payload, config);
   if (url.pathname === "/api/account/browser-recognition/revoke") return revokeBrowserRecognition(db, env, request, payload);
   if (url.pathname === "/api/staging/acknowledge") {
