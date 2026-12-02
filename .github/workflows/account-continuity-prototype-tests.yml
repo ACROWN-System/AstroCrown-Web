@@ -52,20 +52,23 @@ jobs:
           genesis = genesis_path.read_text(encoding="utf-8")
 
           required_ui = (
-              "Select a detected wallet to continue.",
-              "New to AstroCrown?",
-              "Create an account",
-              "Already have an account?",
-              "Sign message and create account",
-              "account-wallet-create-form",
-              "account-create-screen",
+              "Wallet account",
+              "Connect your wallet",
+              "Connected wallets",
+              "Add wallet",
+              "account-agreement-accepted",
+              "wallet-connection-agreement-accepted",
               "account-wallet-loss-accepted",
-              "account-wallet-terms-accepted",
+              "accountTermsAccepted",
+              "accountTermsVersion",
+              "walletTermsVersion",
+              "privacyAcknowledged",
+              "privacyPolicyVersion",
               "walletLossAcknowledged",
-              "termsAccepted",
               "eip6963:requestProvider",
               "wallet_requestPermissions",
               "personal_sign",
+              "astrocrown:wallet-session-changed",
           )
           missing = [item for item in required_ui if item not in ui]
           if missing:
@@ -96,8 +99,14 @@ jobs:
           for item in (
               "walletLossAcknowledged !== true",
               "walletLossNoticeVersion !== WALLET_LOSS_NOTICE_VERSION",
-              "termsAccepted !== true",
-              "termsVersion !== TERMS_VERSION",
+              "accountTermsAccepted !== true",
+              "accountTermsVersion !== ACCOUNT_TERMS_VERSION",
+              "walletTermsVersion !== WALLET_TERMS_VERSION",
+              "privacyAcknowledged !== true",
+              "privacyPolicyVersion !== PRIVACY_POLICY_VERSION",
+              "auth_agreement_acceptances",
+              "/api/wallet/connection/consent",
+              "validateAccountAgreement(payload)",
               "transactionAuthorized: false",
           ):
               if item not in worker:
