@@ -528,7 +528,7 @@ def main() -> int:
                 }"""
             )
             assert restored["status"] == 200 and restored["body"].get("authenticated") is True
-            assert restored["body"].get("termsVersion") == "account-terms-draft-0.5-2026-12-02"
+            assert restored["body"].get("termsVersion") == "account-terms-draft-0.6-2026-12-03"
             assert restored["body"].get("termsAcceptedAt") != created_status["body"].get("termsAcceptedAt"), (
                 "The returning sign-in did not record a fresh account agreement acceptance."
             )
