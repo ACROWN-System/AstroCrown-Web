@@ -125,10 +125,10 @@ jobs:
           const status = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
           const agreementFields = {
             accountTermsAccepted: true,
-            accountTermsVersion: "account-terms-draft-0.5-2026-12-02",
+            accountTermsVersion: "account-terms-draft-0.6-2026-12-03",
             walletTermsVersion: "wallet-connection-terms-draft-0.1-2026-12-02",
             privacyAcknowledged: true,
-            privacyPolicyVersion: "privacy-policy-draft-0.5-2026-12-02",
+            privacyPolicyVersion: "privacy-policy-draft-0.6-2026-12-03",
           };
           assert.equal(status.authenticated, false);
           assert.equal(status.walletSignInAvailable, true);
