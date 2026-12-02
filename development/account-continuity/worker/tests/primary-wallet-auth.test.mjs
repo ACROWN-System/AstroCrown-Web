@@ -167,7 +167,7 @@ test("the single Wallet account dialog separates returning authentication from g
   );
   assert.match(ui, /function renderSignIn\(\)/);
   assert.match(ui, /Wallet account/);
-  assert.match(ui, /var termsHref = walletOnly \?\s*"\/account-continuity\/prototype\/wallet-connection-terms\.html"\s*:\s*"\/account-continuity\/prototype\/terms-of-use\.html"/);
+  assert.match(ui, /var termsHref = walletOnly\s*\?\s*"\/account-continuity\/prototype\/wallet-connection-terms\.html"\s*:\s*"\/account-continuity\/prototype\/terms-of-use\.html"/s);
   assert.ok(ui.includes("'<span>I agree to the <a href=\"' + termsHref + '\" target=\"_blank\""));
   assert.match(ui, /Terms &amp; Conditions · Last updated: /);
   assert.match(ui, /Privacy Policy · Last updated: /);
@@ -219,7 +219,8 @@ test("wallet-only connection has its own context-specific Terms link and never c
   assert.match(ui, /transactionAuthorized: false/);
   assert.match(worker, /\/api\/wallet\/connection\/consent/);
   assert.match(worker, /recordWalletOnlyAgreement\(db, env, request, payload\)/);
-  assert.match(worker, /consent_scope = 'wallet'/);
+  assert.match(worker, /VALUES\(\?,NULL,'wallet',/);
+  assert.match(worker, /consentScope: "wallet"/);
   assert.doesNotMatch(ui, /sessionStorage\.setItem\([^\n]*(?:signature|private|secret|seed)/i);
   assert.doesNotMatch(worker, /walletPassword|seedPhrase|privateKey|mnemonic/);
 });
