@@ -208,33 +208,124 @@ def main() -> int:
             )
             record("Page-specific notice acknowledged through the local Worker")
 
-            # Open account creation and verify disclosures, wallet selection and submission
-            # are available in one continuous signup screen.
-            page.locator("#open-account-dialog").click()
-            account_dialog = page.locator("#account-dialog")
-            account_dialog.wait_for(state="visible", timeout=10000)
-            page.get_by_role("tab", name="Sign Up", exact=True).click()
-            signup_form = page.locator("#account-wallet-create-form")
-            signup_form.wait_for(state="visible", timeout=10000)
-            assert page.locator("#account-create-review-step").count() == 0, (
-                "Signup retained the obsolete separate review step."
+            # Wallet-only connection is independent from AstroCrown account ownership.
+            wallet_signatures_before = len(signing_events)
+            page.locator("#wallet-connect-trigger").click()
+            wallet_dialog = page.locator("#account-dialog")
+            wallet_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-dialog-context").inner_text() == "Connect your wallet"
+            wallet_agreement = page.locator("#wallet-connection-agreement-accepted")
+            assert wallet_agreement.is_checked() is False, (
+                "The Wallet agreement checkbox must start unchecked for each new connection flow."
             )
-            assert page.locator("#account-create-wallet-step").count() == 0, (
-                "Signup retained the obsolete separate wallet step."
-            )
-            record("Signup presents the owner warning, required acknowledgements and wallet choice on one screen")
-
-            # Connect only the explicitly selected synthetic wallet. This exposes
-            # its public address but must not create an account or authenticate.
+            wallet_dialog.locator(".wallet-add-section > summary").click()
             owner_card = page.locator(
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
             )
             owner_card.wait_for(state="visible", timeout=15000)
+            rpc_before_agreement = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
             owner_card.click()
-            owner_address = page.locator("#account-wallet-account")
-            owner_address.wait_for(state="visible", timeout=10000)
-            assert owner_address.input_value().lower() == owner.address.lower(), (
-                "The wallet chooser did not preserve the exact synthetic primary address."
+            assert page.locator("#wallet-agreement-error").is_visible(), (
+                "Wallet connection proceeded without the Wallet Terms and Privacy acknowledgement."
+            )
+            assert page.evaluate("window.__astroCrownTestRpcMethods || []") == rpc_before_agreement, (
+                "A wallet provider was contacted before the Wallet agreement checkbox was checked."
+            )
+            wallet_agreement.check()
+            with page.expect_response(
+                lambda response: "/api/wallet/connection/consent" in response.url,
+                timeout=15000,
+            ) as wallet_consent_info:
+                owner_card.click()
+            wallet_consent_response = wallet_consent_info.value
+            wallet_consent = wallet_consent_response.json()
+            assert wallet_consent_response.status == 200 and wallet_consent.get("accepted") is True
+            assert wallet_consent.get("consentScope") == "wallet"
+            assert wallet_consent.get("transactionAuthorized") is False
+            assert wallet_consent.get("accountCreated") is False
+            assert wallet_consent.get("accountLinked") is False
+            assert len(signing_events) == wallet_signatures_before, (
+                "Wallet-only connection unexpectedly requested an authentication signature."
+            )
+            wallet_status = page.evaluate(
+                """async () => {
+                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  return { status: response.status, body: await response.json() };
+                }"""
+            )
+            assert wallet_status["status"] == 200 and wallet_status["body"].get("authenticated") is False, (
+                "Wallet-only connection created or authenticated an AstroCrown account."
+            )
+            assert wallet_dialog.locator(".wallet-session-item").count() == 1
+            assert wallet_agreement.is_checked() is False, (
+                "The agreement checkbox was not reset after the first wallet connection."
+            )
+            record("Wallet-only connection records Wallet Terms and Privacy versions without account creation, linking or signature")
+
+            # Adding another wallet is a separate connection and requires fresh agreement confirmation.
+            secondary_card = page.locator(
+                '.account-wallet-detected-card[data-wallet-provider-id="injected-1"]'
+            )
+            secondary_card.wait_for(state="visible", timeout=15000)
+            wallet_agreement.check()
+            with page.expect_response(
+                lambda response: "/api/wallet/connection/consent" in response.url,
+                timeout=15000,
+            ) as second_wallet_consent_info:
+                secondary_card.click()
+            second_wallet_consent_response = second_wallet_consent_info.value
+            second_wallet_consent = second_wallet_consent_response.json()
+            assert second_wallet_consent_response.status == 200
+            assert second_wallet_consent.get("consentScope") == "wallet"
+            assert wallet_dialog.locator(".wallet-session-item").count() == 2
+            assert wallet_agreement.is_checked() is False, (
+                "Adding another wallet did not reset the Wallet agreement checkbox."
+            )
+            assert len(signing_events) == wallet_signatures_before, (
+                "Adding a Wallet-only address unexpectedly requested a signature."
+            )
+            record("A second wallet can be added independently and each wallet connection requires fresh agreement")
+
+            page.locator("#account-dialog-close").click()
+            wallet_dialog.wait_for(state="hidden", timeout=10000)
+
+            # Open the single Account dialog. A wallet click before agreement must not
+            # request address access or a signature; the same dialog then detects a new owner.
+            page.locator("#open-account-dialog").click()
+            account_dialog = page.locator("#account-dialog")
+            account_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-dialog-context").inner_text() == "Wallet account"
+            assert page.locator("#account-agreement-accepted").is_checked() is False
+            owner_card = page.locator(
+                '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
+            )
+            owner_card.wait_for(state="visible", timeout=15000)
+            account_rpc_before_agreement = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            owner_card.click()
+            assert page.locator("#account-agreement-error").is_visible(), (
+                "Account connection proceeded without current Account Terms and Privacy acknowledgement."
+            )
+            assert page.evaluate("window.__astroCrownTestRpcMethods || []") == account_rpc_before_agreement, (
+                "A wallet provider was contacted before the Account agreement checkbox was checked."
+            )
+            page.locator("#account-agreement-accepted").check()
+
+            before_create_signatures = len(signing_events)
+            with page.expect_response(
+                lambda response: "/api/account/primary-wallet/verify" in response.url,
+                timeout=20000,
+            ) as new_owner_verify_info:
+                owner_card.click()
+            new_owner_verify_response = new_owner_verify_info.value
+            assert new_owner_verify_response.status == 409, (
+                "A previously unknown wallet should be asked to acknowledge the permanent-owner warning before account creation."
+            )
+            owner_panel = page.locator("#account-new-owner-panel")
+            owner_panel.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-wallet-loss-accepted").is_checked() is False
+            assert not owner_panel.locator("#account-create-confirmed").is_disabled()
+            assert len(signing_events) == before_create_signatures + 1, (
+                "The initial owner-wallet check did not perform exactly one off-chain proof."
             )
             status = page.evaluate(
                 """async () => {
@@ -243,51 +334,31 @@ def main() -> int:
                 }"""
             )
             assert status["status"] == 200 and status["body"].get("authenticated") is False, (
-                "Connecting the wallet alone created or authenticated an AstroCrown account."
+                "The first wallet proof created an account before the owner warning was acknowledged."
             )
-            record("Wallet connection exposes the selected address without creating an account or session")
+            record("The unified Account dialog identifies a new owner but does not create an account before the separate owner acknowledgement")
 
-            # Both acknowledgements remain independently mandatory. Native form
-            # validation prevents submission with neither or only one accepted.
-            submit_button = page.locator('#account-wallet-create-form button[type="submit"]')
-            wallet_loss = page.locator("#account-wallet-loss-accepted")
-            terms = page.locator("#account-wallet-terms-accepted")
-            assert signup_form.evaluate("(form) => form.checkValidity()") is False, (
-                "Signup became valid without either required acknowledgement."
+            # The new-user-only permanent-owner warning is independent from legal agreement.
+            page.locator("#account-wallet-loss-accepted").check()
+            with page.expect_response(
+                lambda response: "/api/account/primary-wallet/verify" in response.url,
+                timeout=20000,
+            ) as create_verify_info:
+                page.locator("#account-create-confirmed").click()
+            create_verify_response = create_verify_info.value
+            assert create_verify_response.status == 200, (
+                "The explicitly acknowledged new-account creation did not complete successfully."
             )
-            submit_button.click()
-            assert not page.locator("#account-dashboard").is_visible(), (
-                "Signup proceeded without the required acknowledgements."
-            )
-            wallet_loss.check()
-            assert signup_form.evaluate("(form) => form.checkValidity()") is False, (
-                "Signup became valid after only the wallet-loss acknowledgement."
-            )
-            submit_button.click()
-            assert not page.locator("#account-dashboard").is_visible(), (
-                "Signup proceeded after only one required acknowledgement."
-            )
-            terms.check()
-            assert signup_form.evaluate("(form) => form.checkValidity()") is True, (
-                "Signup did not become valid after both independent acknowledgements."
-            )
-            record("Both owner-wallet loss and Terms/Privacy acknowledgements remain independently required")
 
-            # The final form submission performs the origin-bound off-chain
-            # ownership proof and creates the account; no transaction is requested.
-            submit_button.click()
+            success_dialog = page.locator("dialog.account-result-dialog")
+            success_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Account created successfully"
+            success_dialog.get_by_role("button", name="OK", exact=True).click()
             page.wait_for_function(
                 "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
                 timeout=20000,
             )
-
-            # The application presents a success acknowledgement after signup.
-            # Complete that intended UI step before interacting with dashboard controls.
-            success_dialog = page.locator("dialog.account-result-dialog")
-            success_dialog.wait_for(state="visible", timeout=10000)
-            success_dialog.get_by_role("button", name="Continue", exact=True).click()
-            success_dialog.wait_for(state="hidden", timeout=10000)
-            record("Signup success dialog acknowledged before dashboard actions")
+            record("Account created successfully dialog acknowledged with OK before opening Account Profile")
 
             # Capture the newly created account identity before exercising wallet
             # linking, logout and owner-wallet continuity below.
@@ -388,6 +459,7 @@ def main() -> int:
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-1"]'
             )
             wrong_wallet_card.wait_for(state="visible", timeout=15000)
+            page.locator("#account-agreement-accepted").check()
             before_wrong_sign = len(signing_events)
             with page.expect_response(
                 lambda response: "/api/account/primary-wallet/verify" in response.url,
@@ -427,13 +499,27 @@ def main() -> int:
             )
             record("Linked secondary wallet was rejected as a substitute for the permanent owner")
 
-            # Re-authenticate using the original primary wallet; the same account must return.
-            page.locator(
-                '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
-            ).click()
-            page.wait_for_function(
-                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+            # Re-authenticate using the original primary wallet. A fresh Account
+            # agreement confirmation is required even though the account already exists.
+            page.locator("#account-agreement-accepted").check()
+            with page.expect_response(
+                lambda response: "/api/account/primary-wallet/verify" in response.url,
                 timeout=20000,
+            ) as owner_signin_info:
+                page.locator(
+                    '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
+                ).click()
+            owner_signin_response = owner_signin_info.value
+            assert owner_signin_response.status == 200, (
+                "The original owner wallet did not authenticate the existing account."
+            )
+            returning_dialog = page.locator("dialog.account-result-dialog")
+            returning_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Welcome back!"
+            returning_dialog.get_by_role("button", name="OK", exact=True).click()
+            page.wait_for_function(
+                "() => !document.querySelector('#account-dialog').open",
+                timeout=10000,
             )
             restored = page.evaluate(
                 """async () => {
@@ -442,6 +528,10 @@ def main() -> int:
                 }"""
             )
             assert restored["status"] == 200 and restored["body"].get("authenticated") is True
+            assert restored["body"].get("termsVersion") == "account-terms-draft-0.6-2026-12-03"
+            assert restored["body"].get("termsAcceptedAt") != created_status["body"].get("termsAcceptedAt"), (
+                "The returning sign-in did not record a fresh account agreement acceptance."
+            )
             assert restored["body"].get("accountIdentifier") == account_id, (
                 "Signing in again with the original owner wallet did not restore the same account."
             )
@@ -472,6 +562,10 @@ def main() -> int:
             report["result"] = "PASSED"
             report["account_identifier"] = account_id
             report["owner_wallet_immutable"] = True
+            report["wallet_only_connections"] = 2
+            report["wallet_only_connections_have_no_account_link"] = True
+            report["wallet_only_connection_signature_count"] = wallet_signatures_before
+            report["fresh_account_agreement_on_every_sign_in"] = True
             report["secondary_wallet_linked"] = True
             report["secondary_wallet_cannot_authenticate"] = True
             report["genesis_enrolment_remains_separate"] = True

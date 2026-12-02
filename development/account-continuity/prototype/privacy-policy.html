@@ -18,8 +18,8 @@ p,li{color:var(--muted)}a{color:var(--gold)}.meta{font-size:12px;color:#8192aa}
 <p class="meta">ASTROCROWN · ACCOUNT PRIVACY</p>
 <h1>Privacy Policy</h1>
 <p class="notice">DRAFT ONLY — NOT APPROVED FOR PRODUCTION OR REAL-USER ACCEPTANCE</p>
-<p><strong>Draft revision:</strong> 0.4 · 28 November 2026</p>
-<p><strong>Status:</strong> This is a development draft for the wallet-only AstroCrown account and Genesis programme relationship. It must be reviewed against the actual production service operator, hosting configuration, data flows and applicable privacy law before real-user data is collected.</p>
+<p><strong>Draft revision:</strong> 0.6 · 3 December 2026</p>
+<p><strong>Status:</strong> This is a development draft for the independent wallet-connection experience, wallet-only sessions and AstroCrown account services. It must be reviewed against the actual production service operator, hosting configuration, data flows and applicable privacy law before real-user data is collected.</p>
 
 <h2>1. Which environment are you using?</h2>
 <p>The public Cloudflare staging website is a temporary test environment. Use a disposable wallet with no valuable assets and synthetic profile information. Staging account records, sessions, profiles and test data may be reset or deleted during qualification. Do not use a production wallet or send real funds.</p>
@@ -27,62 +27,57 @@ p,li{color:var(--muted)}a{color:var(--gold)}.meta{font-size:12px;color:#8192aa}
 <p>This policy is a development draft and does not identify all production service providers, legal bases, jurisdictions, retention periods or data-subject request contacts. Those details must be completed before production onboarding.</p>
 
 <h2>2. The account identity model</h2>
-<p>Each ordinary AstroCrown account is identified by one primary EVM wallet public address. The primary wallet is the account sign-in identity and recovery anchor. Genesis profile information, public display name, programme membership, badge and entitlements are attached to the same AstroCrown account. Genesis is not a separate account or sign-in service.</p>
-<p>The current primary sign-in flow supports EVM externally owned accounts using an EIP-191 personal-message signature. The browser discovers compatible wallet providers, the user chooses the provider and confirms the exact public address to use, and the Worker verifies a short-lived, origin-bound challenge before issuing a session.</p>
+<p>Each AstroCrown account is identified by one designated primary owner wallet from the supported wallet families and networks enabled for account authentication. That exact wallet is the account sign-in identity and permanent recovery authority. Additional wallets may be linked for separately authorised purposes, but cannot replace or recover the primary owner wallet. Information relating to the account and its authorised wallet connections is processed for the account services described in this policy.</p>
+<p>The current primary sign-in implementation contains qualified proof adapters for EVM EOA/EIP-191, Solana Wallet Standard message proofs, Bitcoin browser-wallet BIP-322 Simple and TRON TIP-191. Only the provider and network combinations shown as enabled in the live staging interface may be used. A wallet-only connection is separate: it exposes public address/network information for the current browser session and does not create an account session or link the wallet to an account.</p>
 <p>AstroCrown never asks for, receives or stores a wallet private key, seed phrase, mnemonic or recovery words. Never enter them into the AstroCrown website or send them to AstroCrown staff, support personnel, NOVA or anyone else.</p>
 
 <h2>3. Information processed</h2>
-<p>The wallet-only account service may process and store the following information to provide the requested account functions:</p>
+<p>The AstroCrown account and independent wallet-connection services may process and store the following information to provide the requested functions:</p>
 <ul>
-<li><strong>Primary wallet identity:</strong> the public EVM wallet address and chain identifier selected for the account.</li>
+<li><strong>Primary wallet identity:</strong> the public address and chain namespace/network reference selected as the account's permanent owner identity.</li>
 <li><strong>Account record:</strong> a stable internal account identifier, account creation timestamp, user-selected or generated public profile name where available, avatar selection and optional referral value.</li>
 <li><strong>Authentication data:</strong> short-lived challenge metadata, nonce/request identifiers, signature verification result, session expiry and a cryptographic hash of the session token. The raw reusable wallet secret and private key are not stored.</li>
-<li><strong>Consent records:</strong> the accepted Terms of Use and Privacy Policy version, acceptance timestamp, wallet-loss warning version and acknowledgement timestamp.</li>
-<li><strong>Genesis programme data:</strong> the profile linked to the same AstroCrown account ID, public display name, programme status, linked public network addresses, ownership-proof metadata, programme entitlement status and relevant public payment or purchase evidence if those features are later enabled.</li>
+<li><strong>Agreement records:</strong> the applicable Account Terms or Wallet Connection Terms version, the Privacy Policy version, connection scope, the wallet provider identifier, chain namespace and network reference, acceptance timestamp and a keyed digest of the public wallet identity. Account creation also records the primary-wallet loss warning version and acknowledgement timestamp.</li>
+<li><strong>Wallet-only session state:</strong> selected public wallet addresses, network and provider details held for the current browser session so you can choose a wallet for a compatible operation. This session state is not an AstroCrown account and does not link the wallet to an account.</li>
 <li><strong>Security and abuse-prevention data:</strong> request timestamps, rate-limit counters and keyed digests used to apply request limits. Infrastructure providers may independently process network and diagnostic metadata as described in their own notices.</li>
 </ul>
 <p>The precise fields and retention periods must be kept aligned with the deployed schema and production infrastructure before this draft is approved.</p>
 
 <h2>4. Information not requested for wallet authentication</h2>
 <p>The ordinary wallet account sign-in flow does not require an email address, phone number, password or passkey credential. AstroCrown does not request or store the wallet's private key, seed phrase, mnemonic or recovery words. No ordinary-account passkey login, password reset, email/SMS recovery or one-time passkey recovery key is provided.</p>
-<p>A wallet public address is pseudonymous, not anonymous. It may be associated with public blockchain transactions and activity by anyone using public network data. If you use the same address across services or publish it elsewhere, other people may be able to associate those activities.</p>
+<p>A wallet public address is pseudonymous, not anonymous. It may be associated with public blockchain transactions and activity by anyone using public network data. If you use the same address across services or publish it elsewhere, other people may be able to associate those activities. A Wallet-only connection agreement receipt records a keyed digest of the address claimed by the connected browser provider; it does not itself constitute a cryptographic proof of address ownership or an AstroCrown account identity.</p>
 
 <h2>5. What the wallet signature does</h2>
 <p>The sign-in message is an off-chain personal-message proof of control of the selected public address. The signature is verified by the AstroCrown Worker to establish the account session. It is not broadcast to a blockchain, does not require gas and does not authorize a transaction, token approval, transfer, payment or spending permission.</p>
-<p>Connecting a wallet provider and exposing an address is distinct from signing the authentication challenge. The user chooses the provider and confirms the address. AstroCrown does not silently select an address from an account list when multiple addresses are available.</p>
+<p>Connecting a wallet provider and exposing an address is distinct from signing an account authentication challenge. A Wallet-only connection does not require a signature and does not create an AstroCrown account or account session. The user chooses the provider and confirms the address. AstroCrown does not silently select an address from an account list when multiple addresses are available.</p>
 
 <h2>6. Wallet loss and account recovery</h2>
 <p>The primary wallet is the only ordinary AstroCrown account recovery anchor. To regain access, you must restore the same wallet and address through your wallet provider's own recovery process or an offline backup you created.</p>
 <p>If you permanently lose access to the primary wallet and every restoration path, access to the associated AstroCrown account is permanently lost. AstroCrown cannot reset or recreate the wallet, recover its secret words, bypass wallet proof or move the account to another address. AstroCrown staff and administrators will never ask you for seed phrases, private keys or recovery words.</p>
 
-<h2>7. Genesis and additional network addresses</h2>
-<p>Genesis programme data is stored in programme-specific records but is bound to the same AstroCrown account ID. This separation keeps programme, entitlement and financial-evidence records distinct from ordinary account session data; it does not create a second account or authentication authority.</p>
-<p>The primary identity wallet is automatically associated with the Genesis profile as its primary Ethereum address. Additional Ethereum, TRON or Solana addresses may be linked to the same account for specific supported programme functions. Each additional address must independently prove control using a fresh off-chain message signature. A linked address is not an alternate login or recovery identity.</p>
-<p>In the current staging environment, Genesis payment acceptance, qualifying payments, purchases and automatic token issuance are disabled. No funds should be sent. If payment functionality is approved in the future, the policy must be updated to identify the payment data collected, the actual processing purposes, providers, retention and legal basis before the feature is enabled.</p>
-
-<h2>8. Payments and automated permissions</h2>
+<h2>7. Payments and automated permissions</h2>
 <p>Sign-in, wallet connection and additional-address linking do not authorize spending. When payments are eventually enabled, every payment must display the asset, exact amount, network, destination and applicable fees and require a separate confirmation in the user's wallet. Ordinary account sign-in must never create an unlimited token approval or standing spending permission.</p>
 <p>Any future automated trading or payment tool must require a separate, explicit, narrowly scoped, capped, time-limited and revocable authorization. No such automated spending authorization is active in staging.</p>
 
-<h2>9. Service providers and transfers</h2>
+<h2>8. Service providers and transfers</h2>
 <p>The staging service is hosted through Cloudflare Workers and D1. A user's wallet provider is an independent service selected by the user. AstroCrown does not control the wallet provider's software, account recovery, security procedures or independent data practices. Cloudflare and other providers may process technical information needed to deliver, secure and operate their services.</p>
-<p>The production version of this policy must identify the actual service providers, relevant processing roles, data locations and any international transfers, and must link to the providers' current privacy notices. This development draft is not a complete provider or transfer register.</p>
+<p>Wallet-only agreement records retain the Wallet Connection Terms and Privacy Policy versions, connection scope, wallet provider identifier, chain namespace and network reference, acceptance timestamp and a keyed digest of the selected public wallet identity. The raw public address and any wallet signature or secret are not included in that agreement receipt. The current-session wallet list may contain public addresses and provider/network details in browser session storage so the user can select a wallet for an operation. The production version of this policy must identify the actual service providers, relevant processing roles, data locations and any international transfers, and must link to the providers' current privacy notices. This development draft is not a complete provider or transfer register.</p>
 
-<h2>10. Retention, deletion and account closure</h2>
-<p>Staging data is temporary and may be reset or deleted as part of qualification or cleanup. Session credentials expire and session-token hashes are retained only as needed for the account session and security controls. Challenge records are intended to be short-lived and single-use. Programme and public-ledger evidence may need different retention treatment from disposable account sessions because it can support audit, entitlement or public verification functions.</p>
+<h2>9. Retention, deletion and account closure</h2>
+<p>Staging data is temporary and may be reset or deleted as part of qualification or cleanup. Session credentials expire and session-token hashes are retained only as needed for the account session and security controls. Challenge records are intended to be short-lived and single-use. Agreement and security records may require different retention treatment from disposable account sessions because they document acceptance and help prevent abuse.</p>
 <p>The final retention schedule, deletion procedure, backup lifecycle, handling of immutable public blockchain information and process for privacy requests must be reviewed and published before production. Closing an AstroCrown account cannot erase information already recorded on a public blockchain by a user or third party.</p>
 
-<h2>11. Communications, feedback and case access</h2>
+<h2>10. Communications, feedback and case access</h2>
 <p>Email, SMS, newsletter delivery, private account messages, feedback and grievance/case access are not enabled in the current staging qualification. This staging account does not subscribe you to a mailing list and does not send email or SMS messages.</p>
 <p>If these features are introduced, AstroCrown must publish their specific purposes, data fields, access controls, retention, delivery providers and available choices before collecting real information for them.</p>
 
-<h2>12. Security</h2>
+<h2>11. Security</h2>
 <p>AstroCrown uses server-side signature verification, short-lived challenges, account sessions, origin checks and rate limits to protect the wallet account flow. No security measure can guarantee prevention of every incident. The production security description must be kept consistent with the actual deployed implementation and reviewed after material changes.</p>
 
-<h2>13. Your privacy choices and requests</h2>
+<h2>12. Your privacy choices and requests</h2>
 <p>Applicable privacy laws may provide rights to request access, correction, deletion, restriction or other handling of personal information. The process, exceptions, identity-verification requirements, response timelines and contact details must be specified for the production operator and relevant jurisdictions before real users are onboarded.</p>
 
-<h2>14. Changes and contact</h2>
+<h2>13. Changes and contact</h2>
 <p>Material changes to this policy should identify the new version and effective date and be communicated where reasonably practicable. Renewed acknowledgement or consent will be requested where required by law or appropriate to the change.</p>
 <p>Before production launch, AstroCrown must publish the identity and contact details of the responsible service operator and a working privacy-request contact. Those details have not yet been approved in this development draft.</p>
 

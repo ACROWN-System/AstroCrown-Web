@@ -5,7 +5,10 @@
   var content = document.getElementById("account-content");
   var feedback = document.getElementById("account-feedback");
   var openButton = document.getElementById("open-account-dialog");
+  var walletConnectButton = document.getElementById("wallet-connect-trigger");
+  var accountMenu = document.getElementById("account-menu");
   var closeButton = document.getElementById("account-dialog-close");
+  var dialogContextLabel = document.getElementById("account-dialog-context");
   var dashboard = document.getElementById("account-dashboard");
   var dashboardContent = document.getElementById("account-dashboard-content");
   var adminDashboard = document.getElementById("admin-dashboard");
@@ -18,15 +21,22 @@
   var communicationsState = { items: [], unreadCounts: { alerts: 0, messages: 0 }, nextCursor: null };
   var activeCommunicationsSection = "alerts";
   var mode = "signin";
-  var successKind = "signup";
+  var walletOnlyConnections = [];
+  var activeWalletOnlyConnectionId = "";
+  var walletSessionHydrated = false;
   var accountState = { authenticated: false };
   var focusBeforeOpen = null;
   var busy = false;
   var pendingAdminWalletMessage = null;
   var accountResultDialog = null;
   var linkedWalletCandidate = null;
-  var termsVersion = "development-terms-2026-10-31-v0.3";
+  var accountTermsVersion = "account-terms-draft-0.6-2026-12-03";
+  var walletTermsVersion = "wallet-connection-terms-draft-0.1-2026-12-02";
+  var privacyPolicyVersion = "privacy-policy-draft-0.6-2026-12-03";
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
+  var accountTermsLastUpdated = "03/12/26";
+  var walletTermsLastUpdated = "02/12/26";
+  var privacyPolicyLastUpdated = "03/12/26";
   var discoveredWalletProviders = [];
   var discoveredSolanaWalletProviders = [];
   var discoveredBitcoinWalletProviders = [];
@@ -121,7 +131,7 @@
     feedback.classList.toggle("is-visible", Boolean(message));
   }
 
-  function showAccountResultDialog(kind, heading, message) {
+  function showAccountResultDialog(kind, heading, message, buttonLabel, onConfirm) {
     if (!accountResultDialog) {
       accountResultDialog = document.createElement("dialog");
       accountResultDialog.className = "account-result-dialog";
@@ -139,10 +149,12 @@
       var close = document.createElement("button");
       close.type = "button";
       close.className = "account-primary";
-      close.textContent = "Continue";
       close.addEventListener("click", function () {
+        var action = accountResultDialog && accountResultDialog.onConfirm;
         if (typeof accountResultDialog.close === "function") accountResultDialog.close();
         else accountResultDialog.removeAttribute("open");
+        accountResultDialog.onConfirm = null;
+        if (typeof action === "function") action();
       });
       shell.appendChild(mark);
       shell.appendChild(title);
@@ -155,19 +167,24 @@
           else accountResultDialog.removeAttribute("open");
         }
       });
+      accountResultDialog.addEventListener("cancel", function (event) {
+        if (accountResultDialog.dataset.kind === "success") event.preventDefault();
+      });
       document.body.appendChild(accountResultDialog);
     }
     accountResultDialog.dataset.kind = kind === "success" ? "success" : "error";
+    accountResultDialog.onConfirm = typeof onConfirm === "function" ? onConfirm : null;
     var resultMark = accountResultDialog.querySelector(".account-result-dialog-mark");
     var resultTitle = document.getElementById("account-result-dialog-title");
     var resultMessage = document.getElementById("account-result-dialog-message");
+    var actionButton = accountResultDialog.querySelector("button");
     if (resultMark) resultMark.textContent = kind === "success" ? "✓" : "!";
-    if (resultTitle) resultTitle.textContent = heading || (kind === "success" ? "Account created successfully" : "Account creation failed");
+    if (resultTitle) resultTitle.textContent = heading || (kind === "success" ? "Completed successfully" : "The operation could not be completed");
     if (resultMessage) resultMessage.textContent = message || "";
+    if (actionButton) actionButton.textContent = buttonLabel || (kind === "success" ? "OK" : "Close");
     if (typeof accountResultDialog.showModal === "function" && !accountResultDialog.open) accountResultDialog.showModal();
     else accountResultDialog.setAttribute("open", "open");
-    var action = accountResultDialog.querySelector("button");
-    if (action) action.focus();
+    if (actionButton) actionButton.focus();
   }
 
   async function requestJson(path, payload) {
@@ -252,28 +269,29 @@
       );
       communicationsButton.setAttribute("title", unread ? unread + " pending communication(s)" : "Alerts and Messages");
     }
+    if (accountMenu) accountMenu.hidden = !authenticated;
     if (authenticated) {
       var avatarId = normalizeAvatarId(accountState.avatarId);
       openButton.classList.add("is-authenticated");
       openButton.dataset.avatarId = avatarId;
-      openButton.innerHTML = avatarSvg(avatarId, "account-avatar-trigger-svg");
-      openButton.setAttribute("aria-label", "Open your AstroCrown account");
-      openButton.setAttribute("title", "Open your AstroCrown account");
-      openButton.setAttribute("aria-haspopup", "dialog");
-      openButton.setAttribute("aria-controls", "account-dialog");
+      openButton.innerHTML =
+        '<span class="account-avatar-trigger-mark">' + avatarSvg(avatarId, "account-avatar-trigger-svg") + '</span>' +
+        '<svg class="account-avatar-trigger-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+      openButton.setAttribute("aria-label", "Open your AstroCrown account menu");
+      openButton.setAttribute("title", "Account menu");
+      openButton.setAttribute("aria-haspopup", "menu");
+      openButton.setAttribute("aria-expanded", "false");
+      openButton.setAttribute("aria-controls", "account-menu");
       return;
     }
     openButton.classList.remove("is-authenticated");
     openButton.removeAttribute("data-avatar-id");
-    openButton.removeAttribute("title");
-    openButton.setAttribute("aria-label", "Log In to AstroCrown");
-    openButton.setAttribute("title", "Log In to AstroCrown");
+    openButton.setAttribute("aria-label", "Open your AstroCrown account");
+    openButton.setAttribute("title", "Account");
     openButton.setAttribute("aria-haspopup", "dialog");
+    openButton.setAttribute("aria-expanded", "false");
     openButton.setAttribute("aria-controls", "account-dialog");
-    openButton.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">' +
-        '<circle cx="12" cy="8" r="3.4"/><path d="M5.5 20c.6-3.6 2.8-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/>' +
-      '</svg><span>Log In</span>';
+    openButton.innerHTML = '<span>Account</span>';
   }
 
   function walletProviderLabel(entry) {
@@ -1447,7 +1465,7 @@
         requestedAddress
           ? "Your previously selected Solana address is no longer available. Review the current addresses and explicitly choose one again. AstroCrown will not silently replace your selected owner identity."
           : connectOnly === true
-            ? "Solana wallet connected. Choose the exact mainnet address you want as your permanent AstroCrown owner identity."
+            ? "Solana wallet connected. Choose the exact mainnet address you want to connect for supported operations."
             : "This Solana wallet exposes more than one mainnet address. Choose the exact address to continue sign-in.",
         "info"
       );
@@ -1459,7 +1477,7 @@
     selectedWalletAddress = address;
     if (connectOnly === true) {
       showFeedback(
-        "Solana wallet connected. Confirm that this exact mainnet address is your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+        "Solana wallet connected for this session. This does not create an AstroCrown account or authorize a transaction.",
         "success"
       );
       return { connected: true, address: address };
@@ -1489,11 +1507,11 @@
       throw new Error("This Solana wallet does not expose a supported off-chain message-signing method for the selected account. No transaction or permission was requested.");
     }
 
-    var challenge = await requestJson("/api/account/primary-wallet/solana/options", {
+    var challenge = await requestJson("/api/account/primary-wallet/solana/options", Object.assign({
       address: address,
       chainReference: "mainnet",
       proofMethod: proofMethod
-    });
+    }, accountAgreementRequestPayload(consent)));
     if (challenge.signatureOnly !== true ||
         challenge.transactionAuthorized !== false ||
         challenge.walletFamily !== "solana-wallet-standard" ||
@@ -1559,8 +1577,12 @@
     };
     if (signedOffchainMessage) requestPayload.signedOffchainMessage = signedOffchainMessage;
     if (createAccount === true) {
-      requestPayload.termsAccepted = consent && consent.termsAccepted === true;
-      requestPayload.termsVersion = termsVersion;
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
@@ -1616,8 +1638,13 @@
     };
   }
 
-  async function connectBitcoinWallet(entry) {
-    if (Array.isArray(entry.bitcoinAccounts)) return entry.bitcoinAccounts;
+  async function connectBitcoinWallet(entry, forceRefresh) {
+    if (forceRefresh !== true && entry.bitcoinNetwork === "mainnet" &&
+        Array.isArray(entry.bitcoinAccounts)) return entry.bitcoinAccounts;
+    // Clear previous address and network evidence before reading the provider
+    // again. A failed refresh must never leave stale data available for selection.
+    entry.bitcoinAccounts = null;
+    entry.bitcoinNetwork = "";
     var provider = entry.provider;
     var accounts = [];
 
@@ -1642,9 +1669,11 @@
       var addressRows = Array.isArray(connected.addresses) ? connected.addresses
         : Array.isArray(connected.addressses) ? connected.addressses : [];
       var networkIsMainnet = bitcoinNetworkIsMainnet(connected.network);
+      if (!networkIsMainnet) {
+        throw new Error("Xverse must be connected to Bitcoin Mainnet. AstroCrown will not accept Testnet, Signet or another Bitcoin network.");
+      }
       accounts = addressRows.map(function (item) {
-        if (!item || (item.network && !bitcoinNetworkIsMainnet(item.network)) ||
-            (!item.network && !networkIsMainnet)) return null;
+        if (!item || (item.network && !bitcoinNetworkIsMainnet(item.network))) return null;
         return canonicalBitcoinAccount(item.address, item);
       }).filter(Boolean);
     } else if (entry.kind === "leather") {
@@ -1655,6 +1684,15 @@
       });
       var leather = unwrapBitcoinProviderResult(leatherResponse, "Leather");
       var leatherRows = leather && Array.isArray(leather.addresses) ? leather.addresses : [];
+      var leatherNetwork = leather && (leather.network || leather.bitcoinNetwork || leather.currentNetwork);
+      if (leatherNetwork && !bitcoinNetworkIsMainnet(leatherNetwork)) {
+        throw new Error("Leather must be connected to Bitcoin Mainnet. AstroCrown will not accept Testnet, Signet or another Bitcoin network.");
+      }
+      if (leatherRows.some(function (item) {
+        return item && item.network && !bitcoinNetworkIsMainnet(item.network);
+      })) {
+        throw new Error("Leather returned an address on a non-mainnet Bitcoin network.");
+      }
       accounts = leatherRows.map(function (item) {
         if (!item || typeof item.derivationPath !== "string") return null;
         var match = item.derivationPath.match(/^m\/(84|86)['h]\/0['h]\/([0-9]+)['h]\//);
@@ -1675,10 +1713,14 @@
     accounts.forEach(function (account) {
       if (!unique.some(function (existing) { return existing.address === account.address; })) unique.push(account);
     });
-    entry.bitcoinAccounts = unique;
     if (!unique.length) {
       throw new Error("The selected wallet did not expose a supported Bitcoin mainnet P2WPKH or P2TR single-key address. Legacy and script-spend addresses are not enabled for AstroCrown sign-in.");
     }
+    entry.bitcoinAccounts = unique;
+    // UniSat and Xverse provide explicit live network metadata. Leather's
+    // address response is accepted only when it yields canonical bc1 mainnet
+    // addresses (and any network metadata it supplies also says mainnet).
+    entry.bitcoinNetwork = "mainnet";
     return unique;
   }
 
@@ -1736,7 +1778,7 @@
     if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
 
     var requestedAddress = accountSelect.value || selectedWalletAddress;
-    var accounts = await connectBitcoinWallet(entry);
+    var accounts = await connectBitcoinWallet(entry, true);
     accountSelect.innerHTML = '<option value="">Choose a Bitcoin mainnet address…</option>';
     accounts.forEach(function (account) {
       var option = document.createElement("option");
@@ -1759,7 +1801,7 @@
       showFeedback(
         requestedAddress
           ? "Your previously selected Bitcoin address is no longer available. Choose the exact mainnet address again. AstroCrown will not silently replace your permanent owner identity."
-          : "Bitcoin wallet connected. Choose the exact mainnet address that will become your permanent AstroCrown owner identity.",
+          : "Bitcoin browser wallet connected. Choose the exact mainnet address you want to use for supported operations.",
         "info"
       );
       return null;
@@ -1769,15 +1811,15 @@
     selectedWalletAddress = account.address;
     if (connectOnly === true) {
       showFeedback(
-        "Bitcoin wallet connected. Confirm that this exact mainnet address is your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+        "Bitcoin browser wallet connected for this session. This does not create an AstroCrown account or authorize a transaction.",
         "success"
       );
       return { connected: true, address: account.address };
     }
 
-    var challenge = await requestJson("/api/account/primary-wallet/bitcoin/options", {
+    var challenge = await requestJson("/api/account/primary-wallet/bitcoin/options", Object.assign({
       address: account.address
-    });
+    }, accountAgreementRequestPayload(consent)));
     if (challenge.signatureOnly !== true ||
         challenge.transactionAuthorized !== false ||
         challenge.walletFamily !== "bitcoin-browser-wallet" ||
@@ -1802,8 +1844,12 @@
       createAccount: createAccount === true
     };
     if (createAccount === true) {
-      requestPayload.termsAccepted = consent && consent.termsAccepted === true;
-      requestPayload.termsVersion = termsVersion;
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
@@ -1889,13 +1935,16 @@
       selectedWalletAddress = address;
       if (connectOnly === true) {
         showFeedback(
-          "TronLink connected on TRON mainnet. Confirm this exact address as your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+          "TronLink connected for this session. This does not create an AstroCrown account or authorize a transaction.",
           "success"
         );
         return { connected: true, address: address };
       }
 
-      var challenge = await requestJson("/api/account/primary-wallet/tron/options", { address: address });
+      var challenge = await requestJson("/api/account/primary-wallet/tron/options", Object.assign(
+        { address: address },
+        accountAgreementRequestPayload(consent)
+      ));
       if (challenge.signatureOnly !== true ||
           challenge.transactionAuthorized !== false ||
           challenge.walletFamily !== "tronlink-browser-wallet" ||
@@ -1944,8 +1993,12 @@
         createAccount: createAccount === true
       };
       if (createAccount === true) {
-        requestPayload.termsAccepted = consent && consent.termsAccepted === true;
-        requestPayload.termsVersion = termsVersion;
+        requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+        requestPayload.accountTermsVersion = accountTermsVersion;
+        requestPayload.walletTermsVersion = walletTermsVersion;
+        requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+        requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+        requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
         requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
         requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
         requestPayload.referralId = referralId || "";
@@ -2020,8 +2073,8 @@
         previouslySelectedAddress
           ? "Your previously selected wallet address is no longer available. Review the current addresses and explicitly choose one again. AstroCrown will not silently replace your selected owner identity."
           : connectOnly === true
-            ? "This wallet exposes more than one address. Choose the exact address you want as your permanent AstroCrown owner identity, then review and accept the account-creation requirements before continuing."
-            : "This wallet exposes more than one address. Choose the exact address you want as your AstroCrown identity; selecting it will continue the sign-in request.",
+            ? "This wallet exposes more than one address. Choose the exact address you want to connect for supported AstroCrown operations."
+            : "This wallet exposes more than one address. Choose the exact address you want as your permanent AstroCrown owner identity; selecting it will continue account authentication.",
         "info"
       );
       return null;
@@ -2031,7 +2084,7 @@
     selectedWalletAddress = address;
     if (connectOnly === true) {
       showFeedback(
-        "Wallet connected. Confirm that the selected address is the one you want as your permanent AstroCrown owner identity. Account creation will still require the owner-wallet warning and Terms of Use and Privacy Policy acknowledgements.",
+        "Wallet connected for this browser session. This does not create or access an AstroCrown account, and no transaction was authorized.",
         "success"
       );
       return { connected: true, address: address };
@@ -2043,10 +2096,10 @@
     if (!Number.isSafeInteger(chainId) || chainId <= 0) {
       throw new Error("The wallet did not return a valid EVM network identifier.");
     }
-    var challenge = await requestJson("/api/account/primary-wallet/options", {
+    var challenge = await requestJson("/api/account/primary-wallet/options", Object.assign({
       address: address,
       chainId: chainId
-    });
+    }, accountAgreementRequestPayload(consent)));
     if (challenge.transactionAuthorized !== false || challenge.signatureOnly !== true ||
         challenge.walletFamily !== "evm-eoa" || typeof challenge.message !== "string" ||
         challenge.address.toLowerCase() !== address.toLowerCase() || challenge.chainId !== chainId) {
@@ -2082,8 +2135,12 @@
       createAccount: createAccount === true
     };
     if (createAccount === true) {
-      requestPayload.termsAccepted = consent && consent.termsAccepted === true;
-      requestPayload.termsVersion = termsVersion;
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
@@ -2091,70 +2148,191 @@
     return requestJson("/api/account/primary-wallet/verify", requestPayload);
   }
 
+  function resetAgreementGate(context) {
+    var walletOnly = context === "wallet";
+    var checkbox = document.getElementById(walletOnly ? "wallet-connection-agreement-accepted" : "account-agreement-accepted");
+    var notice = document.getElementById(walletOnly ? "wallet-agreement-error" : "account-agreement-error");
+    if (checkbox) checkbox.checked = false;
+    if (notice) notice.hidden = true;
+  }
+
+  function showAgreementGate(context) {
+    var walletOnly = context === "wallet";
+    var checkbox = document.getElementById(walletOnly ? "wallet-connection-agreement-accepted" : "account-agreement-accepted");
+    var notice = document.getElementById(walletOnly ? "wallet-agreement-error" : "account-agreement-error");
+    if (!checkbox || !checkbox.checked) {
+      if (notice) notice.hidden = false;
+      if (checkbox) checkbox.focus();
+      return false;
+    }
+    if (notice) notice.hidden = true;
+    return true;
+  }
+
+  function accountAgreementRequestPayload(consent) {
+    if (!consent || consent.accountTermsAccepted !== true ||
+        consent.accountTermsVersion !== accountTermsVersion ||
+        consent.walletTermsVersion !== walletTermsVersion ||
+        consent.privacyAcknowledged !== true ||
+        consent.privacyPolicyVersion !== privacyPolicyVersion) {
+      throw new Error("Please agree to the current Terms & Conditions and acknowledge the Privacy Policy before connecting your account wallet.");
+    }
+    return {
+      accountTermsAccepted: true,
+      accountTermsVersion: accountTermsVersion,
+      walletTermsVersion: walletTermsVersion,
+      privacyAcknowledged: true,
+      privacyPolicyVersion: privacyPolicyVersion
+    };
+  }
+
+  function currentAccountConsent(walletLossAcknowledged, referralId) {
+    return {
+      accountTermsAccepted: true,
+      accountTermsVersion: accountTermsVersion,
+      walletTermsVersion: walletTermsVersion,
+      privacyAcknowledged: true,
+      privacyPolicyVersion: privacyPolicyVersion,
+      walletLossAcknowledged: walletLossAcknowledged === true,
+      walletLossNoticeVersion: walletLossNoticeVersion,
+      referralId: referralId || "",
+    };
+  }
+
   async function beginPrimaryWalletSignIn() {
     if (busy || mode !== "signin") return;
+    if (!showAgreementGate("account")) {
+      showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+      return;
+    }
     setBusy(true);
     try {
-      var result = await authenticateWithPrimaryWallet(false, "");
-      if (result) await finishPrimaryWalletAuthentication(result, false);
+      var result = await authenticateWithPrimaryWallet(true, "", currentAccountConsent(false, ""));
+      if (result) await finishPrimaryWalletAuthentication(result, result.walletAccountCreated === true);
     } catch (error) {
-      showFeedback(error.message || "Wallet sign-in could not be completed.", "error");
+      var message = error && error.message ? error.message : "Wallet account access could not be completed.";
+      if (message.indexOf("ACCOUNT_CREATION_REQUIRES_OWNER_ACKNOWLEDGEMENT") !== -1) {
+        var ownerPanel = document.getElementById("account-new-owner-panel");
+        var ownerCheckbox = document.getElementById("account-wallet-loss-accepted");
+        if (ownerPanel) ownerPanel.hidden = false;
+        showFeedback("This wallet does not yet own an AstroCrown account. Review and acknowledge the permanent owner-wallet warning, then choose Create account.", "info");
+        if (ownerCheckbox) ownerCheckbox.focus();
+      } else {
+        resetAgreementGate("account");
+        showFeedback(message, "error");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createAccountAfterOwnerAcknowledgement() {
+    if (busy || mode !== "signin") return;
+    if (!showAgreementGate("account")) {
+      showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+      return;
+    }
+    var ownerCheckbox = document.getElementById("account-wallet-loss-accepted");
+    if (!ownerCheckbox || !ownerCheckbox.checked) {
+      showFeedback("Please read and acknowledge the permanent owner-wallet warning before creating your account.", "error");
+      if (ownerCheckbox) ownerCheckbox.focus();
+      return;
+    }
+    if (!selectedWalletProviderId || !selectedWalletAddress) {
+      showFeedback("Reconnect your selected owner wallet and choose its exact address before creating the account.", "error");
+      return;
+    }
+    var referral = document.getElementById("account-wallet-referral-id");
+    setBusy(true);
+    try {
+      var result = await authenticateWithPrimaryWallet(
+        true,
+        referral ? referral.value.trim() : "",
+        currentAccountConsent(true, referral ? referral.value.trim() : "")
+      );
+      if (result) await finishPrimaryWalletAuthentication(result, result.walletAccountCreated === true);
+    } catch (error) {
+      showFeedback(error.message || "Account creation could not be completed.", "error");
     } finally {
       setBusy(false);
     }
   }
 
   async function finishPrimaryWalletAuthentication(result, created) {
+    if (!result || result.authenticated !== true) {
+      throw new Error("The server did not confirm an authenticated AstroCrown account session.");
+    }
     accountState = result;
-    successKind = created ? "signup" : "signin";
     mode = "signin";
     syncAccountButton();
     if (dialog.open) closeDialog();
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + window.location.search + "#account"
-    );
-    await showAccountDashboard();
-    if (created && !accountState.authenticated) {
-      throw new Error("The account-creation response was received, but the new account session could not be confirmed. Sign in with the same designated owner wallet to check the account before attempting creation again.");
-    }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    showHomepage();
     if (created) {
       showAccountResultDialog(
         "success",
-        "AstroCrown account created successfully",
-        "Your account is now open. Your selected owner wallet is its permanent identity authority. Additional wallets may be linked later, but they cannot replace or recover the owner wallet."
+        "Account created successfully",
+        "Your AstroCrown account is ready. Your selected owner wallet is its permanent identity and recovery authority.",
+        "OK",
+        function () { navigateToAccount(); }
+      );
+    } else {
+      var displayName = typeof accountState.displayName === "string" && accountState.displayName.trim()
+        ? accountState.displayName.trim()
+        : typeof accountState.userName === "string" && accountState.userName.trim()
+          ? accountState.userName.trim()
+          : "";
+      showAccountResultDialog(
+        "success",
+        displayName ? "Welcome back, " + displayName : "Welcome back!",
+        "You are signed in to your AstroCrown account.",
+        "OK",
+        function () { showHomepage(); }
       );
     }
-  }
-
-  function renderTabs(selected) {
-    return '<div class="account-tabs" role="tablist" aria-label="Account access">' +
-      '<button type="button" class="account-tab" role="tab" data-account-mode="signin" aria-selected="' + (selected === "signin" ? "true" : "false") + '">Log In</button>' +
-      '<button type="button" class="account-tab" role="tab" data-account-mode="create" aria-selected="' + (selected === "create" ? "true" : "false") + '">Sign Up</button>' +
-      '</div>';
   }
 
   function renderDevelopmentNotice() {
     if (browserPreviewMode) return "";
     var noticeMode = workerStagingMode ? "worker-staging-account" : "local-wallet-account";
     var noticeText = workerStagingMode
-      ? "STAGING · ASTROCROWN ACCOUNT — This is the isolated staging deployment of the AstroCrown account service. Creating an account has no registration fee. The selected wallet's off-chain ownership message is a no-cost proof of control; it does not submit an on-chain transaction or pay a network fee. The account is a permanent wallet-owned AstroCrown identity, not a disposable test account. Choose only the primary wallet you intend to retain; AstroCrown cannot replace it or restore access if you lose it."
-      : "LOCAL ACCOUNT PREVIEW — Creating an AstroCrown account has no registration fee. The selected wallet's off-chain ownership message is a no-cost proof of control; it does not submit an on-chain transaction or pay a network fee. The account is a permanent wallet-owned AstroCrown identity. Choose only the primary wallet you intend to retain; AstroCrown cannot replace it or restore access if you lose it.";
+      ? "STAGING · ACCOUNT — Registration is free. Account access uses a separate off-chain wallet signature; it never submits a blockchain transaction or authorizes spending. Your primary owner wallet cannot be replaced or recovered by AstroCrown."
+      : "LOCAL ACCOUNT PREVIEW — Registration is free. Account access uses a separate off-chain wallet signature; it never submits a blockchain transaction or authorizes spending. Your primary owner wallet cannot be replaced or recovered by AstroCrown.";
     return '<p class="account-demo-notice" id="account-demo-notice" data-mode="' + noticeMode + '">' +
       noticeText + '</p>';
   }
 
-  function walletProviderMarkup(showCreatePrompt) {
-    var createPrompt = showCreatePrompt === true
-      ? '<p class="account-wallet-create-prompt">New to AstroCrown? <button class="account-text-button" type="button" data-account-mode="create">Create an account</button></p>'
-      : '';
-    var heading = showCreatePrompt === true ? "Choose your wallet" : "Choose your primary wallet";
-    return '<section class="account-wallet-picker" aria-label="Choose your AstroCrown wallet">' +
-      '<div class="account-wallet-picker-header">' +
-        '<h3 class="account-wallet-picker-heading" tabindex="-1">' + heading + '</h3>' + createPrompt +
+  function agreementMarkup(context) {
+    var walletOnly = context === "wallet";
+    var termsHref = walletOnly
+      ? "/account-continuity/prototype/wallet-connection-terms.html"
+      : "/account-continuity/prototype/terms-of-use.html";
+    var checkboxId = walletOnly ? "wallet-connection-agreement-accepted" : "account-agreement-accepted";
+    var termsDate = walletOnly ? walletTermsLastUpdated : accountTermsLastUpdated;
+    return '<section class="account-agreement" aria-label="Terms and Privacy Policy agreement">' +
+      '<label class="account-consent account-required-consent" for="' + checkboxId + '">' +
+        '<input id="' + checkboxId + '" name="agreementAccepted" type="checkbox">' +
+        '<span>I agree to the <a href="' + termsHref + '" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> and acknowledge the <a href="/account-continuity/prototype/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>' +
+      '</label>' +
+      '<div class="account-agreement-dates">' +
+        '<span>Terms &amp; Conditions · Last updated: ' + termsDate + '</span>' +
+        '<span>Privacy Policy · Last updated: ' + privacyPolicyLastUpdated + '</span>' +
       '</div>' +
-      '<p class="account-wallet-picker-help">Select a detected wallet to continue. If it offers multiple addresses, choose the exact address you intend to make this account’s permanent owner wallet.</p>' +
+      '<p class="account-agreement-error" id="' + (walletOnly ? "wallet-agreement-error" : "account-agreement-error") + '" role="alert" hidden>Please agree to the Terms &amp; Conditions before connecting your wallet.</p>' +
+    '</section>';
+  }
+
+  function walletProviderMarkup(context) {
+    var walletOnly = context === "wallet";
+    var heading = walletOnly ? "Add a wallet" : "Choose your owner wallet";
+    var help = walletOnly
+      ? "Select a detected compatible wallet to connect it for supported AstroCrown operations. Connecting a wallet does not create or access an AstroCrown account."
+      : "Select a detected wallet. If it offers multiple addresses, choose the exact address you intend to make the permanent owner wallet for your AstroCrown account.";
+    return '<section class="account-wallet-picker" aria-label="' + (walletOnly ? "Add a compatible wallet" : "Choose your AstroCrown owner wallet") + '">' +
+      '<div class="account-wallet-picker-header">' +
+        '<h3 class="account-wallet-picker-heading" tabindex="-1">' + heading + '</h3>' +
+      '</div>' +
+      '<p class="account-wallet-picker-help">' + help + '</p>' +
       '<div class="account-wallet-detected-grid" id="account-wallet-detected-grid" hidden></div>' +
       '<p class="account-wallet-discovery-state" id="account-wallet-discovery-state" role="status" aria-live="polite">Checking for compatible wallets…</p>' +
       '<details class="account-wallet-more">' +
@@ -2169,39 +2347,310 @@
         '<option value="">Choose a detected wallet…</option>' +
       '</select>' +
       '</section>' +
-      '<label class="account-field account-wallet-account-field" for="account-wallet-account" hidden>Choose the wallet address for this AstroCrown account' +
-      '<select id="account-wallet-account" name="walletAccount"><option value="">Connect your wallet first</option></select>' +
+      '<label class="account-field account-wallet-account-field" for="account-wallet-account" hidden>' +
+        (walletOnly ? "Choose the wallet address to connect" : "Choose the permanent owner wallet address") +
+        '<select id="account-wallet-account" name="walletAccount"><option value="">Connect your wallet first</option></select>' +
       '</label>' +
       '<p class="account-provider-note" id="account-wallet-selection-help">AstroCrown never asks for your seed phrase or private key. Keep your wallet recovery information private and use only the wallet provider’s own security and backup mechanisms.</p>';
   }
 
-  function walletSecurityNoticeMarkup() {
+  function walletSecurityNoticeMarkup(context) {
+    if (context === "wallet") {
+      return '<section class="account-wallet-security-note" aria-label="Wallet connection safety">' +
+        '<p>Connecting or selecting a wallet exposes public address and network information only. It does not create an AstroCrown account, link the wallet to an account or authorize a transaction.</p>' +
+        '<p>AstroCrown never asks for your seed phrase, private key or recovery phrase. Every transaction or signature required for a later operation must be reviewed and authorized separately.</p>' +
+      '</section>';
+    }
     return '<section class="account-wallet-security-note" aria-label="Wallet connection and signature safety">' +
-      '<p>Connecting a wallet requests address access only. Signing in or creating an AstroCrown account uses an off-chain personal message to verify control of the selected owner address; this proof does not submit an on-chain transaction, authorize a token approval or charge a network fee.</p>' +
-      '<p>AstroCrown never asks for your seed phrase, private key or recovery phrase. Keep your wallet recovery information private and use only the wallet provider’s own security and backup mechanisms.</p>' +
+      '<p>Connecting a wallet exposes its public address. Account access requires a separate off-chain message signature to prove control of the permanent owner wallet. That proof does not submit an on-chain transaction, authorize a token approval or charge a network fee.</p>' +
+      '<p>AstroCrown never asks for your seed phrase, private key or recovery phrase. Keep your wallet recovery information private.</p>' +
       '<a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">Why wallet sign-in?</a>' +
     '</section>';
   }
 
-  function renderSignIn() {
-    content.innerHTML = renderTabs("signin") + renderDevelopmentNotice() +
-      walletSecurityNoticeMarkup() +
-      '<section class="account-signin-owner-note" aria-label="Permanent owner-wallet requirement">' +
-        '<strong>Sign in with the original owner wallet.</strong>' +
-        '<p>Your account can only be accessed with the exact primary wallet used to create it. AstroCrown cannot recover or replace that wallet. Losing access to it means permanently losing access to the account. Never share a seed phrase or private key.</p>' +
+  function ownerWalletWarningMarkup() {
+    return '<section class="account-new-owner-panel" id="account-new-owner-panel" hidden>' +
+      '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
+        '<h3 id="account-owner-wallet-warning-heading">Permanent owner-wallet requirement</h3>' +
+        '<p><strong>Your designated owner wallet is the permanent owner and identity authority for this account.</strong> AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Preserve access using only the wallet provider’s own security and backup mechanisms.</p>' +
+        '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
       '</section>' +
+      '<label class="account-consent account-required-consent" for="account-wallet-loss-accepted">' +
+        '<input id="account-wallet-loss-accepted" name="walletLossAcknowledged" type="checkbox">' +
+        '<span>I understand that this owner wallet cannot be replaced, that AstroCrown has no alternative account recovery, and that losing access to it means permanently losing access to my AstroCrown account.</span>' +
+      '</label>' +
+      '<label class="account-field account-referral-field" for="account-wallet-referral-id">Referral ID (Optional)' +
+        '<input id="account-wallet-referral-id" name="referralId" type="text" autocomplete="off" maxlength="64" autocapitalize="characters" spellcheck="false" placeholder="Enter referral ID...">' +
+      '</label>' +
+      '<button class="account-primary" type="button" id="account-create-confirmed">Create account</button>' +
+    '</section>';
+  }
+
+  function renderSignIn() {
+    content.innerHTML =
+      '<p class="account-dialog-description">Create or access your AstroCrown account using your permanent owner wallet. Account registration is free.</p>' +
+      agreementMarkup("account") +
+      renderDevelopmentNotice() +
       '<div class="account-form">' +
-        walletProviderMarkup(true) +
+        walletProviderMarkup("account") +
+        walletSecurityNoticeMarkup("account") +
+        ownerWalletWarningMarkup() +
         '<p class="account-browser-recognition" id="account-browser-recognition" role="status" aria-live="polite" hidden></p>' +
       '</div>' +
       '<details class="account-wallet-recovery-explainer">' +
         '<summary>No alternative account recovery</summary>' +
         '<p>Your designated owner wallet is the immutable owner and identity authority for this AstroCrown account. AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. No administrator, support worker or additional linked wallet can restore or replace the owner wallet.</p>' +
         '<p>If you permanently lose access to the exact owner wallet, you permanently lose access to the associated AstroCrown account. Only the wallet provider’s own backup and restoration mechanisms may help you regain access to that same wallet; this is not an AstroCrown account-recovery path.</p>' +
-        '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
-      '</details>' +
-      '<p class="account-signin-feedback">Feedback and case access are not enabled in this staging qualification.</p>';
+      '</details>';
     refreshBrowserRecognition();
+    refreshWalletProviderChoices();
+  }
+
+  function hydrateWalletSessionConnections() {
+    if (walletSessionHydrated) return;
+    walletSessionHydrated = true;
+    try {
+      var stored = sessionStorage.getItem("astrocrown.wallet-session.v1");
+      var parsed = stored ? JSON.parse(stored) : [];
+      walletOnlyConnections = Array.isArray(parsed) ? parsed.filter(function (wallet) {
+        return wallet && typeof wallet.connectionId === "string" &&
+          typeof wallet.providerId === "string" &&
+          typeof wallet.providerName === "string" &&
+          typeof wallet.family === "string" &&
+          typeof wallet.address === "string" &&
+          typeof wallet.chainNamespace === "string" &&
+          typeof wallet.chainReference === "string";
+      }).slice(0, 12) : [];
+      activeWalletOnlyConnectionId = sessionStorage.getItem("astrocrown.wallet-session.active") || "";
+    } catch (_error) {
+      walletOnlyConnections = [];
+      activeWalletOnlyConnectionId = "";
+    }
+  }
+
+  function persistWalletSessionConnections() {
+    try {
+      // Persist only public addresses and provider/network labels for this tab.
+      // Provider objects, signatures, secrets and account session credentials
+      // are deliberately excluded from sessionStorage.
+      sessionStorage.setItem("astrocrown.wallet-session.v1", JSON.stringify(walletOnlyConnections.map(function (wallet) {
+        return {
+          connectionId: wallet.connectionId,
+          providerId: wallet.providerId,
+          providerKey: wallet.providerKey,
+          providerName: wallet.providerName,
+          family: wallet.family,
+          familyLabel: wallet.familyLabel,
+          address: wallet.address,
+          chainNamespace: wallet.chainNamespace,
+          chainReference: wallet.chainReference,
+          connectedAt: wallet.connectedAt
+        };
+      })));
+      sessionStorage.setItem("astrocrown.wallet-session.active", activeWalletOnlyConnectionId);
+    } catch (_error) {
+      // A restricted session-storage environment falls back to in-memory state.
+    }
+  }
+
+  function walletFamilyLabel(family) {
+    return family === "evm" ? "EVM"
+      : family === "solana" ? "Solana"
+        : family === "bitcoin" ? "Bitcoin"
+          : family === "tron" ? "TRON" : "Wallet";
+  }
+
+  async function walletNetworkForEntry(entry) {
+    if (!entry) throw new Error("Choose a detected wallet before connecting.");
+    if (entry.family === "bitcoin") {
+      var accountSelect = document.getElementById("account-wallet-account");
+      var selectedAddress = accountSelect && accountSelect.value || selectedWalletAddress;
+      var liveAccounts = Array.isArray(entry.bitcoinAccounts) ? entry.bitcoinAccounts : [];
+      if (entry.bitcoinNetwork !== "mainnet" || !selectedAddress ||
+          !liveAccounts.some(function (account) { return account.address === selectedAddress; })) {
+        throw new Error("The Bitcoin provider's current mainnet and selected address could not be verified. Reconnect the wallet and select the exact address again.");
+      }
+      return { chainNamespace: "bip122", chainReference: "000000000019d6689c085ae165831e93" };
+    }
+    if (entry.family === "evm") {
+      var chainHex = await entry.provider.request({ method: "eth_chainId" });
+      var chainId = typeof chainHex === "string" && /^0x[0-9a-f]+$/i.test(chainHex)
+        ? Number.parseInt(chainHex, 16) : NaN;
+      if (!Number.isSafeInteger(chainId) || chainId <= 0) throw new Error("The selected wallet did not return a valid network identifier.");
+      return { chainNamespace: "eip155", chainReference: String(chainId) };
+    }
+    if (entry.family === "solana") return { chainNamespace: "solana", chainReference: "mainnet" };
+    if (entry.family === "tron") return { chainNamespace: "tron", chainReference: TRON_MAINNET_CHAIN_ID };
+    throw new Error("This wallet family does not yet have a supported connection record.");
+  }
+
+  async function recordWalletOnlyAgreement(wallet) {
+    var result = await requestJson("/api/wallet/connection/consent", {
+      walletTermsAccepted: true,
+      walletTermsVersion: walletTermsVersion,
+      privacyAcknowledged: true,
+      privacyPolicyVersion: privacyPolicyVersion,
+      address: wallet.address,
+      chainNamespace: wallet.chainNamespace,
+      chainReference: wallet.chainReference,
+      walletProviderId: wallet.providerId
+    });
+    if (result.accepted !== true || result.transactionAuthorized !== false ||
+        result.accountCreated !== false || result.accountLinked !== false) {
+      throw new Error("The wallet connection agreement record could not be confirmed. The wallet has not been added to the AstroCrown session.");
+    }
+    return result;
+  }
+
+  function dispatchWalletSessionSelection(wallet) {
+    activeWalletOnlyConnectionId = wallet.connectionId;
+    persistWalletSessionConnections();
+    document.dispatchEvent(new CustomEvent("astrocrown:wallet-session-changed", {
+      detail: {
+        wallet: {
+          providerId: wallet.providerId,
+          providerName: wallet.providerName,
+          family: wallet.family,
+          address: wallet.address,
+          chainNamespace: wallet.chainNamespace,
+          chainReference: wallet.chainReference
+        },
+        accountCreated: false,
+        accountLinked: false,
+        transactionAuthorized: false
+      }
+    }));
+    var list = document.getElementById("wallet-session-list");
+    if (list) list.innerHTML = walletSessionListMarkup();
+  }
+
+  async function connectWalletOnlyFromCurrentSelection() {
+    if (busy || mode !== "wallet") return;
+    if (!showAgreementGate("wallet")) {
+      showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+      return;
+    }
+    setBusy(true);
+    try {
+      var connected = await authenticateWithPrimaryWallet(false, "", null, true);
+      if (!connected || connected.connected !== true) return;
+      var entry = selectedPrimaryWalletEntryFromForm();
+      var network = await walletNetworkForEntry(entry);
+      var wallet = {
+        connectionId: entry.family + ":" + network.chainNamespace + ":" + network.chainReference + ":" + connected.address,
+        providerId: selectedWalletProviderId,
+        providerKey: walletProviderIdentityKey(entry, entry.family),
+        providerName: walletProviderLabel(entry).name,
+        family: entry.family,
+        familyLabel: walletFamilyLabel(entry.family) + (entry.family === "evm" ? " · Chain " + network.chainReference : " · Mainnet"),
+        address: connected.address,
+        chainNamespace: network.chainNamespace,
+        chainReference: network.chainReference,
+        connectedAt: new Date().toISOString()
+      };
+      await recordWalletOnlyAgreement(wallet);
+      resetAgreementGate("wallet");
+      var existingIndex = walletOnlyConnections.findIndex(function (candidate) {
+        return candidate.connectionId === wallet.connectionId;
+      });
+      if (existingIndex >= 0) walletOnlyConnections[existingIndex] = wallet;
+      else walletOnlyConnections.unshift(wallet);
+      walletOnlyConnections = walletOnlyConnections.slice(0, 12);
+      dispatchWalletSessionSelection(wallet);
+      showFeedback("Wallet connected for this browser session. No AstroCrown account was created or linked, and no transaction was authorized.", "success");
+    } catch (error) {
+      showFeedback(error.message || "The wallet could not be connected for this session.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function selectWalletOnlyConnection(connectionId) {
+    if (busy || mode !== "wallet") return;
+    if (!showAgreementGate("wallet")) {
+      showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+      return;
+    }
+    var wallet = walletOnlyConnections.find(function (candidate) { return candidate.connectionId === connectionId; });
+    if (!wallet) return;
+    var provider = discoveredPrimaryWalletProviders.find(function (entry) {
+      return wallet.providerKey
+        ? walletProviderIdentityKey(entry, wallet.family) === wallet.providerKey
+        : entry.id === wallet.providerId;
+    });
+    if (!provider) {
+      showFeedback("This wallet is not currently detected. Use Add wallet to reconnect it before selecting it for an operation.", "error");
+      return;
+    }
+    var select = document.getElementById("account-wallet-provider");
+    if (select) {
+      select.value = provider.id;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    selectedWalletAddress = wallet.address;
+    setBusy(true);
+    try {
+      // Reconfirm the provider's current public address and network before
+      // selecting a prior session record for a new operation.
+      var connected = await authenticateWithPrimaryWallet(false, "", null, true);
+      if (!connected || connected.connected !== true || connected.address !== wallet.address) {
+        throw new Error("The wallet did not reconnect to the exact address previously selected. Review the address and connect again.");
+      }
+      var liveEntry = selectedPrimaryWalletEntryFromForm();
+      var liveNetwork = await walletNetworkForEntry(liveEntry);
+      if (liveNetwork.chainNamespace !== wallet.chainNamespace ||
+          liveNetwork.chainReference !== wallet.chainReference) {
+        throw new Error("The wallet's current network family differs from the saved session connection. Reconnect it using Add wallet.");
+      }
+      wallet.providerId = selectedWalletProviderId;
+      wallet.providerKey = walletProviderIdentityKey(liveEntry, liveEntry.family);
+      wallet.providerName = walletProviderLabel(liveEntry).name;
+      wallet.chainReference = liveNetwork.chainReference;
+      wallet.familyLabel = walletFamilyLabel(liveEntry.family) +
+        (liveEntry.family === "evm" ? " · Chain " + liveNetwork.chainReference : " · Mainnet");
+      wallet.connectionId = liveEntry.family + ":" + liveNetwork.chainNamespace + ":" +
+        liveNetwork.chainReference + ":" + wallet.address;
+      await recordWalletOnlyAgreement(wallet);
+      resetAgreementGate("wallet");
+      dispatchWalletSessionSelection(wallet);
+      showFeedback("Wallet selected for the current browser session. No account was created or linked, and no transaction was authorized.", "success");
+    } catch (error) {
+      showFeedback(error.message || "The previously connected wallet could not be reselected.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function walletSessionListMarkup() {
+    hydrateWalletSessionConnections();
+    if (!walletOnlyConnections.length) {
+      return '<p class="wallet-session-empty">No wallets connected in this browser session yet.</p>';
+    }
+    return '<ul class="wallet-session-list">' + walletOnlyConnections.map(function (wallet) {
+      var selected = wallet.connectionId === activeWalletOnlyConnectionId;
+      return '<li><button class="wallet-session-item' + (selected ? ' is-active' : '') +
+        '" type="button" data-wallet-session-id="' + escapeHtml(wallet.connectionId) + '" aria-pressed="' + (selected ? "true" : "false") + '">' +
+        '<span class="wallet-session-item-main"><strong>' + escapeHtml(wallet.providerName) + '</strong><small>' +
+        escapeHtml(wallet.address) + '</small></span><span class="wallet-session-item-network">' +
+        escapeHtml(wallet.familyLabel) + '</span></button></li>';
+    }).join("") + '</ul>';
+  }
+
+  function renderWalletOnly() {
+    content.innerHTML =
+      '<p class="account-dialog-description">Connect and select wallets independently of an AstroCrown account.</p>' +
+      agreementMarkup("wallet") +
+      '<section class="wallet-session-section" aria-labelledby="wallet-session-heading">' +
+        '<h3 id="wallet-session-heading">Connected wallets</h3>' +
+        '<div id="wallet-session-list">' + walletSessionListMarkup() + '</div>' +
+      '</section>' +
+      '<details class="wallet-add-section">' +
+        '<summary><span>Add wallet</span></summary>' +
+        '<div class="wallet-add-section-content">' +
+          walletProviderMarkup("wallet") +
+        '</div>' +
+      '</details>' +
+      walletSecurityNoticeMarkup("wallet");
     refreshWalletProviderChoices();
   }
 
@@ -2227,64 +2676,6 @@
       notice.textContent = "";
     }
   }
-
-  function renderCreate() {
-    content.innerHTML = renderTabs("create") + renderDevelopmentNotice() +
-      '<p class="account-dialog-description">Create your permanent AstroCrown account using the wallet that will own it. AstroCrown account registration has no fee. Your designated primary wallet is the immutable owner and recovery authority for this account.</p>' +
-      '<form id="account-wallet-create-form" class="account-form account-create-form" autocomplete="off">' +
-        '<section class="account-create-screen" aria-label="Create your AstroCrown account">' +
-          '<section class="account-owner-wallet-warning" aria-labelledby="account-owner-wallet-warning-heading">' +
-            '<h3 id="account-owner-wallet-warning-heading">Permanent owner-wallet requirement</h3>' +
-            '<p><strong>Your designated owner wallet is the immutable owner and identity authority for this account.</strong> AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer. If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account. Additional wallets, administrators and support staff cannot restore or replace it. Preserve access using only the wallet provider’s own security and backup mechanisms.</p>' +
-            '<p><strong>Never enter or send your seed phrase or private key to AstroCrown, support staff, NOVA or anyone else.</strong> We will never ask you for it.</p>' +
-          '</section>' +
-          '<section class="account-wallet-consent-panel" aria-labelledby="account-wallet-consent-heading">' +
-            '<label class="account-consent account-required-consent" for="account-wallet-loss-accepted">' +
-              '<input id="account-wallet-loss-accepted" name="walletLossAcknowledged" type="checkbox" required>' +
-              '<span>I understand that this owner wallet cannot be replaced, that AstroCrown has no alternative account recovery, and that losing access to this wallet means permanently losing access to my AstroCrown account.</span>' +
-            '</label>' +
-            '<label class="account-consent account-required-consent" for="account-wallet-terms-accepted">' +
-              '<input id="account-wallet-terms-accepted" name="termsAccepted" type="checkbox" required>' +
-              '<span>I have read, understood and agree to AstroCrown’s <a href="/account-continuity/prototype/terms-of-use.html" target="_blank" rel="noopener noreferrer">Terms of Use</a> and <a href="/account-continuity/prototype/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>' +
-            '</label>' +
-          '</section>' +
-          walletSecurityNoticeMarkup() +
-          walletProviderMarkup(false) +
-          '<label class="account-field account-referral-field" for="account-wallet-referral-id">Referral ID (Optional)' +
-            '<input id="account-wallet-referral-id" name="referralId" type="text" autocomplete="off" maxlength="64" autocapitalize="characters" spellcheck="false" placeholder="Enter referral ID...">' +
-          '</label>' +
-          '<p class="account-provider-note">After selecting the exact owner address, sign the wallet’s off-chain authentication message. This proves control of the address only; it does not authorize a transaction, token approval, transfer, payment or spending permission.</p>' +
-          '<div class="account-create-wallet-actions">' +
-            '<button class="account-primary" type="submit"' + (browserPreviewMode ? ' disabled' : '') + '>Sign message and create account</button>' +
-          '</div>' +
-          '<p class="account-signin-help">Already have an account? <button class="account-text-button" type="button" data-account-mode="signin">Log in</button></p>' +
-          '<p class="account-security-assurance"><a href="/account-continuity/prototype/security-assurance.html" target="_blank" rel="noopener noreferrer">How wallet identity and transaction safety work</a></p>' +
-        '</section>' +
-      '</form>';
-    // Start discovery as soon as signup opens, while the owner requirements are reviewed.
-    // Discovery is read-only; address access is requested only after an explicit wallet choice.
-    refreshWalletProviderChoices();
-  }
-
-  function renderSuccess() {
-    var created = successKind === "signup";
-    var wallet = accountState && accountState.primaryIdentityWallet;
-    var address = wallet && typeof wallet.address === "string" ? wallet.address : "";
-    var network = wallet && Number.isSafeInteger(Number(wallet.chainId)) ? "EVM chain " + Number(wallet.chainId) : "EVM wallet";
-    var message = created
-      ? "Your AstroCrown account has been created with the primary wallet you selected. That same wallet is the permanent owner and identity authority for your account and is required to authorize future account actions."
-      : "You are signed in to AstroCrown with your primary identity wallet.";
-    content.innerHTML =
-      '<div class="account-success-panel">' +
-        '<div class="account-success-mark" aria-hidden="true">✓</div>' +
-        '<h3 class="account-success-heading">' + (created ? "Your wallet account is ready" : "You’re signed in") + '</h3>' +
-        '<p class="account-success-copy">' + escapeHtml(message) + '</p>' +
-        (address ? '<section class="account-wallet-success-identity"><span>Primary identity wallet · ' + escapeHtml(network) + '</span><strong>' + escapeHtml(address) + '</strong></section>' : '') +
-        '<p class="account-success-small">Your wallet remains under your control. The signature did not submit a transaction, approve a token or authorize spending. Your AstroCrown account is now ready.</p>' +
-        '<button class="account-primary" type="button" id="open-account-hub">Open your AstroCrown account</button>' +
-      '</div>';
-  }
-
 
   function additionalWalletManagerMarkup(linkedWallets, primaryWallet) {
     if (!primaryWallet || primaryWallet.chainNamespace !== "eip155") {
@@ -2395,7 +2786,7 @@
         '</section>';
     }
     dashboardContent.innerHTML =
-      '<div class="account-dashboard-notice"><strong>Wallet-first AstroCrown account.</strong> Your primary wallet is your identity and recovery authority. Genesis Programme enrolment is separate from AstroCrown account creation; creating this account does not enrol you or grant Genesis Member status. An existing account owner may choose to start the separate enrolment process on the Genesis Programme page. This is a public staging environment.</div>' +
+      '<div class="account-dashboard-notice"><strong>Wallet-first AstroCrown account.</strong> Your primary wallet is your identity and recovery authority. This is a public staging environment.</div>' +
       '<div class="account-dashboard-welcome">' +
         '<div class="account-dashboard-avatar account-avatar-' + normalizeAvatarId(accountState.avatarId) + '" aria-hidden="true">' +
           avatarSvg(accountState.avatarId, "account-dashboard-avatar-svg") +
@@ -2404,7 +2795,7 @@
       '</div>' +
       '<div class="account-dashboard-grid">' +
         '<section class="account-dashboard-card account-communications-card"><h2>Alerts &amp; Messages</h2><p class="account-dashboard-status">Not enabled in this staging release</p><p>Private account communications are not part of this qualification. No email or SMS delivery is configured and no messages are sent.</p></section>' +
-        '<section class="account-dashboard-card account-user-services-card"><h2>AstroCrown services</h2><p class="account-dashboard-value">Shared member workspace</p><p>Regular users and administrators use the same user-facing AstroCrown services here. Personal activity and future programme entitlements belong to this account.</p><p>Payments and other asset-moving workflows are not enabled in this staging environment.</p></section>' +
+        '<section class="account-dashboard-card account-user-services-card"><h2>AstroCrown services</h2><p class="account-dashboard-value">Shared member workspace</p><p>Regular users and administrators use the same user-facing AstroCrown services here. Personal activity is associated with this account.</p><p>Payments and other asset-moving workflows are not enabled in this staging environment.</p></section>' +
         '<section class="account-dashboard-card account-profile-card"><h2>Profile &amp; avatar</h2><p class="account-dashboard-value">Account created: ' + escapeHtml(accountState.createdAt || "Recorded in test state") + '</p><p>Choose from built-in AstroCrown avatars. No image upload or external image service is used.</p><div id="account-avatar-picker" class="account-avatar-picker" role="group" aria-label="Choose account avatar">' + renderAvatarChoices(accountState.avatarId) + '</div><p id="account-avatar-feedback" class="account-avatar-feedback" role="status">Your selected avatar appears here and in the circular header control.</p></section>' +
         '<section class="account-dashboard-card account-primary-wallet-card"><h2>Primary identity wallet</h2><span class="account-dashboard-status">Immutable · Sole account owner</span>' +
           '<p class="account-dashboard-value">' + (primaryAddress ? escapeHtml(primaryAddress) : "Wallet address unavailable") + '</p>' +
@@ -2427,7 +2818,7 @@
           '<p>Signing in proves control of your primary wallet only. It cannot move assets, approve tokens, submit transactions or authorize spending.</p>' +
           '<p>When payments are introduced, each payment must show the asset, amount, network and recipient and require a separate confirmation in your wallet. No unlimited token approval or standing spending permission is enabled by account sign-in.</p>' +
           '<p>Any future automated trading or payment tool must use a separate, explicit, narrowly limited, expiring and revocable authorization. No automated spending authorization is active.</p></section>' +
-        '<section class="account-dashboard-card"><h2>Terms &amp; consent</h2><p>Terms accepted: ' + escapeHtml(accountState.termsVersion || "Not reported") + '</p><p>Wallet-loss warning acknowledged: ' + (accountState.walletLossAcknowledged === true ? "Yes" : "Not recorded") + '</p><p>Your acceptance is recorded by the account service when the account is created.</p><a href="/account-continuity/prototype/terms-of-use.html" target="_blank" rel="noopener noreferrer">Terms of Use</a> · <a href="/account-continuity/prototype/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></section>' +
+        '<section class="account-dashboard-card"><h2>Terms &amp; consent</h2><p>Most recently accepted Account Terms version: ' + escapeHtml(accountState.termsVersion || "Not reported") + '</p><p>Latest recorded acceptance: ' + escapeHtml(accountState.termsAcceptedAt || "Not reported") + '</p><p>Each successful account connection records the applicable Account Terms, incorporated Wallet Connection Terms and Privacy Policy versions. The primary-wallet warning is separately acknowledged during account creation.</p><a href="/account-continuity/prototype/terms-of-use.html" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a> · <a href="/account-continuity/prototype/privacy-policy.html" target="_blank" rel="noopener noreferrer">Privacy Policy</a></section>' +
         '<section class="account-dashboard-card"><h2>Referral ID</h2><p class="account-dashboard-value">' + referral + '</p><p>Referral values are not verified and do not trigger rewards or benefits in this prototype.</p></section>' +
         '<section class="account-dashboard-card"><h2>Account data</h2><p>The primary wallet address is public and may be associated with public blockchain activity. AstroCrown does not collect an email address, phone number or password for wallet authentication.</p></section>' +
         '<section class="account-dashboard-card"><h2>Feedback &amp; case access</h2><p class="account-dashboard-status">Not enabled in this staging release</p><p>The feedback and case portal will be introduced as a separate, qualified service. It is not available from this test account.</p></section>' +
@@ -2739,8 +3130,7 @@
   function render() {
     showFeedback("", "");
     if (mode === "signin") renderSignIn();
-    else if (mode === "create") renderCreate();
-    else if (mode === "success") renderSuccess();
+    else if (mode === "wallet") renderWalletOnly();
     else renderSignIn();
     applyPreviewFormPrivacy();
   }
@@ -2757,19 +3147,42 @@
     }
   }
 
+  function setDialogContext(label) {
+    if (dialogContextLabel) dialogContextLabel.textContent = label;
+  }
+
+  function openAccountMenu(focusFirst) {
+    if (!accountMenu || !accountState || accountState.authenticated !== true) return;
+    accountMenu.hidden = false;
+    if (openButton) openButton.setAttribute("aria-expanded", "true");
+    if (focusFirst !== false) {
+      var first = accountMenu.querySelector('[data-account-menu-action="profile"]');
+      if (first) first.focus();
+    }
+  }
+
+  function closeAccountMenu(restoreFocus) {
+    if (!accountMenu) return;
+    accountMenu.hidden = true;
+    if (openButton) openButton.setAttribute("aria-expanded", "false");
+    if (restoreFocus && openButton) openButton.focus();
+  }
+
   async function openAccountDialog() {
     if (dialog.open) return;
-
+    closeAccountMenu(false);
     focusBeforeOpen = document.activeElement;
     mode = "signin";
+    setDialogContext("Wallet account");
     render();
 
-    // Open the account entry immediately. A slow account-status request must
-    // not make the header Log In control appear unresponsive.
+    // Open immediately; do not wait for the account status request.
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "open");
+    if (openButton) openButton.setAttribute("aria-expanded", "true");
+    if (walletConnectButton) walletConnectButton.setAttribute("aria-expanded", "false");
 
-    var first = content.querySelector("button, input");
+    var first = content.querySelector("input, button");
     if (first) first.focus();
     if (openButton) openButton.setAttribute("aria-busy", "true");
 
@@ -2778,76 +3191,52 @@
       if (!dialog.open) return;
       if (status.authenticated) {
         closeDialog();
-        navigateToAccount();
+        openAccountMenu();
       }
     } finally {
       if (openButton) openButton.removeAttribute("aria-busy");
     }
   }
 
-  function closeDialog() {
-    if (typeof dialog.close === "function" && dialog.open) dialog.close();
-    else dialog.removeAttribute("open");
-  }
-
-  function setMode(next) {
-    mode = next;
+  function openWalletDialog() {
+    if (dialog.open) return;
+    closeAccountMenu(false);
+    focusBeforeOpen = document.activeElement;
+    mode = "wallet";
+    setDialogContext("Connect your wallet");
     render();
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "open");
+    if (openButton) openButton.setAttribute("aria-expanded", "false");
+    if (walletConnectButton) walletConnectButton.setAttribute("aria-expanded", "true");
+    var first = content.querySelector("input, button, summary");
+    if (first) first.focus();
   }
 
-  function formValue(form, name) {
-    var item = form.elements.namedItem(name);
-    return item ? item.value : "";
-  }
-
-  content.addEventListener("submit", async function (event) {
-    var form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    if (form.id !== "account-wallet-create-form") return;
-    event.preventDefault();
+  async function signOutAccount() {
     if (busy) return;
-    var walletLossInput = form.elements.namedItem("walletLossAcknowledged");
-    var termsInput = form.elements.namedItem("termsAccepted");
-    if (!walletLossInput || !walletLossInput.checked) {
-      showFeedback("Read and confirm the wallet-loss and recovery warning before creating an account.", "error");
-      if (walletLossInput) walletLossInput.focus();
-      return;
-    }
-    if (!termsInput || !termsInput.checked) {
-      showFeedback("Read and accept the Terms of Use and Privacy Policy before creating an account.", "error");
-      if (termsInput) termsInput.focus();
-      return;
-    }
-    if (!selectedWalletProviderId || !selectedWalletAddress) {
-      showFeedback("Choose a detected wallet and select the exact address that will own this account.", "error");
-      return;
-    }
     setBusy(true);
     try {
-      var result = await authenticateWithPrimaryWallet(true, formValue(form, "referralId"), {
-        termsAccepted: termsInput.checked,
-        walletLossAcknowledged: walletLossInput.checked
-      });
-      await finishPrimaryWalletAuthentication(result, result.walletAccountCreated === true);
+      await requestJson("/api/account/logout", {});
+      accountState = { authenticated: false };
+      syncAccountButton();
+      closeAccountMenu(false);
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      showHomepage();
     } catch (error) {
-      var recoveredStatus = await refreshStatus();
-      var expectedOwnerAddress = selectedWalletAddress || "";
-      if (recoveredStatus.authenticated === true &&
-          recoveredStatus.primaryIdentityWallet &&
-          typeof recoveredStatus.primaryIdentityWallet.address === "string" &&
-          expectedOwnerAddress &&
-          recoveredStatus.primaryIdentityWallet.address.toLowerCase() === expectedOwnerAddress.toLowerCase()) {
-        await finishPrimaryWalletAuthentication(recoveredStatus, true);
-        return;
-      }
-      var creationFailure = "AstroCrown could not confirm that account creation and the account session completed. Before trying again, sign in with the same designated owner wallet to check whether the account was created. A lost network response does not prove that the server failed to receive the request. " +
-        (error.message || "");
-      showFeedback(creationFailure, "error");
-      showAccountResultDialog("error", "Account creation could not be confirmed", creationFailure);
+      showFeedback(error.message || "Sign out could not be completed.", "error");
     } finally {
       setBusy(false);
     }
-  });
+  }
+
+  function closeDialog() {
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    else dialog.removeAttribute("open");
+    if (openButton) openButton.setAttribute("aria-expanded", "false");
+    if (walletConnectButton) walletConnectButton.setAttribute("aria-expanded", "false");
+    if (focusBeforeOpen && typeof focusBeforeOpen.focus === "function") focusBeforeOpen.focus();
+  }
 
   content.addEventListener("change", function (event) {
     if (event.target && event.target.id === "account-wallet-provider") {
@@ -2878,8 +3267,8 @@
       selectedWalletAddress = event.target.value || "";
       if (mode === "signin" && selectedWalletAddress) {
         beginPrimaryWalletSignIn();
-      } else if (mode === "create" && selectedWalletAddress) {
-        showFeedback("Owner address selected. Review the permanent-owner warning and accept the Terms of Use and Privacy Policy before creating your account.", "success");
+      } else if (mode === "wallet" && selectedWalletAddress) {
+        connectWalletOnlyFromCurrentSelection();
       }
     }
   });
@@ -2887,42 +3276,49 @@
   content.addEventListener("click", async function (event) {
     var button = event.target.closest("button");
     if (!button || busy) return;
+    if (button.dataset.walletSessionId) {
+      await selectWalletOnlyConnection(button.dataset.walletSessionId);
+      return;
+    }
+    if (button.id === "account-create-confirmed") {
+      await createAccountAfterOwnerAcknowledgement();
+      return;
+    }
     if (button.dataset.walletCatalogId && !button.dataset.walletProviderId) {
       var family = button.dataset.walletFamily || "unknown";
       var catalogHelp = document.getElementById("account-wallet-selection-help");
       var walletName = button.querySelector(".account-wallet-card-copy strong");
       var selectedName = walletName ? walletName.textContent : "This wallet";
-      var guidance = family === "evm"
-        ? selectedName + " was not detected in this browser. Install or enable its official extension, or open AstroCrown inside that wallet's supported browser, then reopen the wallet selector."
-        : family.indexOf("bitcoin") === 0
-          ? selectedName + " was not detected as a direct Bitcoin browser wallet. Open its official extension and reopen the wallet selector. AstroCrown will not use Bitcoin Core RPC credentials or a relay connection."
-          : family === "solana"
-            ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
-            : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
+      var guidance = button.dataset.walletCatalogId === "bitcoin-core"
+        ? "Bitcoin Core is a desktop/full-node application, not a browser-injected wallet. Direct website connection is not supported. AstroCrown will not expose Bitcoin Core RPC credentials or use an unauthenticated RPC endpoint; any future connector requires a separately reviewed, locally controlled integration."
+        : family === "evm"
+          ? selectedName + " was not detected in this browser. Install or enable its official extension, or open AstroCrown inside that wallet's supported browser, then reopen the wallet selector."
+          : family.indexOf("bitcoin") === 0
+            ? selectedName + " was not detected as a direct Bitcoin browser wallet. Open its official extension and reopen the wallet selector. AstroCrown will not use Bitcoin Core RPC credentials or a relay connection."
+            : family === "solana"
+              ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
+              : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
       if (catalogHelp) catalogHelp.textContent = guidance;
       return;
     }
     if (button.dataset.walletProviderId) {
+      if (mode === "signin" && !showAgreementGate("account")) {
+        showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+        return;
+      }
+      if (mode === "wallet" && !showAgreementGate("wallet")) {
+        showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+        return;
+      }
       var providerSelect = document.getElementById("account-wallet-provider");
       if (!providerSelect) return;
       providerSelect.value = button.dataset.walletProviderId;
       providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
       if (mode === "signin") {
         await beginPrimaryWalletSignIn();
-      } else if (mode === "create") {
-        setBusy(true);
-        try {
-          await authenticateWithPrimaryWallet(false, "", null, true);
-        } catch (error) {
-          showFeedback(error.message || "The selected wallet could not be connected.", "error");
-        } finally {
-          setBusy(false);
-        }
+      } else if (mode === "wallet") {
+        await connectWalletOnlyFromCurrentSelection();
       }
-      return;
-    }
-    if (button.dataset.accountMode === "signin" || button.dataset.accountMode === "create") {
-      setMode(button.dataset.accountMode);
       return;
     }
     if (button.id === "open-account-hub") {
@@ -3295,7 +3691,59 @@
     }, true);
   }
 
-  openButton.addEventListener("click", openAccountDialog);
+  openButton.addEventListener("click", function () {
+    if (accountState && accountState.authenticated === true) {
+      if (accountMenu && !accountMenu.hidden) closeAccountMenu(false);
+      else openAccountMenu();
+    } else {
+      openAccountDialog();
+    }
+  });
+  document.addEventListener("astrocrown:open-wallet-dialog", openWalletDialog);
+  if (accountMenu) {
+    var accountMenuHoverEnabled = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (accountMenuHoverEnabled && openButton && openButton.parentElement) {
+      var accountMenuSlot = openButton.parentElement;
+      accountMenuSlot.addEventListener("mouseenter", function () {
+        if (accountState && accountState.authenticated === true) openAccountMenu(false);
+      });
+      accountMenuSlot.addEventListener("mouseleave", function () {
+        if (accountMenu && !accountMenu.contains(document.activeElement)) closeAccountMenu(false);
+      });
+    }
+    accountMenu.addEventListener("focusout", function (event) {
+      if (!accountMenu.contains(event.relatedTarget) &&
+          !(openButton && openButton.contains(event.relatedTarget))) closeAccountMenu(false);
+    });
+    accountMenu.addEventListener("click", function (event) {
+      var action = event.target.closest("[data-account-menu-action]");
+      if (!action) return;
+      if (action.dataset.accountMenuAction === "profile") {
+        closeAccountMenu(false);
+        navigateToAccount();
+      } else if (action.dataset.accountMenuAction === "signout") {
+        signOutAccount();
+      }
+    });
+    accountMenu.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeAccountMenu(true);
+        return;
+      }
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      var items = Array.prototype.slice.call(accountMenu.querySelectorAll('[role="menuitem"]:not([disabled])'));
+      if (!items.length) return;
+      event.preventDefault();
+      var current = items.indexOf(document.activeElement);
+      var offset = event.key === "ArrowDown" ? 1 : -1;
+      items[(current + offset + items.length) % items.length].focus();
+    });
+  }
+  document.addEventListener("click", function (event) {
+    if (accountMenu && !accountMenu.hidden &&
+        !event.target.closest(".account-menu-slot")) closeAccountMenu(false);
+  });
   if (communicationsButton) {
     communicationsButton.addEventListener("click", function () {
       window.location.hash = "communications";
@@ -3321,11 +3769,10 @@
     } else if (window.location.hash === "#communications") {
       if (status.authenticated) showCommunicationsPage();
       else clearAccountRoute();
-    } else if (status.authenticated && !window.location.hash) {
-      // An existing member returning to the site resumes at the shared
-      // User dashboard. The homepage remains the entry point for signed-out
-      // visitors; administrator access is still a separate gated route.
-      navigateToAccount();
+    } else {
+      // An authenticated visitor returns to Market Discovery. Account Profile
+      // is opened deliberately from the Account avatar menu.
+      showHomepage();
     }
   });
 }());

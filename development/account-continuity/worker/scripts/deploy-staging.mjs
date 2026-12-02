@@ -18,6 +18,9 @@ const statePath = join(localStateDir, "remote-staging-state.json");
 const rateKeyPath = join(localStateDir, "rate-limit-hmac-key.txt");
 const workerBaseApi = "https://api.cloudflare.com/client/v4";
 const databaseName = "acrown-account-staging";
+const ACCOUNT_TERMS_VERSION = "account-terms-draft-0.6-2026-12-03";
+const WALLET_TERMS_VERSION = "wallet-connection-terms-draft-0.1-2026-12-02";
+const PRIVACY_POLICY_VERSION = "privacy-policy-draft-0.6-2026-12-03";
 const supportersDatabaseName = "acrown-supporters-mainnet";
 const REQUIRED_WALLET_AUTH_FAMILIES = Object.freeze([
   "evm-eoa",
@@ -569,7 +572,15 @@ async function smokeTest(origin, stagingNoticeVersion) {
   const walletChallengeResponse = await fetch(origin + "/api/account/primary-wallet/options", {
     method: "POST",
     headers: { ...headers, Origin: origin, "Content-Type": "application/json" },
-    body: JSON.stringify({ address: "0x0000000000000000000000000000000000000001", chainId: 1 }),
+    body: JSON.stringify({
+      address: "0x0000000000000000000000000000000000000001",
+      chainId: 1,
+      accountTermsAccepted: true,
+      accountTermsVersion: ACCOUNT_TERMS_VERSION,
+      walletTermsVersion: WALLET_TERMS_VERSION,
+      privacyAcknowledged: true,
+      privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+    }),
     signal: AbortSignal.timeout(30000),
   });
   if (walletChallengeResponse.status !== 200) {

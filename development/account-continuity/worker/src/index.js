@@ -14,7 +14,9 @@ const STAGING_ACK_COOKIE = "acrown_staging_notice_ack";
 const STAGING_ACK_SECONDS = 12 * 60 * 60;
 const BROWSER_RECOGNITION_COOKIE = "acrown_browser_recognition";
 const BROWSER_RECOGNITION_SECONDS = 180 * 24 * 60 * 60;
-const TERMS_VERSION = "development-terms-2026-10-31-v0.3";
+const ACCOUNT_TERMS_VERSION = "account-terms-draft-0.6-2026-12-03";
+const WALLET_TERMS_VERSION = "wallet-connection-terms-draft-0.1-2026-12-02";
+const PRIVACY_POLICY_VERSION = "privacy-policy-draft-0.6-2026-12-03";
 const WALLET_LOSS_NOTICE_VERSION = "wallet-loss-warning-2026-11-28-v2";
 const AVATARS = ["person", "crown", "star", "moon", "orbit", "shield"];
 const ADMIN_PERMISSION_NAMES = ["admin.roles.grant", "admin.roles.revoke"];
@@ -1326,11 +1328,13 @@ async function verifyAdditionalWalletLink(db, env, request, payload) {
 }
 
 async function issuePrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
-  if (Object.keys(payload).length !== 2 ||
+  const allowed = new Set(["address", "chainId", "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged", "privacyPolicyVersion"]);
+  if (Object.keys(payload).length !== allowed.size || Object.keys(payload).some((key) => !allowed.has(key)) ||
       !Object.prototype.hasOwnProperty.call(payload, "address") ||
       !Object.prototype.hasOwnProperty.call(payload, "chainId")) {
-    throw fail(400, "Only the connected EVM wallet address and chain ID are accepted.");
+    throw fail(400, "Provide only the EVM wallet address, chain ID and required current account agreement versions.");
   }
+  validateAccountAgreement(payload);
   const address = normalizeEvmAddress(payload.address);
   const chainId = validateEvmChainId(payload.chainId);
   const chainNamespace = "eip155";
@@ -1379,7 +1383,25 @@ async function issuePrimaryWalletAuthenticationChallenge(db, env, request, paylo
   });
 }
 
-async function completePrimaryWalletAuthentication(db, payload, config, identityData, now) {
+function validateAccountAgreement(payload) {
+  if (payload.accountTermsAccepted !== true || payload.accountTermsVersion !== ACCOUNT_TERMS_VERSION ||
+      payload.walletTermsVersion !== WALLET_TERMS_VERSION ||
+      payload.privacyAcknowledged !== true || payload.privacyPolicyVersion !== PRIVACY_POLICY_VERSION) {
+    throw fail(400, "Accept the current Terms & Conditions and acknowledge the current Privacy Policy before connecting to your AstroCrown account.");
+  }
+}
+
+async function walletIdentityAgreementDigest(env, identityData) {
+  const secret = env.RATE_LIMIT_HMAC_KEY || (env.ENVIRONMENT === "local" ? "local-development-only-not-for-staging" : "");
+  if (typeof secret !== "string" || secret.length < 32) {
+    throw fail(503, "The agreement-recording service is not configured. No wallet or account connection was completed.");
+  }
+  const canonical = [identityData.chainNamespace, identityData.chainReference, identityData.addressKey].join("\0");
+  return hmac(secret, "astro-wallet-agreement-identity\0" + canonical);
+}
+
+async function completePrimaryWalletAuthentication(db, env, payload, config, identityData, now) {
+  validateAccountAgreement(payload);
   const identityQuery = identityData.chainNamespace === "eip155"
     ? db.prepare(
       "SELECT account_id FROM auth_wallet_identity_registry " +
@@ -1410,13 +1432,10 @@ async function completePrimaryWalletAuthentication(db, payload, config, identity
   let accountRecord;
   if (!identity) {
     if (payload.createAccount !== true) {
-      throw fail(404, "No AstroCrown account is linked to this wallet yet. Choose Sign Up to create one.");
-    }
-    if (payload.termsAccepted !== true || payload.termsVersion !== TERMS_VERSION) {
-      throw fail(400, "Accept the current Terms of Use and Privacy Policy before creating an account.");
+      throw fail(404, "No AstroCrown account is linked to this wallet. Continue with the account creation step after reviewing the owner-wallet warning.");
     }
     if (payload.walletLossAcknowledged !== true || payload.walletLossNoticeVersion !== WALLET_LOSS_NOTICE_VERSION) {
-      throw fail(400, "Read and acknowledge the primary-wallet loss and recovery notice before creating an account.");
+      throw fail(409, "ACCOUNT_CREATION_REQUIRES_OWNER_ACKNOWLEDGEMENT: Read and acknowledge the permanent primary-wallet loss and recovery warning, then explicitly choose Create account.");
     }
     const referral = payload.referralId == null ? "" : String(payload.referralId).trim();
     if (referral && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(referral)) {
@@ -1450,22 +1469,30 @@ async function completePrimaryWalletAuthentication(db, payload, config, identity
         identityData.proofMethod,
         created,
       );
+    const acceptedAt = new Date().toISOString();
+    const identityDigest = await walletIdentityAgreementDigest(env, identityData);
+    const providerId = typeof payload.walletProviderId === "string" && /^[A-Za-z0-9._:-]{1,80}$/.test(payload.walletProviderId)
+      ? payload.walletProviderId : "unspecified";
     const auditDetail = "wallet_signature_verified=true;wallet_namespace=" + identityData.chainNamespace +
       ";wallet_family=" + identityData.walletFamily + ";proof_method=" + identityData.proofMethod +
-      ";transaction_authorized=false";
+      ";account_terms_version=" + ACCOUNT_TERMS_VERSION + ";wallet_terms_version=" + WALLET_TERMS_VERSION +
+      ";privacy_policy_version=" + PRIVACY_POLICY_VERSION + ";transaction_authorized=false";
     try {
       await db.batch([
         db.prepare(
           "INSERT INTO auth_accounts(account_id,account_identifier,user_handle,created_at,avatar_id,referral_id,terms_version,terms_accepted_at,wallet_loss_notice_version,wallet_loss_accepted_at,role) " +
           "VALUES(?,?,?,?,'person',?,?,?,?,?,'user')"
-        ).bind(accountPrimaryId, accountIdentifier, userHandle, created, referral, TERMS_VERSION, created, WALLET_LOSS_NOTICE_VERSION, created),
+        ).bind(accountPrimaryId, accountIdentifier, userHandle, created, referral, ACCOUNT_TERMS_VERSION, acceptedAt, WALLET_LOSS_NOTICE_VERSION, acceptedAt),
         walletInsert,
+        db.prepare(
+          "INSERT INTO auth_agreement_acceptances(acceptance_id,account_id,consent_scope,wallet_identity_hash,chain_namespace,chain_reference,provider_id,account_terms_version,wallet_terms_version,privacy_policy_version,accepted_at) VALUES(?,?,'account',?,?,?,?,?,?,?,?)"
+        ).bind(b64u(bytes(16)), accountPrimaryId, identityDigest, identityData.chainNamespace, identityData.chainReference, providerId, ACCOUNT_TERMS_VERSION, WALLET_TERMS_VERSION, PRIVACY_POLICY_VERSION, acceptedAt),
         db.prepare(
           "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
         ).bind(tokenHash, accountPrimaryId, sessionRef, now, expires),
         db.prepare(
           "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'account_created_with_primary_wallet',?,?)"
-        ).bind(b64u(bytes(16)), accountPrimaryId, created, auditDetail),
+        ).bind(b64u(bytes(16)), accountPrimaryId, acceptedAt, auditDetail),
       ]);
     } catch {
       throw fail(409, "This wallet could not be registered as a new AstroCrown identity. It may already be linked to an account; try signing in again.");
@@ -1486,13 +1513,23 @@ async function completePrimaryWalletAuthentication(db, payload, config, identity
   const sessionRef = hex(bytes(16));
   const expires = now + SESSION_SECONDS;
   const timestamp = new Date().toISOString();
+  const identityDigest = await walletIdentityAgreementDigest(env, identityData);
+  const providerId = typeof payload.walletProviderId === "string" && /^[A-Za-z0-9._:-]{1,80}$/.test(payload.walletProviderId)
+    ? payload.walletProviderId : "unspecified";
   const auditDetail = "wallet_signature_verified=true;wallet_namespace=" + identityData.chainNamespace +
     ";wallet_family=" + identityData.walletFamily + ";proof_method=" + identityData.proofMethod +
-    ";transaction_authorized=false";
+    ";account_terms_version=" + ACCOUNT_TERMS_VERSION + ";wallet_terms_version=" + WALLET_TERMS_VERSION +
+    ";privacy_policy_version=" + PRIVACY_POLICY_VERSION + ";transaction_authorized=false";
   await db.batch([
+    db.prepare(
+      "UPDATE auth_accounts SET terms_version = ?, terms_accepted_at = ? WHERE account_id = ?"
+    ).bind(ACCOUNT_TERMS_VERSION, timestamp, identity.account_id),
     db.prepare(
       "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
     ).bind(tokenHash, identity.account_id, sessionRef, now, expires),
+    db.prepare(
+      "INSERT INTO auth_agreement_acceptances(acceptance_id,account_id,consent_scope,wallet_identity_hash,chain_namespace,chain_reference,provider_id,account_terms_version,wallet_terms_version,privacy_policy_version,accepted_at) VALUES(?,?,'account',?,?,?,?,?,?,?,?)"
+    ).bind(b64u(bytes(16)), identity.account_id, identityDigest, identityData.chainNamespace, identityData.chainReference, providerId, ACCOUNT_TERMS_VERSION, WALLET_TERMS_VERSION, PRIVACY_POLICY_VERSION, timestamp),
     db.prepare(
       "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'primary_wallet_sign_in',?,?)"
     ).bind(b64u(bytes(16)), identity.account_id, timestamp, auditDetail),
@@ -1510,7 +1547,7 @@ async function completePrimaryWalletAuthentication(db, payload, config, identity
 async function verifyPrimaryWalletAuthentication(db, env, request, payload, config) {
   const allowed = new Set([
     "challengeId", "message", "signature", "createAccount",
-    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+    "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged", "privacyPolicyVersion", "walletProviderId", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
   ]);
   if (Object.keys(payload).some((key) => !allowed.has(key)) ||
       typeof payload.challengeId !== "string" ||
@@ -1547,7 +1584,7 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
     throw fail(409, "This wallet sign-in request has already been used. Start again.");
   }
   await verifyEvmPersonalSignature(payload.message, payload.signature, address);
-  return completePrimaryWalletAuthentication(db, payload, config, {
+  return completePrimaryWalletAuthentication(db, env, payload, config, {
     chainNamespace: "eip155",
     chainReference: String(chainId),
     address,
@@ -1561,11 +1598,13 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
 
 async function issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
   const keys = Object.keys(payload).sort();
-  if (keys.length !== 3 || keys.join(",") !== "address,chainReference,proofMethod" ||
+  const expected = "accountTermsAccepted,accountTermsVersion,address,chainReference,privacyAcknowledged,privacyPolicyVersion,proofMethod,walletTermsVersion";
+  if (keys.length !== 8 || keys.join(",") !== expected ||
       payload.chainReference !== "mainnet" ||
       !["solana-ed25519-message", "solana-offchain-message-v1"].includes(payload.proofMethod)) {
-    throw fail(400, "Provide only a canonical Solana mainnet address, mainnet chain reference and supported message proof method.");
+    throw fail(400, "Provide a canonical Solana mainnet address, the supported proof method and required current account agreement versions.");
   }
+  validateAccountAgreement(payload);
   let normalized;
   try {
     normalized = normalizeSolanaAddress(payload.address);
@@ -1622,7 +1661,7 @@ async function issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request,
 async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload, config) {
   const allowed = new Set([
     "challengeId", "message", "signature", "signedOffchainMessage", "createAccount",
-    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+    "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged", "privacyPolicyVersion", "walletProviderId", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
   ]);
   if (Object.keys(payload).some((key) => !allowed.has(key)) ||
       typeof payload.challengeId !== "string" ||
@@ -1678,7 +1717,7 @@ async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload
     signedOffchainMessage: payload.signedOffchainMessage,
   });
   if (!verified) throw fail(401, "The Solana wallet signature or the exact signed message could not be verified.");
-  return completePrimaryWalletAuthentication(db, payload, config, {
+  return completePrimaryWalletAuthentication(db, env, payload, config, {
     chainNamespace: "solana",
     chainReference: "mainnet",
     address: normalized.address,
@@ -1692,9 +1731,12 @@ async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload
 
 
 async function issueBitcoinPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
-  if (Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "address")) {
-    throw fail(400, "Provide only the exact Bitcoin mainnet address to authenticate.");
+  const keys = Object.keys(payload).sort();
+  const expected = "accountTermsAccepted,accountTermsVersion,address,privacyAcknowledged,privacyPolicyVersion,walletTermsVersion";
+  if (keys.length !== 6 || keys.join(",") !== expected) {
+    throw fail(400, "Provide only the exact Bitcoin mainnet address and required current account agreement versions.");
   }
+  validateAccountAgreement(payload);
   let normalized;
   try {
     normalized = normalizeBitcoinMainnetAddress(payload.address);
@@ -1751,7 +1793,7 @@ async function issueBitcoinPrimaryWalletAuthenticationChallenge(db, env, request
 async function verifyBitcoinPrimaryWalletAuthentication(db, env, request, payload, config) {
   const allowed = new Set([
     "challengeId", "message", "signature", "createAccount",
-    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+    "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged", "privacyPolicyVersion", "walletProviderId", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
   ]);
   if (Object.keys(payload).some(key => !allowed.has(key)) ||
       typeof payload.challengeId !== "string" ||
@@ -1802,7 +1844,7 @@ async function verifyBitcoinPrimaryWalletAuthentication(db, env, request, payloa
   if (!verified) {
     throw fail(401, "The Bitcoin BIP-322 Simple signature did not prove control of the exact selected mainnet address.");
   }
-  return completePrimaryWalletAuthentication(db, payload, config, {
+  return completePrimaryWalletAuthentication(db, env, payload, config, {
     chainNamespace: BITCOIN_MAINNET_CHAIN_NAMESPACE,
     chainReference: BITCOIN_MAINNET_CHAIN_REFERENCE,
     address: normalized.address,
@@ -1815,9 +1857,12 @@ async function verifyBitcoinPrimaryWalletAuthentication(db, env, request, payloa
 }
 
 async function issueTronPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
-  if (Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "address")) {
-    throw fail(400, "Provide only the exact TRON mainnet address to authenticate.");
+  const keys = Object.keys(payload).sort();
+  const expected = "accountTermsAccepted,accountTermsVersion,address,privacyAcknowledged,privacyPolicyVersion,walletTermsVersion";
+  if (keys.length !== 6 || keys.join(",") !== expected) {
+    throw fail(400, "Provide only the exact TRON mainnet address and required current account agreement versions.");
   }
+  validateAccountAgreement(payload);
   let normalized;
   try {
     normalized = await normalizeTronPrimaryWalletAddress(payload.address);
@@ -1877,7 +1922,7 @@ async function issueTronPrimaryWalletAuthenticationChallenge(db, env, request, p
 async function verifyTronPrimaryWalletAuthentication(db, env, request, payload, config) {
   const allowed = new Set([
     "challengeId", "message", "signature", "createAccount",
-    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+    "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged", "privacyPolicyVersion", "walletProviderId", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
   ]);
   if (Object.keys(payload).some(key => !allowed.has(key)) ||
       typeof payload.challengeId !== "string" ||
@@ -1929,7 +1974,7 @@ async function verifyTronPrimaryWalletAuthentication(db, env, request, payload, 
   if (!verified) {
     throw fail(401, "The TRON TIP-191 message signature did not prove control of the exact selected mainnet address.");
   }
-  return completePrimaryWalletAuthentication(db, payload, config, {
+  return completePrimaryWalletAuthentication(db, env, payload, config, {
     chainNamespace: TRON_MAINNET_CHAIN_NAMESPACE,
     chainReference: TRON_MAINNET_CHAIN_REFERENCE,
     address: normalized.address,
@@ -2037,6 +2082,88 @@ async function diagnostics() {
     paymentAcceptanceEnabled: false,
   };
 }
+async function recordWalletOnlyAgreement(db, env, request, payload) {
+  const allowed = new Set([
+    "walletTermsAccepted", "walletTermsVersion", "privacyAcknowledged",
+    "privacyPolicyVersion", "address", "chainNamespace", "chainReference", "walletProviderId",
+  ]);
+  if (Object.keys(payload).some((key) => !allowed.has(key)) ||
+      payload.walletTermsAccepted !== true ||
+      payload.walletTermsVersion !== WALLET_TERMS_VERSION ||
+      payload.privacyAcknowledged !== true ||
+      payload.privacyPolicyVersion !== PRIVACY_POLICY_VERSION ||
+      typeof payload.address !== "string" ||
+      typeof payload.chainNamespace !== "string" ||
+      typeof payload.chainReference !== "string" ||
+      typeof payload.walletProviderId !== "string" ||
+      !/^[A-Za-z0-9._:-]{1,80}$/.test(payload.walletProviderId)) {
+    throw fail(400, "Accept the current Terms & Conditions and acknowledge the Privacy Policy before connecting a wallet.");
+  }
+
+  let identityData;
+  try {
+    if (payload.chainNamespace === "eip155") {
+      const address = normalizeEvmAddress(payload.address);
+      const chainId = validateEvmChainId(Number(payload.chainReference));
+      if (String(chainId) !== payload.chainReference) throw new Error("The EVM chain reference is not canonical.");
+      identityData = {
+        chainNamespace: "eip155",
+        chainReference: String(chainId),
+        address,
+        addressKey: address.toLowerCase(),
+      };
+    } else if (payload.chainNamespace === "solana") {
+      if (payload.chainReference !== "mainnet") throw new Error("Only Solana mainnet wallet connections are currently supported.");
+      const normalized = normalizeSolanaAddress(payload.address);
+      identityData = {
+        chainNamespace: "solana",
+        chainReference: "mainnet",
+        address: normalized.address,
+        addressKey: normalized.addressKey,
+      };
+    } else if (payload.chainNamespace === "bip122") {
+      const normalized = normalizeBitcoinMainnetAddress(payload.address);
+      if (payload.chainReference !== BITCOIN_MAINNET_CHAIN_REFERENCE) throw new Error("Only Bitcoin mainnet wallet connections are currently supported.");
+      identityData = normalized;
+    } else if (payload.chainNamespace === "tron") {
+      const normalized = await normalizeTronPrimaryWalletAddress(payload.address);
+      if (payload.chainReference !== TRON_MAINNET_CHAIN_REFERENCE) throw new Error("Only TRON mainnet wallet connections are currently supported.");
+      identityData = normalized;
+    } else {
+      throw new Error("This wallet network is not supported by the wallet connection agreement service.");
+    }
+  } catch (error) {
+    if (error && Number.isInteger(error.status)) throw error;
+    throw fail(400, error && error.message ? error.message : "The wallet address or network could not be validated.");
+  }
+
+  // Bound wallet-only consent writes by originating IP before deriving a
+  // wallet-specific bucket. Varying public addresses must not bypass this cap
+  // and create an unbounded number of permanent consent-ledger rows.
+  await rateLimit(db, env, request, "wallet-only-agreement-ip", "shared", 60, 300);
+  const identityDigest = await walletIdentityAgreementDigest(env, identityData);
+  await rateLimit(db, env, request, "wallet-only-agreement", identityDigest, 20, 300);
+  const acceptedAt = new Date().toISOString();
+  await db.prepare(
+    "INSERT INTO auth_agreement_acceptances(acceptance_id,account_id,consent_scope,wallet_identity_hash,chain_namespace,chain_reference,provider_id,account_terms_version,wallet_terms_version,privacy_policy_version,accepted_at) " +
+    "VALUES(?,NULL,'wallet',?,?,?,?,NULL,?,?,?)"
+  ).bind(
+    b64u(bytes(16)), identityDigest, identityData.chainNamespace, identityData.chainReference,
+    payload.walletProviderId, WALLET_TERMS_VERSION, PRIVACY_POLICY_VERSION, acceptedAt,
+  ).run();
+
+  return json(200, {
+    accepted: true,
+    acceptedAt,
+    consentScope: "wallet",
+    walletTermsVersion: WALLET_TERMS_VERSION,
+    privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+    transactionAuthorized: false,
+    accountCreated: false,
+    accountLinked: false,
+  });
+}
+
 async function status(db, request) {
   const account = await activeAccount(db, request);
   if (account) return json(200, await summary(db, account));
@@ -2140,6 +2267,7 @@ async function api(request, env, config) {
   if (request.method === "GET" || request.method === "HEAD") throw fail(404, "The account endpoint does not exist.");
   if (request.method !== "POST") throw fail(405, "The account endpoint requires POST.");
   const payload = await bodyJson(request);
+  if (url.pathname === "/api/wallet/connection/consent") return recordWalletOnlyAgreement(db, env, request, payload);
   if (url.pathname === "/api/account/browser-recognition/enable") return enableBrowserRecognition(db, env, request, payload, config);
   if (url.pathname === "/api/account/browser-recognition/revoke") return revokeBrowserRecognition(db, env, request, payload);
   if (url.pathname === "/api/staging/acknowledge") {

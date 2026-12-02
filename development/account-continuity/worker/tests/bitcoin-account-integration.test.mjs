@@ -18,7 +18,8 @@ test("Bitcoin BIP-322 mainnet endpoints route through the shared primary-wallet 
   assert.match(worker, /completePrimaryWalletAuthentication/);
   assert.match(worker, /auth_wallet_identity_challenges/);
   assert.match(worker, /walletLossAcknowledged !== true/);
-  assert.match(worker, /termsAccepted !== true/);
+  assert.match(worker, /accountTermsAccepted !== true/);
+  assert.match(worker, /validateAccountAgreement\(payload\)/);
 });
 
 test("Bitcoin challenges are bound to mainnet BIP-322 Simple and the exact supported script type", () => {
@@ -88,7 +89,7 @@ test("Bitcoin provider adapters use documented direct wallet APIs and fail close
   assert.match(ui, /provider\.request\("getAddresses"/);
   assert.match(ui, /type: "bip322"/);
   assert.match(ui, /paymentType: account\.addressFormat === "bitcoin-p2tr-single-key" \? "p2tr" : "p2wpkh"/);
-  assert.match(ui, /if \(Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
+  assert.match(ui, /if \(forceRefresh !== true && entry\.bitcoinNetwork === "mainnet" &&\s*Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
   assert.match(ui, /typeof item\.derivationPath !== "string"/);
 });
 
@@ -125,7 +126,7 @@ test("Bitcoin browser wallet providers require direct message-signing interfaces
   assert.match(ui, /selectedPrimaryWalletEntryFromForm/);
   assert.match(ui, /primaryWallet\.chainNamespace === "bip122" \? "Bitcoin mainnet"/);
   assert.doesNotMatch(ui, /window\.bitcoinCore|bitcoin-core-rpc|bitcoin-cli|rpcpassword|rpcuser/i);
-  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+  assert.doesNotMatch(ui, /WalletConnect QR|WalletConnectProvider|walletconnect:\/\/|WalletConnectModal|@walletconnect\//i);
 });
 
 test("Bitcoin hardware, air-gapped and desktop-node catalogue entries are not enabled by the browser BIP-322 adapter", () => {
