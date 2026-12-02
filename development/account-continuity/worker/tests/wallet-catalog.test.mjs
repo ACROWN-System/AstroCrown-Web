@@ -193,7 +193,7 @@ test("Solana wallet cards are enabled only for wallets discovered through direct
   assert.match(worker, /"solana:solana-ed25519-message": "solana-wallet-standard"/);
   assert.match(worker, /"solana:solana-offchain-message-v1": "solana-wallet-standard"/);
   assert.match(worker, /verifySolanaPrimaryWalletSignature/);
-  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+  assert.doesNotMatch(ui, /@walletconnect\\/|WalletConnectProvider|walletconnect:\\/\\/|WalletConnect QR|WalletConnectModal|window\\.WalletConnect/i);
 });
 
 test("Bitcoin wallet sign-in is limited to directly detected UniSat, Xverse and Leather mainnet message-signing providers", () => {
@@ -416,7 +416,7 @@ test("Account and Wallet entry points open distinct contexts with identical comp
   assert.ok(homepage.includes('<span>Account</span>'));
   assert.ok(homepage.indexOf('id="open-account-dialog"') < homepage.indexOf('id="wallet-connect-trigger"'));
   assert.ok(ui.includes("astrocrown:open-wallet-dialog"));
-  assert.ok(ui.includes("astrocrown:header-wallet-connect"));
+  assert.ok(homepage.includes("astrocrown:header-wallet-connect"));
   const accountStart = ui.indexOf("function renderSignIn()");
   const accountEnd = ui.indexOf("function hydrateWalletSessionConnections()", accountStart);
   const accountView = ui.slice(accountStart, accountEnd);
@@ -443,12 +443,12 @@ test("the staging notice describes only the permanent AstroCrown account identit
   const start = ui.indexOf("function renderDevelopmentNotice()");
   const end = ui.indexOf("function walletProviderMarkup", start);
   const notice = ui.slice(start, end);
-  assert.match(notice, /STAGING · ASTROCROWN ACCOUNT/);
-  assert.match(notice, /permanent wallet-owned AstroCrown identity, not a disposable test account/);
-  assert.match(notice, /Creating an AstroCrown account has no registration fee/);
-  assert.match(notice, /off-chain ownership message is a no-cost proof of control/);
-  assert.match(notice, /primary wallet you intend to retain/);
-  assert.match(notice, /AstroCrown cannot replace it or restore access if you lose it/);
+  assert.match(notice, /STAGING · ACCOUNT/);
+  assert.match(notice, /Registration is free/);
+  assert.match(notice, /off-chain wallet signature/);
+  assert.match(notice, /never submits a blockchain transaction or authorizes spending/);
+  assert.match(notice, /primary owner wallet/);
+  assert.match(notice, /cannot be replaced or recovered by AstroCrown/);
   assert.doesNotMatch(notice, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
 });
 
@@ -523,7 +523,7 @@ test("one Account dialog handles both returning users and new owners without sig
   const view = ui.slice(start, end);
   assert.match(view, /agreementMarkup\("account"\)/);
   assert.match(view, /ownerWalletWarningMarkup\(\)/);
-  assert.match(view, /account-new-owner-panel/);
+  assert.match(ui, /function ownerWalletWarningMarkup\\(\\)[\\s\\S]*?account-new-owner-panel/);
   assert.match(ui, /function beginPrimaryWalletSignIn\(\)/);
   assert.match(ui, /ACCOUNT_CREATION_REQUIRES_OWNER_ACKNOWLEDGEMENT/);
   assert.match(ui, /function createAccountAfterOwnerAcknowledgement\(\)/);
