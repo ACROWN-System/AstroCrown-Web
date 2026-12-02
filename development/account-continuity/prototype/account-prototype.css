@@ -1484,7 +1484,7 @@
 .account-menu-panel button {
   display:flex;width:100%;min-height:40px;align-items:center;
   border:0;border-radius:8px;padding:9px 11px;background:transparent;
-  color:#eaf0fa;font:600 12px/1.4 inherit;text-align:left;cursor:pointer;
+  color:#eaf0fa;font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;text-align:left;cursor:pointer;
 }
 .account-menu-panel button:hover,.account-menu-panel button:focus-visible {
   background:rgba(255,215,0,.11);color:#ffe68b;outline:none;
