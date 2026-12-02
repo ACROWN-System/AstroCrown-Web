@@ -2232,8 +2232,8 @@
           : "";
       showAccountResultDialog(
         "success",
-        "Welcome back!",
-        displayName ? "Welcome back, " + displayName + "." : "You are signed in to your AstroCrown account.",
+        displayName ? "Welcome back, " + displayName : "Welcome back!",
+        "You are signed in to your AstroCrown account.",
         "OK",
         function () { showHomepage(); }
       );
