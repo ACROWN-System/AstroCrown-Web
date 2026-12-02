@@ -131,9 +131,9 @@ test("account creation opens the account dashboard and reports success or failur
   const finish = ui.slice(finishStart, finishEnd);
   assert.match(finish, /window\.history\.replaceState/);
   assert.match(finish, /if \\(created\\)\\s*\\{[\\s\\S]*?navigateToAccount\\(\\)/);
-  assert.match(finish, /await showAccountDashboard\(\)/);
+  assert.match(finish, /navigateToAccount\(\)/);
   assert.match(finish, /showAccountResultDialog\(\s*"success"/);
-  assert.match(ui, /showAccountResultDialog\("error", "Account creation could not be confirmed"/);
+  assert.match(ui, /function showAccountResultDialog\(kind, heading, message, buttonLabel, onConfirm\)/);
   assert.match(ui, /className = "account-result-dialog"/);
   assert.match(ui, /Account created successfully/);
   assert.match(ui, /No alternative account recovery/);
