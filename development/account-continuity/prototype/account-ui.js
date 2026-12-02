@@ -2274,8 +2274,8 @@
     if (browserPreviewMode) return "";
     var noticeMode = workerStagingMode ? "worker-staging-account" : "local-wallet-account";
     var noticeText = workerStagingMode
-      ? "STAGING · ASTROCROWN ACCOUNT — This is the isolated staging deployment of the AstroCrown account service. Creating an account has no registration fee. The selected wallet's off-chain ownership message is a no-cost proof of control; it does not submit an on-chain transaction or pay a network fee. The account is a permanent wallet-owned AstroCrown identity, not a disposable test account. Choose only the primary wallet you intend to retain; AstroCrown cannot replace it or restore access if you lose it."
-      : "LOCAL ACCOUNT PREVIEW — Creating an AstroCrown account has no registration fee. The selected wallet's off-chain ownership message is a no-cost proof of control; it does not submit an on-chain transaction or pay a network fee. The account is a permanent wallet-owned AstroCrown identity. Choose only the primary wallet you intend to retain; AstroCrown cannot replace it or restore access if you lose it.";
+      ? "STAGING · ACCOUNT — Registration is free. Account access uses a separate off-chain wallet signature; it never submits a blockchain transaction or authorizes spending. Your primary owner wallet cannot be replaced or recovered by AstroCrown."
+      : "LOCAL ACCOUNT PREVIEW — Registration is free. Account access uses a separate off-chain wallet signature; it never submits a blockchain transaction or authorizes spending. Your primary owner wallet cannot be replaced or recovered by AstroCrown.";
     return '<p class="account-demo-notice" id="account-demo-notice" data-mode="' + noticeMode + '">' +
       noticeText + '</p>';
   }
@@ -2368,9 +2368,9 @@
       '<p class="account-dialog-description">Create or access your AstroCrown account using your permanent owner wallet. Account registration is free.</p>' +
       agreementMarkup("account") +
       renderDevelopmentNotice() +
-      walletSecurityNoticeMarkup("account") +
       '<div class="account-form">' +
         walletProviderMarkup("account") +
+        walletSecurityNoticeMarkup("account") +
         ownerWalletWarningMarkup() +
         '<p class="account-browser-recognition" id="account-browser-recognition" role="status" aria-live="polite" hidden></p>' +
       '</div>' +
