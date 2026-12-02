@@ -2565,9 +2565,18 @@
         throw new Error("The wallet did not reconnect to the exact address previously selected. Review the address and connect again.");
       }
       var liveEntry = selectedPrimaryWalletEntryFromForm();
+      var liveNetwork = await walletNetworkForEntry(liveEntry);
+      if (liveNetwork.chainNamespace !== wallet.chainNamespace) {
+        throw new Error("The wallet's current network family differs from the saved session connection. Reconnect it using Add wallet.");
+      }
       wallet.providerId = selectedWalletProviderId;
       wallet.providerKey = walletProviderIdentityKey(liveEntry, liveEntry.family);
       wallet.providerName = walletProviderLabel(liveEntry).name;
+      wallet.chainReference = liveNetwork.chainReference;
+      wallet.familyLabel = walletFamilyLabel(liveEntry.family) +
+        (liveEntry.family === "evm" ? " · Chain " + liveNetwork.chainReference : " · Mainnet");
+      wallet.connectionId = liveEntry.family + ":" + liveNetwork.chainNamespace + ":" +
+        liveNetwork.chainReference + ":" + wallet.address;
       await recordWalletOnlyAgreement(wallet);
       resetAgreementGate("wallet");
       dispatchWalletSessionSelection(wallet);
