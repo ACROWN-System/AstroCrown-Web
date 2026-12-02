@@ -130,12 +130,12 @@ test("account creation opens the account dashboard and reports success or failur
   assert.ok(finishStart >= 0 && finishEnd > finishStart);
   const finish = ui.slice(finishStart, finishEnd);
   assert.match(finish, /window\.history\.replaceState/);
-  assert.match(finish, /"#account"/);
+  assert.match(finish, /if \\(created\\)\\s*\\{[\\s\\S]*?navigateToAccount\\(\\)/);
   assert.match(finish, /await showAccountDashboard\(\)/);
   assert.match(finish, /showAccountResultDialog\(\s*"success"/);
   assert.match(ui, /showAccountResultDialog\("error", "Account creation could not be confirmed"/);
   assert.match(ui, /className = "account-result-dialog"/);
-  assert.match(ui, /AstroCrown account created successfully/);
+  assert.match(ui, /Account created successfully/);
   assert.match(ui, /No alternative account recovery/);
   assert.match(ui, /AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer/);
   assert.match(ui, /wallet-loss-warning-2026-11-28-v2/);
