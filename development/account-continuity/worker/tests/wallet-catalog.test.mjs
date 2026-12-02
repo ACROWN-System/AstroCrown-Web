@@ -581,7 +581,8 @@ test("wallet-only agreement writes are capped per originating IP before per-wall
 
 test("Bitcoin session re-selection refreshes the provider and verifies its current mainnet address", () => {
   assert.match(ui, /async function connectBitcoinWallet\(entry, forceRefresh\)/);
-  assert.match(ui, /if \(forceRefresh !== true && Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
+  assert.match(ui, /if \(forceRefresh !== true && entry\.bitcoinNetwork === "mainnet" &&\s*Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
+  assert.match(ui, /entry\.bitcoinAccounts = null;[\s\S]*?entry\.bitcoinNetwork = "";/);
   assert.match(ui, /var accounts = await connectBitcoinWallet\(entry, true\)/);
   assert.match(ui, /entry\.bitcoinNetwork = "mainnet"/);
   assert.match(ui, /entry\.bitcoinNetwork !== "mainnet"/);
