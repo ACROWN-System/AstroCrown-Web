@@ -128,7 +128,7 @@
     feedback.classList.toggle("is-visible", Boolean(message));
   }
 
-  function showAccountResultDialog(kind, heading, message) {
+  function showAccountResultDialog(kind, heading, message, buttonLabel, onConfirm) {
     if (!accountResultDialog) {
       accountResultDialog = document.createElement("dialog");
       accountResultDialog.className = "account-result-dialog";
@@ -146,10 +146,12 @@
       var close = document.createElement("button");
       close.type = "button";
       close.className = "account-primary";
-      close.textContent = "Continue";
       close.addEventListener("click", function () {
+        var action = accountResultDialog && accountResultDialog.onConfirm;
         if (typeof accountResultDialog.close === "function") accountResultDialog.close();
         else accountResultDialog.removeAttribute("open");
+        accountResultDialog.onConfirm = null;
+        if (typeof action === "function") action();
       });
       shell.appendChild(mark);
       shell.appendChild(title);
@@ -162,19 +164,24 @@
           else accountResultDialog.removeAttribute("open");
         }
       });
+      accountResultDialog.addEventListener("cancel", function (event) {
+        if (accountResultDialog.dataset.kind === "success") event.preventDefault();
+      });
       document.body.appendChild(accountResultDialog);
     }
     accountResultDialog.dataset.kind = kind === "success" ? "success" : "error";
+    accountResultDialog.onConfirm = typeof onConfirm === "function" ? onConfirm : null;
     var resultMark = accountResultDialog.querySelector(".account-result-dialog-mark");
     var resultTitle = document.getElementById("account-result-dialog-title");
     var resultMessage = document.getElementById("account-result-dialog-message");
+    var actionButton = accountResultDialog.querySelector("button");
     if (resultMark) resultMark.textContent = kind === "success" ? "✓" : "!";
-    if (resultTitle) resultTitle.textContent = heading || (kind === "success" ? "Account created successfully" : "Account creation failed");
+    if (resultTitle) resultTitle.textContent = heading || (kind === "success" ? "Completed successfully" : "The operation could not be completed");
     if (resultMessage) resultMessage.textContent = message || "";
+    if (actionButton) actionButton.textContent = buttonLabel || (kind === "success" ? "OK" : "Close");
     if (typeof accountResultDialog.showModal === "function" && !accountResultDialog.open) accountResultDialog.showModal();
     else accountResultDialog.setAttribute("open", "open");
-    var action = accountResultDialog.querySelector("button");
-    if (action) action.focus();
+    if (actionButton) actionButton.focus();
   }
 
   async function requestJson(path, payload) {
