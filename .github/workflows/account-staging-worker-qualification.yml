@@ -455,6 +455,25 @@ jobs:
           const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
           const stage = config.env.staging;
           const deployScript = fs.readFileSync("scripts/deploy-staging.mjs", "utf8");
+          const workerSource = fs.readFileSync("src/index.js", "utf8");
+          const agreementVersion = (name) => {
+            const match = workerSource.match(new RegExp('const ' + name + ' = "([^"]+)";'));
+            if (!match) throw new Error("Worker agreement version constant missing: " + name);
+            return match[1];
+          };
+          for (const [field, constant] of [
+            ["accountTermsVersion", "ACCOUNT_TERMS_VERSION"],
+            ["walletTermsVersion", "WALLET_TERMS_VERSION"],
+            ["privacyPolicyVersion", "PRIVACY_POLICY_VERSION"],
+          ]) {
+            if (!deployScript.includes(field + ": " + JSON.stringify(agreementVersion(constant)))) {
+              throw new Error("Deployment smoke test must use the current Worker " + field + ".");
+            }
+          }
+          if (!deployScript.includes("accountTermsAccepted: true") ||
+              !deployScript.includes("privacyAcknowledged: true")) {
+            throw new Error("Deployment smoke test must acknowledge current Account Terms and Privacy Policy.");
+          }
           if (!Array.isArray(stage.d1_databases) || stage.d1_databases.length !== 2) {
             throw new Error("Staging must have separate account and programme D1 data bindings.");
           }
