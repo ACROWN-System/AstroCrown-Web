@@ -3306,8 +3306,10 @@
       selectedWalletAddress = event.target.value || "";
       if (mode === "signin" && selectedWalletAddress) {
         beginPrimaryWalletSignIn();
+      } else if (mode === "wallet" && selectedWalletAddress) {
+        connectWalletOnlyFromCurrentSelection();
       } else if (mode === "create" && selectedWalletAddress) {
-        showFeedback("Owner address selected. Review the permanent-owner warning and accept the Terms of Use and Privacy Policy before creating your account.", "success");
+        showFeedback("Owner address selected. Review the permanent-owner warning before creating your account.", "success");
       }
     }
   });
@@ -3315,6 +3317,14 @@
   content.addEventListener("click", async function (event) {
     var button = event.target.closest("button");
     if (!button || busy) return;
+    if (button.dataset.walletSessionId) {
+      await selectWalletOnlyConnection(button.dataset.walletSessionId);
+      return;
+    }
+    if (button.id === "account-create-confirmed") {
+      await createAccountAfterOwnerAcknowledgement();
+      return;
+    }
     if (button.dataset.walletCatalogId && !button.dataset.walletProviderId) {
       var family = button.dataset.walletFamily || "unknown";
       var catalogHelp = document.getElementById("account-wallet-selection-help");
@@ -3331,12 +3341,22 @@
       return;
     }
     if (button.dataset.walletProviderId) {
+      if (mode === "signin" && !showAgreementGate("account")) {
+        showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+        return;
+      }
+      if (mode === "wallet" && !showAgreementGate("wallet")) {
+        showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+        return;
+      }
       var providerSelect = document.getElementById("account-wallet-provider");
       if (!providerSelect) return;
       providerSelect.value = button.dataset.walletProviderId;
       providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
       if (mode === "signin") {
         await beginPrimaryWalletSignIn();
+      } else if (mode === "wallet") {
+        await connectWalletOnlyFromCurrentSelection();
       } else if (mode === "create") {
         setBusy(true);
         try {
