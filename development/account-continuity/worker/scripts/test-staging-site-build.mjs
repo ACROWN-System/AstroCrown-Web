@@ -28,6 +28,18 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   const comingSoon = await readPublic("coming-soon.html");
   const noticeCss = await readPublic("page-status-notice.css");
   const noticeJs = await readPublic("page-status-notice.js");
+  const walletConnectionTerms = await readPublic("account-continuity/prototype/wallet-connection-terms.html");
+  const accountTerms = await readPublic("account-continuity/prototype/terms-of-use.html");
+  const privacyPolicy = await readPublic("account-continuity/prototype/privacy-policy.html");
+  assert.match(walletConnectionTerms, /Wallet Connection Terms &amp; Conditions/);
+  assert.match(walletConnectionTerms, /DRAFT ONLY — NOT APPROVED FOR PRODUCTION OR REAL-USER ACCEPTANCE/);
+  assert.match(walletConnectionTerms, /does not create an AstroCrown account/);
+  assert.match(walletConnectionTerms, /does not authorize a blockchain transaction/);
+  assert.match(walletConnectionTerms, /Bitcoin Core RPC credentials/);
+  assert.match(accountTerms, /Terms &amp; Conditions/);
+  assert.match(accountTerms, /incorporate the applicable wallet-connection provisions/i);
+  assert.match(privacyPolicy, /Privacy Policy/);
+  assert.match(privacyPolicy, /Wallet-only agreement records/);
 
   assert.ok(homepage.includes('href="./supporters/">Genesis Programme'));
   assert.match(homepage, /astro-account-runtime/);
@@ -162,12 +174,12 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
   };
   for (const [name, nextName] of [
     ["renderDevelopmentNotice", "walletProviderMarkup"],
-    ["walletSecurityNoticeMarkup", "renderSignIn"],
-    ["renderCreate", "renderSuccess"],
-    ["renderSuccess", "additionalWalletManagerMarkup"],
+    ["renderSignIn", "hydrateWalletSessionConnections"],
+    ["renderWalletOnly", "refreshBrowserRecognition"],
   ]) {
     assert.doesNotMatch(accountOnlyFunction(name, nextName), /Genesis|qualifying USDT|multiplier|purchase allowance/i);
   }
+  assert.doesNotMatch(ui, /renderTabs|renderCreate|renderSuccess|data-account-mode|Already have an account\?/);
   const notice = await readPublic("account-continuity/prototype/wallet-logos/NOTICE.md");
   const electrumLicense = await readPublic("account-continuity/prototype/wallet-logos/Electrum-MIT.txt");
   const sparrowLicense = await readPublic("account-continuity/prototype/wallet-logos/Sparrow-APACHE-2.0.txt");
