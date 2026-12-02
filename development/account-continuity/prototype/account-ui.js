@@ -5,6 +5,7 @@
   var content = document.getElementById("account-content");
   var feedback = document.getElementById("account-feedback");
   var openButton = document.getElementById("open-account-dialog");
+  var walletConnectButton = document.getElementById("wallet-connect-trigger");
   var accountMenu = document.getElementById("account-menu");
   var closeButton = document.getElementById("account-dialog-close");
   var dialogContextLabel = document.getElementById("account-dialog-context");
@@ -3107,12 +3108,14 @@
     if (dialogContextLabel) dialogContextLabel.textContent = label;
   }
 
-  function openAccountMenu() {
+  function openAccountMenu(focusFirst) {
     if (!accountMenu || !accountState || accountState.authenticated !== true) return;
     accountMenu.hidden = false;
-    openButton.setAttribute("aria-expanded", "true");
-    var first = accountMenu.querySelector('[data-account-menu-action="profile"]');
-    if (first) first.focus();
+    if (openButton) openButton.setAttribute("aria-expanded", "true");
+    if (focusFirst !== false) {
+      var first = accountMenu.querySelector('[data-account-menu-action="profile"]');
+      if (first) first.focus();
+    }
   }
 
   function closeAccountMenu(restoreFocus) {
@@ -3133,6 +3136,8 @@
     // Open immediately; do not wait for the account status request.
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "open");
+    if (openButton) openButton.setAttribute("aria-expanded", "true");
+    if (walletConnectButton) walletConnectButton.setAttribute("aria-expanded", "false");
 
     var first = content.querySelector("input, button");
     if (first) first.focus();
@@ -3159,6 +3164,8 @@
     render();
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "open");
+    if (openButton) openButton.setAttribute("aria-expanded", "false");
+    if (walletConnectButton) walletConnectButton.setAttribute("aria-expanded", "true");
     var first = content.querySelector("input, button, summary");
     if (first) first.focus();
   }
@@ -3183,11 +3190,9 @@
   function closeDialog() {
     if (typeof dialog.close === "function" && dialog.open) dialog.close();
     else dialog.removeAttribute("open");
-  }
-
-  function setMode(next) {
-    mode = next;
-    render();
+    if (openButton) openButton.setAttribute("aria-expanded", "false");
+    if (walletConnectButton) walletConnectButton.setAttribute("aria-expanded", "false");
+    if (focusBeforeOpen && typeof focusBeforeOpen.focus === "function") focusBeforeOpen.focus();
   }
 
   content.addEventListener("change", function (event) {
@@ -3657,7 +3662,7 @@
     if (accountMenuHoverEnabled && openButton && openButton.parentElement) {
       var accountMenuSlot = openButton.parentElement;
       accountMenuSlot.addEventListener("mouseenter", function () {
-        if (accountState && accountState.authenticated === true) openAccountMenu();
+        if (accountState && accountState.authenticated === true) openAccountMenu(false);
       });
       accountMenuSlot.addEventListener("mouseleave", function () {
         if (accountMenu && !accountMenu.contains(document.activeElement)) closeAccountMenu(false);
