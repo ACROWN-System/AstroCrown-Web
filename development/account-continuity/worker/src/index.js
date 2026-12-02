@@ -1328,11 +1328,13 @@ async function verifyAdditionalWalletLink(db, env, request, payload) {
 }
 
 async function issuePrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
-  if (Object.keys(payload).length !== 2 ||
+  const allowed = new Set(["address", "chainId", "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged", "privacyPolicyVersion"]);
+  if (Object.keys(payload).length !== allowed.size || Object.keys(payload).some((key) => !allowed.has(key)) ||
       !Object.prototype.hasOwnProperty.call(payload, "address") ||
       !Object.prototype.hasOwnProperty.call(payload, "chainId")) {
-    throw fail(400, "Only the connected EVM wallet address and chain ID are accepted.");
+    throw fail(400, "Provide only the EVM wallet address, chain ID and required current account agreement versions.");
   }
+  validateAccountAgreement(payload);
   const address = normalizeEvmAddress(payload.address);
   const chainId = validateEvmChainId(payload.chainId);
   const chainNamespace = "eip155";
@@ -1596,11 +1598,13 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
 
 async function issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
   const keys = Object.keys(payload).sort();
-  if (keys.length !== 3 || keys.join(",") !== "address,chainReference,proofMethod" ||
+  const expected = "accountTermsAccepted,accountTermsVersion,address,chainReference,privacyAcknowledged,privacyPolicyVersion,proofMethod,walletTermsVersion";
+  if (keys.length !== 8 || keys.join(",") !== expected ||
       payload.chainReference !== "mainnet" ||
       !["solana-ed25519-message", "solana-offchain-message-v1"].includes(payload.proofMethod)) {
-    throw fail(400, "Provide only a canonical Solana mainnet address, mainnet chain reference and supported message proof method.");
+    throw fail(400, "Provide a canonical Solana mainnet address, the supported proof method and required current account agreement versions.");
   }
+  validateAccountAgreement(payload);
   let normalized;
   try {
     normalized = normalizeSolanaAddress(payload.address);
@@ -1727,9 +1731,12 @@ async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload
 
 
 async function issueBitcoinPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
-  if (Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "address")) {
-    throw fail(400, "Provide only the exact Bitcoin mainnet address to authenticate.");
+  const keys = Object.keys(payload).sort();
+  const expected = "accountTermsAccepted,accountTermsVersion,address,privacyAcknowledged,privacyPolicyVersion,walletTermsVersion";
+  if (keys.length !== 6 || keys.join(",") !== expected) {
+    throw fail(400, "Provide only the exact Bitcoin mainnet address and required current account agreement versions.");
   }
+  validateAccountAgreement(payload);
   let normalized;
   try {
     normalized = normalizeBitcoinMainnetAddress(payload.address);
@@ -1850,9 +1857,12 @@ async function verifyBitcoinPrimaryWalletAuthentication(db, env, request, payloa
 }
 
 async function issueTronPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
-  if (Object.keys(payload).length !== 1 || !Object.prototype.hasOwnProperty.call(payload, "address")) {
-    throw fail(400, "Provide only the exact TRON mainnet address to authenticate.");
+  const keys = Object.keys(payload).sort();
+  const expected = "accountTermsAccepted,accountTermsVersion,address,privacyAcknowledged,privacyPolicyVersion,walletTermsVersion";
+  if (keys.length !== 6 || keys.join(",") !== expected) {
+    throw fail(400, "Provide only the exact TRON mainnet address and required current account agreement versions.");
   }
+  validateAccountAgreement(payload);
   let normalized;
   try {
     normalized = await normalizeTronPrimaryWalletAddress(payload.address);
