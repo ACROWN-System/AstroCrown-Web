@@ -1639,9 +1639,11 @@
   }
 
   async function connectBitcoinWallet(entry, forceRefresh) {
-    if (forceRefresh !== true && Array.isArray(entry.bitcoinAccounts)) return entry.bitcoinAccounts;
-    // Clear previous network evidence before reading the provider again. A failed
-    // refresh must never leave a stale "mainnet" result available for selection.
+    if (forceRefresh !== true && entry.bitcoinNetwork === "mainnet" &&
+        Array.isArray(entry.bitcoinAccounts)) return entry.bitcoinAccounts;
+    // Clear previous address and network evidence before reading the provider
+    // again. A failed refresh must never leave stale data available for selection.
+    entry.bitcoinAccounts = null;
     entry.bitcoinNetwork = "";
     var provider = entry.provider;
     var accounts = [];
@@ -1711,14 +1713,14 @@
     accounts.forEach(function (account) {
       if (!unique.some(function (existing) { return existing.address === account.address; })) unique.push(account);
     });
+    if (!unique.length) {
+      throw new Error("The selected wallet did not expose a supported Bitcoin mainnet P2WPKH or P2TR single-key address. Legacy and script-spend addresses are not enabled for AstroCrown sign-in.");
+    }
     entry.bitcoinAccounts = unique;
     // UniSat and Xverse provide explicit live network metadata. Leather's
     // address response is accepted only when it yields canonical bc1 mainnet
     // addresses (and any network metadata it supplies also says mainnet).
     entry.bitcoinNetwork = "mainnet";
-    if (!unique.length) {
-      throw new Error("The selected wallet did not expose a supported Bitcoin mainnet P2WPKH or P2TR single-key address. Legacy and script-spend addresses are not enabled for AstroCrown sign-in.");
-    }
     return unique;
   }
 
