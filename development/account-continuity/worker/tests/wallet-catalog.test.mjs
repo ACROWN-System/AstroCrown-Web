@@ -565,3 +565,32 @@ test("wallet cards use the same shared push/release sound controller as Market D
   assert.ok(homepage.includes("addPrecisionClick(context, output, 0.032, 0.011, 1900)"));
   assert.ok(ui.includes('class="account-wallet-card account-wallet-detected-card" type="button"'));
 });
+
+
+test("wallet-only agreement writes are capped per originating IP before per-wallet rate limits", () => {
+  const start = worker.indexOf("async function recordWalletOnlyAgreement");
+  const end = worker.indexOf("\nasync function status", start);
+  assert.ok(start >= 0 && end > start, "wallet-only agreement endpoint must exist");
+  const endpoint = worker.slice(start, end);
+  const ipLimit = 'await rateLimit(db, env, request, "wallet-only-agreement-ip", "shared", 60, 300);';
+  const identityLimit = 'await rateLimit(db, env, request, "wallet-only-agreement", identityDigest, 20, 300);';
+  assert.ok(endpoint.includes(ipLimit), "a fixed per-IP/action ceiling must exist");
+  assert.ok(endpoint.includes(identityLimit), "the per-wallet limit must remain in place");
+  assert.ok(endpoint.indexOf(ipLimit) < endpoint.indexOf(identityLimit), "the IP ceiling must run before identity buckets are created");
+});
+
+test("Bitcoin session re-selection refreshes the provider and verifies its current mainnet address", () => {
+  assert.match(ui, /async function connectBitcoinWallet\(entry, forceRefresh\)/);
+  assert.match(ui, /if \(forceRefresh !== true && Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
+  assert.match(ui, /var accounts = await connectBitcoinWallet\(entry, true\)/);
+  assert.match(ui, /entry\.bitcoinNetwork = "mainnet"/);
+  assert.match(ui, /entry\.bitcoinNetwork !== "mainnet"/);
+  assert.match(ui, /bitcoinNetworkIsMainnet\(connected\.network\)/);
+  assert.match(ui, /leatherNetwork && !bitcoinNetworkIsMainnet\(leatherNetwork\)/);
+  assert.match(ui, /liveNetwork\.chainReference !== wallet\.chainReference/);
+  assert.doesNotMatch(
+    ui,
+    /if \(entry\.family === "bitcoin"\) return \{ chainNamespace: "bip122", chainReference: "000000000019d6689c085ae165831e93" \}/,
+    "Bitcoin mainnet must not be asserted solely from the wallet family",
+  );
+});
