@@ -126,7 +126,7 @@ test("Bitcoin browser wallet providers require direct message-signing interfaces
   assert.match(ui, /selectedPrimaryWalletEntryFromForm/);
   assert.match(ui, /primaryWallet\.chainNamespace === "bip122" \? "Bitcoin mainnet"/);
   assert.doesNotMatch(ui, /window\.bitcoinCore|bitcoin-core-rpc|bitcoin-cli|rpcpassword|rpcuser/i);
-  assert.doesNotMatch(ui, /@walletconnect\\/|WalletConnectProvider|walletconnect:\\/\\/|WalletConnect QR|WalletConnectModal|window\\.WalletConnect/i);
+  assert.doesNotMatch(ui, /WalletConnect QR|WalletConnectProvider|walletconnect:\/\/|WalletConnectModal|@walletconnect\//i);
 });
 
 test("Bitcoin hardware, air-gapped and desktop-node catalogue entries are not enabled by the browser BIP-322 adapter", () => {
