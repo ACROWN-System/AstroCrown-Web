@@ -27,14 +27,14 @@ p,li{color:var(--muted)}a{color:var(--gold)}.meta{font-size:12px;color:#8192aa}
 <p>This policy is a development draft and does not identify all production service providers, legal bases, jurisdictions, retention periods or data-subject request contacts. Those details must be completed before production onboarding.</p>
 
 <h2>2. The account identity model</h2>
-<p>Each ordinary AstroCrown account is identified by one primary EVM wallet public address. The primary wallet is the account sign-in identity and recovery anchor. Genesis profile information, public display name, programme membership, badge and entitlements are attached to the same AstroCrown account. Genesis is not a separate account or sign-in service.</p>
+<p>Each ordinary AstroCrown account is identified by one designated primary owner wallet from the supported wallet families and networks enabled for account authentication. That exact wallet is the account sign-in identity and permanent recovery authority. Additional wallets may be linked for separately authorised purposes, but cannot replace or recover the primary owner wallet. Genesis profile information, public display name, programme membership, badge and entitlements are attached to the same AstroCrown account. Genesis is not a separate account or sign-in service.</p>
 <p>The current primary sign-in implementation contains qualified proof adapters for EVM EOA/EIP-191, Solana Wallet Standard message proofs, Bitcoin browser-wallet BIP-322 Simple and TRON TIP-191. Only the provider and network combinations shown as enabled in the live staging interface may be used. A wallet-only connection is separate: it exposes public address/network information for the current browser session and does not create an account session or link the wallet to an account.</p>
 <p>AstroCrown never asks for, receives or stores a wallet private key, seed phrase, mnemonic or recovery words. Never enter them into the AstroCrown website or send them to AstroCrown staff, support personnel, NOVA or anyone else.</p>
 
 <h2>3. Information processed</h2>
-<p>The wallet-only account service may process and store the following information to provide the requested account functions:</p>
+<p>The AstroCrown account and independent wallet-connection services may process and store the following information to provide the requested functions:</p>
 <ul>
-<li><strong>Primary wallet identity:</strong> the public EVM wallet address and chain identifier selected for the account.</li>
+<li><strong>Primary wallet identity:</strong> the public address and chain namespace/network reference selected as the account's permanent owner identity.</li>
 <li><strong>Account record:</strong> a stable internal account identifier, account creation timestamp, user-selected or generated public profile name where available, avatar selection and optional referral value.</li>
 <li><strong>Authentication data:</strong> short-lived challenge metadata, nonce/request identifiers, signature verification result, session expiry and a cryptographic hash of the session token. The raw reusable wallet secret and private key are not stored.</li>
 <li><strong>Agreement records:</strong> the applicable Account Terms or Wallet Connection Terms version, the Privacy Policy version, connection scope, the wallet provider identifier, chain namespace and network reference, acceptance timestamp and a keyed digest of the public wallet identity. Account creation also records the primary-wallet loss warning version and acknowledgement timestamp.</li>
@@ -46,7 +46,7 @@ p,li{color:var(--muted)}a{color:var(--gold)}.meta{font-size:12px;color:#8192aa}
 
 <h2>4. Information not requested for wallet authentication</h2>
 <p>The ordinary wallet account sign-in flow does not require an email address, phone number, password or passkey credential. AstroCrown does not request or store the wallet's private key, seed phrase, mnemonic or recovery words. No ordinary-account passkey login, password reset, email/SMS recovery or one-time passkey recovery key is provided.</p>
-<p>A wallet public address is pseudonymous, not anonymous. It may be associated with public blockchain transactions and activity by anyone using public network data. If you use the same address across services or publish it elsewhere, other people may be able to associate those activities.</p>
+<p>A wallet public address is pseudonymous, not anonymous. It may be associated with public blockchain transactions and activity by anyone using public network data. If you use the same address across services or publish it elsewhere, other people may be able to associate those activities. A Wallet-only connection agreement receipt records a keyed digest of the address claimed by the connected browser provider; it does not itself constitute a cryptographic proof of address ownership or an AstroCrown account identity.</p>
 
 <h2>5. What the wallet signature does</h2>
 <p>The sign-in message is an off-chain personal-message proof of control of the selected public address. The signature is verified by the AstroCrown Worker to establish the account session. It is not broadcast to a blockchain, does not require gas and does not authorize a transaction, token approval, transfer, payment or spending permission.</p>
