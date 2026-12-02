@@ -3743,7 +3743,45 @@
     }, true);
   }
 
-  openButton.addEventListener("click", openAccountDialog);
+  openButton.addEventListener("click", function () {
+    if (accountState && accountState.authenticated === true) {
+      if (accountMenu && !accountMenu.hidden) closeAccountMenu(false);
+      else openAccountMenu();
+    } else {
+      openAccountDialog();
+    }
+  });
+  document.addEventListener("astrocrown:open-wallet-dialog", openWalletDialog);
+  if (accountMenu) {
+    accountMenu.addEventListener("click", function (event) {
+      var action = event.target.closest("[data-account-menu-action]");
+      if (!action) return;
+      if (action.dataset.accountMenuAction === "profile") {
+        closeAccountMenu(false);
+        navigateToAccount();
+      } else if (action.dataset.accountMenuAction === "signout") {
+        signOutAccount();
+      }
+    });
+    accountMenu.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeAccountMenu(true);
+        return;
+      }
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      var items = Array.prototype.slice.call(accountMenu.querySelectorAll('[role="menuitem"]:not([disabled])'));
+      if (!items.length) return;
+      event.preventDefault();
+      var current = items.indexOf(document.activeElement);
+      var offset = event.key === "ArrowDown" ? 1 : -1;
+      items[(current + offset + items.length) % items.length].focus();
+    });
+  }
+  document.addEventListener("click", function (event) {
+    if (accountMenu && !accountMenu.hidden &&
+        !event.target.closest(".account-menu-slot")) closeAccountMenu(false);
+  });
   if (communicationsButton) {
     communicationsButton.addEventListener("click", function () {
       window.location.hash = "communications";
@@ -3769,11 +3807,10 @@
     } else if (window.location.hash === "#communications") {
       if (status.authenticated) showCommunicationsPage();
       else clearAccountRoute();
-    } else if (status.authenticated && !window.location.hash) {
-      // An existing member returning to the site resumes at the shared
-      // User dashboard. The homepage remains the entry point for signed-out
-      // visitors; administrator access is still a separate gated route.
-      navigateToAccount();
+    } else {
+      // An authenticated visitor returns to Market Discovery. Account Profile
+      // is opened deliberately from the Account avatar menu.
+      showHomepage();
     }
   });
 }());
