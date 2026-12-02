@@ -1504,11 +1504,11 @@
       throw new Error("This Solana wallet does not expose a supported off-chain message-signing method for the selected account. No transaction or permission was requested.");
     }
 
-    var challenge = await requestJson("/api/account/primary-wallet/solana/options", {
+    var challenge = await requestJson("/api/account/primary-wallet/solana/options", Object.assign({
       address: address,
       chainReference: "mainnet",
       proofMethod: proofMethod
-    });
+    }, accountAgreementRequestPayload(consent)));
     if (challenge.signatureOnly !== true ||
         challenge.transactionAuthorized !== false ||
         challenge.walletFamily !== "solana-wallet-standard" ||
@@ -1794,9 +1794,9 @@
       return { connected: true, address: account.address };
     }
 
-    var challenge = await requestJson("/api/account/primary-wallet/bitcoin/options", {
+    var challenge = await requestJson("/api/account/primary-wallet/bitcoin/options", Object.assign({
       address: account.address
-    });
+    }, accountAgreementRequestPayload(consent)));
     if (challenge.signatureOnly !== true ||
         challenge.transactionAuthorized !== false ||
         challenge.walletFamily !== "bitcoin-browser-wallet" ||
@@ -1918,7 +1918,10 @@
         return { connected: true, address: address };
       }
 
-      var challenge = await requestJson("/api/account/primary-wallet/tron/options", { address: address });
+      var challenge = await requestJson("/api/account/primary-wallet/tron/options", Object.assign(
+        { address: address },
+        accountAgreementRequestPayload(consent)
+      ));
       if (challenge.signatureOnly !== true ||
           challenge.transactionAuthorized !== false ||
           challenge.walletFamily !== "tronlink-browser-wallet" ||
@@ -2070,10 +2073,10 @@
     if (!Number.isSafeInteger(chainId) || chainId <= 0) {
       throw new Error("The wallet did not return a valid EVM network identifier.");
     }
-    var challenge = await requestJson("/api/account/primary-wallet/options", {
+    var challenge = await requestJson("/api/account/primary-wallet/options", Object.assign({
       address: address,
       chainId: chainId
-    });
+    }, accountAgreementRequestPayload(consent)));
     if (challenge.transactionAuthorized !== false || challenge.signatureOnly !== true ||
         challenge.walletFamily !== "evm-eoa" || typeof challenge.message !== "string" ||
         challenge.address.toLowerCase() !== address.toLowerCase() || challenge.chainId !== chainId) {
@@ -2141,6 +2144,23 @@
     }
     if (notice) notice.hidden = true;
     return true;
+  }
+
+  function accountAgreementRequestPayload(consent) {
+    if (!consent || consent.accountTermsAccepted !== true ||
+        consent.accountTermsVersion !== accountTermsVersion ||
+        consent.walletTermsVersion !== walletTermsVersion ||
+        consent.privacyAcknowledged !== true ||
+        consent.privacyPolicyVersion !== privacyPolicyVersion) {
+      throw new Error("Please agree to the current Terms & Conditions and acknowledge the Privacy Policy before connecting your account wallet.");
+    }
+    return {
+      accountTermsAccepted: true,
+      accountTermsVersion: accountTermsVersion,
+      walletTermsVersion: walletTermsVersion,
+      privacyAcknowledged: true,
+      privacyPolicyVersion: privacyPolicyVersion
+    };
   }
 
   function currentAccountConsent(walletLossAcknowledged, referralId) {
