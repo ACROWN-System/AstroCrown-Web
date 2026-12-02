@@ -1545,7 +1545,7 @@ async function completePrimaryWalletAuthentication(db, env, payload, config, ide
 async function verifyPrimaryWalletAuthentication(db, env, request, payload, config) {
   const allowed = new Set([
     "challengeId", "message", "signature", "createAccount",
-    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+    "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged", "privacyPolicyVersion", "walletProviderId", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
   ]);
   if (Object.keys(payload).some((key) => !allowed.has(key)) ||
       typeof payload.challengeId !== "string" ||
@@ -1582,7 +1582,7 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
     throw fail(409, "This wallet sign-in request has already been used. Start again.");
   }
   await verifyEvmPersonalSignature(payload.message, payload.signature, address);
-  return completePrimaryWalletAuthentication(db, payload, config, {
+  return completePrimaryWalletAuthentication(db, env, payload, config, {
     chainNamespace: "eip155",
     chainReference: String(chainId),
     address,
