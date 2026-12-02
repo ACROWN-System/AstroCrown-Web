@@ -2058,7 +2058,7 @@
     selectedWalletAddress = address;
     if (connectOnly === true) {
       showFeedback(
-        "Wallet connected. Confirm that the selected address is the one you want as your permanent AstroCrown owner identity. Account creation will still require the owner-wallet warning and Terms of Use and Privacy Policy acknowledgements.",
+        "Wallet connected for this browser session. This does not create or access an AstroCrown account, and no transaction was authorized.",
         "success"
       );
       return { connected: true, address: address };
@@ -3237,15 +3237,6 @@
         await beginPrimaryWalletSignIn();
       } else if (mode === "wallet") {
         await connectWalletOnlyFromCurrentSelection();
-      } else if (mode === "create") {
-        setBusy(true);
-        try {
-          await authenticateWithPrimaryWallet(false, "", null, true);
-        } catch (error) {
-          showFeedback(error.message || "The selected wallet could not be connected.", "error");
-        } finally {
-          setBusy(false);
-        }
       }
       return;
     }
