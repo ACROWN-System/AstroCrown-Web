@@ -126,11 +126,11 @@ test("dashboard proactively exposes reversible additional-wallet controls and im
 test("account creation opens the account dashboard and reports success or failure in a result dialog", async () => {
   const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
   const finishStart = ui.indexOf("  async function finishPrimaryWalletAuthentication(result, created) {");
-  const finishEnd = ui.indexOf("\n  function renderTabs(", finishStart);
+  const finishEnd = ui.indexOf("\n  function renderDevelopmentNotice()", finishStart);
   assert.ok(finishStart >= 0 && finishEnd > finishStart);
   const finish = ui.slice(finishStart, finishEnd);
   assert.match(finish, /window\.history\.replaceState/);
-  assert.match(finish, /if \\(created\\)\\s*\\{[\\s\\S]*?navigateToAccount\\(\\)/);
+  assert.match(finish, /if \(created\)\s*\{[\s\S]*?navigateToAccount\(\)/);
   assert.match(finish, /navigateToAccount\(\)/);
   assert.match(finish, /showAccountResultDialog\(\s*"success"/);
   assert.match(ui, /function showAccountResultDialog\(kind, heading, message, buttonLabel, onConfirm\)/);
