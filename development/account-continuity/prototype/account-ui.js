@@ -2122,39 +2122,121 @@
     return requestJson("/api/account/primary-wallet/verify", requestPayload);
   }
 
+  function showAgreementGate(context) {
+    var walletOnly = context === "wallet";
+    var checkbox = document.getElementById(walletOnly ? "wallet-connection-agreement-accepted" : "account-agreement-accepted");
+    var notice = document.getElementById(walletOnly ? "wallet-agreement-error" : "account-agreement-error");
+    if (!checkbox || !checkbox.checked) {
+      if (notice) notice.hidden = false;
+      if (checkbox) checkbox.focus();
+      return false;
+    }
+    if (notice) notice.hidden = true;
+    return true;
+  }
+
+  function currentAccountConsent(walletLossAcknowledged, referralId) {
+    return {
+      accountTermsAccepted: true,
+      accountTermsVersion: accountTermsVersion,
+      walletTermsVersion: walletTermsVersion,
+      privacyAcknowledged: true,
+      privacyPolicyVersion: privacyPolicyVersion,
+      walletLossAcknowledged: walletLossAcknowledged === true,
+      walletLossNoticeVersion: walletLossNoticeVersion,
+      referralId: referralId || "",
+    };
+  }
+
   async function beginPrimaryWalletSignIn() {
     if (busy || mode !== "signin") return;
+    if (!showAgreementGate("account")) {
+      showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+      return;
+    }
     setBusy(true);
     try {
-      var result = await authenticateWithPrimaryWallet(false, "");
-      if (result) await finishPrimaryWalletAuthentication(result, false);
+      var result = await authenticateWithPrimaryWallet(true, "", currentAccountConsent(false, ""));
+      if (result) await finishPrimaryWalletAuthentication(result, result.walletAccountCreated === true);
     } catch (error) {
-      showFeedback(error.message || "Wallet sign-in could not be completed.", "error");
+      var message = error && error.message ? error.message : "Wallet account access could not be completed.";
+      if (message.indexOf("ACCOUNT_CREATION_REQUIRES_OWNER_ACKNOWLEDGEMENT") !== -1) {
+        var ownerPanel = document.getElementById("account-new-owner-panel");
+        var ownerCheckbox = document.getElementById("account-wallet-loss-accepted");
+        if (ownerPanel) ownerPanel.hidden = false;
+        showFeedback("This wallet does not yet own an AstroCrown account. Review and acknowledge the permanent owner-wallet warning, then choose Create account.", "info");
+        if (ownerCheckbox) ownerCheckbox.focus();
+      } else {
+        showFeedback(message, "error");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createAccountAfterOwnerAcknowledgement() {
+    if (busy || mode !== "signin") return;
+    if (!showAgreementGate("account")) {
+      showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
+      return;
+    }
+    var ownerCheckbox = document.getElementById("account-wallet-loss-accepted");
+    if (!ownerCheckbox || !ownerCheckbox.checked) {
+      showFeedback("Please read and acknowledge the permanent owner-wallet warning before creating your account.", "error");
+      if (ownerCheckbox) ownerCheckbox.focus();
+      return;
+    }
+    if (!selectedWalletProviderId || !selectedWalletAddress) {
+      showFeedback("Reconnect your selected owner wallet and choose its exact address before creating the account.", "error");
+      return;
+    }
+    var referral = document.getElementById("account-wallet-referral-id");
+    setBusy(true);
+    try {
+      var result = await authenticateWithPrimaryWallet(
+        true,
+        referral ? referral.value.trim() : "",
+        currentAccountConsent(true, referral ? referral.value.trim() : "")
+      );
+      if (result) await finishPrimaryWalletAuthentication(result, result.walletAccountCreated === true);
+    } catch (error) {
+      showFeedback(error.message || "Account creation could not be completed.", "error");
     } finally {
       setBusy(false);
     }
   }
 
   async function finishPrimaryWalletAuthentication(result, created) {
+    if (!result || result.authenticated !== true) {
+      throw new Error("The server did not confirm an authenticated AstroCrown account session.");
+    }
     accountState = result;
     successKind = created ? "signup" : "signin";
     mode = "signin";
     syncAccountButton();
     if (dialog.open) closeDialog();
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + window.location.search + "#account"
-    );
-    await showAccountDashboard();
-    if (created && !accountState.authenticated) {
-      throw new Error("The account-creation response was received, but the new account session could not be confirmed. Sign in with the same designated owner wallet to check the account before attempting creation again.");
-    }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    showHomepage();
     if (created) {
       showAccountResultDialog(
         "success",
-        "AstroCrown account created successfully",
-        "Your account is now open. Your selected owner wallet is its permanent identity authority. Additional wallets may be linked later, but they cannot replace or recover the owner wallet."
+        "Account created successfully",
+        "Your AstroCrown account is ready. Your selected owner wallet is its permanent identity and recovery authority.",
+        "OK",
+        function () { navigateToAccount(); }
+      );
+    } else {
+      var displayName = typeof accountState.displayName === "string" && accountState.displayName.trim()
+        ? accountState.displayName.trim()
+        : typeof accountState.userName === "string" && accountState.userName.trim()
+          ? accountState.userName.trim()
+          : "";
+      showAccountResultDialog(
+        "success",
+        "Welcome back!",
+        displayName ? "Welcome back, " + displayName + "." : "You are signed in to your AstroCrown account.",
+        "OK",
+        function () { showHomepage(); }
       );
     }
   }
