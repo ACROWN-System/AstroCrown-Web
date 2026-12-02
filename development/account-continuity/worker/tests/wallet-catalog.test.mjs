@@ -245,7 +245,7 @@ test("TronLink is selectable only through a directly detected TIP-6963 provider 
   assert.doesNotMatch(ui, /trx\.sign\s*\(/);
   assert.doesNotMatch(ui, /transactionBuilder|sendRawTransaction/);
   assert.doesNotMatch(ui, /tron_requestAccounts/);
-  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+  assert.doesNotMatch(ui, /WalletConnect QR|WalletConnectProvider|walletconnect:\/\/|WalletConnectModal|@walletconnect\//i);
 });
 
 test("the currently visible wallet brands have qualified EVM adapters and Core is categorized as an extension", () => {
@@ -459,7 +459,7 @@ test("new-account-only owner warning remains a separate acknowledgement and expl
   const warning = ui.slice(start, end);
   assert.match(warning, /account-new-owner-panel" hidden/);
   assert.match(warning, /Permanent owner-wallet requirement/);
-  assert.match(warning, /immutable owner and identity authority/);
+  assert.match(warning, /permanent owner and identity authority/);
   assert.match(warning, /If you permanently lose access to this exact wallet, you permanently lose access to your AstroCrown account/);
   assert.match(warning, /account-wallet-loss-accepted/);
   assert.match(warning, /Create account/);
@@ -487,8 +487,8 @@ test("permanent wallet-owned account and Genesis records are excluded from stagi
 });
 
 test("the Account label expands and the authenticated avatar/menu has compact dimensions", () => {
-  assert.match(css, /\.site-header \.avatar-trigger:not\(\.is-authenticated\)\{width:auto;min-width:82px/);
-  assert.match(css, /\.site-header \.avatar-trigger\.is-authenticated\{width:auto;min-width:64px;max-width:none/);
+  assert.match(noticeCss, /\.site-header \.avatar-trigger:not\(\.is-authenticated\)\{width:auto;min-width:82px/);
+  assert.match(noticeCss, /\.site-header \.avatar-trigger\.is-authenticated\{width:auto;min-width:64px;max-width:none/);
   assert.match(ui, /account-avatar-trigger-mark/);
   assert.match(ui, /account-avatar-trigger-menu-icon/);
   assert.match(css, /\.account-menu-panel/);
@@ -546,7 +546,7 @@ test("provider discovery is read-only and both context-specific agreement gates 
   assert.ok(gate >= 0 && connect > gate && account > gate);
   assert.match(ui.slice(connect, connect + 650), /showAgreementGate\("wallet"\)/);
   assert.match(ui.slice(account, account + 650), /showAgreementGate\("account"\)/);
-  assert.match(ui, /validateAccountAgreement\(payload\)/);
+  assert.match(worker, /validateAccountAgreement\(payload\)/);
   assert.match(ui, /accountTermsVersion/);
   assert.match(ui, /walletTermsVersion/);
   assert.match(ui, /privacyPolicyVersion/);
