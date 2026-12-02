@@ -53,7 +53,7 @@ Both document names are clickable, visually distinguished, and underlined. Benea
 
 The checkbox starts unchecked whenever a new Account connection flow begins. A user must check it before the interface requests wallet address access or a signature. Clicking a wallet first displays a red, in-dialog warning explaining that agreement is required.
 
-The Account dialog's Terms & Conditions link opens the account-specific Terms document. Those Account Terms incorporate the applicable Wallet Connection Terms. The visible checkbox wording remains generic; do not add verbose scope explanations or references to Genesis or unrelated programmes.
+The Account dialog's Terms & Conditions link opens the account-specific Terms document. Those Account Terms incorporate the applicable Wallet Connection Terms. The visible checkbox wording remains generic; do not add verbose explanations or references to other programmes.
 
 ### Account outcomes
 
@@ -112,8 +112,8 @@ The user-facing document date must come from the current document revision, not 
 
 ## 5. Account and wallet security boundaries
 
-- Account registration is free and is separate from Genesis Programme enrolment.
-- Account creation does not automatically create Genesis membership, purchase entitlement or any payment obligation.
+- Account registration creates only an AstroCrown account and does not automatically enrol the owner in any separate programme.
+- Account creation does not automatically create membership, entitlements or payment obligations under any separate programme.
 - The immutable primary owner wallet remains the only ordinary account sign-in and recovery authority.
 - Additional wallets linked through the Account Profile remain explicitly linked, purpose-scoped and separately authorized. They cannot sign in as, replace or recover the primary owner wallet.
 - Wallet-only connections are not linked wallets and must not be presented as account-linked wallets.
@@ -122,7 +122,7 @@ The user-facing document date must come from the current document revision, not 
 - Account proof signatures must not authorize transactions, gas, token approvals, transfers, payments or spending.
 - Every transaction, approval, transfer or automated operation requires its own operation-specific authorization and clear transaction details.
 - Do not request seed phrases, private keys, wallet passwords or recovery material.
-- Preserve existing staging notices, consent security, server-side origin checks, rate limits, account-owner immutability, Genesis separation and the current multi-family primary-wallet verification boundaries.
+- Preserve existing staging notices, consent security, server-side origin checks, rate limits, account-owner immutability, separation from programme-specific enrolment flows and the current multi-family primary-wallet verification boundaries.
 
 ## 6. Implementation and qualification rules
 
