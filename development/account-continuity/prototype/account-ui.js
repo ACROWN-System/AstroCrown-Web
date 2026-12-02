@@ -1583,7 +1583,7 @@
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
-    return requestJson("/api/account/primary-wallet/solana/verify", requestPayload);
+    }
     return requestJson("/api/account/primary-wallet/solana/verify", requestPayload);
   }
 
@@ -1830,7 +1830,7 @@
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
-    return requestJson("/api/account/primary-wallet/bitcoin/verify", requestPayload);
+    }
     return requestJson("/api/account/primary-wallet/bitcoin/verify", requestPayload);
   }
 
@@ -1976,7 +1976,7 @@
         requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
         requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
         requestPayload.referralId = referralId || "";
-      return requestJson("/api/account/primary-wallet/tron/verify", requestPayload);
+      }
       return requestJson("/api/account/primary-wallet/tron/verify", requestPayload);
     } finally {
       if (chainListenerAttached) provider.removeListener("chainChanged", onChainChanged);
@@ -2118,7 +2118,7 @@
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
-    return requestJson("/api/account/primary-wallet/verify", requestPayload);
+    }
     return requestJson("/api/account/primary-wallet/verify", requestPayload);
   }
 
