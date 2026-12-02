@@ -3620,6 +3620,20 @@
   });
   document.addEventListener("astrocrown:open-wallet-dialog", openWalletDialog);
   if (accountMenu) {
+    var accountMenuHoverEnabled = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (accountMenuHoverEnabled && openButton && openButton.parentElement) {
+      var accountMenuSlot = openButton.parentElement;
+      accountMenuSlot.addEventListener("mouseenter", function () {
+        if (accountState && accountState.authenticated === true) openAccountMenu();
+      });
+      accountMenuSlot.addEventListener("mouseleave", function () {
+        if (accountMenu && !accountMenu.contains(document.activeElement)) closeAccountMenu(false);
+      });
+    }
+    accountMenu.addEventListener("focusout", function (event) {
+      if (!accountMenu.contains(event.relatedTarget) &&
+          !(openButton && openButton.contains(event.relatedTarget))) closeAccountMenu(false);
+    });
     accountMenu.addEventListener("click", function (event) {
       var action = event.target.closest("[data-account-menu-action]");
       if (!action) return;
