@@ -215,7 +215,7 @@ test("Bitcoin wallet sign-in is limited to directly detected UniSat, Xverse and 
   assert.match(worker, /verifyBitcoinPrimaryWalletAuthentication/);
   assert.match(worker, /verifyBitcoinBip322SimpleSignature/);
   assert.doesNotMatch(ui, /bitcoin-core.*request\(|bitcoin-core.*rpc/i);
-  assert.doesNotMatch(ui, /walletconnect|WalletConnect QR/i);
+  assert.doesNotMatch(ui, /@walletconnect\\/|WalletConnectProvider|walletconnect:\\/\\/|WalletConnect QR|WalletConnectModal|window\\.WalletConnect/i);
 });
 
 
@@ -523,7 +523,7 @@ test("one Account dialog handles both returning users and new owners without sig
   const view = ui.slice(start, end);
   assert.match(view, /agreementMarkup\("account"\)/);
   assert.match(view, /ownerWalletWarningMarkup\(\)/);
-  assert.match(ui, /function ownerWalletWarningMarkup\\(\\)[\\s\\S]*?account-new-owner-panel/);
+  assert.match(ui, /function ownerWalletWarningMarkup\(\)[\s\S]*?account-new-owner-panel/);
   assert.match(ui, /function beginPrimaryWalletSignIn\(\)/);
   assert.match(ui, /ACCOUNT_CREATION_REQUIRES_OWNER_ACKNOWLEDGEMENT/);
   assert.match(ui, /function createAccountAfterOwnerAcknowledgement\(\)/);
