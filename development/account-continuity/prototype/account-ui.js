@@ -259,28 +259,29 @@
       );
       communicationsButton.setAttribute("title", unread ? unread + " pending communication(s)" : "Alerts and Messages");
     }
+    if (accountMenu) accountMenu.hidden = !authenticated;
     if (authenticated) {
       var avatarId = normalizeAvatarId(accountState.avatarId);
       openButton.classList.add("is-authenticated");
       openButton.dataset.avatarId = avatarId;
-      openButton.innerHTML = avatarSvg(avatarId, "account-avatar-trigger-svg");
-      openButton.setAttribute("aria-label", "Open your AstroCrown account");
-      openButton.setAttribute("title", "Open your AstroCrown account");
-      openButton.setAttribute("aria-haspopup", "dialog");
-      openButton.setAttribute("aria-controls", "account-dialog");
+      openButton.innerHTML =
+        '<span class="account-avatar-trigger-mark">' + avatarSvg(avatarId, "account-avatar-trigger-svg") + '</span>' +
+        '<svg class="account-avatar-trigger-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+      openButton.setAttribute("aria-label", "Open your AstroCrown account menu");
+      openButton.setAttribute("title", "Account menu");
+      openButton.setAttribute("aria-haspopup", "menu");
+      openButton.setAttribute("aria-expanded", "false");
+      openButton.setAttribute("aria-controls", "account-menu");
       return;
     }
     openButton.classList.remove("is-authenticated");
     openButton.removeAttribute("data-avatar-id");
-    openButton.removeAttribute("title");
-    openButton.setAttribute("aria-label", "Log In to AstroCrown");
-    openButton.setAttribute("title", "Log In to AstroCrown");
+    openButton.setAttribute("aria-label", "Open your AstroCrown account");
+    openButton.setAttribute("title", "Account");
     openButton.setAttribute("aria-haspopup", "dialog");
+    openButton.setAttribute("aria-expanded", "false");
     openButton.setAttribute("aria-controls", "account-dialog");
-    openButton.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">' +
-        '<circle cx="12" cy="8" r="3.4"/><path d="M5.5 20c.6-3.6 2.8-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/>' +
-      '</svg><span>Log In</span>';
+    openButton.innerHTML = '<span>Account</span>';
   }
 
   function walletProviderLabel(entry) {
