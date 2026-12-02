@@ -1574,12 +1574,16 @@
     };
     if (signedOffchainMessage) requestPayload.signedOffchainMessage = signedOffchainMessage;
     if (createAccount === true) {
-      requestPayload.termsAccepted = consent && consent.termsAccepted === true;
-      requestPayload.termsVersion = termsVersion;
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
-    }
+    return requestJson("/api/account/primary-wallet/solana/verify", requestPayload);
     return requestJson("/api/account/primary-wallet/solana/verify", requestPayload);
   }
 
@@ -1817,12 +1821,16 @@
       createAccount: createAccount === true
     };
     if (createAccount === true) {
-      requestPayload.termsAccepted = consent && consent.termsAccepted === true;
-      requestPayload.termsVersion = termsVersion;
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
-    }
+    return requestJson("/api/account/primary-wallet/bitcoin/verify", requestPayload);
     return requestJson("/api/account/primary-wallet/bitcoin/verify", requestPayload);
   }
 
@@ -1959,12 +1967,16 @@
         createAccount: createAccount === true
       };
       if (createAccount === true) {
-        requestPayload.termsAccepted = consent && consent.termsAccepted === true;
-        requestPayload.termsVersion = termsVersion;
+        requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+        requestPayload.accountTermsVersion = accountTermsVersion;
+        requestPayload.walletTermsVersion = walletTermsVersion;
+        requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+        requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+        requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
         requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
         requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
         requestPayload.referralId = referralId || "";
-      }
+      return requestJson("/api/account/primary-wallet/tron/verify", requestPayload);
       return requestJson("/api/account/primary-wallet/tron/verify", requestPayload);
     } finally {
       if (chainListenerAttached) provider.removeListener("chainChanged", onChainChanged);
@@ -2097,12 +2109,16 @@
       createAccount: createAccount === true
     };
     if (createAccount === true) {
-      requestPayload.termsAccepted = consent && consent.termsAccepted === true;
-      requestPayload.termsVersion = termsVersion;
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
-    }
+    return requestJson("/api/account/primary-wallet/verify", requestPayload);
     return requestJson("/api/account/primary-wallet/verify", requestPayload);
   }
 
