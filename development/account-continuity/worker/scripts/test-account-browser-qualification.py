@@ -263,7 +263,6 @@ def main() -> int:
             record("Wallet-only connection records Wallet Terms and Privacy versions without account creation, linking or signature")
 
             # Adding another wallet is a separate connection and requires fresh agreement confirmation.
-            page.locator(".wallet-add-section > summary").click()
             secondary_card = page.locator(
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-1"]'
             )
@@ -460,6 +459,7 @@ def main() -> int:
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-1"]'
             )
             wrong_wallet_card.wait_for(state="visible", timeout=15000)
+            page.locator("#account-agreement-accepted").check()
             before_wrong_sign = len(signing_events)
             with page.expect_response(
                 lambda response: "/api/account/primary-wallet/verify" in response.url,
@@ -499,13 +499,27 @@ def main() -> int:
             )
             record("Linked secondary wallet was rejected as a substitute for the permanent owner")
 
-            # Re-authenticate using the original primary wallet; the same account must return.
-            page.locator(
-                '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
-            ).click()
-            page.wait_for_function(
-                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+            # Re-authenticate using the original primary wallet. A fresh Account
+            # agreement confirmation is required even though the account already exists.
+            page.locator("#account-agreement-accepted").check()
+            with page.expect_response(
+                lambda response: "/api/account/primary-wallet/verify" in response.url,
                 timeout=20000,
+            ) as owner_signin_info:
+                page.locator(
+                    '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
+                ).click()
+            owner_signin_response = owner_signin_info.value
+            assert owner_signin_response.status == 200, (
+                "The original owner wallet did not authenticate the existing account."
+            )
+            returning_dialog = page.locator("dialog.account-result-dialog")
+            returning_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Welcome back!"
+            returning_dialog.get_by_role("button", name="OK", exact=True).click()
+            page.wait_for_function(
+                "() => !document.querySelector('#account-dialog').open",
+                timeout=10000,
             )
             restored = page.evaluate(
                 """async () => {
@@ -514,6 +528,10 @@ def main() -> int:
                 }"""
             )
             assert restored["status"] == 200 and restored["body"].get("authenticated") is True
+            assert restored["body"].get("termsVersion") == "account-terms-draft-0.5-2026-12-02"
+            assert restored["body"].get("termsAcceptedAt") != created_status["body"].get("termsAcceptedAt"), (
+                "The returning sign-in did not record a fresh account agreement acceptance."
+            )
             assert restored["body"].get("accountIdentifier") == account_id, (
                 "Signing in again with the original owner wallet did not restore the same account."
             )
