@@ -30,13 +30,13 @@
   var pendingAdminWalletMessage = null;
   var accountResultDialog = null;
   var linkedWalletCandidate = null;
-  var accountTermsVersion = "account-terms-draft-0.5-2026-12-02";
+  var accountTermsVersion = "account-terms-draft-0.6-2026-12-03";
   var walletTermsVersion = "wallet-connection-terms-draft-0.1-2026-12-02";
-  var privacyPolicyVersion = "privacy-policy-draft-0.5-2026-12-02";
+  var privacyPolicyVersion = "privacy-policy-draft-0.6-2026-12-03";
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
-  var accountTermsLastUpdated = "02/12/26";
+  var accountTermsLastUpdated = "03/12/26";
   var walletTermsLastUpdated = "02/12/26";
-  var privacyPolicyLastUpdated = "02/12/26";
+  var privacyPolicyLastUpdated = "03/12/26";
   var discoveredWalletProviders = [];
   var discoveredSolanaWalletProviders = [];
   var discoveredBitcoinWalletProviders = [];
