@@ -111,7 +111,7 @@ test("Solana primary-wallet challenge and verification use the same one-use owne
   assert.match(worker, /verifySolanaPrimaryWalletSignature/);
   assert.match(worker, /completePrimaryWalletAuthentication/);
   assert.match(worker, /walletLossAcknowledged !== true/);
-  assert.match(worker, /termsAccepted !== true/);
+  assert.match(worker, /validateAccountAgreement\(payload\)/);
   assert.match(worker, /transaction_authorized=false/);
   assert.match(worker, /spendingAuthorized: false/);
 });
@@ -156,65 +156,82 @@ test("primary-wallet API verifies one-use challenges and never treats a wallet c
   assert.match(worker, /walletAccountCreated/);
 });
 
-test("wallet-first account popup requires permanent owner-wallet acknowledgement and legal consent", async () => {
+test("the single Wallet account dialog separates returning authentication from gated new-account creation", async () => {
   const ui = await readFile(
     new URL("../../prototype/account-ui.js", import.meta.url),
     "utf8",
   );
-  assert.match(ui, /Select a detected wallet to continue/);
-  assert.match(ui, /exact address you intend to make this account.s permanent owner wallet/);
-  assert.match(ui, /New to AstroCrown\?/);
-  assert.match(ui, /Create an account/);
-  assert.match(ui, /Already have an account\?/);
-  assert.match(ui, /No alternative account recovery/);
-  assert.match(ui, /exact owner wallet/i);
+  assert.match(ui, /function renderSignIn\(\)/);
+  assert.match(ui, /Wallet account/);
+  assert.match(ui, /I agree to the <a href=".*terms-of-use\.html".*Terms &amp; Conditions<\/a> and acknowledge the <a href=".*privacy-policy\.html".*Privacy Policy<\/a>/);
+  assert.match(ui, /Terms &amp; Conditions · Last updated: /);
+  assert.match(ui, /Privacy Policy · Last updated: /);
+  assert.match(ui, /id="account-agreement-accepted"/);
+  assert.match(ui, /Please agree to the Terms &amp; Conditions before connecting your wallet/);
+  assert.match(ui, /function showAgreementGate\(context\)/);
+  assert.match(ui, /if \(!showAgreementGate\("account"\)\)/);
+  assert.match(ui, /function beginPrimaryWalletSignIn\(\)/);
+  assert.match(ui, /ACCOUNT_CREATION_REQUIRES_OWNER_ACKNOWLEDGEMENT/);
+  assert.match(ui, /id="account-new-owner-panel" hidden/);
+  assert.match(ui, /id="account-wallet-loss-accepted"/);
+  assert.match(ui, /id="account-create-confirmed"/);
+  assert.match(ui, /function createAccountAfterOwnerAcknowledgement\(\)/);
+  assert.match(ui, /Account created successfully/);
+  assert.match(ui, /Welcome back!/);
+  assert.match(ui, /"OK"/);
+  assert.match(ui, /function finishPrimaryWalletAuthentication\(result, created\)/);
+  assert.match(ui, /function walletSecurityNoticeMarkup\(context\)/);
+  assert.match(ui, /off-chain message signature to prove control of the permanent owner wallet/);
+  assert.doesNotMatch(ui, /renderTabs|renderCreate|renderSuccess|data-account-mode|Sign Up|Already have an account\?/);
+  assert.doesNotMatch(ui, /account-wallet-create-form|account-wallet-terms-accepted/);
   assert.match(ui, /AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer/i);
   assert.match(ui, /Never enter or send your seed phrase or private key/i);
-  assert.match(ui, /account-wallet-loss-accepted/);
-  assert.match(ui, /account-wallet-terms-accepted/);
-  assert.match(ui, /walletLossAcknowledged/);
-  assert.match(ui, /termsAccepted/);
-  const providerSelectionStart = ui.indexOf("  function selectedWalletProviderFromForm() {");
-  const providerSelectionEnd = ui.indexOf("\n  async function authenticateWithPrimaryWallet", providerSelectionStart);
-  assert.ok(providerSelectionStart >= 0 && providerSelectionEnd > providerSelectionStart, "selected-wallet provider guard must exist");
-  const providerSelection = ui.slice(providerSelectionStart, providerSelectionEnd);
-  assert.ok(providerSelection.includes("var entry = id ? discoveredWalletProviders.find"));
-  assert.ok(providerSelection.includes("Select a detected wallet card before continuing"));
-  assert.ok(!providerSelection.includes("discoveredWalletProviders.length === 1"));
-  assert.ok(ui.includes('select.value = ""'));
-  assert.ok(ui.includes('providerSelect.dispatchEvent(new Event("change", { bubbles: true }))'));
-  assert.match(ui, /eip6963:requestProvider/);
-  assert.doesNotMatch(ui, /AstroWallet|Coming soon/);
-  assert.match(ui, /account-wallet-provider-grid/);
-  assert.match(ui, /data-wallet-provider-id/);
-  assert.match(ui, /entry\.info\.icon/);
-  assert.ok(ui.includes("data:image\\/"));
-  assert.match(ui, /\(\?:;base64\)\?/);
-  assert.match(ui, /card\.setAttribute\("aria-pressed"/);
-  assert.match(ui, /AstroCrown will not choose a provider for you/);
-  assert.match(ui, /wallet_requestPermissions/);
-  assert.match(ui, /permissionError\.code !== -32601 && permissionError\.code !== 4200/);
-  assert.match(ui, /provider\.request\(\{ method: "eth_accounts" \}\)/);
-  assert.match(ui, /provider\.request\(\{ method: "eth_requestAccounts" \}\)/);
-  assert.match(ui, /Choose the wallet address for this AstroCrown account/);
-  assert.match(ui, /var previouslySelectedAddress = requestedAddress \|\| selectedWalletAddress;[\s\S]*if \(preservedAddress\) accountSelect\.value = preservedAddress;[\s\S]*else if \(!previouslySelectedAddress && accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
-  assert.match(ui, /accountField.hidden = false/);
-  assert.match(ui, /This wallet exposes more than one address/);
-  assert.match(ui, /Sign message and create account/);
-  assert.match(ui, /account-create-screen/);
-  assert.ok(ui.includes("walletProviderMarkup(false)"));
-  assert.ok(ui.includes("refreshWalletProviderChoices();"));
-  assert.doesNotMatch(ui, /Existing legacy passkey test accounts|Continue with legacy passkey|Recover a legacy passkey account|passkey authentication/i);
+  assert.doesNotMatch(ui, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
 });
 
-test("server stores both versioned consent acknowledgements and does not retain passkey authentication", async () => {
+test("wallet-only connection has its own context-specific Terms link and never creates or links an account", async () => {
+  const ui = await readFile(
+    new URL("../../prototype/account-ui.js", import.meta.url),
+    "utf8",
+  );
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(ui, /function renderWalletOnly\(\)/);
+  assert.match(ui, /Connect your wallet/);
+  assert.match(ui, /Connected wallets/);
+  assert.match(ui, /<details class="wallet-add-section">/);
+  assert.match(ui, /<summary><span>Add wallet<\/span><\/summary>/);
+  assert.match(ui, /wallet-connection-terms\.html/);
+  assert.match(ui, /id="wallet-connection-agreement-accepted"/);
+  assert.match(ui, /function connectWalletOnlyFromCurrentSelection\(\)/);
+  assert.match(ui, /function selectWalletOnlyConnection\(connectionId\)/);
+  assert.match(ui, /sessionStorage\.setItem\("astrocrown\.wallet-session\.v1"/);
+  assert.match(ui, /astrocrown:wallet-session-changed/);
+  assert.match(ui, /accountCreated: false/);
+  assert.match(ui, /accountLinked: false/);
+  assert.match(ui, /transactionAuthorized: false/);
+  assert.match(worker, /\/api\/wallet\/connection\/consent/);
+  assert.match(worker, /recordWalletOnlyAgreement\(db, env, request, payload\)/);
+  assert.match(worker, /consent_scope = 'wallet'/);
+  assert.doesNotMatch(ui, /sessionStorage\.setItem\([^\n]*(?:signature|private|secret|seed)/i);
+  assert.doesNotMatch(worker, /walletPassword|seedPhrase|privateKey|mnemonic/);
+});
+
+test("server validates context-specific agreement versions and records every account connection", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /const ACCOUNT_TERMS_VERSION =/);
+  assert.match(worker, /const WALLET_TERMS_VERSION =/);
+  assert.match(worker, /const PRIVACY_POLICY_VERSION =/);
+  assert.match(worker, /accountTermsAccepted !== true/);
+  assert.match(worker, /accountTermsVersion !== ACCOUNT_TERMS_VERSION/);
+  assert.match(worker, /walletTermsVersion !== WALLET_TERMS_VERSION/);
+  assert.match(worker, /privacyAcknowledged !== true/);
+  assert.match(worker, /privacyPolicyVersion !== PRIVACY_POLICY_VERSION/);
+  assert.match(worker, /walletIdentityAgreementDigest\(env, identityData\)/);
+  assert.match(worker, /INSERT INTO auth_agreement_acceptances/);
+  assert.match(worker, /consent_scope/);
+  assert.match(worker, /UPDATE auth_accounts SET terms_version = \?, terms_accepted_at = \?/);
   assert.match(worker, /walletLossAcknowledged !== true/);
   assert.match(worker, /walletLossNoticeVersion !== WALLET_LOSS_NOTICE_VERSION/);
-  assert.match(worker, /termsAccepted !== true/);
-  assert.match(worker, /termsVersion !== TERMS_VERSION/);
-  assert.match(worker, /wallet_loss_notice_version/);
-  assert.match(worker, /wallet_loss_accepted_at/);
   assert.match(worker, /transactionAuthorized: false/);
   assert.doesNotMatch(worker, /auth_passkeys|auth_recovery_keys|authenticated_credential_id|generateRegistrationOptions|\/api\/passkeys\//);
   const migration = await readFile(
@@ -226,6 +243,34 @@ test("server stores both versioned consent acknowledgements and does not retain 
   assert.match(migration, /DROP TABLE IF EXISTS auth_passkeys/);
   assert.match(migration, /DROP TABLE IF EXISTS auth_recovery_keys/);
   assert.match(migration, /auth_admin_governance_audit/);
+});
+
+test("agreement acceptance migration separates wallet-only and account scopes in SQLite", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const migration = await readFile(
+    new URL("../migrations/0012_agreement-acceptance-records.sql", import.meta.url),
+    "utf8",
+  );
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(migration);
+    const insert = db.prepare(
+      "INSERT INTO auth_agreement_acceptances(acceptance_id,account_id,consent_scope,wallet_identity_hash,chain_namespace,chain_reference,provider_id,account_terms_version,wallet_terms_version,privacy_policy_version,accepted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    );
+    insert.run("wallet-1", null, "wallet", "a".repeat(64), "eip155", "1", "metamask", null,
+      "wallet-terms-v1", "privacy-v1", "2026-12-02T00:00:00.000Z");
+    insert.run("account-1", "account-123", "account", "b".repeat(64), "solana", "mainnet", "phantom",
+      "account-terms-v1", "wallet-terms-v1", "privacy-v1", "2026-12-02T00:01:00.000Z");
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM auth_agreement_acceptances").get().count, 2);
+    assert.throws(() => insert.run("bad-scope", null, "account", "c".repeat(64), "eip155", "1", "metamask", null,
+      "wallet-terms-v1", "privacy-v1", "2026-12-02T00:02:00.000Z"), /CHECK constraint failed/i);
+    assert.throws(() => insert.run("bad-wallet", "account-123", "wallet", "d".repeat(64), "eip155", "1", "metamask", null,
+      "wallet-terms-v1", "privacy-v1", "2026-12-02T00:03:00.000Z"), /CHECK constraint failed/i);
+    assert.throws(() => insert.run("bad-account", null, "account", "e".repeat(64), "eip155", "1", "metamask",
+      "account-terms-v1", "wallet-terms-v1", "privacy-v1", "2026-12-02T00:04:00.000Z"), /CHECK constraint failed/i);
+  } finally {
+    db.close();
+  }
 });
 
 test("Genesis profile routes require the same authenticated AstroCrown primary-wallet account", async () => {
