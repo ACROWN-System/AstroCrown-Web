@@ -434,7 +434,8 @@ test("Account and Wallet entry points open distinct contexts with identical comp
   assert.ok(accountView.includes('agreementMarkup("account")'));
   assert.ok(walletView.includes('agreementMarkup("wallet")'));
   assert.ok(walletView.indexOf("Connected wallets") < walletView.indexOf("Add wallet"));
-  assert.doesNotMatch(accountView, /Genesis/);\n  assert.doesNotMatch(walletView, /Genesis/);
+  assert.doesNotMatch(accountView, /Genesis/);
+  assert.doesNotMatch(walletView, /Genesis/);
   const noticeStart = ui.indexOf("function walletSecurityNoticeMarkup(context)");
   const noticeEnd = ui.indexOf("function ownerWalletWarningMarkup()", noticeStart);
   const notice = ui.slice(noticeStart, noticeEnd);
