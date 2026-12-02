@@ -562,6 +562,10 @@ def main() -> int:
             report["result"] = "PASSED"
             report["account_identifier"] = account_id
             report["owner_wallet_immutable"] = True
+            report["wallet_only_connections"] = 2
+            report["wallet_only_connections_have_no_account_link"] = True
+            report["wallet_only_connection_signature_count"] = wallet_signatures_before
+            report["fresh_account_agreement_on_every_sign_in"] = True
             report["secondary_wallet_linked"] = True
             report["secondary_wallet_cannot_authenticate"] = True
             report["genesis_enrolment_remains_separate"] = True
