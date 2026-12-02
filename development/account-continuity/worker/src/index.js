@@ -14,7 +14,9 @@ const STAGING_ACK_COOKIE = "acrown_staging_notice_ack";
 const STAGING_ACK_SECONDS = 12 * 60 * 60;
 const BROWSER_RECOGNITION_COOKIE = "acrown_browser_recognition";
 const BROWSER_RECOGNITION_SECONDS = 180 * 24 * 60 * 60;
-const TERMS_VERSION = "development-terms-2026-10-31-v0.3";
+const ACCOUNT_TERMS_VERSION = "account-terms-draft-0.5-2026-12-02";
+const WALLET_TERMS_VERSION = "wallet-connection-terms-draft-0.1-2026-12-02";
+const PRIVACY_POLICY_VERSION = "privacy-policy-draft-0.5-2026-12-02";
 const WALLET_LOSS_NOTICE_VERSION = "wallet-loss-warning-2026-11-28-v2";
 const AVATARS = ["person", "crown", "star", "moon", "orbit", "shield"];
 const ADMIN_PERMISSION_NAMES = ["admin.roles.grant", "admin.roles.revoke"];
@@ -1379,7 +1381,25 @@ async function issuePrimaryWalletAuthenticationChallenge(db, env, request, paylo
   });
 }
 
-async function completePrimaryWalletAuthentication(db, payload, config, identityData, now) {
+function validateAccountAgreement(payload) {
+  if (payload.accountTermsAccepted !== true || payload.accountTermsVersion !== ACCOUNT_TERMS_VERSION ||
+      payload.walletTermsVersion !== WALLET_TERMS_VERSION ||
+      payload.privacyAcknowledged !== true || payload.privacyPolicyVersion !== PRIVACY_POLICY_VERSION) {
+    throw fail(400, "Accept the current Terms & Conditions and acknowledge the current Privacy Policy before connecting to your AstroCrown account.");
+  }
+}
+
+async function walletIdentityAgreementDigest(env, identityData) {
+  const secret = env.RATE_LIMIT_HMAC_KEY || (env.ENVIRONMENT === "local" ? "local-development-only-not-for-staging" : "");
+  if (typeof secret !== "string" || secret.length < 32) {
+    throw fail(503, "The agreement-recording service is not configured. No wallet or account connection was completed.");
+  }
+  const canonical = [identityData.chainNamespace, identityData.chainReference, identityData.addressKey].join("\0");
+  return hmac(secret, "astro-wallet-agreement-identity\0" + canonical);
+}
+
+async function completePrimaryWalletAuthentication(db, env, payload, config, identityData, now) {
+  validateAccountAgreement(payload);
   const identityQuery = identityData.chainNamespace === "eip155"
     ? db.prepare(
       "SELECT account_id FROM auth_wallet_identity_registry " +
@@ -1410,13 +1430,10 @@ async function completePrimaryWalletAuthentication(db, payload, config, identity
   let accountRecord;
   if (!identity) {
     if (payload.createAccount !== true) {
-      throw fail(404, "No AstroCrown account is linked to this wallet yet. Choose Sign Up to create one.");
-    }
-    if (payload.termsAccepted !== true || payload.termsVersion !== TERMS_VERSION) {
-      throw fail(400, "Accept the current Terms of Use and Privacy Policy before creating an account.");
+      throw fail(404, "No AstroCrown account is linked to this wallet. Continue with the account creation step after reviewing the owner-wallet warning.");
     }
     if (payload.walletLossAcknowledged !== true || payload.walletLossNoticeVersion !== WALLET_LOSS_NOTICE_VERSION) {
-      throw fail(400, "Read and acknowledge the primary-wallet loss and recovery notice before creating an account.");
+      throw fail(409, "ACCOUNT_CREATION_REQUIRES_OWNER_ACKNOWLEDGEMENT: Read and acknowledge the permanent primary-wallet loss and recovery warning, then explicitly choose Create account.");
     }
     const referral = payload.referralId == null ? "" : String(payload.referralId).trim();
     if (referral && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(referral)) {
