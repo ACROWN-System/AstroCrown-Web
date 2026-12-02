@@ -2569,7 +2569,7 @@
         '<h3 id="wallet-session-heading">Connected wallets</h3>' +
         '<div id="wallet-session-list">' + walletSessionListMarkup() + '</div>' +
       '</section>' +
-      '<details class="wallet-add-section" open>' +
+      '<details class="wallet-add-section">' +
         '<summary><span>Add wallet</span></summary>' +
         '<div class="wallet-add-section-content">' +
           walletProviderMarkup("wallet") +
