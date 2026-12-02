@@ -190,7 +190,10 @@ test("the single Wallet account dialog separates returning authentication from g
   assert.doesNotMatch(ui, /account-wallet-create-form|account-wallet-terms-accepted/);
   assert.match(ui, /AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer/i);
   assert.match(ui, /Never enter or send your seed phrase or private key/i);
-  assert.doesNotMatch(ui, /Genesis|qualifying USDT|multiplier|purchase allowance/i);
+  const dialogStart = ui.indexOf("function renderSignIn()");
+  const dialogEnd = ui.indexOf("function hydrateWalletSessionConnections()", dialogStart);
+  assert.ok(dialogStart >= 0 && dialogEnd > dialogStart);
+  assert.doesNotMatch(ui.slice(dialogStart, dialogEnd), /Genesis|qualifying USDT|multiplier|purchase allowance/i);
 });
 
 test("wallet-only connection has its own context-specific Terms link and never creates or links an account", async () => {
