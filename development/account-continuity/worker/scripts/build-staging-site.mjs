@@ -38,6 +38,7 @@ const allowlist = [
   "account-continuity/prototype/security-assurance.html",
   "account-continuity/prototype/terms-of-use.html",
   "account-continuity/prototype/privacy-policy.html",
+  "account-continuity/prototype/wallet-connection-terms.html",
 ];
 
 await rm(publicRoot, { recursive: true, force: true });
