@@ -2072,6 +2072,84 @@ async function diagnostics() {
     paymentAcceptanceEnabled: false,
   };
 }
+async function recordWalletOnlyAgreement(db, env, request, payload) {
+  const allowed = new Set([
+    "walletTermsAccepted", "walletTermsVersion", "privacyAcknowledged",
+    "privacyPolicyVersion", "address", "chainNamespace", "chainReference", "walletProviderId",
+  ]);
+  if (Object.keys(payload).some((key) => !allowed.has(key)) ||
+      payload.walletTermsAccepted !== true ||
+      payload.walletTermsVersion !== WALLET_TERMS_VERSION ||
+      payload.privacyAcknowledged !== true ||
+      payload.privacyPolicyVersion !== PRIVACY_POLICY_VERSION ||
+      typeof payload.address !== "string" ||
+      typeof payload.chainNamespace !== "string" ||
+      typeof payload.chainReference !== "string" ||
+      typeof payload.walletProviderId !== "string" ||
+      !/^[A-Za-z0-9._:-]{1,80}$/.test(payload.walletProviderId)) {
+    throw fail(400, "Accept the current Terms & Conditions and acknowledge the Privacy Policy before connecting a wallet.");
+  }
+
+  let identityData;
+  try {
+    if (payload.chainNamespace === "eip155") {
+      const address = normalizeEvmAddress(payload.address);
+      const chainId = validateEvmChainId(Number(payload.chainReference));
+      if (String(chainId) !== payload.chainReference) throw new Error("The EVM chain reference is not canonical.");
+      identityData = {
+        chainNamespace: "eip155",
+        chainReference: String(chainId),
+        address,
+        addressKey: address.toLowerCase(),
+      };
+    } else if (payload.chainNamespace === "solana") {
+      if (payload.chainReference !== "mainnet") throw new Error("Only Solana mainnet wallet connections are currently supported.");
+      const normalized = normalizeSolanaAddress(payload.address);
+      identityData = {
+        chainNamespace: "solana",
+        chainReference: "mainnet",
+        address: normalized.address,
+        addressKey: normalized.addressKey,
+      };
+    } else if (payload.chainNamespace === "bip122") {
+      const normalized = normalizeBitcoinMainnetAddress(payload.address);
+      if (payload.chainReference !== BITCOIN_MAINNET_CHAIN_REFERENCE) throw new Error("Only Bitcoin mainnet wallet connections are currently supported.");
+      identityData = normalized;
+    } else if (payload.chainNamespace === "tron") {
+      const normalized = await normalizeTronPrimaryWalletAddress(payload.address);
+      if (payload.chainReference !== TRON_MAINNET_CHAIN_REFERENCE) throw new Error("Only TRON mainnet wallet connections are currently supported.");
+      identityData = normalized;
+    } else {
+      throw new Error("This wallet network is not supported by the wallet connection agreement service.");
+    }
+  } catch (error) {
+    if (error && Number.isInteger(error.status)) throw error;
+    throw fail(400, error && error.message ? error.message : "The wallet address or network could not be validated.");
+  }
+
+  const identityDigest = await walletIdentityAgreementDigest(env, identityData);
+  await rateLimit(db, env, request, "wallet-only-agreement", identityDigest, 20, 300);
+  const acceptedAt = new Date().toISOString();
+  await db.prepare(
+    "INSERT INTO auth_agreement_acceptances(acceptance_id,account_id,consent_scope,wallet_identity_hash,chain_namespace,chain_reference,provider_id,account_terms_version,wallet_terms_version,privacy_policy_version,accepted_at) " +
+    "VALUES(?,NULL,'wallet',?,?,?,?,NULL,?,?,?)"
+  ).bind(
+    b64u(bytes(16)), identityDigest, identityData.chainNamespace, identityData.chainReference,
+    payload.walletProviderId, WALLET_TERMS_VERSION, PRIVACY_POLICY_VERSION, acceptedAt,
+  ).run();
+
+  return json(200, {
+    accepted: true,
+    acceptedAt,
+    consentScope: "wallet",
+    walletTermsVersion: WALLET_TERMS_VERSION,
+    privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+    transactionAuthorized: false,
+    accountCreated: false,
+    accountLinked: false,
+  });
+}
+
 async function status(db, request) {
   const account = await activeAccount(db, request);
   if (account) return json(200, await summary(db, account));
@@ -2140,6 +2218,7 @@ async function api(request, env, config) {
   if (url.pathname === "/api/account/browser-recognition" && request.method === "GET") return browserRecognitionStatus(db, request);
   if (url.pathname === "/api/account/primary-wallet/options" && request.method === "POST") {
     const payload = await bodyJson(request);
+  if (url.pathname === "/api/wallet/connection/consent") return recordWalletOnlyAgreement(db, env, request, payload);
     return issuePrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
   }
   if (url.pathname === "/api/account/primary-wallet/solana/options" && request.method === "POST") {
