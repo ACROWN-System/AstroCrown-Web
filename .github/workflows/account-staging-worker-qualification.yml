@@ -456,9 +456,9 @@ jobs:
           const stage = config.env.staging;
           const deployScript = fs.readFileSync("scripts/deploy-staging.mjs", "utf8");
           const workerSource = fs.readFileSync("src/index.js", "utf8");
-          const agreementVersion = (name) => {
-            const match = workerSource.match(new RegExp('const ' + name + ' = "([^"]+)";'));
-            if (!match) throw new Error("Worker agreement version constant missing: " + name);
+          const agreementVersion = (source, name) => {
+            const match = source.match(new RegExp('const ' + name + ' = "([^"]+)";'));
+            if (!match) throw new Error("Agreement version constant missing: " + name);
             return match[1];
           };
           for (const [field, constant] of [
@@ -466,7 +466,8 @@ jobs:
             ["walletTermsVersion", "WALLET_TERMS_VERSION"],
             ["privacyPolicyVersion", "PRIVACY_POLICY_VERSION"],
           ]) {
-            if (!deployScript.includes(field + ": " + JSON.stringify(agreementVersion(constant)))) {
+            if (agreementVersion(deployScript, constant) !== agreementVersion(workerSource, constant) ||
+                !deployScript.includes(field + ": " + constant)) {
               throw new Error("Deployment smoke test must use the current Worker " + field + ".");
             }
           }
