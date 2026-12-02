@@ -1657,7 +1657,7 @@ async function issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request,
 async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload, config) {
   const allowed = new Set([
     "challengeId", "message", "signature", "signedOffchainMessage", "createAccount",
-    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+    "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged", "privacyPolicyVersion", "walletProviderId", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
   ]);
   if (Object.keys(payload).some((key) => !allowed.has(key)) ||
       typeof payload.challengeId !== "string" ||
@@ -1713,7 +1713,7 @@ async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload
     signedOffchainMessage: payload.signedOffchainMessage,
   });
   if (!verified) throw fail(401, "The Solana wallet signature or the exact signed message could not be verified.");
-  return completePrimaryWalletAuthentication(db, payload, config, {
+  return completePrimaryWalletAuthentication(db, env, payload, config, {
     chainNamespace: "solana",
     chainReference: "mainnet",
     address: normalized.address,
@@ -1786,7 +1786,7 @@ async function issueBitcoinPrimaryWalletAuthenticationChallenge(db, env, request
 async function verifyBitcoinPrimaryWalletAuthentication(db, env, request, payload, config) {
   const allowed = new Set([
     "challengeId", "message", "signature", "createAccount",
-    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+    "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged", "privacyPolicyVersion", "walletProviderId", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
   ]);
   if (Object.keys(payload).some(key => !allowed.has(key)) ||
       typeof payload.challengeId !== "string" ||
@@ -1837,7 +1837,7 @@ async function verifyBitcoinPrimaryWalletAuthentication(db, env, request, payloa
   if (!verified) {
     throw fail(401, "The Bitcoin BIP-322 Simple signature did not prove control of the exact selected mainnet address.");
   }
-  return completePrimaryWalletAuthentication(db, payload, config, {
+  return completePrimaryWalletAuthentication(db, env, payload, config, {
     chainNamespace: BITCOIN_MAINNET_CHAIN_NAMESPACE,
     chainReference: BITCOIN_MAINNET_CHAIN_REFERENCE,
     address: normalized.address,
@@ -1912,7 +1912,7 @@ async function issueTronPrimaryWalletAuthenticationChallenge(db, env, request, p
 async function verifyTronPrimaryWalletAuthentication(db, env, request, payload, config) {
   const allowed = new Set([
     "challengeId", "message", "signature", "createAccount",
-    "termsAccepted", "termsVersion", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+    "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged", "privacyPolicyVersion", "walletProviderId", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
   ]);
   if (Object.keys(payload).some(key => !allowed.has(key)) ||
       typeof payload.challengeId !== "string" ||
@@ -1964,7 +1964,7 @@ async function verifyTronPrimaryWalletAuthentication(db, env, request, payload, 
   if (!verified) {
     throw fail(401, "The TRON TIP-191 message signature did not prove control of the exact selected mainnet address.");
   }
-  return completePrimaryWalletAuthentication(db, payload, config, {
+  return completePrimaryWalletAuthentication(db, env, payload, config, {
     chainNamespace: TRON_MAINNET_CHAIN_NAMESPACE,
     chainReference: TRON_MAINNET_CHAIN_REFERENCE,
     address: normalized.address,
