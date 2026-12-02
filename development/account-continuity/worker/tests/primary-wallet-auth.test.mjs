@@ -167,7 +167,7 @@ test("the single Wallet account dialog separates returning authentication from g
   );
   assert.match(ui, /function renderSignIn\(\)/);
   assert.match(ui, /Wallet account/);
-  assert.match(ui, /I agree to the <a href=".*terms-of-use\.html".*Terms &amp; Conditions<\/a> and acknowledge the <a href=".*privacy-policy\.html".*Privacy Policy<\/a>/);
+  assert.match(ui, /var termsHref = walletOnly \?\s*"\/account-continuity\/prototype\/wallet-connection-terms\.html"\s*:\s*"\/account-continuity\/prototype\/terms-of-use\.html"/);\n  assert.match(ui, /I agree to the <a href="\x27 \+ termsHref/);
   assert.match(ui, /Terms &amp; Conditions · Last updated: /);
   assert.match(ui, /Privacy Policy · Last updated: /);
   assert.match(ui, /id="account-agreement-accepted"/);
@@ -208,7 +208,7 @@ test("wallet-only connection has its own context-specific Terms link and never c
   assert.match(ui, /<details class="wallet-add-section">/);
   assert.match(ui, /<summary><span>Add wallet<\/span><\/summary>/);
   assert.match(ui, /wallet-connection-terms\.html/);
-  assert.match(ui, /id="wallet-connection-agreement-accepted"/);
+  assert.match(ui, /walletOnly \? "wallet-connection-agreement-accepted" : "account-agreement-accepted"/);
   assert.match(ui, /function connectWalletOnlyFromCurrentSelection\(\)/);
   assert.match(ui, /function selectWalletOnlyConnection\(connectionId\)/);
   assert.match(ui, /sessionStorage\.setItem\("astrocrown\.wallet-session\.v1"/);
