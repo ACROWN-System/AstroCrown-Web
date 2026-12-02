@@ -1463,7 +1463,7 @@
         requestedAddress
           ? "Your previously selected Solana address is no longer available. Review the current addresses and explicitly choose one again. AstroCrown will not silently replace your selected owner identity."
           : connectOnly === true
-            ? "Solana wallet connected. Choose the exact mainnet address you want as your permanent AstroCrown owner identity."
+            ? "Solana wallet connected. Choose the exact mainnet address you want to connect for supported operations."
             : "This Solana wallet exposes more than one mainnet address. Choose the exact address to continue sign-in.",
         "info"
       );
@@ -1475,7 +1475,7 @@
     selectedWalletAddress = address;
     if (connectOnly === true) {
       showFeedback(
-        "Solana wallet connected. Confirm that this exact mainnet address is your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+        "Solana wallet connected for this session. This does not create an AstroCrown account or authorize a transaction.",
         "success"
       );
       return { connected: true, address: address };
@@ -1779,7 +1779,7 @@
       showFeedback(
         requestedAddress
           ? "Your previously selected Bitcoin address is no longer available. Choose the exact mainnet address again. AstroCrown will not silently replace your permanent owner identity."
-          : "Bitcoin wallet connected. Choose the exact mainnet address that will become your permanent AstroCrown owner identity.",
+          : "Bitcoin browser wallet connected. Choose the exact mainnet address you want to use for supported operations.",
         "info"
       );
       return null;
@@ -1789,7 +1789,7 @@
     selectedWalletAddress = account.address;
     if (connectOnly === true) {
       showFeedback(
-        "Bitcoin wallet connected. Confirm that this exact mainnet address is your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+        "Bitcoin browser wallet connected for this session. This does not create an AstroCrown account or authorize a transaction.",
         "success"
       );
       return { connected: true, address: account.address };
@@ -1913,7 +1913,7 @@
       selectedWalletAddress = address;
       if (connectOnly === true) {
         showFeedback(
-          "TronLink connected on TRON mainnet. Confirm this exact address as your permanent AstroCrown owner identity. Account creation still requires the wallet-loss warning and Terms of Use and Privacy Policy acknowledgements.",
+          "TronLink connected for this session. This does not create an AstroCrown account or authorize a transaction.",
           "success"
         );
         return { connected: true, address: address };
