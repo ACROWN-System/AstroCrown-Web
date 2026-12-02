@@ -3117,6 +3117,7 @@
   function render() {
     showFeedback("", "");
     if (mode === "signin") renderSignIn();
+    else if (mode === "wallet") renderWalletOnly();
     else if (mode === "create") renderCreate();
     else if (mode === "success") renderSuccess();
     else renderSignIn();
@@ -3135,19 +3136,38 @@
     }
   }
 
+  function setDialogContext(label) {
+    if (dialogContextLabel) dialogContextLabel.textContent = label;
+  }
+
+  function openAccountMenu() {
+    if (!accountMenu || !accountState || accountState.authenticated !== true) return;
+    accountMenu.hidden = false;
+    openButton.setAttribute("aria-expanded", "true");
+    var first = accountMenu.querySelector('[data-account-menu-action="profile"]');
+    if (first) first.focus();
+  }
+
+  function closeAccountMenu(restoreFocus) {
+    if (!accountMenu) return;
+    accountMenu.hidden = true;
+    if (openButton) openButton.setAttribute("aria-expanded", "false");
+    if (restoreFocus && openButton) openButton.focus();
+  }
+
   async function openAccountDialog() {
     if (dialog.open) return;
-
+    closeAccountMenu(false);
     focusBeforeOpen = document.activeElement;
     mode = "signin";
+    setDialogContext("Wallet account");
     render();
 
-    // Open the account entry immediately. A slow account-status request must
-    // not make the header Log In control appear unresponsive.
+    // Open immediately; do not wait for the account status request.
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "open");
 
-    var first = content.querySelector("button, input");
+    var first = content.querySelector("input, button");
     if (first) first.focus();
     if (openButton) openButton.setAttribute("aria-busy", "true");
 
@@ -3156,10 +3176,40 @@
       if (!dialog.open) return;
       if (status.authenticated) {
         closeDialog();
-        navigateToAccount();
+        openAccountMenu();
       }
     } finally {
       if (openButton) openButton.removeAttribute("aria-busy");
+    }
+  }
+
+  function openWalletDialog() {
+    if (dialog.open) return;
+    closeAccountMenu(false);
+    focusBeforeOpen = document.activeElement;
+    mode = "wallet";
+    setDialogContext("Connect your wallet");
+    render();
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "open");
+    var first = content.querySelector("input, button, summary");
+    if (first) first.focus();
+  }
+
+  async function signOutAccount() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await requestJson("/api/account/logout", {});
+      accountState = { authenticated: false };
+      syncAccountButton();
+      closeAccountMenu(false);
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      showHomepage();
+    } catch (error) {
+      showFeedback(error.message || "Sign out could not be completed.", "error");
+    } finally {
+      setBusy(false);
     }
   }
 
