@@ -18,6 +18,10 @@ const homepage = await readFile(
   new URL("../../../index.html", import.meta.url),
   "utf8",
 );
+const noticeCss = await readFile(
+  new URL("../../../page-status-notice.css", import.meta.url),
+  "utf8",
+);
 
 const catalogStart = ui.indexOf("var WALLET_CATALOG_GROUPS = [");
 const catalogEnd = ui.indexOf("var WALLET_LOGO_ASSETS", catalogStart);
