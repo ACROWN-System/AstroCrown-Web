@@ -1467,22 +1467,30 @@ async function completePrimaryWalletAuthentication(db, env, payload, config, ide
         identityData.proofMethod,
         created,
       );
+    const acceptedAt = new Date().toISOString();
+    const identityDigest = await walletIdentityAgreementDigest(env, identityData);
+    const providerId = typeof payload.walletProviderId === "string" && /^[A-Za-z0-9._:-]{1,80}$/.test(payload.walletProviderId)
+      ? payload.walletProviderId : "unspecified";
     const auditDetail = "wallet_signature_verified=true;wallet_namespace=" + identityData.chainNamespace +
       ";wallet_family=" + identityData.walletFamily + ";proof_method=" + identityData.proofMethod +
-      ";transaction_authorized=false";
+      ";account_terms_version=" + ACCOUNT_TERMS_VERSION + ";wallet_terms_version=" + WALLET_TERMS_VERSION +
+      ";privacy_policy_version=" + PRIVACY_POLICY_VERSION + ";transaction_authorized=false";
     try {
       await db.batch([
         db.prepare(
           "INSERT INTO auth_accounts(account_id,account_identifier,user_handle,created_at,avatar_id,referral_id,terms_version,terms_accepted_at,wallet_loss_notice_version,wallet_loss_accepted_at,role) " +
           "VALUES(?,?,?,?,'person',?,?,?,?,?,'user')"
-        ).bind(accountPrimaryId, accountIdentifier, userHandle, created, referral, TERMS_VERSION, created, WALLET_LOSS_NOTICE_VERSION, created),
+        ).bind(accountPrimaryId, accountIdentifier, userHandle, created, referral, ACCOUNT_TERMS_VERSION, acceptedAt, WALLET_LOSS_NOTICE_VERSION, acceptedAt),
         walletInsert,
+        db.prepare(
+          "INSERT INTO auth_agreement_acceptances(acceptance_id,account_id,consent_scope,wallet_identity_hash,chain_namespace,chain_reference,provider_id,account_terms_version,wallet_terms_version,privacy_policy_version,accepted_at) VALUES(?,?,'account',?,?,?,?,?,?,?,?)"
+        ).bind(b64u(bytes(16)), accountPrimaryId, identityDigest, identityData.chainNamespace, identityData.chainReference, providerId, ACCOUNT_TERMS_VERSION, WALLET_TERMS_VERSION, PRIVACY_POLICY_VERSION, acceptedAt),
         db.prepare(
           "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
         ).bind(tokenHash, accountPrimaryId, sessionRef, now, expires),
         db.prepare(
           "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'account_created_with_primary_wallet',?,?)"
-        ).bind(b64u(bytes(16)), accountPrimaryId, created, auditDetail),
+        ).bind(b64u(bytes(16)), accountPrimaryId, acceptedAt, auditDetail),
       ]);
     } catch {
       throw fail(409, "This wallet could not be registered as a new AstroCrown identity. It may already be linked to an account; try signing in again.");
@@ -1503,13 +1511,23 @@ async function completePrimaryWalletAuthentication(db, env, payload, config, ide
   const sessionRef = hex(bytes(16));
   const expires = now + SESSION_SECONDS;
   const timestamp = new Date().toISOString();
+  const identityDigest = await walletIdentityAgreementDigest(env, identityData);
+  const providerId = typeof payload.walletProviderId === "string" && /^[A-Za-z0-9._:-]{1,80}$/.test(payload.walletProviderId)
+    ? payload.walletProviderId : "unspecified";
   const auditDetail = "wallet_signature_verified=true;wallet_namespace=" + identityData.chainNamespace +
     ";wallet_family=" + identityData.walletFamily + ";proof_method=" + identityData.proofMethod +
-    ";transaction_authorized=false";
+    ";account_terms_version=" + ACCOUNT_TERMS_VERSION + ";wallet_terms_version=" + WALLET_TERMS_VERSION +
+    ";privacy_policy_version=" + PRIVACY_POLICY_VERSION + ";transaction_authorized=false";
   await db.batch([
+    db.prepare(
+      "UPDATE auth_accounts SET terms_version = ?, terms_accepted_at = ? WHERE account_id = ?"
+    ).bind(ACCOUNT_TERMS_VERSION, timestamp, identity.account_id),
     db.prepare(
       "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
     ).bind(tokenHash, identity.account_id, sessionRef, now, expires),
+    db.prepare(
+      "INSERT INTO auth_agreement_acceptances(acceptance_id,account_id,consent_scope,wallet_identity_hash,chain_namespace,chain_reference,provider_id,account_terms_version,wallet_terms_version,privacy_policy_version,accepted_at) VALUES(?,?,'account',?,?,?,?,?,?,?,?)"
+    ).bind(b64u(bytes(16)), identity.account_id, identityDigest, identityData.chainNamespace, identityData.chainReference, providerId, ACCOUNT_TERMS_VERSION, WALLET_TERMS_VERSION, PRIVACY_POLICY_VERSION, timestamp),
     db.prepare(
       "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'primary_wallet_sign_in',?,?)"
     ).bind(b64u(bytes(16)), identity.account_id, timestamp, auditDetail),
