@@ -2914,7 +2914,9 @@
 
   function additionalWalletManagerMarkup(linkedWallets, primaryWallet) {
     if (!primaryWallet || primaryWallet.chainNamespace !== "eip155") {
-      var ownerNetworkLabel = primaryWallet && primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
+      var ownerNetworkLabel = primaryWallet && primaryWallet.chainNamespace === "sui" ? "Sui mainnet"
+               : primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
+        : primaryWallet && primaryWallet.chainNamespace === "sui" ? "Sui mainnet"
         : primaryWallet && primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
           : primaryWallet && primaryWallet.chainNamespace === "tron" ? "TRON mainnet"
           : "the selected wallet network";
