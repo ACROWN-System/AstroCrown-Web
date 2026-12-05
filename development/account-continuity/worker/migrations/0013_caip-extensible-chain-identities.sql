@@ -72,6 +72,14 @@ SELECT
   provider_brand, created_at, active, revoked_at, permission_scope, permission_authorized_at
 FROM auth_wallet_identity_registry;
 
+-- The legacy EVM authentication/link tables still have synchronization triggers.
+-- Drop them before rebuilding their target table, then restore them against the
+-- replacement table. Leaving these triggers attached would make SQLite reject
+-- the migration because their target table temporarily disappears.
+DROP TRIGGER IF EXISTS auth_primary_wallets_registry_insert;
+DROP TRIGGER IF EXISTS auth_linked_wallets_registry_insert;
+DROP TRIGGER IF EXISTS auth_linked_wallets_registry_update;
+
 DROP TABLE auth_wallet_identity_registry;
 ALTER TABLE auth_wallet_identity_registry_next RENAME TO auth_wallet_identity_registry;
 
@@ -91,6 +99,62 @@ CREATE UNIQUE INDEX auth_wallet_identity_active_chain_address_idx
 
 CREATE INDEX auth_wallet_identity_account_role_idx
   ON auth_wallet_identity_registry(account_id, wallet_role, active, created_at);
+
+-- Restore legacy EVM row mirroring. The new CAIP namespace registry remains
+-- authoritative for cross-chain identities; these compatibility triggers keep
+-- the existing EVM account and linked-wallet write paths transactionally aligned.
+CREATE TRIGGER auth_primary_wallets_registry_insert
+AFTER INSERT ON auth_primary_wallets
+WHEN NEW.active = 1
+BEGIN
+  INSERT INTO auth_wallet_identity_registry (
+    identity_id, account_id, wallet_role, chain_namespace, chain_reference,
+    address, address_key, address_format, wallet_family, proof_method,
+    provider_brand, created_at, active, revoked_at, permission_scope, permission_authorized_at
+  ) VALUES (
+    'primary:' || NEW.wallet_id, NEW.account_id, 'primary', 'eip155', CAST(NEW.chain_id AS TEXT),
+    NEW.address, lower(NEW.address), 'evm-checksummed-hex', 'evm-eoa', NEW.proof_type,
+    '', NEW.created_at, 1, NULL, NULL, NULL
+  );
+END;
+
+CREATE TRIGGER auth_linked_wallets_registry_insert
+AFTER INSERT ON auth_linked_wallets
+BEGIN
+  INSERT INTO auth_wallet_identity_registry (
+    identity_id, account_id, wallet_role, chain_namespace, chain_reference,
+    address, address_key, address_format, wallet_family, proof_method,
+    provider_brand, created_at, active, revoked_at, permission_scope, permission_authorized_at
+  ) VALUES (
+    'linked:' || NEW.link_id, NEW.account_id, 'linked', 'eip155', CAST(NEW.chain_id AS TEXT),
+    NEW.address, lower(NEW.address), 'evm-checksummed-hex', NEW.family, 'eip191-personal-sign',
+    '', NEW.linked_at, NEW.active, NEW.revoked_at, NEW.permission_scope, NEW.permission_authorized_at
+  );
+END;
+
+CREATE TRIGGER auth_linked_wallets_registry_update
+AFTER UPDATE OF chain_id, address, active, revoked_at, permission_scope, permission_authorized_at
+ON auth_linked_wallets
+BEGIN
+  INSERT INTO auth_wallet_identity_registry (
+    identity_id, account_id, wallet_role, chain_namespace, chain_reference,
+    address, address_key, address_format, wallet_family, proof_method,
+    provider_brand, created_at, active, revoked_at, permission_scope, permission_authorized_at
+  ) VALUES (
+    'linked:' || NEW.link_id, NEW.account_id, 'linked', 'eip155', CAST(NEW.chain_id AS TEXT),
+    NEW.address, lower(NEW.address), 'evm-checksummed-hex', NEW.family, 'eip191-personal-sign',
+    '', NEW.linked_at, NEW.active, NEW.revoked_at, NEW.permission_scope, NEW.permission_authorized_at
+  )
+  ON CONFLICT(identity_id) DO UPDATE SET
+    chain_reference = excluded.chain_reference,
+    address = excluded.address,
+    address_key = excluded.address_key,
+    wallet_family = excluded.wallet_family,
+    active = excluded.active,
+    revoked_at = excluded.revoked_at,
+    permission_scope = excluded.permission_scope,
+    permission_authorized_at = excluded.permission_authorized_at;
+END;
 
 -- Recreate identity immutability/history triggers removed with the old table.
 CREATE TRIGGER auth_wallet_identity_registry_primary_no_update
