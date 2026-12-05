@@ -152,6 +152,7 @@ export async function verifyAptosWalletStandardSignMessage({ client, expectedFul
     return false;
   }
   if (!parsed ||
+      parsed.application !== new URL(configuredOrigin).host ||
       output.address !== parsed.address ||
       (output.application !== parsed.application && output.application !== configuredOrigin) ||
       output.chainId !== parsed.chainId ||
