@@ -52,6 +52,7 @@ test("Sui Wallet Standard discovery checks the exact personal-message feature an
   assert.match(ui, /walletChangedWhileSigning/);
   assert.match(ui, /chain: "sui:mainnet"/);
   assert.match(ui, /WALLET_AUTH_ADAPTERS_READY = Object\.freeze\(\{[\s\S]*?sui: true/);
+  assert.match(ui, /primaryWallet\.chainNamespace === "sui" \? "Sui mainnet"/);
   assert.doesNotMatch(ui, /signAndExecuteTransaction|signTransaction\(/);
 });
 
