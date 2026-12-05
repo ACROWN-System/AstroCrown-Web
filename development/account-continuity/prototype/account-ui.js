@@ -1647,7 +1647,7 @@
       requestPayload.walletTermsVersion = walletTermsVersion;
       requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
       requestPayload.privacyPolicyVersion = privacyPolicyVersion;
-      requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
+      requestPayload.walletProviderId = entry.id;
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
@@ -2773,7 +2773,7 @@
       var network = await walletNetworkForEntry(entry);
       var wallet = {
         connectionId: entry.family + ":" + network.chainNamespace + ":" + network.chainReference + ":" + connected.address,
-        providerId: selectedWalletProviderId,
+        providerId: entry.id,
         providerKey: walletProviderIdentityKey(entry, entry.family),
         providerName: walletProviderLabel(entry).name,
         family: entry.family,
