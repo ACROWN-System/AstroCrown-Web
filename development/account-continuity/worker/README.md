@@ -36,6 +36,12 @@ Before any future payment feature can be enabled, it must present the asset, exa
 
 Any future bot or automated payment integration must be separately and explicitly authorized with narrowly scoped assets, networks, destinations and actions; per-transaction and cumulative limits; a clear expiry; straightforward revocation; and an audit trail. No such authorization is implemented or active in this staging release.
 
+## Account session isolation boundary
+
+The current account Worker uses one origin-wide `acrown_account_session` HttpOnly cookie (`Path=/`). Tabs and ordinary windows within the same browser profile therefore share the same authenticated account context. This is not independent multi-account session support: signing into another account in one tab changes the cookie context seen by the other tabs/windows.
+
+Do not try to simulate isolated authenticated accounts using `sessionStorage`, a client-generated tab ID or cookie path scoping. A future multi-account/professional workspace design must add server-validated workspace/session binding so every request, permission check, wallet challenge and audit record is tied to the intended workspace and exact account ID. Until then, use separate browser profiles for independent simultaneous account sessions; treat that as a browser workaround, not an AstroCrown feature.
+
 ## Main account API
 
 - `POST /api/account/primary-wallet/options` and `/verify`: issue and verify the EVM EIP-191 owner-wallet challenge.
