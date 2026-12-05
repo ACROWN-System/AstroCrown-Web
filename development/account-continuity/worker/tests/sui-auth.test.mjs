@@ -111,7 +111,7 @@ test("Sui server verifier rejects altered challenge bytes, non-canonical Base64 
     client, address, message, signature: signed.signature, signedMessageBytes: "!!!!",
   }), false);
   assert.equal(await verifySuiPrimaryWalletSignature({
-    client, address, message, signature: "x".repeat(9000), signedMessageBytes: signed.bytes,
+    client, address, message, signature: "x".repeat(33000), signedMessageBytes: signed.bytes,
   }), false);
   assert.equal(calls, 0);
 });
