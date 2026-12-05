@@ -107,7 +107,7 @@ test("Genesis profile endpoint distinguishes signed-in unsupported primary netwo
     primaryWallet: { network, address: "0x" + "11".repeat(32) },
   });
 
-  for (const network of ["bitcoin", "sui", "aptos"]) {
+  for (const network of ["bitcoin", "sui", "aptos", "eip155:8453"]) {
     const response = await handleGenesisWalletApi(
       new Request("https://astrocrown.example/api/genesis/me"),
       { SUPPORTERS_DB: {} },
