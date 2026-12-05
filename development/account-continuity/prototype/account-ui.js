@@ -1744,11 +1744,35 @@
       "Review the personal-message request in your Sui wallet. This is an off-chain signature only; it cannot transfer objects, move tokens, approve a contract or authorize a payment.",
       "info"
     );
-    var signed = await signFeature.signPersonalMessage({
-      message: new TextEncoder().encode(challenge.message),
-      account: account,
-      chain: "sui:mainnet"
-    });
+    // Listen for standard wallet account/chain/feature changes while the
+    // signature prompt is open. Even a transient context change aborts sign-in.
+    var walletChangedWhileSigning = false;
+    var unsubscribeWalletEvents = null;
+    var walletEvents = wallet.features && wallet.features["standard:events"];
+    if (walletEvents && typeof walletEvents.on === "function") {
+      try {
+        unsubscribeWalletEvents = walletEvents.on("change", function () {
+          walletChangedWhileSigning = true;
+        });
+      } catch (_eventError) {
+        // The live account/chain/capability re-check below remains mandatory.
+      }
+    }
+    var signed;
+    try {
+      signed = await signFeature.signPersonalMessage({
+        message: new TextEncoder().encode(challenge.message),
+        account: account,
+        chain: "sui:mainnet"
+      });
+    } finally {
+      if (typeof unsubscribeWalletEvents === "function") {
+        try { unsubscribeWalletEvents(); } catch (_unsubscribeError) { /* best effort */ }
+      }
+    }
+    if (walletChangedWhileSigning) {
+      throw new Error("The Sui wallet account, network or capabilities changed during signing. Restart sign-in with the exact intended account.");
+    }
     if (!signed || typeof signed.bytes !== "string" || typeof signed.signature !== "string") {
       throw new Error("The Sui wallet did not return the required Base64 signed-message bytes and signature.");
     }
