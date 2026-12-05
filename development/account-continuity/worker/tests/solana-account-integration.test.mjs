@@ -43,7 +43,7 @@ test("Solana verification consumes the one-use challenge and verifies the exact 
   const implementation = worker.slice(start, end);
   assert.ok(implementation.indexOf("UPDATE auth_wallet_identity_challenges SET used_at") <
     implementation.indexOf("verifySolanaPrimaryWalletSignature"));
-  assert.match(implementation, /challenge\.chain_namespace !== "solana"/);
+  assert.match(implementation, /challenge\.chain_namespace !== SOLANA_MAINNET_CHAIN_NAMESPACE/);
   assert.match(implementation, /challenge\.chain_reference !== SOLANA_MAINNET_CHAIN_REFERENCE/);
   assert.match(implementation, /challenge\.address_key !== normalized\.addressKey/);
   assert.match(implementation, /completePrimaryWalletAuthentication/);
