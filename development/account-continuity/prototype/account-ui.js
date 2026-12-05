@@ -622,7 +622,6 @@
         { id: "solflare", name: "Solflare", family: "solana" },
         { id: "backpack", name: "Backpack", family: "solana" },
         { id: "slush", name: "Slush", family: "sui" },
-        { id: "suiet", name: "Suiet", family: "sui" },
         { id: "nightly-sui", name: "Nightly", family: "sui" }
       ]
     },
