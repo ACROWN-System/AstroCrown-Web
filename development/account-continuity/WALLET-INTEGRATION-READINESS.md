@@ -158,11 +158,11 @@ The TronLink TIP-6963/TIP-191 adapter was consolidated into merged PR #230 and u
 
 **Interim operating boundary:** use separate browser profiles when genuinely independent account sessions are needed. This is a browser isolation workaround, not an AstroCrown Professional product capability. Do not add native desktop/PWA multi-account claims until wallet-provider discovery, wallet-window authorization, session isolation and account-context switching are separately qualified.
 
-## 8. Broad ecosystem compatibility and standards reuse
+## 9. Broad ecosystem compatibility and standards reuse
 
 **Status:** foundational compatibility requirement. This section does not claim that every listed ecosystem or wallet brand is currently supported.
 
-### 8.1 Identity identifier contract
+### 9.1 Identity identifier contract
 
 - Use CAIP-2 for chain identifiers and CAIP-10 for chain-scoped account identifiers. A CAIP-2 namespace/reference pair is the durable chain identity; a provider's display label or network nickname is not.
 - The Worker and database validate generic CAIP-2 syntax, but authentication remains closed by default: a new namespace cannot authenticate until its exact proof method, address normalization, challenge format and server verifier are explicitly qualified in PRIMARY_WALLET_AUTH_ADAPTERS.
@@ -172,7 +172,7 @@ The TronLink TIP-6963/TIP-191 adapter was consolidated into merged PR #230 and u
 - TRON wallet providers use hexadecimal network identifiers such as 0x2b6653dc for network switching/events; persist the CAIP-2 reference tron:728126428. The database migration normalises live identity metadata and leaves append-only historical agreement receipts unchanged.
 - Bitcoin mainnet uses bip122:000000000019d6689c085ae165831e93.
 
-### 8.2 Reuse one adapter across wallet brands
+### 9.2 Reuse one adapter across wallet brands
 
 - EVM: use EIP-6963 discovery and EIP-1193 provider capabilities; keep legacy provider fallback only for compatibility. EIP-6963 rdns is self-attested metadata, not a security identity or capability proof. Do not authorize features based on a logo, label or RDNS value alone.
 - Solana: use Wallet Standard discovery and request only the account's advertised off-chain message-signing feature.
@@ -185,14 +185,14 @@ The TronLink TIP-6963/TIP-191 adapter was consolidated into merged PR #230 and u
 - TON: ton_proof has a defined backend-verifiable challenge format, but TON Connect uses its own connection bridge. Because AstroCrown excludes WalletConnect and relay-based substitutes, do not adopt TON Connect until its transport, endpoint dependency, privacy and compatibility are separately reviewed.
 - Additional ecosystems to evaluate through their current namespace specifications include Polkadot, NEAR, XRP Ledger, Stellar, Starknet and others. Add a chain only after selecting its maintained wallet interface, canonical CAIP profile and safe server-verifiable message proof.
 
-### 8.3 EVM smart-contract wallets
+### 9.3 EVM smart-contract wallets
 
 - The current EVM sign-in adapter is EOA/EIP-191. Do not claim ERC-1271 contract-wallet or counterfactual-wallet support yet.
 - The identity schema now keeps EVM EOAs globally unique by address while allowing non-EOA EVM identities to be chain-scoped. This removes a foreseeable schema blocker without activating a new proof method.
 - Future contract-wallet support must evaluate ERC-1271 isValidSignature verification and ERC-6492 counterfactual signature wrappers. Verification must use a trusted chain-specific RPC configuration, bounded calls/timeouts, exact challenge digest and the expected magic return value. A wallet/provider response or client-supplied valid flag is never authoritative.
 - Contract-wallet support must test implementation upgrades, signer changes, threshold changes, chain mismatch, undeployed/counterfactual accounts, RPC outages and replay attempts. Do not make the adapter eligible until those cases are covered.
 
-### 8.4 Capability and qualification layers
+### 9.4 Capability and qualification layers
 
 Every wallet/chain combination must be tracked separately for:
 1. **Discovery** — the provider or device can be detected through a documented interface.
@@ -204,7 +204,7 @@ Every wallet/chain combination must be tracked separately for:
 
 A brand is not supported merely because its name or logo is in the catalogue. UI status must distinguish detected/qualified, not detected, mobile-only, manual/device workflow, integration pending and unsupported. For Aptos, AIP-62 detection may qualify a wallet for wallet-only connection. Account authentication uses AIP-116 `aptos:signIn` where available; when absent, the narrowly scoped AIP-62 `aptos:signMessage` fallback is accepted only if its exact full-message format and signer are verified by the Worker. A non-qualified entry must never issue an authentication request.
 
-### 8.5 Required regression cases for every new adapter
+### 9.5 Required regression cases for every new adapter
 
 - Multiple providers of the same chain coexist without one silently replacing another.
 - Provider identity metadata is treated as untrusted; capabilities are detected from actual callable methods/features.
