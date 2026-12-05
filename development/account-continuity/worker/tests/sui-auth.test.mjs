@@ -119,7 +119,7 @@ test("Sui server verifier rejects altered challenge bytes, non-canonical Base64 
 test("Sui server verifier fails closed when the configured RPC cannot verify account authority", async () => {
   const keypair = Ed25519Keypair.generate();
   const address = keypair.getPublicKey().toSuiAddress();
-  const message = "Exact challenge bytes";
+  const message = "AstroCrown Sui personal-message authentication challenge with enough bytes to pass local input validation.";
   const signed = await keypair.signPersonalMessage(new TextEncoder().encode(message));
   const client = { async verifySignature() { throw new Error("RPC unavailable"); } };
   await assert.rejects(
