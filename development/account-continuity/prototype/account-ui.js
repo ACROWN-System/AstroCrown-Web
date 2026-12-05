@@ -56,7 +56,6 @@
   var selectedWalletProvider = null;
   var selectedSolanaWallet = null;
   var selectedWalletProviderId = "";
-  var walletAccessGrantedProviderId = "";
   var selectedWalletAddress = "";
   var queryParams = new URLSearchParams(window.location.search);
   var forceBrowserDemo = queryParams.get("account-preview-demo") === "1";
@@ -913,7 +912,6 @@
     selectedWalletProvider = null;
     selectedSolanaWallet = null;
     selectedWalletProviderId = "";
-    walletAccessGrantedProviderId = "";
     ensureEip6963WalletDiscoveryListener();
     announcedEip6963Providers.clear();
     try {
@@ -2225,26 +2223,16 @@
       return authenticateWithTronWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
     var provider = selectedWalletProviderFromForm();
-    if (walletAccessGrantedProviderId !== selectedWalletProviderId) {
-      try {
-        await provider.request({
-          method: "wallet_requestPermissions",
-          params: [{ eth_accounts: {} }]
-        });
-      } catch (permissionError) {
-        if (!permissionError || (permissionError.code !== -32601 && permissionError.code !== 4200)) throw permissionError;
-      }
-    }
+    // Reuse an existing origin authorization without prompting. Only request
+    // access when the wallet exposes no authorized account to this origin.
     var accounts = await provider.request({ method: "eth_accounts" });
-    if (!Array.isArray(accounts) || !accounts.length ||
-        accounts.some(function (item) { return typeof item !== "string" || !/^0x[0-9a-f]{40}$/i.test(item); })) {
+    if (!Array.isArray(accounts) || !accounts.length) {
       accounts = await provider.request({ method: "eth_requestAccounts" });
     }
     if (!Array.isArray(accounts) || !accounts.length ||
         accounts.some(function (item) { return typeof item !== "string" || !/^0x[0-9a-f]{40}$/i.test(item); })) {
       throw new Error("The selected wallet did not return a valid EVM account.");
     }
-    walletAccessGrantedProviderId = selectedWalletProviderId;
 
     var accountSelect = document.getElementById("account-wallet-account");
     var accountField = accountSelect ? accountSelect.closest("label") : null;
@@ -3466,7 +3454,6 @@
       selectedWalletAddress = "";
       var selectedId = event.target.value;
       event.target.dataset.lastSelectedProvider = selectedId;
-      if (selectedWalletProviderId !== selectedId) walletAccessGrantedProviderId = "";
       selectedWalletProviderId = selectedId;
       var selectedEntry = discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === selectedId; });
       selectedWalletProvider = selectedEntry && selectedEntry.family === "evm" ? selectedEntry.provider : null;
