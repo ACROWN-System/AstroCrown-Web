@@ -56,7 +56,7 @@ test("Sui personal-message challenge binds origin, address, network, nonce, expi
   assert.match(message, /does not authorize a Sui transaction/i);
   assert.equal(SUI_MAINNET_CHAIN_NAMESPACE, "sui");
   assert.equal(SUI_MAINNET_CHAIN_REFERENCE, "mainnet");
-  assert.equal(SUI_MAINNET_CHAIN_IDENTIFIER, "35834a8a");
+  assert.equal(SUI_MAINNET_CHAIN_IDENTIFIER, "4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S");
   assert.equal(SUI_PERSONAL_MESSAGE_PROOF_METHOD, "sui-personal-message");
   assert.equal(SUI_WALLET_FAMILY, "sui-wallet-standard");
 });
