@@ -74,7 +74,7 @@ export function createAptosPrimaryWalletSignInMessage(input) {
 export function createAptosWalletStandardMessageChallenge(config, address, challengeId, nonce, expiresAt) {
   const normalized = normalizeAptosPrimaryWalletAddress(address);
   const origin = new URL(config.origin);
-  const application = origin.host;
+  const application = origin.origin;
   const message = [
     "Sign in to AstroCrown with this permanent Aptos owner wallet.",
     "This is an off-chain message signature only. It does not authorize a transaction, transfer, contract call, staking action or payment.",
@@ -152,9 +152,9 @@ export async function verifyAptosWalletStandardSignMessage({ client, expectedFul
     return false;
   }
   if (!parsed ||
-      parsed.application !== new URL(configuredOrigin).host ||
+      parsed.application !== configuredOrigin ||
       output.address !== parsed.address ||
-      (output.application !== parsed.application && output.application !== configuredOrigin) ||
+      output.application !== configuredOrigin ||
       output.chainId !== parsed.chainId ||
       output.nonce !== parsed.nonce ||
       output.message !== parsed.message) return false;
