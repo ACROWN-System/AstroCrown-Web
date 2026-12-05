@@ -42,6 +42,8 @@
   var discoveredWalletProviders = [];
   var discoveredSolanaWalletProviders = [];
   var discoveredSuiWalletProviders = [];
+  var discoveredAptosWalletProviders = [];
+  var aptosWalletChangeContexts = new Map();
   var discoveredBitcoinWalletProviders = [];
   var discoveredTronWalletProviders = [];
   var announcedTronWalletProviders = new Map();
@@ -429,16 +431,41 @@
     return Boolean(personal && typeof personal.signPersonalMessage === "function");
   }
 
+  function walletHasAptosStandardFeatures(wallet) {
+    var features = wallet && wallet.features || {};
+    var requirements = [
+      ["aptos:connect", "connect"],
+      ["aptos:account", "account"],
+      ["aptos:network", "network"],
+      ["aptos:disconnect", "disconnect"],
+      ["aptos:onAccountChange", "onAccountChange"],
+      ["aptos:onNetworkChange", "onNetworkChange"],
+      ["aptos:signMessage", "signMessage"],
+      ["aptos:signTransaction", "signTransaction"]
+    ];
+    return requirements.every(function (requirement) {
+      var feature = features[requirement[0]];
+      return Boolean(feature && typeof feature[requirement[1]] === "function");
+    });
+  }
+
+  function walletHasAptosSignIn(wallet) {
+    var feature = wallet && wallet.features && wallet.features["aptos:signIn"];
+    return Boolean(feature && typeof feature.signIn === "function");
+  }
+
   function registerSolanaWalletStandardWallets() {
     var incoming = Array.prototype.slice.call(arguments);
     incoming.forEach(function (wallet) {
-      if (!wallet || typeof wallet.name !== "string" ||
-          !wallet.features || !wallet.features["standard:connect"] ||
-          typeof wallet.features["standard:connect"].connect !== "function") return;
+      if (!wallet || typeof wallet.name !== "string" || !wallet.features) return;
 
+      var standardConnect = wallet.features["standard:connect"];
+      var canStandardConnect = Boolean(standardConnect && typeof standardConnect.connect === "function");
       var families = [];
-      if (walletHasSolanaMessageSigning(wallet)) families.push("solana");
-      if (walletHasSuiMessageSigning(wallet)) families.push("sui");
+      if (canStandardConnect && walletHasSolanaMessageSigning(wallet)) families.push("solana");
+      if (canStandardConnect && walletHasSuiMessageSigning(wallet)) families.push("sui");
+      if (walletHasAptosStandardFeatures(wallet)) families.push("aptos");
+
       families.forEach(function (family) {
         var existing = Array.from(walletStandardWallets.values()).find(function (entry) {
           return entry.wallet === wallet && entry.family === family;
@@ -483,6 +510,15 @@
     return Boolean(account && Array.isArray(account.chains) && account.chains.indexOf("sui:mainnet") !== -1);
   }
 
+  function aptosAccountIsMainnet(account) {
+    return Boolean(account && Array.isArray(account.chains) && account.chains.indexOf("aptos:mainnet") !== -1);
+  }
+
+  function normalizeAptosAddressForUi(address) {
+    if (typeof address !== "string" || address !== address.trim() || !/^0x[0-9a-f]{1,64}$/i.test(address)) return "";
+    return "0x" + address.slice(2).toLowerCase().padStart(64, "0");
+  }
+
   function walletStandardBase64url(bytes) {
     if (!(bytes instanceof Uint8Array)) throw new Error("The Solana wallet returned an invalid byte array.");
     var binary = "";
@@ -505,6 +541,14 @@
     await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
     discoveredSuiWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
       return entry.family === "sui";
+    });
+  }
+
+  async function refreshAptosWalletStandardChoices() {
+    ensureWalletStandardDiscoveryListener();
+    await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
+    discoveredAptosWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
+      return entry.family === "aptos";
     });
   }
 
