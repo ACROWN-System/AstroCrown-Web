@@ -1,8 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Ed25519Account } from "@aptos-labs/ts-sdk";
+import {
+  Account,
+  Ed25519Account,
+  Ed25519PrivateKey,
+  MultiEd25519Account,
+  MultiEd25519PublicKey,
+  MultiKeyAccount,
+  SigningSchemeInput,
+} from "@aptos-labs/ts-sdk";
 import {
   createSignInSigningMessage,
+  getSignInPublicKeyScheme,
   serializeSignInOutput,
 } from "@aptos-labs/siwa";
 import {
@@ -16,6 +25,8 @@ import {
   createAptosPrimaryWalletSignInInput,
   createAptosPrimaryWalletSignInMessage,
   normalizeAptosPrimaryWalletAddress,
+  normalizeAptosAuthenticationKey,
+  APTOS_SIWA_SIGNATURE_SCHEMES,
   verifyAptosMainnetChain,
   verifyAptosPrimaryWalletSignIn,
 } from "../src/aptos-auth.js";
@@ -28,6 +39,21 @@ function createWalletOutput(account, input) {
   const signature = account.sign(createSignInSigningMessage(message));
   return serializeSignInOutput({
     type: "ed25519",
+    signature,
+    input,
+    account: {
+      address: account.accountAddress,
+      publicKey: account.publicKey,
+    },
+  });
+}
+
+async function createWalletOutputForNativeAccount(account, input) {
+  const message = createAptosPrimaryWalletSignInMessage(input);
+  const signature = account.sign(createSignInSigningMessage(message));
+  const type = await getSignInPublicKeyScheme(account.publicKey);
+  return serializeSignInOutput({
+    type,
     signature,
     input,
     account: {
@@ -66,6 +92,96 @@ test("Aptos mainnet uses CAIP-2 aptos:1 and the Wallet Standard aptos:mainnet ne
   assert.throws(() => normalizeAptosPrimaryWalletAddress("1"), /32-byte hexadecimal/i);
   assert.throws(() => normalizeAptosPrimaryWalletAddress("0x" + "a".repeat(65)), /32-byte hexadecimal/i);
   assert.throws(() => normalizeAptosPrimaryWalletAddress(" 0x1"), /32-byte hexadecimal/i);
+});
+
+test("Aptos account authentication accepts each of the four native SIWA public-key schemes", async (t) => {
+  assert.deepEqual(APTOS_SIWA_SIGNATURE_SCHEMES, [
+    "ed25519",
+    "multi_ed25519",
+    "single_key",
+    "multi_key",
+  ]);
+
+  const nativeAccounts = [];
+
+  const legacyEd25519 = Ed25519Account.generate();
+  nativeAccounts.push({ account: legacyEd25519, expectedType: "ed25519" });
+
+  const multiEd25519Signers = [Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()];
+  const multiEd25519 = new MultiEd25519Account({
+    publicKey: new MultiEd25519PublicKey({
+      publicKeys: multiEd25519Signers.map((signer) => signer.publicKey()),
+      threshold: 2,
+    }),
+    signers: multiEd25519Signers,
+  });
+  nativeAccounts.push({ account: multiEd25519, expectedType: "multi_ed25519" });
+
+  const singleKey = Account.generate({ scheme: SigningSchemeInput.Secp256k1Ecdsa });
+  nativeAccounts.push({ account: singleKey, expectedType: "single_key" });
+
+  const multiKeySigners = [
+    Account.generate({ scheme: SigningSchemeInput.Secp256k1Ecdsa }),
+    Account.generate({ scheme: SigningSchemeInput.Secp256k1Ecdsa }),
+  ];
+  const multiKey = MultiKeyAccount.fromPublicKeysAndSigners({
+    publicKeys: multiKeySigners.map((signer) => signer.publicKey),
+    signaturesRequired: 2,
+    signers: multiKeySigners,
+  });
+  nativeAccounts.push({ account: multiKey, expectedType: "multi_key" });
+
+  for (const [index, item] of nativeAccounts.entries()) {
+    await t.test(item.expectedType, async () => {
+      const address = normalizeAptosPrimaryWalletAddress(item.account.accountAddress.toString()).address;
+      const input = createAptosPrimaryWalletSignInInput(
+        { origin: "https://astrocrown.example" },
+        address,
+        "challenge-aptos-native-" + item.expectedType + "-012345",
+        "nonce-native-" + item.expectedType + "-0123456789",
+        ISSUED_AT,
+        EXPIRATION_TIME,
+      );
+      const message = createAptosPrimaryWalletSignInMessage(input);
+      const output = await createWalletOutputForNativeAccount(item.account, input);
+      assert.equal(output.type, item.expectedType);
+      assert.equal(await verifyAptosPrimaryWalletSignIn({
+        client: createClientFor(item.account),
+        expectedMessage: message,
+        serializedOutput: output,
+      }), true);
+    });
+  }
+});
+
+test("Aptos account authentication rejects SIWA cross-chain derived-wallet schemes until separately qualified", async () => {
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const input = createAptosPrimaryWalletSignInInput(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-derived-scheme-01234",
+    "nonce-derived-scheme-0123456789",
+    ISSUED_AT,
+    EXPIRATION_TIME,
+  );
+  const output = createWalletOutput(account, input);
+  for (const unsupportedType of ["solana_derived", "ethereum_derived"]) {
+    assert.equal(await verifyAptosPrimaryWalletSignIn({
+      client: createClientFor(account),
+      expectedMessage: createAptosPrimaryWalletSignInMessage(input),
+      serializedOutput: { ...output, type: unsupportedType },
+    }), false);
+  }
+});
+
+test("Aptos authentication-key values must be full 32-byte hex, not short account-address notation", () => {
+  const key = "0x" + "A".repeat(64);
+  assert.equal(normalizeAptosAuthenticationKey(key), "0x" + "a".repeat(64));
+  assert.throws(() => normalizeAptosAuthenticationKey("0x1"), /complete 32-byte/i);
+  assert.throws(() => normalizeAptosAuthenticationKey("0x" + "a".repeat(63)), /complete 32-byte/i);
+  assert.throws(() => normalizeAptosAuthenticationKey("0x" + "g".repeat(64)), /complete 32-byte/i);
+  assert.throws(() => normalizeAptosAuthenticationKey(" " + key), /complete 32-byte/i);
 });
 
 test("Aptos SIWA challenge binds origin, exact owner address, mainnet, nonce, expiry and request ID", () => {
