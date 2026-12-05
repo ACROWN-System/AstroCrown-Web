@@ -3,7 +3,7 @@
 // still requires an explicitly qualified namespace + proof-method adapter.
 const CAIP2_NAMESPACE = /^[a-z0-9-]{3,8}$/;
 const CAIP2_REFERENCE = /^[A-Za-z0-9_-]{1,32}$/;
-const CAIP10_ADDRESS = /^[A-Za-z0-9.%_-]{1,128}$/;
+const CAIP10_ADDRESS = /^[A-Za-z0-9.%-]{1,128}$/;
 
 export function formatCaip2ChainId(namespace, reference) {
   if (typeof namespace !== "string" || !CAIP2_NAMESPACE.test(namespace) ||

@@ -107,7 +107,7 @@ test("Genesis profile endpoint distinguishes signed-in unsupported primary netwo
     primaryWallet: { network, address: "0x" + "11".repeat(32) },
   });
 
-  for (const network of ["bitcoin", "sui", "aptos"]) {
+  for (const network of ["bitcoin", "sui", "aptos", "cardano"]) {
     const response = await handleGenesisWalletApi(
       new Request("https://astrocrown.example/api/genesis/me"),
       { SUPPORTERS_DB: {} },
@@ -173,22 +173,15 @@ test("the account Worker preserves all six primary identity families when bridgi
   const end = source.indexOf('if (url.pathname.startsWith("/api/supporters/"))', start);
   assert.ok(start >= 0 && end > start);
   const bridge = source.slice(start, end);
-  for (const [namespace, network] of [
-    ["eip155", "ethereum"],
-    ["tron", "tron"],
-    ["solana", "solana"],
-    ["bip122", "bitcoin"],
-    ["sui", "sui"],
-    ["aptos", "aptos"],
-  ]) {
-    assert.ok(
-      bridge.includes('chain_namespace === "' + namespace + '" ? "' + network + '"'),
-      namespace + " must be represented as a signed-in primary network",
-    );
-  }
-  assert.ok(
-    bridge.includes('primaryWallet?.chain_namespace === "eip155" ? "ethereum"'),
-    "an EVM EOA remains the same primary owner identity across EVM chain references",
+  assert.match(
+    bridge,
+    /const network = primaryWallet\?\.chain_namespace === "eip155"\s*\? "ethereum"\s*:\s*primaryWallet\?\.chain_namespace \|\| null;/,
+    "the EVM namespace maps to the established Genesis Ethereum identity; other valid namespaces pass through as authenticated-but-unsupported networks",
+  );
+  assert.doesNotMatch(
+    bridge,
+    /chain_namespace === "(?:tron|solana|bip122|sui|aptos)"\s*\?/,
+    "non-EVM namespaces must not require a Worker routing change merely to remain authenticated",
   );
   const supportersUi = await readFile(new URL("../../../../preview/supporters/supporters.js", import.meta.url), "utf8");
   assert.match(

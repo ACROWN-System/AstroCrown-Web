@@ -61,6 +61,7 @@ test("CAIP-10 account IDs retain the case-sensitive chain-specific address", () 
   );
   assert.throws(() => formatCaip10AccountId("aptos", "1", "address:with:colons"), /CAIP-10/);
   assert.throws(() => formatCaip10AccountId("aptos", "1", " "), /CAIP-10/);
+  assert.throws(() => formatCaip10AccountId("aptos", "1", "address_with_underscore"), /CAIP-10/);
 });
 
 test("CAIP extensibility migration normalises live Solana/TRON identities and preserves immutable evidence", async () => {
@@ -171,6 +172,24 @@ test("CAIP extensibility migration normalises live Solana/TRON identities and pr
       "sui-address", "sui-wallet-standard", "sui-sign-personal-message",
       "2026-12-05T00:05:00.000Z", null, null,
     );
+
+    // CAIP-10 account-address syntax excludes underscores in both live identity
+    // records and ephemeral challenges; the chain-reference syntax still allows them.
+    assert.throws(() => addIdentity.run(
+      "invalid-caip10-address", "account-three", "linked", "aptos", "1",
+      "address_with_underscore", "address_with_underscore",
+      "aptos-account-address", "aptos-wallet-standard", "aptos-sign-message",
+      "2026-12-05T00:05:30.000Z", "wallet-capabilities-only", "2026-12-05T00:05:30.000Z",
+    ), /CHECK constraint failed/);
+
+    const insertChallenge = db.prepare(
+      "INSERT INTO auth_wallet_identity_challenges(challenge_id,chain_namespace,chain_reference,address,address_key,address_format,wallet_family,proof_method,message,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    );
+    assert.throws(() => insertChallenge.run(
+      "invalid-address-challenge", "aptos", "1", "address_with_underscore",
+      "address_with_underscore", "aptos-account-address", "aptos-wallet-standard",
+      "aptos-sign-message", "challenge", 100, 400,
+    ), /CHECK constraint failed/);
 
     // EVM EOAs remain one identity across EVM networks; contract accounts are
     // chain-specific so future ERC-1271/6492 adapters can represent them safely.

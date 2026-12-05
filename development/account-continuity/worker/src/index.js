@@ -2776,12 +2776,9 @@ async function api(request, env, config) {
       "SELECT address,chain_namespace,chain_reference,proof_method FROM auth_wallet_identity_registry " +
       "WHERE account_id=? AND wallet_role='primary' AND active=1 LIMIT 1"
     ).bind(account.account_id).first() : null;
-    const network = primaryWallet?.chain_namespace === "eip155" ? "ethereum"
-      : primaryWallet?.chain_namespace === "tron" ? "tron"
-        : primaryWallet?.chain_namespace === "solana" ? "solana"
-          : primaryWallet?.chain_namespace === "bip122" ? "bitcoin"
-            : primaryWallet?.chain_namespace === "sui" ? "sui"
-              : primaryWallet?.chain_namespace === "aptos" ? "aptos" : null;
+    const network = primaryWallet?.chain_namespace === "eip155"
+      ? "ethereum"
+      : primaryWallet?.chain_namespace || null;
     return handleGenesisWalletApi(request, env, config, account && primaryWallet && network ? {
       accountId: account.account_id,
       primaryWallet: {

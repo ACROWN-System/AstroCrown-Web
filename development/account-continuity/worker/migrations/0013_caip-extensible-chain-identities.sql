@@ -25,11 +25,11 @@ CREATE TABLE auth_wallet_identity_registry_next (
   ),
   address TEXT NOT NULL CHECK (
     length(address) BETWEEN 1 AND 128
-    AND address NOT GLOB '*[^A-Za-z0-9.%_-]*'
+    AND address NOT GLOB '*[^A-Za-z0-9.%-]*'
   ),
   address_key TEXT NOT NULL CHECK (
     length(address_key) BETWEEN 1 AND 128
-    AND address_key NOT GLOB '*[^A-Za-z0-9.%_-]*'
+    AND address_key NOT GLOB '*[^A-Za-z0-9.%-]*'
   ),
   address_format TEXT NOT NULL CHECK (length(address_format) BETWEEN 1 AND 64),
   wallet_family TEXT NOT NULL CHECK (length(wallet_family) BETWEEN 1 AND 64),
@@ -199,11 +199,11 @@ CREATE TABLE auth_wallet_identity_challenges (
   ),
   address TEXT NOT NULL CHECK (
     length(address) BETWEEN 1 AND 128
-    AND address NOT GLOB '*[^A-Za-z0-9.%_-]*'
+    AND address NOT GLOB '*[^A-Za-z0-9.%-]*'
   ),
   address_key TEXT NOT NULL CHECK (
     length(address_key) BETWEEN 1 AND 128
-    AND address_key NOT GLOB '*[^A-Za-z0-9.%_-]*'
+    AND address_key NOT GLOB '*[^A-Za-z0-9.%-]*'
   ),
   address_format TEXT NOT NULL CHECK (length(address_format) BETWEEN 1 AND 64),
   wallet_family TEXT NOT NULL CHECK (length(wallet_family) BETWEEN 1 AND 64),
