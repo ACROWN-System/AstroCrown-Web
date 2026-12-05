@@ -29,7 +29,7 @@ const walletFamilies = [
 
 test("remote staging status smoke check matches the qualified four-family account contract", () => {
   assert.match(worker, /walletAuthFamily: "qualified-multi-family"/);
-  assert.match(worker, /walletAuthFamilies: \["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet"\]/);
+  assert.match(worker, /walletAuthFamilies: \["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard"\]/);
   assert.match(deployment, /status\.walletAuthFamily !== "qualified-multi-family"/);
   assert.match(deployment, /matchesExactList\(status\.walletAuthFamilies, REQUIRED_WALLET_AUTH_FAMILIES\)/);
 
