@@ -2258,6 +2258,7 @@ async function verifyAptosWalletStandardMessageAuthentication(db, env, request, 
     verified = await verifyAptosWalletStandardSignMessage({
       client: aptosClient,
       expectedFullMessage: challenge.message,
+      expectedOrigin: config.origin,
       output: payload.output,
     });
   } catch {
