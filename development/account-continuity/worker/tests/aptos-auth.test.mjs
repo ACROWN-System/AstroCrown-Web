@@ -146,6 +146,65 @@ test("Aptos Wallet Standard message fallback verifies exact signed bytes and cur
   }), true);
 });
 
+test("Aptos Wallet Standard message fallback accepts the official minimal response shape with optional metadata omitted", async () => {
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const challenge = createAptosWalletStandardMessageChallenge(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-optional-fields-0123456789",
+    "nonce-aptos-optional-fields-0123456789",
+    "2026-12-06T00:05:00.000Z",
+  );
+  const completeOutput = createWalletStandardMessageOutput(account, challenge);
+  const {
+    application: _application,
+    chainId: _chainId,
+    ...officialMinimalOutput
+  } = completeOutput;
+  assert.equal(
+    await verifyAptosWalletStandardSignMessage({
+      client: createClientFor(account),
+      expectedFullMessage: challenge.fullMessage,
+      expectedOrigin: "https://astrocrown.example",
+      output: officialMinimalOutput,
+    }),
+    true,
+  );
+});
+
+test("Aptos Wallet Standard message fallback rejects malformed optional metadata without treating it as an RPC failure", async () => {
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const challenge = createAptosWalletStandardMessageChallenge(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-optional-malformed-0123456789",
+    "nonce-aptos-optional-malformed-0123456789",
+    "2026-12-06T00:05:00.000Z",
+  );
+  const output = createWalletStandardMessageOutput(account, challenge);
+  const client = createClientFor(account);
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client,
+    expectedFullMessage: challenge.fullMessage,
+    expectedOrigin: "https://astrocrown.example",
+    output: { ...output, address: "not-an-address" },
+  }), false);
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client,
+    expectedFullMessage: challenge.fullMessage,
+    expectedOrigin: "https://astrocrown.example",
+    output: { ...output, chainId: 2 },
+  }), false);
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client,
+    expectedFullMessage: challenge.fullMessage,
+    expectedOrigin: "https://astrocrown.example",
+    output: { ...output, application: "https://attacker.example" },
+  }), false);
+});
+
 test("Aptos Wallet Standard message fallback verifies all four native schemes and rejects malformed key payloads", async (t) => {
   const multiEd25519Signers = [Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()];
   const multiEd25519 = new MultiEd25519Account({
