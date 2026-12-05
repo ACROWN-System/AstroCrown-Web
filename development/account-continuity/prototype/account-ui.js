@@ -620,7 +620,10 @@
         { id: "rabby", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
         { id: "core-wallet", name: "Core Extension (Ava Labs)", family: "evm", match: ["core extension", "core wallet", "ava labs", "app.core.extension"] },
         { id: "solflare", name: "Solflare", family: "solana" },
-        { id: "backpack", name: "Backpack", family: "solana" }
+        { id: "backpack", name: "Backpack", family: "solana" },
+        { id: "slush", name: "Slush", family: "sui" },
+        { id: "suiet", name: "Suiet", family: "sui" },
+        { id: "nightly-sui", name: "Nightly", family: "sui" }
       ]
     },
     {
@@ -711,7 +714,8 @@
     evm: true,
     solana: true,
     bitcoin: true,
-    tron: true
+    tron: true,
+    sui: true
   });
 
   function walletCatalogCardMarkup(wallet, groupLabel) {
@@ -776,6 +780,7 @@
     var family = entry && entry.family || "unknown";
     return family === "evm" ? "EVM" :
       family === "solana" ? "Solana" :
+      family === "sui" ? "Sui" :
       family === "bitcoin" ? "Bitcoin" :
       family === "tron" ? "TRON" : "Other";
   }
@@ -854,9 +859,9 @@
   }
 
   function walletCatalogProviderFor(wallet, providers) {
-    if (wallet.family === "solana") {
+    if (wallet.family === "solana" || wallet.family === "sui") {
       return providers.find(function (entry) {
-        return entry.family === "solana" &&
+        return entry.family === wallet.family &&
           walletProviderLabel(entry).name.toLowerCase() === wallet.name.toLowerCase();
       }) || null;
     }
@@ -902,6 +907,7 @@
 
     discoveredWalletProviders = [];
     discoveredSolanaWalletProviders = [];
+    discoveredSuiWalletProviders = [];
     discoveredBitcoinWalletProviders = [];
     discoveredTronWalletProviders = [];
     discoveredPrimaryWalletProviders = [];
@@ -966,6 +972,15 @@
     }
 
     try {
+      await refreshSuiWalletStandardChoices();
+    } catch (_suiDiscoveryError) {
+      discoveredSuiWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
+        return entry.family === "sui";
+      });
+      discoveryFailures.push("Sui");
+    }
+
+    try {
       discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
     } catch (_bitcoinDiscoveryError) {
       discoveryFailures.push("Bitcoin");
@@ -994,7 +1009,7 @@
     discoveredPrimaryWalletProviders = deduplicateWalletProviders(
       discoveredWalletProviders.map(function (entry) {
         return Object.assign({ family: "evm" }, entry);
-      }).concat(discoveredSolanaWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders),
+      }).concat(discoveredSolanaWalletProviders, discoveredSuiWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders),
       "evm"
     );
     if (preferredWalletProviderHint) {
