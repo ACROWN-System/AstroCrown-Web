@@ -76,10 +76,10 @@ This lets the catalogue grow without showing users connection methods that canno
 
 Migration `0010_multi-chain-wallet-identity-registry.sql` introduces a namespace-aware identity registry for the next account-authentication phase.
 
-- Identity records distinguish the chain namespace and chain reference from the wallet brand and wallet adapter family. The initial namespaces reserved by the schema are `eip155`, `tron`, `solana` and `bip122`.
+- Identity records distinguish the chain namespace and chain reference from the wallet brand and wallet adapter family. The registry uses CAIP-2 syntax and accepts future namespaces; only explicitly qualified namespace/proof-method adapters may authenticate an account.
 - Existing active EVM primary-owner records and additional-wallet records are backfilled. The EVM primary and linked roles remain separate, and the current EIP-191 proof method is recorded.
 - Database triggers mirror future writes from the current EVM primary-wallet and linked-wallet tables into the registry. The registry remains a **shadow registry**; existing EVM account-authentication routes remain authoritative, while legacy account creation, Genesis binding and wallet-management operations continue to be mirrored.
-- Primary-wallet challenges are now stored in `auth_wallet_identity_challenges` (migration `0011_namespace-aware-wallet-auth-challenges.sql`) with namespace, chain reference, canonical address key, address format, wallet family and proof method. The signature is never persisted.
+- Primary-wallet challenges are stored in `auth_wallet_identity_challenges` (migration `0011_namespace-aware-wallet-auth-challenges.sql`) with namespace, chain reference, canonical address key, address format, wallet family and proof method. Migration `0013_caip-extensible-chain-identities.sql` applies CAIP-2 bounds, preserves immutable agreement receipts and invalidates outstanding short-lived challenges that embed legacy references. The signature is never persisted.
 - The existing EVM API request/response shape is retained. Only the `eip155:eip191-personal-sign` proof adapter is enabled, and EVM owner lookup uses the address identity across EVM chain IDs rather than treating a chain-ID change as a different owner wallet.
 - An EVM address remains one identity across EVM chain IDs. Other namespaces use a chain-specific canonical address key.
 - Primary-owner identity rows cannot be updated or deleted. Linked-wallet records remain separate, revocable capability links and cannot be promoted to primary.
@@ -103,7 +103,7 @@ The staged Solana account adapter is being introduced in the dedicated Solana PR
 - The user explicitly selects a detected wallet and exact Solana mainnet address. The browser checks that the account remains on mainnet and still matches the selected address after signing.
 - The browser prefers `solana:signOffchainMessage` with OCMS version 1 when the account advertises that feature. Otherwise it uses `solana:signMessage` and signs the exact server-issued UTF-8 challenge.
 - The Worker validates the canonical 32-byte base58 public address, consumes a namespace-aware one-use challenge, and verifies either the OCMS envelope or raw Ed25519 signature locally. It does not use RPC, submit a transaction or accept a transaction signature as a sign-in proof.
-- A Solana owner is stored as a `solana:mainnet` primary identity in the same registry. Genesis profile creation receives that same primary address and AstroCrown account ID.
+- A Solana owner is stored under the canonical CAIP-2 mainnet identifier `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` in the same registry. Wallet Standard provider account labels such as `solana:mainnet` remain provider-native network descriptors and are not persisted as CAIP-2 chain references.
 - Additional-wallet linking remains disabled for Solana-owned accounts until the owner-proof and capability-link lifecycle is generalized and independently tested.
 
 **Qualification status:** PR #227's Account Staging Worker Qualification, Wallet-Only Account UI tests and NOVA RSI Engine CI passed on its latest head when checked on 29 November 2026. PR #227 remains a draft and is not released until it is reviewed and accepted. The existing EVM path remains the regression baseline.
@@ -132,8 +132,8 @@ The staged Bitcoin adapter uses the same AstroCrown account record, account sess
 The staged TronLink adapter uses the same AstroCrown account record, expiring session, namespace-aware owner registry and immutable primary-owner rule as EVM, Solana and Bitcoin. It does not create a separate TronLink, TRON or Genesis account.
 
 - Discovery uses the TIP-6963 `TIP6963:announceProvider` / `TIP6963:requestProvider` lifecycle and identifies the provider by `name: "TronLink"` and `rdns: "org.tronlink.www"`. One page-lifetime listener retains late announcements; a direct `window.tron` fallback is accepted only when the object identifies itself as TronLink and exposes the required provider interface.
-- The user explicitly selects the detected TronLink card. The browser requests `eth_requestAccounts`, requires exactly one TRON Base58 address, and asks TronLink to select Mainnet using TIP-3326 with chain ID `0x2b6653dc`. The server independently validates the complete Base58Check address.
-- Before signing, the browser checks the exact selected `tronWeb.defaultAddress.base58`. It requests a fresh server-issued, origin-bound, expiring, one-use challenge tied to namespace `tron`, chain reference `0x2b6653dc`, canonical address and `tip191-message`.
+- The user explicitly selects the detected TronLink card. The browser requests `eth_requestAccounts`, requires exactly one TRON Base58 address, and asks TronLink to select Mainnet using TIP-3326 with provider-native chain ID `0x2b6653dc`. The server independently validates the complete Base58Check address.
+- Before signing, the browser checks the exact selected `tronWeb.defaultAddress.base58`. It requests a fresh server-issued, origin-bound, expiring, one-use challenge tied to namespace `tron`, canonical CAIP-2 chain reference `728126428`, canonical address and `tip191-message`.
 - Signing uses only `tronWeb.trx.signMessageV2(challenge.message)`. The exact original UTF-8 challenge string is supplied unchanged; it is not hex-decoded. The browser requires the documented 65-byte hexadecimal signature format.
 - Immediately after signing, the browser checks the active chain ID, exact single active account, event-observed account/network state and TronLink's current default address again. If anything changed, it does not submit the signature. Event listeners are removed in a `finally` block on success, cancellation and failure.
 - The Worker independently recovers the TIP-191 signer using the TRON signed-message prefix and compares the recovered, checksummed Base58 address to the exact address stored in the one-use challenge. The challenge is consumed before signature verification, including on invalid attempts.
@@ -148,3 +148,76 @@ The staged TronLink adapter uses the same AstroCrown account record, expiring se
 - Xverse: [Connect to Xverse](https://docs.xverse.app/sats-connect/connecting-to-the-wallet/connect-to-xverse-wallet) · [getAddresses](https://docs.xverse.app/sats-connect/bitcoin-methods/getaddresses) · [signMessage](https://docs.xverse.app/sats-connect/bitcoin-methods/signmessage)
 - Leather: [getAddresses](https://docs.leather.io/developers/methods/getaddresses) · [signMessage](https://docs.leather.io/developers/bitcoin-methods/signmessage)
 - TronLink: [TIP-6963 provider discovery](https://docs.tronlink.org/dapp/getting-started/) · [provider events and TIP-6963](https://docs.tronlink.org/plugin-wallet/passive-messages/) · [TIP-191 message signing](https://docs.tronlink.org/dapp/message-signing/) · [TIP-3326 network switch](https://docs.tronlink.org/plugin-wallet/active-requests/)
+
+
+## 8. Broad ecosystem compatibility and standards reuse
+
+**Status:** foundational compatibility requirement. This section does not claim that every listed ecosystem or wallet brand is currently supported.
+
+### 8.1 Identity identifier contract
+
+- Use CAIP-2 for chain identifiers and CAIP-10 for chain-scoped account identifiers. A CAIP-2 namespace/reference pair is the durable chain identity; a provider's display label or network nickname is not.
+- The Worker and database validate generic CAIP-2 syntax, but authentication remains closed by default: a new namespace cannot authenticate until its exact proof method, address normalization, challenge format and server verifier are explicitly qualified in PRIMARY_WALLET_AUTH_ADAPTERS.
+- EVM EOA identities remain globally unique by address across EVM chain IDs because the same EOA key controls the same address across those networks. Future EVM contract-wallet identities are chain-specific; the identity registry indexes them by chain and address rather than collapsing them into EOA identity.
+- The primary-wallet and additional-wallet roles remain immutable/separate. A chain or provider addition must never create a second owner or silently promote an additional wallet.
+- Solana Wallet Standard network labels such as solana:mainnet are provider-native descriptors. Persist the canonical CAIP-2 reference derived from the first 32 characters of the verified genesis hash: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp.
+- TRON wallet providers use hexadecimal network identifiers such as 0x2b6653dc for network switching/events; persist the CAIP-2 reference tron:728126428. The database migration normalises live identity metadata and leaves append-only historical agreement receipts unchanged.
+- Bitcoin mainnet uses bip122:000000000019d6689c085ae165831e93.
+
+### 8.2 Reuse one adapter across wallet brands
+
+- EVM: use EIP-6963 discovery and EIP-1193 provider capabilities; keep legacy provider fallback only for compatibility. EIP-6963 rdns is self-attested metadata, not a security identity or capability proof. Do not authorize features based on a logo, label or RDNS value alone.
+- Solana: use Wallet Standard discovery and request only the account's advertised off-chain message-signing feature.
+- Sui: assess its Wallet Standard integration and sui:signPersonalMessage capability before adding brand-specific adapters.
+- Aptos: assess AIP-62 and the maintained Aptos Wallet Standard interface; review SDK versioning and dependency/supply-chain exposure before adding the package.
+- TRON: assess the maintained TronWallet Adapter for additional direct-provider brands. Preserve the existing TIP-191 server verifier and do not enable wallet adapters that rely on excluded relay paths.
+- Bitcoin: assess Sats Connect and other documented direct provider interfaces for broader coverage. Keep BIP-322 proof variants and script/address support explicit; do not assume all Bitcoin wallets implement the same message-signing methods.
+- Cardano: assess CIP-30 discovery and CIP-8/CIP-30 signData verification. The wallet must approve every signature; server verification must validate the exact address and payload.
+- Cosmos SDK chains: ADR-036 arbitrary-message signing is a candidate, but the ADR is draft and wallet implementations/serialization vary. Each wallet/network pair needs exact conformance tests.
+- TON: ton_proof has a defined backend-verifiable challenge format, but TON Connect uses its own connection bridge. Because AstroCrown excludes WalletConnect and relay-based substitutes, do not adopt TON Connect until its transport, endpoint dependency, privacy and compatibility are separately reviewed.
+- Additional ecosystems to evaluate through their current namespace specifications include Polkadot, NEAR, XRP Ledger, Stellar, Starknet and others. Add a chain only after selecting its maintained wallet interface, canonical CAIP profile and safe server-verifiable message proof.
+
+### 8.3 EVM smart-contract wallets
+
+- The current EVM sign-in adapter is EOA/EIP-191. Do not claim ERC-1271 contract-wallet or counterfactual-wallet support yet.
+- The identity schema now keeps EVM EOAs globally unique by address while allowing non-EOA EVM identities to be chain-scoped. This removes a foreseeable schema blocker without activating a new proof method.
+- Future contract-wallet support must evaluate ERC-1271 isValidSignature verification and ERC-6492 counterfactual signature wrappers. Verification must use a trusted chain-specific RPC configuration, bounded calls/timeouts, exact challenge digest and the expected magic return value. A wallet/provider response or client-supplied valid flag is never authoritative.
+- Contract-wallet support must test implementation upgrades, signer changes, threshold changes, chain mismatch, undeployed/counterfactual accounts, RPC outages and replay attempts. Do not make the adapter eligible until those cases are covered.
+
+### 8.4 Capability and qualification layers
+
+Every wallet/chain combination must be tracked separately for:
+1. **Discovery** — the provider or device can be detected through a documented interface.
+2. **Connection** — the user can explicitly authorize read access and choose the exact account.
+3. **Account authentication** — the wallet can produce a chain-specific off-chain proof that AstroCrown verifies server-side.
+4. **Wallet-only connection** — consent and read-only metadata handling work without creating or linking an account.
+5. **Transaction capabilities** — signing/broadcast/receive features are separately implemented and tested; account authentication never grants them.
+6. **Platform qualification** — browser, extension, mobile app, desktop, hardware and air-gapped paths are each qualified separately.
+
+A brand is not supported merely because its name or logo is in the catalogue. UI status must distinguish detected/qualified, not detected, mobile-only, manual/device workflow, integration pending and unsupported. A non-qualified entry must never issue a connection or signature request.
+
+### 8.5 Required regression cases for every new adapter
+
+- Multiple providers of the same chain coexist without one silently replacing another.
+- Provider identity metadata is treated as untrusted; capabilities are detected from actual callable methods/features.
+- Multiple accounts and multiple chains are exposed accurately; the user explicitly selects the exact address and network.
+- User cancellation and unsupported methods fail without altering account ownership or session state.
+- Account/network changes before, during or after signing abort the operation.
+- Challenge messages bind AstroCrown origin/domain, exact chain identifier, exact address, purpose, nonce and expiry; challenges are single-use even after invalid signatures.
+- Wrong signer, wrong chain, wrong address, malformed proof, stale proof, replay and verifier outage fail closed.
+- No seed phrase, private key, xpriv, wallet backup, local RPC credential or unrestricted signing permission is requested or stored.
+- A successful wallet sign-in never implies transaction authority, token approval, transfer permission, Genesis eligibility or Professional subscription status.
+
+### Official standards and maintained implementation references
+
+- [CAIP-2 chain identifiers](https://github.com/ChainAgnostic/CAIPs/blob/main/CAIPs/caip-2.md) · [CAIP-10 account identifiers](https://github.com/ChainAgnostic/CAIPs/blob/main/CAIPs/caip-10.md)
+- [EIP-6963 multi-provider discovery](https://eips.ethereum.org/EIPS/eip-6963) · [EIP-1193 provider API](https://eips.ethereum.org/EIPS/eip-1193) · [EIP-2255 wallet permissions](https://eips.ethereum.org/EIPS/eip-2255)
+- [Solana Wallet Standard](https://github.com/wallet-standard/wallet-standard)
+- [Sui Wallet Standard](https://www.docs.sui.io/onchain-finance/asset-custody/wallets/wallet-standard)
+- [Aptos Wallet Standard / AIP-62](https://github.com/aptos-labs/wallet-standard) · [Aptos wallet adapter](https://github.com/aptos-labs/aptos-wallet-adapter)
+- [Cardano CIP-30](https://cips.cardano.org/cip/CIP-30)
+- [Cosmos ADR-036](https://github.com/cosmos/cosmos-sdk/blob/main/docs/architecture/adr-036-arbitrary-signature.md)
+- [TON proof verification](https://docs.ton.org/applications/ton-connect/how-to/ton-proof)
+- [ERC-1271 contract signature validation](https://eips.ethereum.org/EIPS/eip-1271) · [ERC-6492 counterfactual signatures](https://eips.ethereum.org/EIPS/eip-6492)
+- [TRON namespace CAIP-2 profile](https://namespaces.chainagnostic.org/tron/caip2) · [Solana namespace CAIP-2 profile](https://namespaces.chainagnostic.org/solana/caip2)
+
