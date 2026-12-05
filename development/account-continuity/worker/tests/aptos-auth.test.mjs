@@ -106,12 +106,12 @@ test("Aptos Wallet Standard fallback creates the canonical application/account/n
     "2026-12-06T00:05:00.000Z",
   );
   assert.equal(challenge.proofMethod, APTOS_SIGN_MESSAGE_PROOF_METHOD);
-  assert.equal(challenge.application, "astrocrown.example");
+  assert.equal(challenge.application, "https://astrocrown.example");
   assert.equal(challenge.chainId, 1);
   assert.equal(challenge.address, address);
   const parsed = parseAptosWalletStandardSignedMessage(challenge.fullMessage);
   assert.deepEqual(parsed, {
-    application: "astrocrown.example",
+    application: "https://astrocrown.example",
     address,
     nonce: "nonce-aptos-sign-message-0123456789",
     chainId: 1,
@@ -119,7 +119,7 @@ test("Aptos Wallet Standard fallback creates the canonical application/account/n
   });
   assert.equal(challenge.fullMessage, [
     "Aptos",
-    "astrocrown.example",
+    "https://astrocrown.example",
     address,
     "nonce-aptos-sign-message-0123456789",
     "1",
