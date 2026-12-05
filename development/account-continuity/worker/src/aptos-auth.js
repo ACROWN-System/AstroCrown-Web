@@ -127,17 +127,22 @@ export async function verifyAptosWalletStandardSignMessage({ client, expectedFul
       typeof client.config !== "object" ||
       typeof expectedFullMessage !== "string" ||
       !output || typeof output !== "object" || Array.isArray(output)) return false;
-  const outputKeys = Object.keys(output).sort().join(",");
-  if (outputKeys !== "address,application,chainId,fullMessage,message,nonce,prefix,publicKey,signature" ||
+  // AIP-62 declares address/application/chainId as optional response metadata.
+  // The signed fullMessage is authoritative; these fields are checked when present.
+  const allowedOutputKeys = new Set([
+    "address", "application", "chainId", "fullMessage", "message",
+    "nonce", "prefix", "publicKey", "signature",
+  ]);
+  if (Object.keys(output).some((key) => !allowedOutputKeys.has(key)) ||
       output.prefix !== "APTOS" ||
-      typeof output.address !== "string" ||
-      typeof output.application !== "string" ||
-      output.chainId !== APTOS_MAINNET_CHAIN_ID ||
       typeof output.fullMessage !== "string" ||
       typeof output.message !== "string" ||
       typeof output.nonce !== "string" ||
       typeof output.publicKey !== "string" ||
       typeof output.signature !== "string" ||
+      (output.address !== undefined && typeof output.address !== "string") ||
+      (output.application !== undefined && typeof output.application !== "string") ||
+      (output.chainId !== undefined && output.chainId !== APTOS_MAINNET_CHAIN_ID) ||
       !/^0x(?:[0-9a-f]{2})+$/i.test(output.publicKey) ||
       !/^0x(?:[0-9a-f]{2})+$/i.test(output.signature) ||
       output.publicKey.length > APTOS_SIWA_MAX_BCS_HEX_LENGTH ||
@@ -153,9 +158,10 @@ export async function verifyAptosWalletStandardSignMessage({ client, expectedFul
   }
   if (!parsed ||
       parsed.application !== configuredOrigin ||
-      output.address !== parsed.address ||
-      output.application !== configuredOrigin ||
-      output.chainId !== parsed.chainId ||
+      (output.address !== undefined &&
+        normalizeAptosPrimaryWalletAddress(output.address).address !== parsed.address) ||
+      (output.application !== undefined && output.application !== configuredOrigin) ||
+      (output.chainId !== undefined && output.chainId !== parsed.chainId) ||
       output.nonce !== parsed.nonce ||
       output.message !== parsed.message) return false;
 
