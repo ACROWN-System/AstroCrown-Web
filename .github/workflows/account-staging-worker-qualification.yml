@@ -146,6 +146,16 @@ jobs:
           assert.equal(diagnostics.signInAuthorizesTransaction, false);
           assert.equal(diagnostics.paymentAcceptanceEnabled, false);
 
+          const invalidSuiNetworkResponse = await fetch(base + "/api/account/primary-wallet/sui/options", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({}, agreementFields, {
+              address: "0x" + "11".repeat(32),
+              chainReference: "sui:testnet",
+            })),
+          });
+          assert.equal(invalidSuiNetworkResponse.status, 400, "Sui authentication route must reject non-mainnet chain identifiers before creating a challenge");
+
           const missingAgreementResponse = await fetch(base + "/api/account/primary-wallet/options", {
             method: "POST",
             headers: { Origin: base, "Content-Type": "application/json" },
