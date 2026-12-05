@@ -1060,7 +1060,7 @@
 
       var providerEntry = walletCatalogProviderFor(wallet, discoveredPrimaryWalletProviders);
       var fallbackFeatured = discoveredPrimaryWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
-      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "bitcoin" || wallet.family === "tron") && Boolean(providerEntry));
+      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "sui" || wallet.family === "bitcoin" || wallet.family === "tron") && Boolean(providerEntry));
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
       var state = card.querySelector("[data-wallet-catalog-state]");
