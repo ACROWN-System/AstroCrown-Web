@@ -185,9 +185,10 @@ async function normalizeScope(input, accountIdentifier, ownerWalletAccountId, no
     if (operatorWallet.chainReference !== sourceWallet.chainReference) {
       throw fail(400, "The agent identity wallet must be on the same EVM chain as this first-stage permission.");
     }
+    const ownerWallet = normalizeEvmAccountId(ownerWalletAccountId, "Owner wallet");
     if (
       operatorWallet.address.toLowerCase() === sourceWallet.address.toLowerCase() ||
-      operatorWallet.address.toLowerCase() === (await Promise.resolve(normalizeEvmAccountId(ownerWalletAccountId, "Owner wallet"))).address.toLowerCase()
+      operatorWallet.address.toLowerCase() === ownerWallet.address.toLowerCase()
     ) {
       throw fail(400, "The delegated agent must have a distinct identity wallet.");
     }
@@ -222,10 +223,27 @@ async function normalizeScope(input, accountIdentifier, ownerWalletAccountId, no
 }
 
 function buildProposalMessage({ origin, account, grantId, ownerWalletAccountId, scope, nonce, issuedAt, challengeExpiresAt, action }) {
-  const lines = [
-    "ASTROCROWN TRANSACTION AUTOMATION " + (action === "revoke" ? "REVOCATION" : "PERMISSION PROPOSAL") + " v1",
-    "Purpose: " + (action === "revoke" ? "Request revocation of this AstroCrown automation grant." : "Record approval of an exact proposed swap-automation scope."),
-    "Authority boundary: THIS MESSAGE IS AN OFF-CHAIN RECORD ONLY. It does not create or revoke an on-chain allowance, session key, smart-account permission, token approval, transaction, transfer, payment or spending authority.",
+  if (action === "revoke") {
+    return [
+      "ASTROCROWN TRANSACTION AUTOMATION REVOCATION v1",
+      "Purpose: Request revocation of this exact AstroCrown swap-automation grant.",
+      "Authority boundary: THIS MESSAGE IS AN OFF-CHAIN RECORD ONLY. It blocks AstroCrown execution after verification, but it does not revoke an on-chain allowance or smart-account permission.",
+      "Origin: " + origin,
+      "AstroCrown account: " + account.account_identifier,
+      "Grant ID: " + grantId,
+      "Account owner wallet: " + ownerWalletAccountId,
+      "Source wallet: " + scope.sourceWalletAccountId,
+      "Approved spender/router: " + scope.spenderAccountId,
+      "Scope fingerprint (SHA-256): " + (scope.scope_hash || "recorded grant scope"),
+      "Challenge nonce: " + nonce,
+      "Issued at: " + issuedAt,
+      "Challenge expires at: " + challengeExpiresAt,
+    ].join("\n");
+  }
+  return [
+    "ASTROCROWN TRANSACTION AUTOMATION PERMISSION PROPOSAL v1",
+    "Purpose: Record approval of an exact proposed swap-automation scope.",
+    "Authority boundary: THIS MESSAGE IS AN OFF-CHAIN RECORD ONLY. It does not create an on-chain allowance, session key, smart-account permission, token approval, transaction, transfer, payment or spending authority.",
     "Origin: " + origin,
     "AstroCrown account: " + account.account_identifier,
     "Grant ID: " + grantId,
@@ -251,11 +269,7 @@ function buildProposalMessage({ origin, account, grantId, ownerWalletAccountId, 
     "Challenge nonce: " + nonce,
     "Issued at: " + issuedAt,
     "Challenge expires at: " + challengeExpiresAt,
-  ];
-  if (action === "revoke") {
-    lines.splice(7, lines.length - 7, "Requested change: immediately block AstroCrown execution under this grant; any already-issued on-chain permission may require a separate wallet-signed revocation transaction.");
-  }
-  return lines.join("\n");
+  ].join("\n");
 }
 
 async function primaryOwner(db, account) {
@@ -350,7 +364,7 @@ export async function issueTransactionAutomationChallenge({
       message,
       expiresAt: challengeExpiresAt,
       ownerSignatureRequired: true,
-      sourceSignatureRequired: scope.sourceWalletAccountId.toLowerCase() !== owner.accountId.toLowerCase(),
+      sourceSignatureRequired: normalizeEvmAccountId(scope.sourceWalletAccountId, "Source wallet").address.toLowerCase() !== owner.address.toLowerCase(),
       agentSignatureRequired: scope.operatorType === "agent",
       statusAfterApproval: "awaiting_chain_authorization",
       spendingAuthorized: false,
@@ -430,8 +444,9 @@ export async function verifyTransactionAutomationChallenge({
   }
 
   const scope = scopeFromGrant({ scope_json: challenge.scope_json });
-  const sourceNeedsSignature = scope.sourceWalletAccountId.toLowerCase() !== owner.accountId.toLowerCase();
-  const agentNeedsSignature = scope.operatorType === "agent";
+  const sourceNeedsSignature = challenge.action === "create" &&
+    normalizeEvmAccountId(scope.sourceWalletAccountId, "Source wallet").address.toLowerCase() !== owner.address.toLowerCase();
+  const agentNeedsSignature = challenge.action === "create" && scope.operatorType === "agent";
   const required = ["challengeId", "message", "ownerSignature"];
   if (sourceNeedsSignature) required.push("sourceSignature");
   if (agentNeedsSignature) required.push("agentSignature");
@@ -655,8 +670,15 @@ export function evaluateSwapAutomationExecution({ grant, authorization, request,
       request.spenderAccountId !== scope.spenderAccountId ||
       request.recipientAccountId !== scope.recipientAccountId ||
       adapter.decodedAction !== "swap" ||
+      adapter.decodedSourceWalletAccountId !== scope.sourceWalletAccountId ||
+      adapter.decodedSourceAssetId !== scope.sourceAssetId ||
+      adapter.decodedDestinationAssetId !== scope.destinationAssetId ||
+      adapter.decodedAmountBaseUnits !== request.amountBaseUnits ||
       adapter.decodedSpenderAccountId !== scope.spenderAccountId ||
-      adapter.decodedRecipientAccountId !== scope.recipientAccountId) {
+      adapter.decodedRecipientAccountId !== scope.recipientAccountId ||
+      !Number.isSafeInteger(adapter.decodedSlippageBps) ||
+      adapter.decodedSlippageBps < 0 ||
+      adapter.decodedSlippageBps > scope.maxSlippageBps) {
     return { allowed: false, reason: "requested_swap_exceeds_or_changes_scope" };
   }
 
