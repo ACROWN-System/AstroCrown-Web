@@ -107,7 +107,7 @@ test("Genesis profile endpoint distinguishes signed-in unsupported primary netwo
     primaryWallet: { network, address: "0x" + "11".repeat(32) },
   });
 
-  for (const network of ["bitcoin", "sui", "aptos", "eip155:8453"]) {
+  for (const network of ["bitcoin", "sui", "aptos"]) {
     const response = await handleGenesisWalletApi(
       new Request("https://astrocrown.example/api/genesis/me"),
       { SUPPORTERS_DB: {} },
@@ -174,6 +174,7 @@ test("the account Worker preserves all six primary identity families when bridgi
   assert.ok(start >= 0 && end > start);
   const bridge = source.slice(start, end);
   for (const [namespace, network] of [
+    ["eip155", "ethereum"],
     ["tron", "tron"],
     ["solana", "solana"],
     ["bip122", "bitcoin"],
@@ -185,10 +186,15 @@ test("the account Worker preserves all six primary identity families when bridgi
       namespace + " must be represented as a signed-in primary network",
     );
   }
+  assert.ok(
+    bridge.includes('primaryWallet?.chain_namespace === "eip155" ? "ethereum"'),
+    "an EVM EOA remains the same primary owner identity across EVM chain references",
+  );
+  const supportersUi = await readFile(new URL("../../../../preview/supporters/supporters.js", import.meta.url), "utf8");
   assert.match(
-    bridge,
-    /primaryWallet\?\.chain_namespace === "eip155"[\s\S]*?String\(primaryWallet\.chain_reference \|\| ""\) === "1"[\s\S]*?"ethereum"[\s\S]*?"eip155:"/,
-    "only EVM chain ID 1 is represented as Ethereum for Genesis; other EVM chains remain identifiable but ineligible",
+    supportersUi,
+    /mainnet: String\(connectedEvmChainId \|\| ""\)\.toLowerCase\(\) === "0x1"/,
+    "Genesis enrolment requires the same owner EVM wallet to be connected to Ethereum Mainnet",
   );
 });
 
