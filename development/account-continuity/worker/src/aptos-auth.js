@@ -24,6 +24,14 @@ export const APTOS_SIWA_SIGNATURE_SCHEMES = Object.freeze([
 ]);
 export const APTOS_SIWA_MAX_BCS_HEX_LENGTH = 32768;
 
+export function normalizeAptosAuthenticationKey(value) {
+  if (typeof value !== "string" || value !== value.trim() ||
+      !/^0x[0-9a-f]{64}$/i.test(value)) {
+    throw new Error("The Aptos authentication key must be a complete 32-byte hexadecimal value.");
+  }
+  return value.toLowerCase();
+}
+
 export function normalizeAptosPrimaryWalletAddress(address) {
   if (typeof address !== "string" || address !== address.trim() ||
       !/^0x[0-9a-f]{1,64}$/i.test(address)) {
@@ -128,10 +136,10 @@ export async function verifyAptosPrimaryWalletSignIn({ client, expectedMessage, 
   if (!accountInfo || typeof accountInfo.authentication_key !== "string") {
     throw new Error("The Aptos mainnet node did not return the current account authentication key.");
   }
-  const currentAuthenticationKey = normalizeAptosPrimaryWalletAddress(accountInfo.authentication_key).address;
-  const derivedAuthenticationKey = normalizeAptosPrimaryWalletAddress(
+  const currentAuthenticationKey = normalizeAptosAuthenticationKey(accountInfo.authentication_key);
+  const derivedAuthenticationKey = normalizeAptosAuthenticationKey(
     decoded.publicKey.authKey().derivedAddress().toString(),
-  ).address;
+  );
   if (currentAuthenticationKey !== derivedAuthenticationKey) return false;
 
   // Feed the already-verified account response to SIWA so its own message
@@ -158,6 +166,6 @@ export async function verifyAptosPrimaryWalletSignIn({ client, expectedMessage, 
   if (!latestAccountInfo || typeof latestAccountInfo.authentication_key !== "string") {
     throw new Error("The Aptos mainnet node did not return the latest account authentication key.");
   }
-  const latestAuthenticationKey = normalizeAptosPrimaryWalletAddress(latestAccountInfo.authentication_key).address;
+  const latestAuthenticationKey = normalizeAptosAuthenticationKey(latestAccountInfo.authentication_key);
   return latestAuthenticationKey === currentAuthenticationKey;
 }
