@@ -1,4 +1,5 @@
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
+import { formatCaip2ChainId, formatCaip10AccountId } from "./chain-identifiers.js";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
 import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature, SOLANA_MAINNET_CHAIN_NAMESPACE, SOLANA_MAINNET_CHAIN_REFERENCE } from "./solana-auth.js";
@@ -297,6 +298,8 @@ async function summary(db, account) {
       address: primaryWallet.address,
       chainNamespace: primaryWallet.chain_namespace,
       chainReference: primaryWallet.chain_reference,
+      caip2ChainId: formatCaip2ChainId(primaryWallet.chain_namespace, primaryWallet.chain_reference),
+      caip10AccountId: formatCaip10AccountId(primaryWallet.chain_namespace, primaryWallet.chain_reference, primaryWallet.address),
       addressFormat: primaryWallet.address_format,
       chainId: primaryWallet.chain_namespace === "eip155" ? Number(primaryWallet.chain_reference) : null,
       network: primaryWallet.chain_namespace === "eip155" ? "ethereum"
@@ -1396,6 +1399,8 @@ async function walletIdentityAgreementDigest(env, identityData) {
   if (typeof secret !== "string" || secret.length < 32) {
     throw fail(503, "The agreement-recording service is not configured. No wallet or account connection was completed.");
   }
+  formatCaip2ChainId(identityData.chainNamespace, identityData.chainReference);
+  formatCaip10AccountId(identityData.chainNamespace, identityData.chainReference, identityData.address);
   const canonical = [identityData.chainNamespace, identityData.chainReference, identityData.addressKey].join("\0");
   return hmac(secret, "astro-wallet-agreement-identity\0" + canonical);
 }
