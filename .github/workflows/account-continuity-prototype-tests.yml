@@ -67,7 +67,7 @@ jobs:
               "walletLossAcknowledged",
               "eip6963:requestProvider",
               "eth_accounts",
-        "eth_requestAccounts",
+              "eth_requestAccounts",
               "personal_sign",
               "astrocrown:wallet-session-changed",
           )
