@@ -166,6 +166,16 @@ jobs:
           });
           assert.equal(invalidAptosNetworkResponse.status, 400, "Aptos authentication route must reject testnet chain identifiers before creating a challenge");
 
+          const invalidAptosMessageNetworkResponse = await fetch(base + "/api/account/primary-wallet/aptos/sign-message/options", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({}, agreementFields, {
+              address: "0x" + "11".repeat(32),
+              chainReference: "aptos:testnet",
+            })),
+          });
+          assert.equal(invalidAptosMessageNetworkResponse.status, 400, "Aptos signMessage fallback must reject non-mainnet chain identifiers before creating a challenge");
+
           const missingAgreementResponse = await fetch(base + "/api/account/primary-wallet/options", {
             method: "POST",
             headers: { Origin: base, "Content-Type": "application/json" },
