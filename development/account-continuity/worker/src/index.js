@@ -1,7 +1,7 @@
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
-import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature } from "./solana-auth.js";
+import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature, SOLANA_MAINNET_CHAIN_NAMESPACE, SOLANA_MAINNET_CHAIN_REFERENCE } from "./solana-auth.js";
 import { normalizeBitcoinMainnetAddress, createBitcoinPrimaryWalletSignInMessage, verifyBitcoinBip322SimpleSignature, BITCOIN_MAINNET_CHAIN_REFERENCE, BITCOIN_MAINNET_CHAIN_NAMESPACE, BITCOIN_BIP322_PROOF_METHOD, BITCOIN_WALLET_FAMILY } from "./bitcoin-auth.js";
 import { normalizeTronPrimaryWalletAddress, createTronPrimaryWalletSignInMessage, verifyTronPrimaryWalletSignature, TRON_MAINNET_CHAIN_REFERENCE, TRON_MAINNET_CHAIN_NAMESPACE, TRON_TIP191_PROOF_METHOD, TRON_WALLET_FAMILY, TRON_ADDRESS_FORMAT } from "./tron-auth.js";
 
@@ -1402,7 +1402,8 @@ async function walletIdentityAgreementDigest(env, identityData) {
 
 async function completePrimaryWalletAuthentication(db, env, payload, config, identityData, now) {
   validateAccountAgreement(payload);
-  const identityQuery = identityData.chainNamespace === "eip155"
+  const evmExternallyOwnedIdentity = identityData.chainNamespace === "eip155" && identityData.walletFamily === "evm-eoa";
+  const identityQuery = evmExternallyOwnedIdentity
     ? db.prepare(
       "SELECT account_id FROM auth_wallet_identity_registry " +
       "WHERE chain_namespace = ? AND address_key = ? " +
@@ -1413,7 +1414,7 @@ async function completePrimaryWalletAuthentication(db, env, payload, config, ide
       "WHERE chain_namespace = ? AND chain_reference = ? AND address_key = ? " +
       "AND wallet_role = 'primary' AND active = 1 LIMIT 1"
     ).bind(identityData.chainNamespace, identityData.chainReference, identityData.addressKey);
-  const linkedQuery = identityData.chainNamespace === "eip155"
+  const linkedQuery = evmExternallyOwnedIdentity
     ? db.prepare(
       "SELECT account_id FROM auth_wallet_identity_registry " +
       "WHERE chain_namespace = ? AND address_key = ? " +
@@ -1450,7 +1451,7 @@ async function completePrimaryWalletAuthentication(db, env, payload, config, ide
     const sessionRef = hex(bytes(16));
     const created = new Date().toISOString();
     const expires = now + SESSION_SECONDS;
-    const walletInsert = identityData.chainNamespace === "eip155"
+    const walletInsert = identityData.chainNamespace === "eip155" && identityData.walletFamily === "evm-eoa"
       ? db.prepare(
         "INSERT INTO auth_primary_wallets(wallet_id,account_id,address,chain_id,created_at,active,proof_type) VALUES(?,?,?,?,?,1,'eip191-personal-sign')"
       ).bind(walletId, accountPrimaryId, identityData.address, identityData.chainId, created)
@@ -1600,7 +1601,7 @@ async function issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request,
   const keys = Object.keys(payload).sort();
   const expected = "accountTermsAccepted,accountTermsVersion,address,chainReference,privacyAcknowledged,privacyPolicyVersion,proofMethod,walletTermsVersion";
   if (keys.length !== 8 || keys.join(",") !== expected ||
-      payload.chainReference !== "mainnet" ||
+      payload.chainReference !== SOLANA_MAINNET_CHAIN_REFERENCE ||
       !["solana-ed25519-message", "solana-offchain-message-v1"].includes(payload.proofMethod)) {
     throw fail(400, "Provide a canonical Solana mainnet address, the supported proof method and required current account agreement versions.");
   }
@@ -1611,8 +1612,8 @@ async function issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request,
   } catch {
     throw fail(400, "The selected Solana wallet address is not a canonical 32-byte public key.");
   }
-  const chainNamespace = "solana";
-  const chainReference = "mainnet";
+  const chainNamespace = SOLANA_MAINNET_CHAIN_NAMESPACE;
+  const chainReference = SOLANA_MAINNET_CHAIN_REFERENCE;
   const addressFormat = "solana-base58-32";
   const proofMethod = payload.proofMethod;
   const walletFamily = primaryWalletAuthAdapter(chainNamespace, proofMethod);
@@ -1681,7 +1682,7 @@ async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload
   }
   const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
   if (walletFamily !== "solana-wallet-standard" || challenge.wallet_family !== walletFamily ||
-      challenge.chain_namespace !== "solana" || challenge.chain_reference !== "mainnet" ||
+      challenge.chain_namespace !== SOLANA_MAINNET_CHAIN_NAMESPACE || challenge.chain_reference !== SOLANA_MAINNET_CHAIN_REFERENCE ||
       challenge.address_format !== "solana-base58-32") {
     throw fail(401, "This Solana wallet identity does not have a qualified account sign-in proof adapter.");
   }
@@ -1718,8 +1719,8 @@ async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload
   });
   if (!verified) throw fail(401, "The Solana wallet signature or the exact signed message could not be verified.");
   return completePrimaryWalletAuthentication(db, env, payload, config, {
-    chainNamespace: "solana",
-    chainReference: "mainnet",
+    chainNamespace: SOLANA_MAINNET_CHAIN_NAMESPACE,
+    chainReference: SOLANA_MAINNET_CHAIN_REFERENCE,
     address: normalized.address,
     addressKey: normalized.addressKey,
     addressFormat: challenge.address_format,
@@ -2113,11 +2114,11 @@ async function recordWalletOnlyAgreement(db, env, request, payload) {
         addressKey: address.toLowerCase(),
       };
     } else if (payload.chainNamespace === "solana") {
-      if (payload.chainReference !== "mainnet") throw new Error("Only Solana mainnet wallet connections are currently supported.");
+      if (payload.chainReference !== SOLANA_MAINNET_CHAIN_REFERENCE) throw new Error("Only Solana mainnet wallet connections are currently supported.");
       const normalized = normalizeSolanaAddress(payload.address);
       identityData = {
-        chainNamespace: "solana",
-        chainReference: "mainnet",
+        chainNamespace: SOLANA_MAINNET_CHAIN_NAMESPACE,
+        chainReference: SOLANA_MAINNET_CHAIN_REFERENCE,
         address: normalized.address,
         addressKey: normalized.addressKey,
       };
