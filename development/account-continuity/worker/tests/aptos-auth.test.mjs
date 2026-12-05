@@ -101,8 +101,8 @@ test("Aptos SIWA verifies a valid native Ed25519 account against its current mai
     address,
     "challenge-aptos-valid-012345678901234",
     "nonce-valid-0123456789abcdef",
-    "2026-12-06T00:00:00.000Z",
-    "2026-12-06T00:05:00.000Z",
+    ISSUED_AT,
+    EXPIRATION_TIME,
   );
   const message = createAptosPrimaryWalletSignInMessage(input);
   const output = createWalletOutput(account, input);
@@ -146,7 +146,7 @@ test("Aptos SIWA rejects a different account, changed nonce, altered signature a
 
   const alteredSignature = {
     ...output,
-    signature: "0x" + "00".repeat((output.signature.length - 2) / 2),
+    signature: output.signature.slice(0, -2) + (Number.parseInt(output.signature.slice(-2), 16) ^ 1).toString(16).padStart(2, "0"),
   };
   assert.equal(await verifyAptosPrimaryWalletSignIn({
     client, expectedMessage: message, serializedOutput: alteredSignature,
