@@ -17,6 +17,10 @@ const aptosHelpers = ui.slice(aptosHelperStart, aptosFlowStart);
 
 test("Aptos account authentication is a separate, explicit mainnet SIWA proof adapter", () => {
   assert.match(adapters, /"aptos:aptos-siwa-v3": "aptos-wallet-standard"/);
+  assert.match(adapters, /"aptos:aptos-sign-message-v1": "aptos-wallet-standard"/);
+  assert.match(worker, /primary-wallet\\/aptos\\/sign-message\\/options/);
+  assert.match(worker, /primary-wallet\\/aptos\\/sign-message\\/verify/);
+  assert.match(auth, /APTOS_SIGN_MESSAGE_PROOF_METHOD = "aptos-sign-message-v1"/);
   assert.match(worker, /primary-wallet\/aptos\/options/);
   assert.match(worker, /primary-wallet\/aptos\/verify/);
   assert.match(auth, /APTOS_MAINNET_CHAIN_REFERENCE = "1"/);
@@ -33,6 +37,9 @@ test("Aptos server verification uses official SIWA parsing, BCS deserialization,
   assert.match(auth, /deserializeSignInOutput/);
   assert.match(auth, /verifySignInSignature/);
   assert.match(auth, /verifySignInMessage/);
+  assert.match(auth, /verifyAptosWalletStandardSignMessage/);
+  assert.match(auth, /parseAptosWalletStandardSignedMessage/);
+  assert.match(auth, /publicKey\\.verifySignatureAsync/);
   assert.match(auth, /getLedgerInfo/);
   assert.match(auth, /chain_id/);
   assert.match(worker, /verifyAptosMainnetChain/);
@@ -100,6 +107,23 @@ test("Aptos account login reuses authorized account reads and uses only AIP-116 
   assert.match(aptosFlow, /\/api\/account\/primary-wallet\/aptos\/options/);
   assert.match(aptosFlow, /\/api\/account\/primary-wallet\/aptos\/verify/);
   assert.doesNotMatch(aptosFlow, /signAndSubmitTransaction|signTransaction\(/);
+});
+
+test("Aptos signMessage fallback validates the exact host, address, nonce, chain and message before accepting signatures", () => {
+  assert.match(auth, /const fullMessage = \[/);
+  assert.match(auth, /parts\\[0\\] !== "Aptos"/);
+  assert.match(auth, /parts\\[4\\] !== String\\(APTOS_MAINNET_CHAIN_ID\\)/);
+  assert.match(auth, /output\\.fullMessage !== expectedFullMessage/);
+  assert.match(auth, /output\\.application !== configuredOrigin/);
+  assert.match(auth, /verifiedSchemes\\.length !== 1/);
+  assert.match(auth, /APTOS_SIWA_SIGNATURE_SCHEMES/);
+  assert.match(worker, /challenge\\.message !== payload\\.output\\.fullMessage/);
+  assert.match(worker, /challenge\\.proof_method !== APTOS_SIGN_MESSAGE_PROOF_METHOD/);
+  assert.match(worker, /expectedOrigin: config\\.origin/);
+  assert.match(ui, /address: true,[\\s\\S]*application: true,[\\s\\S]*chainId: true/);
+  assert.match(ui, /signedOutput\\.fullMessage !== challenge\\.fullMessage/);
+  assert.match(ui, /signedOutput\\.nonce !== challenge\\.nonce/);
+  assert.match(ui, /signedOutput\\.chainId !== 1/);
 });
 
 test("Aptos provider/network metadata is stored with CAIP-2 aptos:1 while the SIWA message uses aptos:mainnet", () => {
