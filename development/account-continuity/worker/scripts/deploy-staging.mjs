@@ -27,6 +27,7 @@ const REQUIRED_WALLET_AUTH_FAMILIES = Object.freeze([
   "solana-wallet-standard",
   "bitcoin-browser-wallet",
   "tronlink-browser-wallet",
+  "sui-wallet-standard",
 ]);
 
 function matchesExactList(actual, expected) {
@@ -606,11 +607,12 @@ async function smokeTest(origin, stagingNoticeVersion) {
     !diagnostics.primaryWalletAuthentication.includes("Ed25519 or OCMS v1 message proof (Solana mainnet)") ||
     !diagnostics.primaryWalletAuthentication.includes("BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR)") ||
     !diagnostics.primaryWalletAuthentication.includes("TIP-191 off-chain message proof (TRON mainnet, TronLink)") ||
+    !diagnostics.primaryWalletAuthentication.includes("Sui Wallet Standard personal-message signature verified against Sui mainnet account authorization") ||
     !matchesExactList(diagnostics.walletAuthFamilies, REQUIRED_WALLET_AUTH_FAMILIES) ||
     diagnostics.accountRecovery !== "none; losing the permanent owner wallet permanently ends account access; only the same owner wallet can sign in" ||
     diagnostics.signInAuthorizesTransaction !== false ||
     diagnostics.paymentAcceptanceEnabled !== false
-  ) fail("Remote Worker diagnostics do not match the four-family, wallet-only, non-spending authentication policy.");
+  ) fail("Remote Worker diagnostics do not match the five-family, wallet-only, non-spending authentication policy.");
 
   const anonymousGenesisProfile = await fetch(origin + "/api/genesis/me", { headers, signal: AbortSignal.timeout(30000) });
   if (anonymousGenesisProfile.status !== 401) {
@@ -773,7 +775,7 @@ async function main() {
   console.log("REMOTE STAGING DEPLOYED — INITIAL SMOKE CHECKS PASSED");
   console.log("Staging URL: " + configInfo.origin + "/");
   console.log("Access mode: public live test environment; visitors see the mandatory safety notice before account services.");
-  console.log("Account API: server-enforced staging acknowledgement, qualified EVM/Solana/Bitcoin/TRON wallet sign-in adapters and per-IP wallet rate limits are active.");
+  console.log("Account API: server-enforced staging acknowledgement, qualified EVM/Solana/Bitcoin/TRON/Sui wallet sign-in adapters and per-IP wallet rate limits are active.");
   console.log("Account D1 database name: " + databaseName);
   console.log("Account D1 database ID: " + state.databaseId);
   console.log("Supporter Programme D1 database name: " + supportersDatabaseName);
