@@ -2,7 +2,7 @@ import { isValidSuiAddress, normalizeSuiAddress } from "@mysten/sui/utils";
 
 export const SUI_MAINNET_CHAIN_NAMESPACE = "sui";
 export const SUI_MAINNET_CHAIN_REFERENCE = "mainnet";
-export const SUI_MAINNET_CHAIN_IDENTIFIER = "35834a8a";
+export const SUI_MAINNET_CHAIN_IDENTIFIER = "4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S";
 export const SUI_PERSONAL_MESSAGE_PROOF_METHOD = "sui-personal-message";
 export const SUI_WALLET_FAMILY = "sui-wallet-standard";
 export const SUI_ADDRESS_FORMAT = "sui-hex-32";
