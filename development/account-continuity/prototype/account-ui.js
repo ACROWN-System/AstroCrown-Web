@@ -41,6 +41,7 @@
   var privacyPolicyLastUpdated = "03/12/26";
   var discoveredWalletProviders = [];
   var discoveredSolanaWalletProviders = [];
+  var discoveredSuiWalletProviders = [];
   var discoveredBitcoinWalletProviders = [];
   var discoveredTronWalletProviders = [];
   var announcedTronWalletProviders = new Map();
@@ -423,28 +424,39 @@
     );
   }
 
+  function walletHasSuiMessageSigning(wallet) {
+    var features = wallet && wallet.features || {};
+    var personal = features["sui:signPersonalMessage"];
+    return Boolean(personal && typeof personal.signPersonalMessage === "function");
+  }
+
   function registerSolanaWalletStandardWallets() {
     var incoming = Array.prototype.slice.call(arguments);
     incoming.forEach(function (wallet) {
       if (!wallet || typeof wallet.name !== "string" ||
           !wallet.features || !wallet.features["standard:connect"] ||
-          typeof wallet.features["standard:connect"].connect !== "function" ||
-          !walletHasSolanaMessageSigning(wallet)) return;
-      var existing = Array.from(walletStandardWallets.values()).find(function (entry) {
-        return entry.wallet === wallet;
-      });
-      if (existing) return;
-      var id = "solana-standard-" + (++walletStandardSequence);
-      walletStandardWallets.set(id, {
-        id: id,
-        family: "solana",
-        wallet: wallet,
-        provider: null,
-        info: {
-          name: wallet.name.slice(0, 64),
-          rdns: "",
-          icon: typeof wallet.icon === "string" ? wallet.icon : ""
-        }
+          typeof wallet.features["standard:connect"].connect !== "function") return;
+
+      var families = [];
+      if (walletHasSolanaMessageSigning(wallet)) families.push("solana");
+      if (walletHasSuiMessageSigning(wallet)) families.push("sui");
+      families.forEach(function (family) {
+        var existing = Array.from(walletStandardWallets.values()).find(function (entry) {
+          return entry.wallet === wallet && entry.family === family;
+        });
+        if (existing) return;
+        var id = family + "-standard-" + (++walletStandardSequence);
+        walletStandardWallets.set(id, {
+          id: id,
+          family: family,
+          wallet: wallet,
+          provider: null,
+          info: {
+            name: wallet.name.slice(0, 64),
+            rdns: "",
+            icon: typeof wallet.icon === "string" ? wallet.icon : ""
+          }
+        });
       });
     });
   }
@@ -468,6 +480,10 @@
       }));
   }
 
+  function suiAccountIsMainnet(account) {
+    return Boolean(account && Array.isArray(account.chains) && account.chains.indexOf("sui:mainnet") !== -1);
+  }
+
   function walletStandardBase64url(bytes) {
     if (!(bytes instanceof Uint8Array)) throw new Error("The Solana wallet returned an invalid byte array.");
     var binary = "";
@@ -480,7 +496,17 @@
     // Wallet Standard's app-ready handshake registers wallets already present in
     // this page; a short yield also permits asynchronous browser-extension events.
     await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
-    discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values());
+    discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
+      return entry.family === "solana";
+    });
+  }
+
+  async function refreshSuiWalletStandardChoices() {
+    ensureWalletStandardDiscoveryListener();
+    await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
+    discoveredSuiWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
+      return entry.family === "sui";
+    });
   }
 
 
