@@ -506,7 +506,7 @@ test("one optional wallet-family discovery failure cannot hide successful provid
   const end = ui.indexOf("async function discoverAdditionalWalletProviders()", start);
   assert.ok(start >= 0 && end > start, "wallet discovery routine must exist");
   const discovery = ui.slice(start, end);
-  for (const family of ["EVM", "Solana", "Bitcoin", "TRON"]) {
+  for (const family of ["EVM", "Solana", "Sui", "Bitcoin", "TRON"]) {
     assert.ok(discovery.includes("discoveryFailures.push(\"" + family + "\")"), family + " failures must be isolated");
   }
   assert.match(discovery, /try \{[\s\S]*?discoverNamedEvmProviders/);
