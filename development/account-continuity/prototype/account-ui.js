@@ -1425,6 +1425,14 @@
       selectedSolanaWallet = entry.wallet;
       return entry;
     }
+    if (entry.family === "sui") {
+      if (!entry.wallet || !walletHasSuiMessageSigning(entry.wallet)) {
+        throw new Error("The selected Sui wallet does not expose the Wallet Standard personal-message signing feature.");
+      }
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      return entry;
+    }
     if (entry.family === "bitcoin") {
       if (!entry.provider || !entry.kind) {
         throw new Error("The selected Bitcoin wallet no longer exposes its direct browser signing interface.");
@@ -2078,6 +2086,9 @@
     if (primaryEntry.family === "solana") {
       return authenticateWithSolanaWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
+    if (primaryEntry.family === "sui") {
+      return authenticateWithSuiWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
+    }
     if (primaryEntry.family === "bitcoin") {
       return authenticateWithBitcoinWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
@@ -2526,8 +2537,9 @@
   function walletFamilyLabel(family) {
     return family === "evm" ? "EVM"
       : family === "solana" ? "Solana"
-        : family === "bitcoin" ? "Bitcoin"
-          : family === "tron" ? "TRON" : "Wallet";
+        : family === "sui" ? "Sui"
+          : family === "bitcoin" ? "Bitcoin"
+            : family === "tron" ? "TRON" : "Wallet";
   }
 
   async function walletNetworkForEntry(entry) {
@@ -2550,6 +2562,18 @@
       return { chainNamespace: "eip155", chainReference: String(chainId) };
     }
     if (entry.family === "solana") return { chainNamespace: "solana", chainReference: SOLANA_MAINNET_CHAIN_REFERENCE };
+    if (entry.family === "sui") {
+      var suiAccountSelect = document.getElementById("account-wallet-account");
+      var suiAddress = suiAccountSelect && suiAccountSelect.value || selectedWalletAddress;
+      var suiAccounts = entry.wallet && Array.isArray(entry.wallet.accounts) ? entry.wallet.accounts : [];
+      if (!suiAddress || !suiAccounts.some(function (account) {
+        return account.address === suiAddress && suiAccountIsMainnet(account) &&
+          Array.isArray(account.features) && account.features.indexOf("sui:signPersonalMessage") !== -1;
+      })) {
+        throw new Error("The Sui wallet's current mainnet account and message-signing capability could not be verified. Reconnect the wallet and select the exact account again.");
+      }
+      return { chainNamespace: "sui", chainReference: "mainnet" };
+    }
     if (entry.family === "tron") return { chainNamespace: "tron", chainReference: TRON_MAINNET_CHAIN_REFERENCE };
     throw new Error("This wallet family does not yet have a supported connection record.");
   }
