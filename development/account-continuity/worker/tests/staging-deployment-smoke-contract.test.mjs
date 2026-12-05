@@ -25,9 +25,10 @@ const walletFamilies = [
   "solana-wallet-standard",
   "bitcoin-browser-wallet",
   "tronlink-browser-wallet",
+  "sui-wallet-standard",
 ];
 
-test("remote staging status smoke check matches the qualified four-family account contract", () => {
+test("remote staging status smoke check matches the qualified five-family account contract", () => {
   assert.match(worker, /walletAuthFamily: "qualified-multi-family"/);
   assert.match(worker, /walletAuthFamilies: \["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard"\]/);
   assert.match(deployment, /status\.walletAuthFamily !== "qualified-multi-family"/);
@@ -50,6 +51,7 @@ test("remote staging diagnostics cover all proof adapters without weakening non-
     "Ed25519 or OCMS v1 message proof (Solana mainnet)",
     "BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR)",
     "TIP-191 off-chain message proof (TRON mainnet, TronLink)",
+    "Sui Wallet Standard personal-message signature verified against Sui mainnet account authorization",
   ]) {
     assert.ok(worker.includes(proof), "Worker diagnostics omit " + proof);
     assert.ok(deployment.includes('includes("' + proof + '")'), "deployment smoke check omits " + proof);
