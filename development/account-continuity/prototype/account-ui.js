@@ -34,6 +34,8 @@
   var walletTermsVersion = "wallet-connection-terms-draft-0.1-2026-12-02";
   var privacyPolicyVersion = "privacy-policy-draft-0.6-2026-12-03";
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
+  var SOLANA_MAINNET_CHAIN_REFERENCE = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+  var TRON_MAINNET_CHAIN_REFERENCE = "728126428";
   var accountTermsLastUpdated = "03/12/26";
   var walletTermsLastUpdated = "02/12/26";
   var privacyPolicyLastUpdated = "03/12/26";
@@ -1509,14 +1511,14 @@
 
     var challenge = await requestJson("/api/account/primary-wallet/solana/options", Object.assign({
       address: address,
-      chainReference: "mainnet",
+      chainReference: SOLANA_MAINNET_CHAIN_REFERENCE,
       proofMethod: proofMethod
     }, accountAgreementRequestPayload(consent)));
     if (challenge.signatureOnly !== true ||
         challenge.transactionAuthorized !== false ||
         challenge.walletFamily !== "solana-wallet-standard" ||
         challenge.chainNamespace !== "solana" ||
-        challenge.chainReference !== "mainnet" ||
+        challenge.chainReference !== SOLANA_MAINNET_CHAIN_REFERENCE ||
         challenge.proofMethod !== proofMethod ||
         challenge.address !== address ||
         typeof challenge.message !== "string") {
@@ -1950,7 +1952,7 @@
           challenge.walletFamily !== "tronlink-browser-wallet" ||
           challenge.proofMethod !== "tip191-message" ||
           challenge.chainNamespace !== "tron" ||
-          challenge.chainReference !== TRON_MAINNET_CHAIN_ID ||
+          challenge.chainReference !== TRON_MAINNET_CHAIN_REFERENCE ||
           challenge.addressFormat !== "tron-base58check-41" ||
           challenge.address !== address ||
           typeof challenge.message !== "string" || !challenge.message) {
@@ -2421,6 +2423,16 @@
           typeof wallet.chainNamespace === "string" &&
           typeof wallet.chainReference === "string";
       }).slice(0, 12) : [];
+      // Upgrade public-only tab metadata written before CAIP-2 canonicalisation.
+      // The live provider is still rechecked before a saved connection is used.
+      walletOnlyConnections = walletOnlyConnections.map(function (wallet) {
+        if (wallet.chainNamespace === "solana" && wallet.chainReference === "mainnet") {
+          wallet.chainReference = SOLANA_MAINNET_CHAIN_REFERENCE;
+        } else if (wallet.chainNamespace === "tron" && wallet.chainReference.toLowerCase() === "0x2b6653dc") {
+          wallet.chainReference = TRON_MAINNET_CHAIN_REFERENCE;
+        }
+        return wallet;
+      });
       activeWalletOnlyConnectionId = sessionStorage.getItem("astrocrown.wallet-session.active") || "";
     } catch (_error) {
       walletOnlyConnections = [];
@@ -2479,8 +2491,8 @@
       if (!Number.isSafeInteger(chainId) || chainId <= 0) throw new Error("The selected wallet did not return a valid network identifier.");
       return { chainNamespace: "eip155", chainReference: String(chainId) };
     }
-    if (entry.family === "solana") return { chainNamespace: "solana", chainReference: "mainnet" };
-    if (entry.family === "tron") return { chainNamespace: "tron", chainReference: TRON_MAINNET_CHAIN_ID };
+    if (entry.family === "solana") return { chainNamespace: "solana", chainReference: SOLANA_MAINNET_CHAIN_REFERENCE };
+    if (entry.family === "tron") return { chainNamespace: "tron", chainReference: TRON_MAINNET_CHAIN_REFERENCE };
     throw new Error("This wallet family does not yet have a supported connection record.");
   }
 
