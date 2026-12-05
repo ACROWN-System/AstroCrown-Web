@@ -20,6 +20,9 @@ import {
   verifyAptosPrimaryWalletSignIn,
 } from "../src/aptos-auth.js";
 
+const ISSUED_AT = new Date(Date.now() - 1000).toISOString();
+const EXPIRATION_TIME = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+
 function createWalletOutput(account, input) {
   const message = createAptosPrimaryWalletSignInMessage(input);
   const signature = account.sign(createSignInSigningMessage(message));
@@ -73,8 +76,8 @@ test("Aptos SIWA challenge binds origin, exact owner address, mainnet, nonce, ex
     address,
     "challenge-aptos-01234567890123456789",
     "random-nonce-0123456789abcdef",
-    "2026-12-06T00:00:00.000Z",
-    "2026-12-06T00:05:00.000Z",
+    ISSUED_AT,
+    EXPIRATION_TIME,
   );
   const message = createAptosPrimaryWalletSignInMessage(input);
   assert.equal(input.domain, "astrocrown.example");
