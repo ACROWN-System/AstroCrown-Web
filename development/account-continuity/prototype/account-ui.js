@@ -665,7 +665,9 @@
         { id: "solflare", name: "Solflare", family: "solana" },
         { id: "backpack", name: "Backpack", family: "solana" },
         { id: "slush", name: "Slush", family: "sui" },
-        { id: "nightly-sui", name: "Nightly", family: "sui" }
+        { id: "nightly-sui", name: "Nightly", family: "sui" },
+        { id: "petra", name: "Petra", family: "aptos" },
+        { id: "martian", name: "Martian", family: "aptos" }
       ]
     },
     {
@@ -823,6 +825,7 @@
     return family === "evm" ? "EVM" :
       family === "solana" ? "Solana" :
       family === "sui" ? "Sui" :
+      family === "aptos" ? "Aptos" :
       family === "bitcoin" ? "Bitcoin" :
       family === "tron" ? "TRON" : "Other";
   }
@@ -901,7 +904,7 @@
   }
 
   function walletCatalogProviderFor(wallet, providers) {
-    if (wallet.family === "solana" || wallet.family === "sui") {
+    if (wallet.family === "solana" || wallet.family === "sui" || wallet.family === "aptos") {
       return providers.find(function (entry) {
         return entry.family === wallet.family &&
           walletProviderLabel(entry).name.toLowerCase() === wallet.name.toLowerCase();
@@ -950,6 +953,7 @@
     discoveredWalletProviders = [];
     discoveredSolanaWalletProviders = [];
     discoveredSuiWalletProviders = [];
+    discoveredAptosWalletProviders = [];
     discoveredBitcoinWalletProviders = [];
     discoveredTronWalletProviders = [];
     discoveredPrimaryWalletProviders = [];
@@ -1022,6 +1026,15 @@
     }
 
     try {
+      await refreshAptosWalletStandardChoices();
+    } catch (_aptosDiscoveryError) {
+      discoveredAptosWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
+        return entry.family === "aptos";
+      });
+      discoveryFailures.push("Aptos");
+    }
+
+    try {
       discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
     } catch (_bitcoinDiscoveryError) {
       discoveryFailures.push("Bitcoin");
@@ -1050,7 +1063,7 @@
     discoveredPrimaryWalletProviders = deduplicateWalletProviders(
       discoveredWalletProviders.map(function (entry) {
         return Object.assign({ family: "evm" }, entry);
-      }).concat(discoveredSolanaWalletProviders, discoveredSuiWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders),
+      }).concat(discoveredSolanaWalletProviders, discoveredSuiWalletProviders, discoveredAptosWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders),
       "evm"
     );
     if (preferredWalletProviderHint) {
@@ -1104,7 +1117,7 @@
 
       var providerEntry = walletCatalogProviderFor(wallet, discoveredPrimaryWalletProviders);
       var fallbackFeatured = discoveredPrimaryWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
-      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "sui" || wallet.family === "bitcoin" || wallet.family === "tron") && Boolean(providerEntry));
+      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "sui" || wallet.family === "aptos" || wallet.family === "bitcoin" || wallet.family === "tron") && Boolean(providerEntry));
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
       var state = card.querySelector("[data-wallet-catalog-state]");
@@ -1115,6 +1128,10 @@
         card.classList.add("is-not-ready");
       } else if (wallet.family === "solana") {
         if (state) state.textContent = "Solana wallet not detected";
+        if (badge) badge.textContent = "Not detected";
+        card.classList.add("is-not-ready");
+      } else if (wallet.family === "aptos") {
+        if (state) state.textContent = "Aptos wallet not detected";
         if (badge) badge.textContent = "Not detected";
         card.classList.add("is-not-ready");
       } else if (wallet.family === "bitcoin") {
@@ -2723,7 +2740,8 @@
     return family === "evm" ? "EVM"
       : family === "solana" ? "Solana"
         : family === "sui" ? "Sui"
-          : family === "bitcoin" ? "Bitcoin"
+          : family === "aptos" ? "Aptos"
+            : family === "bitcoin" ? "Bitcoin"
             : family === "tron" ? "TRON" : "Wallet";
   }
 
