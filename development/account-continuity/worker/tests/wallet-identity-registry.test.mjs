@@ -77,14 +77,14 @@ test("account sign-in uses namespace-aware challenges and exposes only fully qua
   assert.match(worker, /walletFamily !== challenge\.wallet_family/);
   assert.match(worker, /chain_namespace = \? AND address_key = \?/);
   assert.match(worker, /walletIdentity: \{/);
-  assert.match(readiness, /account Worker retains the existing EVM EOA authentication contract/);
+  assert.match(readiness, /deployed multi-chain account implementation from merged PR #230/);\n  assert.match(readiness, /draft PR #254 adds a candidate Sui mainnet/);
   assert.match(readiness, /TronLink TIP-6963/);
 });
 
 test("new chain namespaces do not become selectable sign-in methods merely by being registered", () => {
   assert.match(worker, /verifyEvmPersonalSignature\(payload\.message, payload\.signature, address\)/);
-  assert.match(readiness, /must not render them as available choices/);
-  assert.match(readiness, /adapter and Worker verification are complete/);
+  assert.match(readiness, /Catalogue presence is not evidence of a working connection/);
+  assert.match(readiness, /active, fully qualified server adapter/);
 });
 
 
