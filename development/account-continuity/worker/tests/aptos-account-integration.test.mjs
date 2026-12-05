@@ -22,6 +22,8 @@ test("Aptos account authentication is a separate, explicit mainnet SIWA proof ad
   assert.match(auth, /APTOS_WALLET_STANDARD_CHAIN = "aptos:mainnet"/);
   assert.match(auth, /APTOS_SIWA_PROOF_METHOD = "aptos-siwa-v3"/);
   assert.match(diagnostics, /aptos-wallet-standard/);
+  assert.match(worker, /primaryWallet\.chain_namespace === "aptos" \? "aptos"/);
+  assert.match(worker, /walletAuthFamilies: \["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard", "aptos-wallet-standard"\]/);
 });
 
 test("Aptos server verification uses official SIWA parsing, BCS deserialization, signature and on-chain authentication-key checks", () => {
