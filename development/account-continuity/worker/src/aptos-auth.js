@@ -7,7 +7,6 @@ import {
   parseSignInMessage,
   verifySignInMessage,
   verifySignInSignature,
-  verifySignature,
 } from "@aptos-labs/siwa";
 
 export const APTOS_MAINNET_CHAIN_NAMESPACE = "aptos";
@@ -91,7 +90,7 @@ export function createAptosWalletStandardMessageChallenge(config, address, chall
     nonce,
     String(APTOS_MAINNET_CHAIN_ID),
     message,
-  ].join("\\n");
+  ].join("\n");
   return {
     address: normalized.address,
     application,
@@ -105,8 +104,8 @@ export function createAptosWalletStandardMessageChallenge(config, address, chall
 
 export function parseAptosWalletStandardSignedMessage(fullMessage) {
   if (typeof fullMessage !== "string" || fullMessage.length < 64 || fullMessage.length > 4096 ||
-      fullMessage.includes("\\r")) return null;
-  const parts = fullMessage.split("\\n");
+      fullMessage.includes("\r")) return null;
+  const parts = fullMessage.split("\n");
   if (parts.length !== 6 || parts[0] !== "Aptos" ||
       typeof parts[1] !== "string" || !parts[1] ||
       typeof parts[2] !== "string" || !/^0x[0-9a-f]{64}$/.test(parts[2]) ||
@@ -182,11 +181,11 @@ export async function verifyAptosWalletStandardSignMessage({ client, expectedFul
 
     let signatureIsValid = false;
     try {
-      signatureIsValid = await verifySignature({
-        publicKey,
+      signatureIsValid = await publicKey.verifySignatureAsync({
+        aptosConfig: client.config,
+        message: new TextEncoder().encode(expectedFullMessage),
         signature,
-        signingMessage: new TextEncoder().encode(expectedFullMessage),
-      }, { aptos: client });
+      });
     } catch {
       signatureIsValid = false;
     }
