@@ -156,6 +156,16 @@ jobs:
           });
           assert.equal(invalidSuiNetworkResponse.status, 400, "Sui authentication route must reject non-mainnet chain identifiers before creating a challenge");
 
+          const invalidAptosNetworkResponse = await fetch(base + "/api/account/primary-wallet/aptos/options", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({}, agreementFields, {
+              address: "0x" + "11".repeat(32),
+              chainReference: "2",
+            })),
+          });
+          assert.equal(invalidAptosNetworkResponse.status, 400, "Aptos authentication route must reject testnet chain identifiers before creating a challenge");
+
           const missingAgreementResponse = await fetch(base + "/api/account/primary-wallet/options", {
             method: "POST",
             headers: { Origin: base, "Content-Type": "application/json" },
