@@ -1491,6 +1491,14 @@
       selectedSolanaWallet = null;
       return entry;
     }
+    if (entry.family === "aptos") {
+      if (!entry.wallet || !walletHasAptosStandardFeatures(entry.wallet)) {
+        throw new Error("The selected Aptos wallet no longer exposes the required AIP-62 Wallet Standard features.");
+      }
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      return entry;
+    }
     if (entry.family === "bitcoin") {
       if (!entry.provider || !entry.kind) {
         throw new Error("The selected Bitcoin wallet no longer exposes its direct browser signing interface.");
@@ -2301,6 +2309,9 @@
     if (primaryEntry.family === "sui") {
       return authenticateWithSuiWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
+    if (primaryEntry.family === "aptos") {
+      return authenticateWithAptosWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
+    }
     if (primaryEntry.family === "bitcoin") {
       return authenticateWithBitcoinWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
@@ -2777,6 +2788,15 @@
       }
       return { chainNamespace: "sui", chainReference: "mainnet" };
     }
+    if (entry.family === "aptos") {
+      var aptosContext = await readAptosWalletContext(entry);
+      var aptosSelect = document.getElementById("account-wallet-account");
+      var aptosSelectedAddress = aptosSelect && aptosSelect.value || selectedWalletAddress;
+      if (!aptosSelectedAddress || aptosSelectedAddress !== aptosContext.address) {
+        throw new Error("The active Aptos wallet account differs from the saved selection. Switch to the intended account in your wallet, then reconnect it.");
+      }
+      return { chainNamespace: "aptos", chainReference: "1" };
+    }
     if (entry.family === "tron") return { chainNamespace: "tron", chainReference: TRON_MAINNET_CHAIN_REFERENCE };
     throw new Error("This wallet family does not yet have a supported connection record.");
   }
@@ -2976,12 +2996,12 @@
 
   function additionalWalletManagerMarkup(linkedWallets, primaryWallet) {
     if (!primaryWallet || primaryWallet.chainNamespace !== "eip155") {
-      var ownerNetworkLabel = primaryWallet && primaryWallet.chainNamespace === "sui" ? "Sui mainnet"
-               : primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
+      var ownerNetworkLabel = primaryWallet && primaryWallet.chainNamespace === "aptos" ? "Aptos mainnet"
         : primaryWallet && primaryWallet.chainNamespace === "sui" ? "Sui mainnet"
-        : primaryWallet && primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
-          : primaryWallet && primaryWallet.chainNamespace === "tron" ? "TRON mainnet"
-          : "the selected wallet network";
+          : primaryWallet && primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
+            : primaryWallet && primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
+              : primaryWallet && primaryWallet.chainNamespace === "tron" ? "TRON mainnet"
+                : "the selected wallet network";
       return '<section class="account-dashboard-card account-linked-wallets-card">' +
         '<h2>Additional wallets</h2>' +
         '<span class="account-dashboard-status">Not enabled for this primary wallet family</span>' +
