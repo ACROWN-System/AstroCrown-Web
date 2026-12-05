@@ -1878,6 +1878,249 @@
     return requestJson("/api/account/primary-wallet/sui/verify", requestPayload);
   }
 
+  async function readAptosWalletSnapshot(entry) {
+    var wallet = entry && entry.wallet;
+    var features = wallet && wallet.features || {};
+    var accountFeature = features["aptos:account"];
+    var networkFeature = features["aptos:network"];
+    if (!accountFeature || typeof accountFeature.account !== "function" ||
+        !networkFeature || typeof networkFeature.network !== "function") {
+      throw new Error("The Aptos wallet no longer exposes its current account and network features.");
+    }
+    var currentAccount = await accountFeature.account();
+    var currentNetwork = await networkFeature.network();
+    var addressValue = currentAccount && currentAccount.address;
+    var address = normalizeAptosAddressForUi(
+      addressValue && typeof addressValue.toString === "function" ? addressValue.toString() : addressValue
+    );
+    var networkName = currentNetwork && typeof currentNetwork.name === "string"
+      ? currentNetwork.name.toLowerCase() : "";
+    var chainId = currentNetwork ? Number(currentNetwork.chainId) : NaN;
+    if (!address || !currentAccount.publicKey ||
+        typeof currentAccount.publicKey.bcsToHex !== "function") {
+      throw new Error("The Aptos wallet did not return a valid account address and public key.");
+    }
+    return {
+      account: currentAccount,
+      network: currentNetwork,
+      address: address,
+      networkName: networkName,
+      chainId: chainId,
+      mainnet: networkName === "mainnet" && chainId === 1
+    };
+  }
+
+  async function readAptosWalletContext(entry) {
+    var wallet = entry && entry.wallet;
+    var features = wallet && wallet.features || {};
+    var connectFeature = features["aptos:connect"];
+    if (!walletHasAptosStandardFeatures(wallet) ||
+        !connectFeature || typeof connectFeature.connect !== "function") {
+      throw new Error("The selected Aptos wallet does not expose the required AIP-62 account, network and connection features.");
+    }
+
+    var snapshot = null;
+    try {
+      snapshot = await readAptosWalletSnapshot(entry);
+    } catch (_existingAptosAccessError) {
+      // An already-authorized wallet normally exposes account() and network()
+      // directly. Request connection only when those reads cannot be used.
+    }
+
+    if (!snapshot || !snapshot.mainnet) {
+      var connected = await connectFeature.connect(false, {
+        name: "mainnet",
+        chainId: 1
+      });
+      if (!connected || connected.status !== "Approved") {
+        throw new Error("Aptos wallet connection was cancelled or not approved. No AstroCrown account was changed.");
+      }
+      snapshot = await readAptosWalletSnapshot(entry);
+    }
+
+    if (!snapshot.mainnet) {
+      throw new Error("The Aptos wallet is not on Aptos mainnet (chain ID 1). Switch to mainnet in your wallet and try again.");
+    }
+    return snapshot;
+  }
+
+  async function ensureAptosWalletChangeListeners(entry) {
+    var wallet = entry && entry.wallet;
+    var features = wallet && wallet.features || {};
+    var accountChanges = features["aptos:onAccountChange"];
+    var networkChanges = features["aptos:onNetworkChange"];
+    if (!wallet || !accountChanges || typeof accountChanges.onAccountChange !== "function" ||
+        !networkChanges || typeof networkChanges.onNetworkChange !== "function") {
+      throw new Error("The Aptos wallet does not expose the required account and network change notifications.");
+    }
+
+    var context = aptosWalletChangeContexts.get(wallet);
+    if (!context) {
+      context = { active: null, ready: false, promise: null };
+      aptosWalletChangeContexts.set(wallet, context);
+    }
+    if (context.ready) return context;
+    if (!context.promise) {
+      context.promise = (async function () {
+        await accountChanges.onAccountChange(function (nextAccount) {
+          if (!context.active) return;
+          var nextAddressValue = nextAccount && nextAccount.address;
+          var nextAddress = normalizeAptosAddressForUi(
+            nextAddressValue && typeof nextAddressValue.toString === "function"
+              ? nextAddressValue.toString() : nextAddressValue
+          );
+          if (nextAddress !== context.active.address) context.active.changed = true;
+        });
+        await networkChanges.onNetworkChange(function (nextNetwork) {
+          if (!context.active) return;
+          var name = nextNetwork && typeof nextNetwork.name === "string"
+            ? nextNetwork.name.toLowerCase() : "";
+          if (name !== "mainnet" || Number(nextNetwork && nextNetwork.chainId) !== 1) {
+            context.active.changed = true;
+          }
+        });
+        context.ready = true;
+      })();
+    }
+    try {
+      await context.promise;
+      return context;
+    } catch (error) {
+      aptosWalletChangeContexts.delete(wallet);
+      throw error;
+    }
+  }
+
+  async function authenticateWithAptosWallet(entry, createAccount, referralId, consent, connectOnly) {
+    var wallet = entry && entry.wallet;
+    if (!walletHasAptosStandardFeatures(wallet)) {
+      throw new Error("The selected Aptos wallet no longer exposes the required AIP-62 Wallet Standard capabilities.");
+    }
+
+    var accountSelect = document.getElementById("account-wallet-account");
+    var accountField = accountSelect ? accountSelect.closest("label") : null;
+    if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+
+    var requestedAddress = accountSelect.value || selectedWalletAddress;
+    var snapshot = await readAptosWalletContext(entry);
+    var address = snapshot.address;
+
+    accountSelect.innerHTML = '<option value="">Choose an address…</option>';
+    var option = document.createElement("option");
+    option.value = address;
+    option.textContent = address.slice(0, 8) + "…" + address.slice(-6);
+    accountSelect.appendChild(option);
+    if (accountField) accountField.hidden = false;
+
+    if (requestedAddress && requestedAddress !== address) {
+      accountSelect.value = "";
+      selectedWalletAddress = "";
+      showFeedback(
+        "The active Aptos wallet account differs from the previously selected address. Switch to the intended account in Petra or your Aptos wallet, then select it again. AstroCrown will not silently replace your owner identity.",
+        "info"
+      );
+      return null;
+    }
+
+    accountSelect.value = address;
+    selectedWalletAddress = address;
+    if (connectOnly === true) {
+      showFeedback("Aptos wallet connected for this browser session. This does not create an AstroCrown account or authorize a transaction.", "success");
+      return { connected: true, address: address };
+    }
+
+    var signInFeature = wallet.features["aptos:signIn"];
+    if (!signInFeature || typeof signInFeature.signIn !== "function") {
+      throw new Error("This Aptos wallet supports connection but does not expose the optional AIP-116 aptos:signIn feature required for AstroCrown account authentication.");
+    }
+
+    var challenge = await requestJson("/api/account/primary-wallet/aptos/options", Object.assign({
+      address: address,
+      chainReference: "1"
+    }, accountAgreementRequestPayload(consent)));
+    if (challenge.signatureOnly !== true || challenge.transactionAuthorized !== false ||
+        challenge.spendingAuthorized !== false ||
+        challenge.walletFamily !== "aptos-wallet-standard" ||
+        challenge.chainNamespace !== "aptos" || challenge.chainReference !== "1" ||
+        challenge.proofMethod !== "aptos-siwa-v3" || challenge.address !== address ||
+        !challenge.input || challenge.input.address !== address ||
+        challenge.input.chainId !== "aptos:mainnet" ||
+        typeof challenge.message !== "string") {
+      throw new Error("The server returned an invalid Aptos SIWA sign-in challenge. No account action was performed.");
+    }
+
+    showFeedback(
+      "Review the Aptos sign-in request in your wallet. This is an AIP-116 off-chain signature only; it cannot submit transactions, move assets, approve a contract or authorize payments.",
+      "info"
+    );
+
+    var changeContext = await ensureAptosWalletChangeListeners(entry);
+    changeContext.active = { address: address, changed: false };
+    var signInResult;
+    try {
+      signInResult = await signInFeature.signIn(challenge.input);
+    } finally {
+      changeContext.active = null;
+    }
+
+    if (!signInResult || signInResult.status !== "Approved" || !signInResult.args) {
+      throw new Error("The Aptos wallet sign-in request was rejected or cancelled. No AstroCrown account was changed.");
+    }
+    if (changeContext.active && changeContext.active.changed) {
+      throw new Error("The Aptos wallet account or network changed during signing. Restart sign-in with the intended account.");
+    }
+
+    var signedOutput = signInResult.args;
+    var signedAddressValue = signedOutput.account && signedOutput.account.address;
+    var signedAddress = normalizeAptosAddressForUi(
+      signedAddressValue && typeof signedAddressValue.toString === "function"
+        ? signedAddressValue.toString() : signedAddressValue
+    );
+    if (signedAddress !== address ||
+        !signedOutput.input || signedOutput.input.address !== address ||
+        signedOutput.input.chainId !== "aptos:mainnet" ||
+        typeof signedOutput.type !== "string" ||
+        !signedOutput.signature || typeof signedOutput.signature.bcsToHex !== "function" ||
+        !signedOutput.account.publicKey || typeof signedOutput.account.publicKey.bcsToHex !== "function") {
+      throw new Error("The Aptos wallet signed a different address, network or message. The signature was not submitted.");
+    }
+
+    var afterSigning;
+    try {
+      afterSigning = await readAptosWalletSnapshot(entry);
+    } catch (_afterSignReadError) {
+      throw new Error("The Aptos wallet account or network could not be rechecked after signing. The signature was not submitted.");
+    }
+    if (!afterSigning.mainnet || afterSigning.address !== address) {
+      throw new Error("The Aptos wallet account or network changed during signing. The signature was not submitted; restart sign-in.");
+    }
+
+    var serializedOutput = {
+      version: "3",
+      type: signedOutput.type,
+      signature: signedOutput.signature.bcsToHex().toString(),
+      input: signedOutput.input,
+      publicKey: signedOutput.account.publicKey.bcsToHex().toString()
+    };
+    var requestPayload = {
+      challengeId: challenge.challengeId,
+      output: serializedOutput,
+      createAccount: createAccount === true
+    };
+    if (createAccount === true) {
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = entry.id;
+      requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+      requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+      requestPayload.referralId = referralId || "";
+    }
+    return requestJson("/api/account/primary-wallet/aptos/verify", requestPayload);
+  }
+
   function bitcoinAddressFormat(address) {
     if (typeof address !== "string" || address !== address.trim() || address !== address.toLowerCase()) return "";
     if (address.startsWith("bc1q") && address.length === 42) return "bitcoin-p2wpkh";
