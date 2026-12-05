@@ -78,7 +78,7 @@ test("account sign-in uses namespace-aware challenges and exposes only fully qua
   assert.match(worker, /chain_namespace = \? AND address_key = \?/);
   assert.match(worker, /walletIdentity: \{/);
   assert.match(readiness, /deployed multi-chain account implementation from merged PR #230/);
-  assert.match(readiness, /draft PR #254 adds a candidate Sui mainnet/);
+  assert.match(readiness, /Draft PR #254 adds a candidate Sui mainnet/);
   assert.match(readiness, /TronLink TIP-6963/);
 });
 
