@@ -109,10 +109,40 @@ export async function verifyAptosPrimaryWalletSignIn({ client, expectedMessage, 
   const signatureResult = await verifySignInSignature(decoded, { aptos: client });
   if (!signatureResult.valid) return false;
 
+  // The upstream SIWA helper has a convenience fallback for account-state
+  // lookup failures. That fallback is unsuitable for a permanent owner login:
+  // require a successful, explicit mainnet account read before trusting the
+  // authentication-key comparison.
+  const expectedAddress = normalizeAptosPrimaryWalletAddress(parsedExpected.data.address).address;
+  const accountInfo = await client.getAccountInfo({ accountAddress: expectedAddress });
+  if (!accountInfo || typeof accountInfo.authentication_key !== "string") {
+    throw new Error("The Aptos mainnet node did not return the current account authentication key.");
+  }
+  const currentAuthenticationKey = normalizeAptosPrimaryWalletAddress(accountInfo.authentication_key).address;
+  const derivedAuthenticationKey = normalizeAptosPrimaryWalletAddress(
+    decoded.publicKey.authKey().derivedAddress().toString(),
+  ).address;
+  if (currentAuthenticationKey !== derivedAuthenticationKey) return false;
+
+  // Feed the already-verified account response to SIWA so its own message
+  // comparison runs without making a second, fallback-capable state request.
+  const strictAptosClient = {
+    config: client.config,
+    getAccountInfo: async () => accountInfo,
+  };
   const messageResult = await verifySignInMessage({
     input: decoded.input,
     expected: parsedExpected.data,
     publicKey: decoded.publicKey,
-  }, { aptos: client });
-  return messageResult.valid === true;
+  }, { aptos: strictAptosClient });
+  if (messageResult.valid !== true) return false;
+
+  // Re-read after cryptographic/message checks so an in-flight key rotation
+  // cannot change the owner authorization between lookup and session creation.
+  const latestAccountInfo = await client.getAccountInfo({ accountAddress: expectedAddress });
+  if (!latestAccountInfo || typeof latestAccountInfo.authentication_key !== "string") {
+    throw new Error("The Aptos mainnet node did not return the latest account authentication key.");
+  }
+  const latestAuthenticationKey = normalizeAptosPrimaryWalletAddress(latestAccountInfo.authentication_key).address;
+  return latestAuthenticationKey === currentAuthenticationKey;
 }
