@@ -1,10 +1,12 @@
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
+import { SuiGrpcClient } from "@mysten/sui/grpc";
 import { formatCaip2ChainId, formatCaip10AccountId } from "./chain-identifiers.js";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
 import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature, SOLANA_MAINNET_CHAIN_NAMESPACE, SOLANA_MAINNET_CHAIN_REFERENCE } from "./solana-auth.js";
 import { normalizeBitcoinMainnetAddress, createBitcoinPrimaryWalletSignInMessage, verifyBitcoinBip322SimpleSignature, BITCOIN_MAINNET_CHAIN_REFERENCE, BITCOIN_MAINNET_CHAIN_NAMESPACE, BITCOIN_BIP322_PROOF_METHOD, BITCOIN_WALLET_FAMILY } from "./bitcoin-auth.js";
 import { normalizeTronPrimaryWalletAddress, createTronPrimaryWalletSignInMessage, verifyTronPrimaryWalletSignature, TRON_MAINNET_CHAIN_REFERENCE, TRON_MAINNET_CHAIN_NAMESPACE, TRON_TIP191_PROOF_METHOD, TRON_WALLET_FAMILY, TRON_ADDRESS_FORMAT } from "./tron-auth.js";
+import { normalizeSuiPrimaryWalletAddress, createSuiPrimaryWalletSignInMessage, verifySuiPrimaryWalletSignature, SUI_MAINNET_CHAIN_NAMESPACE, SUI_MAINNET_CHAIN_REFERENCE, SUI_MAINNET_CHAIN_IDENTIFIER, SUI_PERSONAL_MESSAGE_PROOF_METHOD, SUI_WALLET_FAMILY, SUI_ADDRESS_FORMAT } from "./sui-auth.js";
 
 const SESSION_COOKIE = "acrown_account_session";
 const SESSION_SECONDS = 1800;
@@ -30,6 +32,7 @@ const PRIMARY_WALLET_AUTH_ADAPTERS = Object.freeze({
   "bip122:bitcoin-bip322-simple": "bitcoin-browser-wallet",
   "tron:tip191-message": "tronlink-browser-wallet",
   "solana:solana-offchain-message-v1": "solana-wallet-standard",
+  "sui:sui-personal-message": "sui-wallet-standard",
 });
 
 function primaryWalletAuthAdapter(chainNamespace, proofMethod) {
@@ -305,7 +308,8 @@ async function summary(db, account) {
       network: primaryWallet.chain_namespace === "eip155" ? "ethereum"
         : primaryWallet.chain_namespace === "tron" ? "tron"
           : primaryWallet.chain_namespace === "solana" ? "solana"
-            : primaryWallet.chain_namespace === "bip122" ? "bitcoin" : null,
+            : primaryWallet.chain_namespace === "bip122" ? "bitcoin"
+              : primaryWallet.chain_namespace === "sui" ? "sui" : null,
       createdAt: primaryWallet.created_at,
       family: primaryWallet.wallet_family,
       proofMethod: primaryWallet.proof_method,
@@ -1736,6 +1740,176 @@ async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload
 }
 
 
+function createSuiMainnetVerificationClient(env) {
+  const endpoint = typeof env.SUI_MAINNET_GRPC_URL === "string" && env.SUI_MAINNET_GRPC_URL.trim()
+    ? env.SUI_MAINNET_GRPC_URL.trim()
+    : "https://fullnode.mainnet.sui.io:443";
+  let parsed;
+  try {
+    parsed = new URL(endpoint);
+  } catch {
+    throw fail(503, "The Sui mainnet verification endpoint is not configured correctly.");
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.hash ||
+      parsed.hostname === "localhost" || parsed.hostname.endsWith(".local") ||
+      parsed.hostname === "127.0.0.1" || parsed.hostname === "::1") {
+    throw fail(503, "The Sui mainnet verifier requires a trusted HTTPS endpoint.");
+  }
+  return new SuiGrpcClient({ network: "mainnet", baseUrl: parsed.toString() });
+}
+
+async function issueSuiPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
+  const keys = Object.keys(payload).sort();
+  const expected = "accountTermsAccepted,accountTermsVersion,address,chainReference,privacyAcknowledged,privacyPolicyVersion,walletTermsVersion";
+  if (keys.length !== 7 || keys.join(",") !== expected ||
+      payload.chainReference !== SUI_MAINNET_CHAIN_REFERENCE) {
+    throw fail(400, "Provide an exact Sui mainnet address and the required current account agreement versions.");
+  }
+  validateAccountAgreement(payload);
+  let normalized;
+  try {
+    normalized = normalizeSuiPrimaryWalletAddress(payload.address);
+  } catch {
+    throw fail(400, "The selected Sui address is not a valid canonical account address.");
+  }
+  const chainNamespace = SUI_MAINNET_CHAIN_NAMESPACE;
+  const chainReference = SUI_MAINNET_CHAIN_REFERENCE;
+  const addressFormat = SUI_ADDRESS_FORMAT;
+  const proofMethod = SUI_PERSONAL_MESSAGE_PROOF_METHOD;
+  const walletFamily = primaryWalletAuthAdapter(chainNamespace, proofMethod);
+  if (walletFamily !== SUI_WALLET_FAMILY) throw fail(400, "The Sui personal-message authentication adapter is not enabled.");
+  await rateLimit(db, env, request, "primary-wallet-auth-options-sui", "wallet-sign-in", 20, 300);
+  const now = Math.floor(Date.now() / 1000);
+  const expires = now + CHALLENGE_SECONDS;
+  const challengeId = b64u(bytes(24));
+  const nonce = hex(bytes(16));
+  const issuedAt = new Date(now * 1000).toISOString();
+  const expiresAt = new Date(expires * 1000).toISOString();
+  const message = createSuiPrimaryWalletSignInMessage(
+    config, normalized.address, challengeId, nonce, issuedAt, expiresAt,
+  );
+  await db.prepare(
+    "DELETE FROM auth_wallet_identity_challenges WHERE expires_at <= ? OR (used_at IS NOT NULL AND created_at < ?)"
+  ).bind(now, now - 86400).run();
+  await db.prepare(
+    "INSERT INTO auth_wallet_identity_challenges(challenge_id,chain_namespace,chain_reference,address,address_key,address_format,wallet_family,proof_method,message,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind(
+    challengeId, chainNamespace, chainReference, normalized.address, normalized.addressKey,
+    addressFormat, walletFamily, proofMethod, message, now, expires,
+  ).run();
+  return json(200, {
+    challengeId,
+    message,
+    address: normalized.address,
+    chainNamespace,
+    chainReference,
+    addressFormat,
+    expiresAt,
+    signatureOnly: true,
+    transactionAuthorized: false,
+    spendingAuthorized: false,
+    walletFamily,
+    proofMethod,
+    walletIdentity: {
+      chainNamespace,
+      chainReference,
+      address: normalized.address,
+      addressKey: normalized.addressKey,
+      addressFormat,
+      walletFamily,
+      proofMethod,
+    },
+  });
+}
+
+async function verifySuiPrimaryWalletAuthentication(db, env, request, payload, config) {
+  const allowed = new Set([
+    "challengeId", "message", "signature", "signedMessageBytes", "createAccount",
+    "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged",
+    "privacyPolicyVersion", "walletProviderId", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+  ]);
+  if (Object.keys(payload).some((key) => !allowed.has(key)) ||
+      typeof payload.challengeId !== "string" ||
+      !/^[A-Za-z0-9_-]{24,64}$/.test(payload.challengeId) ||
+      typeof payload.message !== "string" ||
+      typeof payload.signature !== "string" ||
+      typeof payload.signedMessageBytes !== "string" ||
+      typeof payload.createAccount !== "boolean") {
+    throw fail(400, "The Sui primary-wallet sign-in response is incomplete or contains unsupported fields.");
+  }
+  await rateLimit(db, env, request, "primary-wallet-auth-verify-sui", "wallet-sign-in", 12, 300);
+  const now = Math.floor(Date.now() / 1000);
+  const challenge = await db.prepare(
+    "SELECT * FROM auth_wallet_identity_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
+  ).bind(payload.challengeId, now).first();
+  if (!challenge || payload.message !== challenge.message) {
+    throw fail(401, "The Sui wallet sign-in request is missing, expired, already used or does not match the issued message.");
+  }
+  const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
+  if (walletFamily !== SUI_WALLET_FAMILY || challenge.wallet_family !== walletFamily ||
+      challenge.chain_namespace !== SUI_MAINNET_CHAIN_NAMESPACE ||
+      challenge.chain_reference !== SUI_MAINNET_CHAIN_REFERENCE ||
+      challenge.address_format !== SUI_ADDRESS_FORMAT ||
+      challenge.proof_method !== SUI_PERSONAL_MESSAGE_PROOF_METHOD) {
+    throw fail(401, "This Sui wallet identity does not have a qualified mainnet personal-message proof adapter.");
+  }
+  let normalized;
+  try {
+    normalized = normalizeSuiPrimaryWalletAddress(challenge.address);
+  } catch {
+    throw fail(401, "The Sui wallet address failed canonical normalization.");
+  }
+  if (challenge.address_key !== normalized.addressKey) {
+    throw fail(401, "The Sui wallet address identity failed canonical normalization.");
+  }
+  const marker = b64u(bytes(18));
+  const consumed = await db.prepare(
+    "UPDATE auth_wallet_identity_challenges SET used_at = ? " +
+    "WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ? AND message = ?"
+  ).bind(marker, payload.challengeId, now, payload.message).run();
+  if (Number(consumed?.meta?.changes || 0) !== 1) {
+    throw fail(409, "This Sui wallet sign-in request has already been used. Start again.");
+  }
+
+  let client;
+  let chain;
+  try {
+    client = createSuiMainnetVerificationClient(env);
+    chain = await client.getChainIdentifier();
+  } catch {
+    throw fail(503, "Sui mainnet account verification is temporarily unavailable. Your one-time sign-in request was consumed; start again when verification is available.");
+  }
+  if (!chain || chain.chainIdentifier !== SUI_MAINNET_CHAIN_IDENTIFIER) {
+    throw fail(503, "The configured Sui verification endpoint did not confirm the official Sui mainnet chain identity.");
+  }
+
+  let verified;
+  try {
+    verified = await verifySuiPrimaryWalletSignature({
+      client,
+      address: normalized.address,
+      message: challenge.message,
+      signature: payload.signature,
+      signedMessageBytes: payload.signedMessageBytes,
+    });
+  } catch {
+    throw fail(503, "Sui mainnet could not verify this account signature. No account session was created; request a fresh challenge and retry.");
+  }
+  if (!verified) throw fail(401, "The Sui personal-message signature is invalid or is not authorized for the exact selected Sui account.");
+
+  return completePrimaryWalletAuthentication(db, env, payload, config, {
+    chainNamespace: SUI_MAINNET_CHAIN_NAMESPACE,
+    chainReference: SUI_MAINNET_CHAIN_REFERENCE,
+    address: normalized.address,
+    addressKey: normalized.addressKey,
+    addressFormat: SUI_ADDRESS_FORMAT,
+    walletFamily,
+    proofMethod: SUI_PERSONAL_MESSAGE_PROOF_METHOD,
+    chainId: null,
+  }, now);
+}
+
+
 async function issueBitcoinPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
   const keys = Object.keys(payload).sort();
   const expected = "accountTermsAccepted,accountTermsVersion,address,privacyAcknowledged,privacyPolicyVersion,walletTermsVersion";
@@ -2081,8 +2255,8 @@ async function revokeBrowserRecognition(db, env, request, payload) {
 async function diagnostics() {
   return {
     runtime: "cloudflare-workers",
-    primaryWalletAuthentication: "EIP-191 personal_sign (EVM); Ed25519 or OCMS v1 message proof (Solana mainnet); BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR); TIP-191 off-chain message proof (TRON mainnet, TronLink)",
-    walletAuthFamilies: ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet"],
+    primaryWalletAuthentication: "EIP-191 personal_sign (EVM); Ed25519 or OCMS v1 message proof (Solana mainnet); BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR); TIP-191 off-chain message proof (TRON mainnet, TronLink); Sui Wallet Standard personal-message signature verified against Sui mainnet account authorization",
+    walletAuthFamilies: ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard"],
     accountRecovery: "none; losing the permanent owner wallet permanently ends account access; only the same owner wallet can sign in",
     signInAuthorizesTransaction: false,
     paymentAcceptanceEnabled: false,
@@ -2134,6 +2308,10 @@ async function recordWalletOnlyAgreement(db, env, request, payload) {
     } else if (payload.chainNamespace === "tron") {
       const normalized = await normalizeTronPrimaryWalletAddress(payload.address);
       if (payload.chainReference !== TRON_MAINNET_CHAIN_REFERENCE) throw new Error("Only TRON mainnet wallet connections are currently supported.");
+      identityData = normalized;
+    } else if (payload.chainNamespace === SUI_MAINNET_CHAIN_NAMESPACE) {
+      const normalized = normalizeSuiPrimaryWalletAddress(payload.address);
+      if (payload.chainReference !== SUI_MAINNET_CHAIN_REFERENCE) throw new Error("Only Sui mainnet wallet connections are currently supported.");
       identityData = normalized;
     } else {
       throw new Error("This wallet network is not supported by the wallet connection agreement service.");
@@ -2252,6 +2430,10 @@ async function api(request, env, config) {
     const payload = await bodyJson(request);
     return issueTronPrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
   }
+  if (url.pathname === "/api/account/primary-wallet/sui/options" && request.method === "POST") {
+    const payload = await bodyJson(request);
+    return issueSuiPrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
+  }
   if (url.pathname === "/api/account/wallet-links/options" && request.method === "POST") {
     const payload = await bodyJson(request);
     return issueAdditionalWalletLinkChallenge(db, env, request, payload, config);
@@ -2291,6 +2473,9 @@ async function api(request, env, config) {
   }
   if (url.pathname === "/api/account/primary-wallet/tron/verify") {
     return verifyTronPrimaryWalletAuthentication(db, env, request, payload, config);
+  }
+  if (url.pathname === "/api/account/primary-wallet/sui/verify") {
+    return verifySuiPrimaryWalletAuthentication(db, env, request, payload, config);
   }
   if (url.pathname === "/api/admin/wallet-enrollment-challenge") return issueAdminWalletEnrollmentChallenge(db, env, request, payload, config);
   if (url.pathname === "/api/admin/wallet-enrollment-verify") return verifyAdminWalletEnrollment(db, env, request, payload);
