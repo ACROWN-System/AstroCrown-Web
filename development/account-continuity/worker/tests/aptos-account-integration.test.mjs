@@ -49,8 +49,10 @@ test("Aptos wallet-only connections validate the exact current account and mainn
   assert.match(handler, /payload\.chainReference !== APTOS_MAINNET_CHAIN_REFERENCE/);
   assert.match(handler, /accountCreated: false/);
   assert.match(handler, /transactionAuthorized: false/);
-  assert.match(aptosFlow, /if \(connectOnly === true\)/);
-  assert.doesNotMatch(aptosFlow, /aptos:signIn/);
+  const walletOnlyStart = aptosFlow.indexOf("if (connectOnly === true)");
+  const walletOnlyEnd = aptosFlow.indexOf("var signInFeature", walletOnlyStart);
+  assert.ok(walletOnlyStart >= 0 && walletOnlyEnd > walletOnlyStart);
+  assert.doesNotMatch(aptosFlow.slice(walletOnlyStart, walletOnlyEnd), /signInFeature|aptos:signIn/);
 });
 
 test("Aptos discovery requires the official AIP-62 Wallet Standard methods and does not trust wallet globals", () => {
