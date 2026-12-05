@@ -609,7 +609,7 @@ async function smokeTest(origin, stagingNoticeVersion) {
     !diagnostics.primaryWalletAuthentication.includes("BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR)") ||
     !diagnostics.primaryWalletAuthentication.includes("TIP-191 off-chain message proof (TRON mainnet, TronLink)") ||
     !diagnostics.primaryWalletAuthentication.includes("Sui Wallet Standard personal-message signature verified against Sui mainnet account authorization") ||
-    !diagnostics.primaryWalletAuthentication.includes("Aptos Wallet Standard SIWA v3 with on-chain authentication-key verification") ||
+    !diagnostics.primaryWalletAuthentication.includes("Aptos Wallet Standard SIWA v3 or strict AIP-62 signMessage fallback with on-chain authentication-key verification") ||
     !matchesExactList(diagnostics.walletAuthFamilies, REQUIRED_WALLET_AUTH_FAMILIES) ||
     diagnostics.accountRecovery !== "none; losing the permanent owner wallet permanently ends account access; only the same owner wallet can sign in" ||
     diagnostics.signInAuthorizesTransaction !== false ||
