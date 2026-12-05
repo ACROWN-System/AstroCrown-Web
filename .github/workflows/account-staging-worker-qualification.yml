@@ -313,9 +313,9 @@ jobs:
           assert.equal(tronChallenge.walletFamily, "tronlink-browser-wallet");
           assert.equal(tronChallenge.proofMethod, "tip191-message");
           assert.equal(tronChallenge.chainNamespace, "tron");
-          assert.equal(tronChallenge.chainReference, "0x2b6653dc");
+          assert.equal(tronChallenge.chainReference, "728126428");
           assert.equal(tronChallenge.addressFormat, "tron-base58check-41");
-          assert.ok(tronChallenge.message.includes("Chain: tron:0x2b6653dc"));
+          assert.ok(tronChallenge.message.includes("Chain: tron:728126428"));
           assert.ok(tronChallenge.message.includes("does not authorize a blockchain transaction"));
 
           const unsupportedTronAddress = await fetch(base + "/api/account/primary-wallet/tron/options", {
