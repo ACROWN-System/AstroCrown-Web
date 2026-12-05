@@ -145,7 +145,7 @@ test("CAIP extensibility migration normalises live Solana/TRON identities and pr
 
     const normalized = db.prepare(
       "SELECT identity_id,chain_namespace,chain_reference FROM auth_wallet_identity_registry WHERE identity_id IN ('solana-owner','tron-linked') ORDER BY identity_id",
-    ).all();
+    ).all().map((row) => ({ ...row }));
     assert.deepEqual(normalized, [
       { identity_id: "solana-owner", chain_namespace: "solana", chain_reference: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp" },
       { identity_id: "tron-linked", chain_namespace: "tron", chain_reference: "728126428" },
@@ -155,7 +155,7 @@ test("CAIP extensibility migration normalises live Solana/TRON identities and pr
     const historical = db.prepare(
       "SELECT chain_namespace,chain_reference FROM auth_agreement_acceptances WHERE acceptance_id='historical-acceptance'",
     ).get();
-    assert.deepEqual(historical, { chain_namespace: "solana", chain_reference: "mainnet" });
+    assert.deepEqual({ ...historical }, { chain_namespace: "solana", chain_reference: "mainnet" });
 
     // New namespaces are representable in storage, but authentication remains
     // gated by the Worker adapter allowlist, not by this database constraint.
