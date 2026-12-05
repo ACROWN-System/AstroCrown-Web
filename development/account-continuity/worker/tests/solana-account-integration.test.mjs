@@ -23,7 +23,7 @@ test("Solana challenges bind canonical mainnet address, family, proof format, no
   assert.ok(start >= 0 && end > start);
   const implementation = worker.slice(start, end);
   for (const expected of [
-    'payload.chainReference !== "mainnet"',
+    "payload.chainReference !== SOLANA_MAINNET_CHAIN_REFERENCE",
     '"solana-ed25519-message"',
     '"solana-offchain-message-v1"',
     'const chainNamespace = "solana"',
@@ -43,7 +43,7 @@ test("Solana verification consumes the one-use challenge and verifies the exact 
   assert.ok(implementation.indexOf("UPDATE auth_wallet_identity_challenges SET used_at") <
     implementation.indexOf("verifySolanaPrimaryWalletSignature"));
   assert.match(implementation, /challenge\.chain_namespace !== "solana"/);
-  assert.match(implementation, /challenge\.chain_reference !== "mainnet"/);
+  assert.match(implementation, /challenge\.chain_reference !== SOLANA_MAINNET_CHAIN_REFERENCE/);
   assert.match(implementation, /challenge\.address_key !== normalized\.addressKey/);
   assert.match(implementation, /completePrimaryWalletAuthentication/);
   assert.match(implementation, /wallet-loss|walletLossAcknowledged/i);
@@ -72,7 +72,8 @@ test("the account chooser uses Wallet Standard, exact mainnet account selection 
     'connectFeature.connect({ silent: true })',
     'addressStillSelected',
     'requiredSigners: [account.publicKey]',
-    'solana:mainnet',
+    "solana:mainnet",
+    "SOLANA_MAINNET_CHAIN_REFERENCE",
     'No connection or signing request has been made',
   ]) assert.ok(ui.includes(expected), expected + " Solana Wallet Standard behaviour is missing");
   assert.match(ui, /data-wallet-provider-id=/);
