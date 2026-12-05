@@ -1658,6 +1658,136 @@
     return requestJson("/api/account/primary-wallet/solana/verify", requestPayload);
   }
 
+
+  async function authenticateWithSuiWallet(entry, createAccount, referralId, consent, connectOnly) {
+    var wallet = entry && entry.wallet;
+    var connectFeature = wallet && wallet.features && wallet.features["standard:connect"];
+    var signFeature = wallet && wallet.features && wallet.features["sui:signPersonalMessage"];
+    if (!connectFeature || typeof connectFeature.connect !== "function" ||
+        !signFeature || typeof signFeature.signPersonalMessage !== "function") {
+      throw new Error("The selected Sui wallet no longer exposes the required Wallet Standard connect and personal-message signing capabilities.");
+    }
+    var accountSelect = document.getElementById("account-wallet-account");
+    var accountField = accountSelect ? accountSelect.closest("label") : null;
+    if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+
+    var requestedAddress = accountSelect.value || selectedWalletAddress;
+    // Wallet Standard restores previously authorized accounts in wallet.accounts.
+    // Request a new connection only when no eligible mainnet account is exposed.
+    var accounts = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
+    accounts = accounts.filter(function (account) {
+      return typeof account.address === "string" && suiAccountIsMainnet(account) &&
+        Array.isArray(account.features) && account.features.indexOf("sui:signPersonalMessage") !== -1;
+    });
+    if (!accounts.length) {
+      var connected = await connectFeature.connect();
+      var returnedAccounts = connected && Array.isArray(connected.accounts) ? connected.accounts : [];
+      accounts = returnedAccounts.length ? returnedAccounts
+        : Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
+      accounts = accounts.filter(function (account) {
+        return typeof account.address === "string" && suiAccountIsMainnet(account) &&
+          Array.isArray(account.features) && account.features.indexOf("sui:signPersonalMessage") !== -1;
+      });
+    }
+    if (!accounts.length) {
+      throw new Error("The selected Sui wallet did not expose an authorized mainnet account with personal-message signing capability.");
+    }
+
+    accountSelect.innerHTML = '<option value="">Choose an address…</option>';
+    accounts.forEach(function (account) {
+      var option = document.createElement("option");
+      option.value = account.address;
+      option.textContent = account.address.slice(0, 8) + "…" + account.address.slice(-6);
+      accountSelect.appendChild(option);
+    });
+    var preserved = requestedAddress && accounts.find(function (account) {
+      return account.address.toLowerCase() === requestedAddress.toLowerCase();
+    });
+    if (preserved) accountSelect.value = preserved.address;
+    else if (!requestedAddress && accounts.length === 1) accountSelect.value = accounts[0].address;
+    if (accountField) accountField.hidden = false;
+
+    if (!accountSelect.value || !accounts.some(function (account) {
+      return account.address === accountSelect.value;
+    })) {
+      selectedWalletAddress = "";
+      showFeedback(
+        requestedAddress
+          ? "Your previously selected Sui address is no longer available. Review the current mainnet accounts and explicitly choose one again."
+          : connectOnly === true
+            ? "Sui wallet connected. Choose the exact mainnet account for supported operations."
+            : "Choose the exact Sui mainnet account that will own your AstroCrown account.",
+        "info"
+      );
+      return null;
+    }
+
+    var address = accountSelect.value;
+    var account = accounts.find(function (candidate) { return candidate.address === address; });
+    selectedWalletAddress = address;
+    if (connectOnly === true) {
+      showFeedback("Sui wallet connected for this session. This does not create an AstroCrown account or authorize a transaction.", "success");
+      return { connected: true, address: address };
+    }
+
+    var challenge = await requestJson("/api/account/primary-wallet/sui/options", Object.assign({
+      address: address,
+      chainReference: "mainnet"
+    }, accountAgreementRequestPayload(consent)));
+    if (challenge.signatureOnly !== true || challenge.transactionAuthorized !== false ||
+        challenge.spendingAuthorized !== false ||
+        challenge.walletFamily !== "sui-wallet-standard" ||
+        challenge.chainNamespace !== "sui" || challenge.chainReference !== "mainnet" ||
+        challenge.proofMethod !== "sui-personal-message" || challenge.address !== address ||
+        typeof challenge.message !== "string") {
+      throw new Error("The server returned an invalid Sui wallet sign-in challenge. No account action was performed.");
+    }
+
+    showFeedback(
+      "Review the personal-message request in your Sui wallet. This is an off-chain signature only; it cannot transfer objects, move tokens, approve a contract or authorize a payment.",
+      "info"
+    );
+    var signed = await signFeature.signPersonalMessage({
+      message: new TextEncoder().encode(challenge.message),
+      account: account,
+      chain: "sui:mainnet"
+    });
+    if (!signed || typeof signed.bytes !== "string" || typeof signed.signature !== "string") {
+      throw new Error("The Sui wallet did not return the required Base64 signed-message bytes and signature.");
+    }
+
+    // The Wallet Standard account list is live. Recheck the exact account,
+    // chain and message-signing capability after the user approves the prompt.
+    var accountsAfterSign = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
+    var addressStillSelected = accountsAfterSign.some(function (candidate) {
+      return candidate.address === address && suiAccountIsMainnet(candidate) &&
+        Array.isArray(candidate.features) && candidate.features.indexOf("sui:signPersonalMessage") !== -1;
+    });
+    if (!addressStillSelected) {
+      throw new Error("The Sui wallet account, network or signing capability changed during signing. The authorization was not submitted; restart sign-in.");
+    }
+
+    var requestPayload = {
+      challengeId: challenge.challengeId,
+      message: challenge.message,
+      signature: signed.signature,
+      signedMessageBytes: signed.bytes,
+      createAccount: createAccount === true
+    };
+    if (createAccount === true) {
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
+      requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+      requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+      requestPayload.referralId = referralId || "";
+    }
+    return requestJson("/api/account/primary-wallet/sui/verify", requestPayload);
+  }
+
   function bitcoinAddressFormat(address) {
     if (typeof address !== "string" || address !== address.trim() || address !== address.toLowerCase()) return "";
     if (address.startsWith("bc1q") && address.length === 42) return "bitcoin-p2wpkh";
