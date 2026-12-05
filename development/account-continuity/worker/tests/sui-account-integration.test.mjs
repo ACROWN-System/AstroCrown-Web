@@ -22,10 +22,10 @@ test("Sui is an explicit qualified mainnet personal-message adapter, not a gener
 test("Sui verification requires the official mainnet chain identifier and server-side account authorization check", () => {
   assert.match(worker, /client\.getChainIdentifier\(\)/);
   assert.match(worker, /chain\.chainIdentifier !== SUI_MAINNET_CHAIN_IDENTIFIER/);
-  assert.match(worker, /client\.verifySignature/);
+  assert.match(auth, /client\.verifySignature/);
   assert.match(worker, /fullnode\.mainnet\.sui\.io/);
   assert.match(worker, /parsed\.hostname\.toLowerCase\(\) !== "fullnode\.mainnet\.sui\.io"/);
-  assert.match(worker, /personalMessage: suppliedBytes/);
+  assert.match(auth, /personalMessage: suppliedBytes/);
   assert.match(worker, /signedMessageBytes/);
   assert.match(worker, /wallet identity does not have a qualified mainnet personal-message proof adapter/i);
   assert.match(worker, /signature is invalid or is not authorized for the exact selected Sui account/i);
