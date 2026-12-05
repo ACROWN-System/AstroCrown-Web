@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+const { APTOS_SIWA_SIGNATURE_SCHEMES } = await import("../src/aptos-auth.js");
 const auth = await readFile(new URL("../src/aptos-auth.js", import.meta.url), "utf8");
 const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
 const adapters = worker.slice(worker.indexOf("const PRIMARY_WALLET_AUTH_ADAPTERS"), worker.indexOf("function primaryWalletAuthAdapter"));
@@ -21,6 +22,8 @@ test("Aptos account authentication is a separate, explicit mainnet SIWA proof ad
   assert.match(auth, /APTOS_MAINNET_CHAIN_REFERENCE = "1"/);
   assert.match(auth, /APTOS_WALLET_STANDARD_CHAIN = "aptos:mainnet"/);
   assert.match(auth, /APTOS_SIWA_PROOF_METHOD = "aptos-siwa-v3"/);
+  assert.match(auth, /normalizeAptosAuthenticationKey/);
+  assert.deepEqual(APTOS_SIWA_SIGNATURE_SCHEMES, ["ed25519", "multi_ed25519", "single_key", "multi_key"]);
   assert.match(diagnostics, /aptos-wallet-standard/);
   assert.match(worker, /primaryWallet\.chain_namespace === "aptos" \? "aptos"/);
   assert.match(worker, /walletAuthFamilies: \["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard", "aptos-wallet-standard"\]/);
@@ -77,6 +80,8 @@ test("Aptos account login reuses authorized account reads and uses only AIP-116 
   assert.match(aptosHelpers, /if \(!snapshot \|\| !snapshot\.mainnet\)/);
   assert.match(aptosHelpers, /connectFeature\.connect\(false, \{/);
   assert.match(aptosFlow, /signInFeature\.signIn\(challenge\.input\)/);
+  assert.match(aptosFlow, /does not expose the optional AIP-116 aptos:signIn feature/);
+  assert.doesNotMatch(aptosFlow, /features\["aptos:signMessage"\]|signMessageFeature|\.signMessage\(/);
   assert.match(aptosFlow, /signedOutput\.signature\.bcsToHex\(\)/);
   assert.match(aptosFlow, /signedOutput\.account\.publicKey\.bcsToHex\(\)/);
   assert.match(aptosFlow, /activeSignInContext\.changed/);
