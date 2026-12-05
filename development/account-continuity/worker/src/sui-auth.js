@@ -6,6 +6,7 @@ export const SUI_MAINNET_CHAIN_IDENTIFIER = "4btiuiMPvEENsttpZC7CZ53DruC3MAgfznD
 export const SUI_PERSONAL_MESSAGE_PROOF_METHOD = "sui-personal-message";
 export const SUI_WALLET_FAMILY = "sui-wallet-standard";
 export const SUI_ADDRESS_FORMAT = "sui-hex-32";
+export const SUI_MAX_SIGNATURE_LENGTH = 32768;
 
 export function normalizeSuiPrimaryWalletAddress(address) {
   if (typeof address !== "string" || !isValidSuiAddress(address)) {
@@ -72,7 +73,7 @@ export async function verifySuiPrimaryWalletSignature({ client, address, message
     throw new Error("The Sui mainnet signature verifier is unavailable.");
   }
   if (typeof message !== "string" || message.length < 64 || message.length > 8192 ||
-      typeof signature !== "string" || signature.length < 32 || signature.length > 8192) {
+      typeof signature !== "string" || signature.length < 32 || signature.length > SUI_MAX_SIGNATURE_LENGTH) {
     return false;
   }
 
