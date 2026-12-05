@@ -35,7 +35,7 @@ test("detected wallets are presented first and the remaining catalogue is progre
   assert.match(ui, /id="account-wallet-provider-grid"/);
   assert.match(ui, /function detectedWalletCardMarkup\(entry\)/);
   assert.match(ui, /detectedContainer\.appendChild\(card\)/);
-  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(\(wallet\.family === "evm" \|\| wallet\.family === "solana" \|\| wallet\.family === "bitcoin" \|\| wallet\.family === "tron"\) && Boolean\(providerEntry\)\)/);
+  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(\(wallet\.family === "evm" \|\| wallet\.family === "solana" \|\| wallet\.family === "sui" \|\| wallet\.family === "bitcoin" \|\| wallet\.family === "tron"\) && Boolean\(providerEntry\)\)/);
   assert.match(ui, /renderFeaturedWalletFallback\(detectedContainer, false\)/);
   assert.match(ui, /No compatible browser wallet detected\. Choose a common wallet below, or open More wallets\./);
 });
