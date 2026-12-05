@@ -53,7 +53,7 @@ test("remote staging diagnostics cover all proof adapters without weakening non-
     "BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR)",
     "TIP-191 off-chain message proof (TRON mainnet, TronLink)",
     "Sui Wallet Standard personal-message signature verified against Sui mainnet account authorization",
-    "Aptos Wallet Standard SIWA v3 with on-chain authentication-key verification",
+    "Aptos Wallet Standard SIWA v3 or strict AIP-62 signMessage fallback with on-chain authentication-key verification",
   ]) {
     assert.ok(worker.includes(proof), "Worker diagnostics omit " + proof);
     assert.ok(deployment.includes('includes("' + proof + '")'), "deployment smoke check omits " + proof);
