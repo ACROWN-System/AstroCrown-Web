@@ -98,6 +98,9 @@ test("Aptos account login reuses authorized account reads, prefers SIWA and uses
   assert.match(fallbackFlow, /address: true/);
   assert.match(fallbackFlow, /application: true/);
   assert.match(fallbackFlow, /chainId: true/);
+  assert.match(fallbackFlow, /signedOutput\.address === undefined/);
+  assert.match(fallbackFlow, /signedOutput\.application !== undefined/);
+  assert.match(fallbackFlow, /signedOutput\.chainId !== undefined/);
   assert.match(fallbackFlow, /aptos\/sign-message\/options/);
   assert.match(fallbackFlow, /aptos\/sign-message\/verify/);
   assert.doesNotMatch(fallbackFlow, /signAndSubmitTransaction|signTransaction\(/);
