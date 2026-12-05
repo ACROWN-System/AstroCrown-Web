@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+const auth = await readFile(new URL("../src/aptos-auth.js", import.meta.url), "utf8");
+const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
+const adapters = worker.slice(worker.indexOf("const PRIMARY_WALLET_AUTH_ADAPTERS"), worker.indexOf("function primaryWalletAuthAdapter"));
+const diagnostics = worker.slice(worker.indexOf("async function diagnostics()"), worker.indexOf("async function recordWalletOnlyAgreement"));
+const walletDiscovery = ui.slice(ui.indexOf("function walletHasAptosStandardFeatures"), ui.indexOf("function registerSolanaWalletStandardWallets"));
+const aptosFlowStart = ui.indexOf("async function authenticateWithAptosWallet");
+const aptosFlowEnd = ui.indexOf("function bitcoinAddressFormat", aptosFlowStart);
+const aptosFlow = ui.slice(aptosFlowStart, aptosFlowEnd);
+
+test("Aptos account authentication is a separate, explicit mainnet SIWA proof adapter", () => {
+  assert.match(adapters, /"aptos:aptos-siwa-v3": "aptos-wallet-standard"/);
+  assert.match(worker, /primary-wallet\/aptos\/options/);
+  assert.match(worker, /primary-wallet\/aptos\/verify/);
+  assert.match(auth, /APTOS_MAINNET_CHAIN_REFERENCE = "1"/);
+  assert.match(auth, /APTOS_WALLET_STANDARD_CHAIN = "aptos:mainnet"/);
+  assert.match(auth, /APTOS_SIWA_PROOF_METHOD = "aptos-siwa-v3"/);
+  assert.match(diagnostics, /aptos-wallet-standard/);
+});
+
+test("Aptos server verification uses official SIWA parsing, BCS deserialization, signature and on-chain authentication-key checks", () => {
+  assert.match(auth, /deserializeSignInOutput/);
+  assert.match(auth, /verifySignInSignature/);
+  assert.match(auth, /verifySignInMessage/);
+  assert.match(auth, /getLedgerInfo/);
+  assert.match(auth, /chain_id/);
+  assert.match(worker, /verifyAptosMainnetChain/);
+  assert.match(worker, /verifyAptosPrimaryWalletSignIn/);
+  assert.match(worker, /payload\.output\.version !== "3"/);
+  assert.match(worker, /"ed25519", "multi_ed25519", "single_key", "multi_key"/);
+});
+
+test("Aptos authentication reads the trusted fixed fullnode endpoint, not a wallet-supplied RPC URL", () => {
+  assert.match(auth, /https:\/\/fullnode\.mainnet\.aptoslabs\.com\/v1/);
+  assert.match(worker, /createAptosMainnetVerificationClient\(\)/);
+  assert.doesNotMatch(worker.slice(worker.indexOf("async function verifyAptosPrimaryWalletAuthentication"), worker.indexOf("async function issueBitcoinPrimaryWalletAuthenticationChallenge")), /payload\.output\.input\.url|walletNetwork\.url/);
+});
+
+test("Aptos wallet-only connections validate the exact current account and mainnet chain without using SIWA or creating an account", () => {
+  const start = worker.indexOf("async function recordWalletOnlyAgreement");
+  const end = worker.indexOf("\nasync function status", start);
+  assert.ok(start >= 0 && end > start);
+  const handler = worker.slice(start, end);
+  assert.match(handler, /payload\.chainNamespace === APTOS_MAINNET_CHAIN_NAMESPACE/);
+  assert.match(handler, /payload\.chainReference !== APTOS_MAINNET_CHAIN_REFERENCE/);
+  assert.match(handler, /accountCreated: false/);
+  assert.match(handler, /transactionAuthorized: false/);
+  assert.match(aptosFlow, /if \(connectOnly === true\)/);
+  assert.doesNotMatch(aptosFlow, /aptos:signIn/);
+});
+
+test("Aptos discovery requires the official AIP-62 Wallet Standard methods and does not trust wallet globals", () => {
+  assert.match(walletDiscovery, /aptos:connect/);
+  assert.match(walletDiscovery, /aptos:account/);
+  assert.match(walletDiscovery, /aptos:network/);
+  assert.match(walletDiscovery, /aptos:onAccountChange/);
+  assert.match(walletDiscovery, /aptos:onNetworkChange/);
+  assert.match(walletDiscovery, /aptos:signMessage/);
+  assert.match(walletDiscovery, /aptos:signTransaction/);
+  assert.match(ui, /walletHasAptosSignIn/);
+  assert.doesNotMatch(walletDiscovery, /window\.aptos|window\.petra/);
+});
+
+test("Aptos account login reuses authorized account reads and uses only AIP-116 signIn, never transaction signing", () => {
+  assert.match(aptosFlow, /accountFeature\.account\(\)/);
+  assert.match(aptosFlow, /networkFeature\.network\(\)/);
+  assert.match(aptosFlow, /if \(!snapshot \|\| !snapshot\.mainnet\)/);
+  assert.match(aptosFlow, /connectFeature\.connect\(false, \{/);
+  assert.match(aptosFlow, /signInFeature\.signIn\(challenge\.input\)/);
+  assert.match(aptosFlow, /signedOutput\.signature\.bcsToHex\(\)/);
+  assert.match(aptosFlow, /signedOutput\.account\.publicKey\.bcsToHex\(\)/);
+  assert.match(aptosFlow, /activeSignInContext\.changed/);
+  assert.match(aptosFlow, /\/api\/account\/primary-wallet\/aptos\/options/);
+  assert.match(aptosFlow, /\/api\/account\/primary-wallet\/aptos\/verify/);
+  assert.doesNotMatch(aptosFlow, /signAndSubmitTransaction|signTransaction\(/);
+});
+
+test("Aptos provider/network metadata is stored with CAIP-2 aptos:1 while the SIWA message uses aptos:mainnet", () => {
+  assert.match(ui, /chainNamespace: "aptos", chainReference: "1"/);
+  assert.match(ui, /chainId: "aptos:mainnet"/);
+  assert.match(ui, /primaryWallet\.chainNamespace === "aptos" \? "Aptos mainnet"/);
+});
