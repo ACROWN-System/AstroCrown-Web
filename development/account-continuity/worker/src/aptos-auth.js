@@ -1,0 +1,118 @@
+import { Aptos, AptosConfig, Network } from "@aptos-labs/ts-sdk";
+import {
+  createSignInMessage,
+  deserializeSignInOutput,
+  parseSignInMessage,
+  verifySignInMessage,
+  verifySignInSignature,
+} from "@aptos-labs/siwa";
+
+export const APTOS_MAINNET_CHAIN_NAMESPACE = "aptos";
+export const APTOS_MAINNET_CHAIN_REFERENCE = "1";
+export const APTOS_MAINNET_CHAIN_ID = 1;
+export const APTOS_WALLET_STANDARD_CHAIN = "aptos:mainnet";
+export const APTOS_SIWA_PROOF_METHOD = "aptos-siwa-v3";
+export const APTOS_WALLET_FAMILY = "aptos-wallet-standard";
+export const APTOS_ADDRESS_FORMAT = "aptos-hex-32";
+export const APTOS_MAINNET_FULLNODE = "https://fullnode.mainnet.aptoslabs.com/v1";
+export const APTOS_SIWA_VERSION = "3";
+export const APTOS_SIWA_SIGNATURE_SCHEMES = Object.freeze([
+  "ed25519",
+  "multi_ed25519",
+  "single_key",
+  "multi_key",
+]);
+export const APTOS_SIWA_MAX_BCS_HEX_LENGTH = 32768;
+
+export function normalizeAptosPrimaryWalletAddress(address) {
+  if (typeof address !== "string" || address !== address.trim() ||
+      !/^0x[0-9a-f]{1,64}$/i.test(address)) {
+    throw new Error("The Aptos wallet address must be a 32-byte hexadecimal account address.");
+  }
+  const normalized = "0x" + address.slice(2).toLowerCase().padStart(64, "0");
+  return {
+    address: normalized,
+    addressKey: normalized,
+    addressFormat: APTOS_ADDRESS_FORMAT,
+    chainNamespace: APTOS_MAINNET_CHAIN_NAMESPACE,
+    chainReference: APTOS_MAINNET_CHAIN_REFERENCE,
+  };
+}
+
+export function createAptosPrimaryWalletSignInInput(config, address, challengeId, nonce, issuedAt, expiresAt) {
+  const normalized = normalizeAptosPrimaryWalletAddress(address);
+  const origin = new URL(config.origin);
+  return {
+    domain: origin.host,
+    address: normalized.address,
+    uri: config.origin,
+    version: "1",
+    statement: "Sign in to AstroCrown with this permanent owner wallet. This is an off-chain signature only and does not authorize transactions or spending.",
+    chainId: APTOS_WALLET_STANDARD_CHAIN,
+    nonce,
+    issuedAt,
+    expirationTime: expiresAt,
+    requestId: challengeId,
+  };
+}
+
+export function createAptosPrimaryWalletSignInMessage(input) {
+  return createSignInMessage(input);
+}
+
+export function createAptosMainnetVerificationClient() {
+  return new Aptos(new AptosConfig({
+    network: Network.MAINNET,
+    fullnode: APTOS_MAINNET_FULLNODE,
+  }));
+}
+
+export async function verifyAptosMainnetChain(client) {
+  if (!client || typeof client.getLedgerInfo !== "function") {
+    throw new Error("The Aptos mainnet verification client is unavailable.");
+  }
+  const ledger = await client.getLedgerInfo();
+  if (!ledger || Number(ledger.chain_id) !== APTOS_MAINNET_CHAIN_ID) {
+    throw new Error("The configured Aptos endpoint did not confirm the official mainnet chain ID.");
+  }
+  return true;
+}
+
+export async function verifyAptosPrimaryWalletSignIn({ client, expectedMessage, serializedOutput }) {
+  if (!client || typeof client.getAccountInfo !== "function" ||
+      typeof client.config !== "object") {
+    throw new Error("The Aptos mainnet account verifier is unavailable.");
+  }
+  if (typeof expectedMessage !== "string" || expectedMessage.length < 64 ||
+      expectedMessage.length > 8192 || !serializedOutput || typeof serializedOutput !== "object") {
+    return false;
+  }
+  if (serializedOutput.version !== APTOS_SIWA_VERSION ||
+      typeof serializedOutput.type !== "string" ||
+      !APTOS_SIWA_SIGNATURE_SCHEMES.includes(serializedOutput.type) ||
+      typeof serializedOutput.signature !== "string" ||
+      typeof serializedOutput.publicKey !== "string" ||
+      !/^0x(?:[0-9a-f]{2})+$/i.test(serializedOutput.signature) ||
+      !/^0x(?:[0-9a-f]{2})+$/i.test(serializedOutput.publicKey) ||
+      serializedOutput.signature.length > APTOS_SIWA_MAX_BCS_HEX_LENGTH ||
+      serializedOutput.publicKey.length > APTOS_SIWA_MAX_BCS_HEX_LENGTH) {
+    return false;
+  }
+
+  const parsedExpected = parseSignInMessage(expectedMessage);
+  if (!parsedExpected.valid) return false;
+
+  const decoded = await deserializeSignInOutput(serializedOutput);
+  if (!decoded || decoded.version !== APTOS_SIWA_VERSION ||
+      !APTOS_SIWA_SIGNATURE_SCHEMES.includes(decoded.type)) return false;
+
+  const signatureResult = await verifySignInSignature(decoded, { aptos: client });
+  if (!signatureResult.valid) return false;
+
+  const messageResult = await verifySignInMessage({
+    input: decoded.input,
+    expected: parsedExpected.data,
+    publicKey: decoded.publicKey,
+  }, { aptos: client });
+  return messageResult.valid === true;
+}
