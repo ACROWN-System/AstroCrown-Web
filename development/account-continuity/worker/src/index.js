@@ -1,6 +1,6 @@
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
 import { SuiGrpcClient } from "@mysten/sui/grpc";
-import { createAptosMainnetVerificationClient, verifyAptosMainnetChain, normalizeAptosPrimaryWalletAddress, createAptosPrimaryWalletSignInInput, createAptosPrimaryWalletSignInMessage, verifyAptosPrimaryWalletSignIn, APTOS_MAINNET_CHAIN_NAMESPACE, APTOS_MAINNET_CHAIN_REFERENCE, APTOS_SIWA_PROOF_METHOD, APTOS_WALLET_FAMILY, APTOS_ADDRESS_FORMAT } from "./aptos-auth.js";
+import { createAptosMainnetVerificationClient, verifyAptosMainnetChain, normalizeAptosPrimaryWalletAddress, createAptosPrimaryWalletSignInInput, createAptosPrimaryWalletSignInMessage, createAptosWalletStandardMessageChallenge, verifyAptosWalletStandardSignMessage, APTOS_MAINNET_CHAIN_NAMESPACE, APTOS_MAINNET_CHAIN_REFERENCE, APTOS_SIWA_PROOF_METHOD, APTOS_SIGN_MESSAGE_PROOF_METHOD, APTOS_WALLET_FAMILY, APTOS_ADDRESS_FORMAT } from "./aptos-auth.js";
 import { formatCaip2ChainId, formatCaip10AccountId } from "./chain-identifiers.js";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
@@ -35,6 +35,7 @@ const PRIMARY_WALLET_AUTH_ADAPTERS = Object.freeze({
   "solana:solana-offchain-message-v1": "solana-wallet-standard",
   "sui:sui-personal-message": "sui-wallet-standard",
   "aptos:aptos-siwa-v3": "aptos-wallet-standard",
+  "aptos:aptos-sign-message-v1": "aptos-wallet-standard",
 });
 
 function primaryWalletAuthAdapter(chainNamespace, proofMethod) {
@@ -2106,6 +2107,179 @@ async function verifyAptosPrimaryWalletAuthentication(db, env, request, payload,
 }
 
 
+async function issueAptosWalletStandardMessageChallenge(db, env, request, payload, config) {
+  const keys = Object.keys(payload).sort();
+  const expected = "accountTermsAccepted,accountTermsVersion,address,chainReference,privacyAcknowledged,privacyPolicyVersion,walletTermsVersion";
+  if (keys.length !== 7 || keys.join(",") !== expected ||
+      payload.chainReference !== APTOS_MAINNET_CHAIN_REFERENCE) {
+    throw fail(400, "Provide an exact Aptos mainnet account address and the required current account agreement versions.");
+  }
+  validateAccountAgreement(payload);
+  let normalized;
+  try {
+    normalized = normalizeAptosPrimaryWalletAddress(payload.address);
+  } catch {
+    throw fail(400, "The selected Aptos account address is not a valid 32-byte hexadecimal address.");
+  }
+
+  const proofMethod = APTOS_SIGN_MESSAGE_PROOF_METHOD;
+  const walletFamily = primaryWalletAuthAdapter(APTOS_MAINNET_CHAIN_NAMESPACE, proofMethod);
+  if (walletFamily !== APTOS_WALLET_FAMILY) throw fail(400, "The Aptos Wallet Standard signMessage fallback is not enabled.");
+  await rateLimit(db, env, request, "primary-wallet-auth-options-aptos-message", "wallet-sign-in", 20, 300);
+  const now = Math.floor(Date.now() / 1000);
+  const expires = now + CHALLENGE_SECONDS;
+  const challengeId = b64u(bytes(24));
+  const nonce = b64u(bytes(24));
+  const expiresAt = new Date(expires * 1000).toISOString();
+  const challenge = createAptosWalletStandardMessageChallenge(
+    config, normalized.address, challengeId, nonce, expiresAt,
+  );
+
+  await db.prepare(
+    "DELETE FROM auth_wallet_identity_challenges WHERE expires_at <= ? OR (used_at IS NOT NULL AND created_at < ?)"
+  ).bind(now, now - 86400).run();
+  await db.prepare(
+    "INSERT INTO auth_wallet_identity_challenges(challenge_id,chain_namespace,chain_reference,address,address_key,address_format,wallet_family,proof_method,message,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
+  ).bind(
+    challengeId, APTOS_MAINNET_CHAIN_NAMESPACE, APTOS_MAINNET_CHAIN_REFERENCE,
+    normalized.address, normalized.addressKey, APTOS_ADDRESS_FORMAT, walletFamily,
+    proofMethod, challenge.fullMessage, now, expires,
+  ).run();
+
+  return json(200, {
+    challengeId,
+    address: normalized.address,
+    chainNamespace: APTOS_MAINNET_CHAIN_NAMESPACE,
+    chainReference: APTOS_MAINNET_CHAIN_REFERENCE,
+    addressFormat: APTOS_ADDRESS_FORMAT,
+    application: challenge.application,
+    chainId: challenge.chainId,
+    nonce: challenge.nonce,
+    message: challenge.message,
+    fullMessage: challenge.fullMessage,
+    expiresAt,
+    signatureOnly: true,
+    transactionAuthorized: false,
+    spendingAuthorized: false,
+    walletFamily,
+    proofMethod,
+    walletIdentity: {
+      chainNamespace: APTOS_MAINNET_CHAIN_NAMESPACE,
+      chainReference: APTOS_MAINNET_CHAIN_REFERENCE,
+      address: normalized.address,
+      addressKey: normalized.addressKey,
+      addressFormat: APTOS_ADDRESS_FORMAT,
+      walletFamily,
+      proofMethod,
+    },
+  });
+}
+
+async function verifyAptosWalletStandardMessageAuthentication(db, env, request, payload, config) {
+  const allowed = new Set([
+    "challengeId", "output", "createAccount",
+    "accountTermsAccepted", "accountTermsVersion", "walletTermsVersion", "privacyAcknowledged",
+    "privacyPolicyVersion", "walletProviderId", "walletLossAcknowledged", "walletLossNoticeVersion", "referralId",
+  ]);
+  if (Object.keys(payload).some((key) => !allowed.has(key)) ||
+      typeof payload.challengeId !== "string" ||
+      !/^[A-Za-z0-9_-]{24,64}$/.test(payload.challengeId) ||
+      typeof payload.createAccount !== "boolean" ||
+      !payload.output || typeof payload.output !== "object" || Array.isArray(payload.output)) {
+    throw fail(400, "The Aptos Wallet Standard signMessage response is incomplete or contains unsupported fields.");
+  }
+  const outputKeys = Object.keys(payload.output).sort().join(",");
+  if (outputKeys !== "address,application,chainId,fullMessage,message,nonce,prefix,publicKey,signature" ||
+      payload.output.prefix !== "APTOS" ||
+      typeof payload.output.address !== "string" ||
+      typeof payload.output.application !== "string" ||
+      payload.output.chainId !== 1 ||
+      typeof payload.output.fullMessage !== "string" ||
+      typeof payload.output.message !== "string" ||
+      typeof payload.output.nonce !== "string" ||
+      typeof payload.output.publicKey !== "string" ||
+      typeof payload.output.signature !== "string" ||
+      payload.output.fullMessage.length > 4096 ||
+      payload.output.message.length > 1024 ||
+      payload.output.nonce.length > 128 ||
+      payload.output.application.length > 255 ||
+      payload.output.publicKey.length > 32768 ||
+      payload.output.signature.length > 32768 ||
+      !/^0x(?:[0-9a-f]{2})+$/i.test(payload.output.publicKey) ||
+      !/^0x(?:[0-9a-f]{2})+$/i.test(payload.output.signature)) {
+    throw fail(400, "The Aptos Wallet Standard signMessage response contains missing, extra or oversized fields.");
+  }
+
+  await rateLimit(db, env, request, "primary-wallet-auth-verify-aptos-message", "wallet-sign-in", 12, 300);
+  const now = Math.floor(Date.now() / 1000);
+  const challenge = await db.prepare(
+    "SELECT * FROM auth_wallet_identity_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
+  ).bind(payload.challengeId, now).first();
+  if (!challenge || challenge.message !== payload.output.fullMessage) {
+    throw fail(401, "The Aptos message-signing challenge is missing, expired, already used or differs from the issued full message.");
+  }
+  const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
+  if (walletFamily !== APTOS_WALLET_FAMILY || challenge.wallet_family !== walletFamily ||
+      challenge.chain_namespace !== APTOS_MAINNET_CHAIN_NAMESPACE ||
+      challenge.chain_reference !== APTOS_MAINNET_CHAIN_REFERENCE ||
+      challenge.address_format !== APTOS_ADDRESS_FORMAT ||
+      challenge.proof_method !== APTOS_SIGN_MESSAGE_PROOF_METHOD) {
+    throw fail(401, "This Aptos wallet identity does not have the qualified mainnet signMessage fallback adapter.");
+  }
+  let normalized;
+  try {
+    normalized = normalizeAptosPrimaryWalletAddress(challenge.address);
+  } catch {
+    throw fail(401, "The Aptos owner address failed canonical normalization.");
+  }
+  if (challenge.address_key !== normalized.addressKey) {
+    throw fail(401, "The Aptos owner identity failed canonical normalization.");
+  }
+
+  const marker = b64u(bytes(18));
+  const consumed = await db.prepare(
+    "UPDATE auth_wallet_identity_challenges SET used_at = ? " +
+    "WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ? AND message = ?"
+  ).bind(marker, payload.challengeId, now, challenge.message).run();
+  if (Number(consumed?.meta?.changes || 0) !== 1) {
+    throw fail(409, "This Aptos message-signing challenge has already been used. Start again.");
+  }
+
+  let aptosClient;
+  try {
+    aptosClient = createAptosMainnetVerificationClient();
+    await verifyAptosMainnetChain(aptosClient);
+  } catch {
+    throw fail(503, "Aptos mainnet account verification is temporarily unavailable or did not confirm chain ID 1. Your one-time sign-in request was consumed; start again when verification is available.");
+  }
+
+  let verified;
+  try {
+    verified = await verifyAptosWalletStandardSignMessage({
+      client: aptosClient,
+      expectedFullMessage: challenge.message,
+      output: payload.output,
+    });
+  } catch {
+    throw fail(503, "Aptos mainnet could not complete the Wallet Standard message signature or current authentication-key check. No AstroCrown session was created; request a fresh challenge and retry.");
+  }
+  if (!verified) {
+    throw fail(401, "The Aptos Wallet Standard signature, application, account, chain, nonce or current authentication key did not match this exact owner wallet.");
+  }
+
+  return completePrimaryWalletAuthentication(db, env, payload, config, {
+    chainNamespace: APTOS_MAINNET_CHAIN_NAMESPACE,
+    chainReference: APTOS_MAINNET_CHAIN_REFERENCE,
+    address: normalized.address,
+    addressKey: normalized.addressKey,
+    addressFormat: APTOS_ADDRESS_FORMAT,
+    walletFamily,
+    proofMethod: APTOS_SIGN_MESSAGE_PROOF_METHOD,
+    chainId: null,
+  }, now);
+}
+
+
 async function issueBitcoinPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
   const keys = Object.keys(payload).sort();
   const expected = "accountTermsAccepted,accountTermsVersion,address,privacyAcknowledged,privacyPolicyVersion,walletTermsVersion";
@@ -2451,7 +2625,7 @@ async function revokeBrowserRecognition(db, env, request, payload) {
 async function diagnostics() {
   return {
     runtime: "cloudflare-workers",
-    primaryWalletAuthentication: "EIP-191 personal_sign (EVM); Ed25519 or OCMS v1 message proof (Solana mainnet); BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR); TIP-191 off-chain message proof (TRON mainnet, TronLink); Sui Wallet Standard personal-message signature verified against Sui mainnet account authorization; Aptos Wallet Standard SIWA v3 with on-chain authentication-key verification",
+    primaryWalletAuthentication: "EIP-191 personal_sign (EVM); Ed25519 or OCMS v1 message proof (Solana mainnet); BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR); TIP-191 off-chain message proof (TRON mainnet, TronLink); Sui Wallet Standard personal-message signature verified against Sui mainnet account authorization; Aptos Wallet Standard SIWA v3 or strict AIP-62 signMessage fallback with on-chain authentication-key verification",
     walletAuthFamilies: ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard", "aptos-wallet-standard"],
     accountRecovery: "none; losing the permanent owner wallet permanently ends account access; only the same owner wallet can sign in",
     signInAuthorizesTransaction: false,
@@ -2638,6 +2812,10 @@ async function api(request, env, config) {
     const payload = await bodyJson(request);
     return issueAptosPrimaryWalletAuthenticationChallenge(db, env, request, payload, config);
   }
+  if (url.pathname === "/api/account/primary-wallet/aptos/sign-message/options" && request.method === "POST") {
+    const payload = await bodyJson(request);
+    return issueAptosWalletStandardMessageChallenge(db, env, request, payload, config);
+  }
   if (url.pathname === "/api/account/wallet-links/options" && request.method === "POST") {
     const payload = await bodyJson(request);
     return issueAdditionalWalletLinkChallenge(db, env, request, payload, config);
@@ -2683,6 +2861,9 @@ async function api(request, env, config) {
   }
   if (url.pathname === "/api/account/primary-wallet/aptos/verify") {
     return verifyAptosPrimaryWalletAuthentication(db, env, request, payload, config);
+  }
+  if (url.pathname === "/api/account/primary-wallet/aptos/sign-message/verify") {
+    return verifyAptosWalletStandardMessageAuthentication(db, env, request, payload, config);
   }
   if (url.pathname === "/api/admin/wallet-enrollment-challenge") return issueAdminWalletEnrollmentChallenge(db, env, request, payload, config);
   if (url.pathname === "/api/admin/wallet-enrollment-verify") return verifyAdminWalletEnrollment(db, env, request, payload);
