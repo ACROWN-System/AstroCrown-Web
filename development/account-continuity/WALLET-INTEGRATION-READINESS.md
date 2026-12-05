@@ -150,6 +150,14 @@ The TronLink TIP-6963/TIP-191 adapter was consolidated into merged PR #230 and u
 - TronLink: [TIP-6963 provider discovery](https://docs.tronlink.org/dapp/getting-started/) · [provider events and TIP-6963](https://docs.tronlink.org/plugin-wallet/passive-messages/) · [TIP-191 message signing](https://docs.tronlink.org/dapp/message-signing/) · [TIP-3326 network switch](https://docs.tronlink.org/plugin-wallet/active-requests/)
 
 
+## 8. Deferred independent account contexts and workspace sessions
+
+**Current behaviour, not a supported multi-account workspace feature:** the Worker issues one `acrown_account_session` HttpOnly cookie for the AstroCrown origin, with `Path=/` and a 30-minute lifetime. Browsers send that same origin cookie to all tabs and ordinary windows in the same browser profile. Therefore signing into a different AstroCrown account in one tab replaces the browser's active cookie context for the other tabs/windows in that profile. Multiple tabs/windows must not be described as isolated simultaneous account sessions.
+
+**Compatibility requirement for future work:** professional/client workspaces may eventually need several independently authenticated accounts at once, but this must be designed as a server-enforced session-context feature, not implemented by relying on `sessionStorage`, a tab identifier, a different cookie `Path`, or client-side account selection alone. A future design must bind every request, session, CSRF/origin guard, permission check, wallet challenge and audit event to an opaque server-validated workspace context and exact account ID. Account switching must not silently reassign a pending signature, linked wallet, delegated permission or transaction. The browser UI should clearly display the active account context, and each simultaneous context must have a secure, revocable and independently expiring server session.
+
+**Interim operating boundary:** use separate browser profiles when genuinely independent account sessions are needed. This is a browser isolation workaround, not an AstroCrown Professional product capability. Do not add native desktop/PWA multi-account claims until wallet-provider discovery, wallet-window authorization, session isolation and account-context switching are separately qualified.
+
 ## 8. Broad ecosystem compatibility and standards reuse
 
 **Status:** foundational compatibility requirement. This section does not claim that every listed ecosystem or wallet brand is currently supported.
