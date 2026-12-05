@@ -15,7 +15,7 @@ This is the implementation gate for wallets presented in the AstroCrown account 
 
 ## Current account sign-in capability
 
-The account Worker retains the existing EVM EOA authentication contract and now contains separate Solana Wallet Standard, Bitcoin BIP-322 Simple and TronLink TIP-191 sign-in adapters on the namespace-aware identity registry. Each family has its own server allowlist entry, chain namespace/reference, canonical address validation and signature verifier. Qualification status is tracked on draft PRs #227, #228 and the dedicated TronLink integration PR. Passing CI is not release approval: each PR remains open and unmerged pending review and acceptance.
+The deployed multi-chain account implementation from merged PR #230 provides four primary-wallet authentication families: EVM EOA / EIP-191, Solana mainnet / Wallet Standard Ed25519 or OCMS v1, Bitcoin mainnet / BIP-322 Simple for supported P2WPKH and single-key P2TR addresses, and TRON mainnet / TronLink TIP-191. Each family has a separate server allowlist entry, chain namespace/reference, canonical address validation and signature verifier. Draft PR #254 adds a candidate Sui mainnet Wallet Standard personal-message adapter and CAIP-extensible identity schema; it is not merged, deployed or real-wallet qualified. Automated CI results are not production or browser qualification.
 
 ### Currently eligible EVM wallets
 
@@ -36,15 +36,15 @@ Discovery uses EIP-6963 where available, legacy window.ethereum as a compatibili
 
 The Core entry refers to the browser extension. Core Mobile does not expose an injected provider for direct page connection and is not treated as supported through the excluded relay route.
 
-## Catalogue families withheld pending full account integration
+## Additional wallet and chain families: readiness boundaries
 
-These entries may remain in the source catalogue for future work, but the account chooser must not render them as available choices until their family adapter and Worker verification are complete.
+Catalogue presence is not evidence of a working connection. The chooser renders a wallet as detected only when its documented provider is present. A selectable authentication path requires an active, fully qualified server adapter and the exact signing feature for the selected account.
 
 | Wallets | Required connection and proof work |
 |---|---|
-| Xverse, UniSat, Leather | A direct browser adapter is staged in PR #228. It is limited to Bitcoin mainnet native SegWit P2WPKH and single-key Taproot P2TR, with BIP-322 Simple proofs only. Legacy BIP-137, P2PKH, P2SH, P2WSH and script-spend Taproot are rejected. This draft remains pending full qualification; it does not enable Bitcoin Core or desktop wallets. |
-| Solflare, Backpack, Phantom (Solana) | Solana Wallet Standard discovery, exact account and cluster selection, solana:signMessage, and Ed25519 signature verification in the Worker. The repository already contains a Genesis-preview Solana provider adapter that can be reviewed and reused, but that does not make account sign-in Solana-ready. |
-| Bitcoin Core, Electrum, Sparrow Wallet, Exodus | Verify a supported, secure application connection surface for each product. Never expose Bitcoin Core/Electrum RPC credentials or unrestricted local RPC to a public web page. An integration must be explicitly user-authorized, scoped to message signing, and tested on supported operating systems. |
+| Xverse, UniSat, Leather | The deployed direct browser adapter supports Bitcoin mainnet BIP-322 Simple only, limited to native SegWit P2WPKH and single-key Taproot P2TR. Legacy BIP-137, P2PKH, P2SH, P2WSH and script-spend Taproot are rejected. This does not enable Bitcoin Core or desktop wallets. |
+| Solflare, Backpack, Phantom (Solana) | Solana mainnet account sign-in is implemented through Wallet Standard discovery and the account-advertised solana:signOffchainMessage or solana:signMessage feature. Exact mainnet account selection and Worker-side Ed25519/OCMS verification are required. Other Solana wallets can work through the same standard when they expose the supported feature. |
+| Bitcoin Core, Electrum, Sparrow Wallet, Exodus | Desktop/full-node connection is not currently qualified. Never expose node RPC credentials or unrestricted local RPC to a public web page. A future integration must use an explicitly user-authorized, narrowly scoped signing surface and be qualified separately on supported operating systems. |
 | Ledger | A direct hardware-wallet adapter with account derivation/address confirmation and off-chain message signing. Ledger's current browser provider uses WebHID/WebBluetooth; mobile browser support is not available, and the SDK requires partner configuration. |
 | Trezor | A browser-compatible Trezor Connect adapter with exact derivation path/address confirmation and off-chain message signing; qualify supported browsers and device models. |
 | Keystone, BitBox02, Coldcard, Passport, SafePal | Each needs its own documented direct device/application or QR signing adapter, exact address confirmation and server-side proof verifier. Do not imply that support for one hardware brand means support for the others. |
@@ -168,7 +168,7 @@ The staged TronLink adapter uses the same AstroCrown account record, expiring se
 
 - EVM: use EIP-6963 discovery and EIP-1193 provider capabilities; keep legacy provider fallback only for compatibility. EIP-6963 rdns is self-attested metadata, not a security identity or capability proof. Do not authorize features based on a logo, label or RDNS value alone.
 - Solana: use Wallet Standard discovery and request only the account's advertised off-chain message-signing feature.
-- Sui: assess its Wallet Standard integration and sui:signPersonalMessage capability before adding brand-specific adapters.
+- Sui: draft PR #254 adds sui:signPersonalMessage authentication through the Wallet Standard. It uses canonical CAIP-2 sui:mainnet, checks the full Base58 mainnet genesis chain identifier returned by the official Sui gRPC endpoint, and verifies signer authority for the exact Sui account through Mysten's maintained SDK. It remains candidate-only until CI, exact-provider browser tests and staging migration/deployment are separately qualified. Slush's browser extension and mobile app automatically implement Wallet Standard; its web app requires the separate Slush Wallet SDK and is not yet integrated. Nightly documents Sui injection and can be used only when the discovered Wallet Standard object exposes the personal-message feature. Suiet is removed from the catalogue because its operator ended wallet service on 14 November 2026. The public Sui full-node endpoint is rate-limited (roughly 100 requests per 30 seconds) and is staging/low-volume only, not a production RPC plan.
 - Aptos: assess AIP-62 and the maintained Aptos Wallet Standard interface; review SDK versioning and dependency/supply-chain exposure before adding the package.
 - TRON: assess the maintained TronWallet Adapter for additional direct-provider brands. Preserve the existing TIP-191 server verifier and do not enable wallet adapters that rely on excluded relay paths.
 - Bitcoin: assess Sats Connect and other documented direct provider interfaces for broader coverage. Keep BIP-322 proof variants and script/address support explicit; do not assume all Bitcoin wallets implement the same message-signing methods.
@@ -221,3 +221,12 @@ A brand is not supported merely because its name or logo is in the catalogue. UI
 - [ERC-1271 contract signature validation](https://eips.ethereum.org/EIPS/eip-1271) · [ERC-6492 counterfactual signatures](https://eips.ethereum.org/EIPS/eip-6492)
 - [TRON namespace CAIP-2 profile](https://namespaces.chainagnostic.org/tron/caip2) · [Solana namespace CAIP-2 profile](https://namespaces.chainagnostic.org/solana/caip2)
 
+
+
+### Sui wallet catalogue and authentication notes
+
+- Current draft Sui catalogue entries are Slush and Nightly. They are not brand-level endorsements: selection is available only when direct Wallet Standard discovery returns the expected account and sui:signPersonalMessage feature.
+- Slush's browser extension and native mobile app work through Wallet Standard. Slush's web-app connection path is a different integration requiring @mysten/slush-wallet, and is not included in the current candidate.
+- Nightly's developer documentation states that its extension is injectable on Sui. AstroCrown still checks the actual Wallet Standard features rather than trusting the brand name.
+- Suiet's operator announced that its wallet/API service would end on 14 November 2026. Do not present it as a current supported wallet or encourage new users to install it. Historical wallet access is not equivalent to an active supported provider.
+- The Sui gRPC getChainIdentifier() value is the full Base58 genesis digest. The older 35834a8a value is only a four-byte hexadecimal shorthand. Do not compare the full gRPC return value to that shorthand. PR #254 pins the full mainnet identifier 4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S and separately uses CAIP-2 sui:mainnet as the stable account chain reference.
