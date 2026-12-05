@@ -61,7 +61,7 @@ test("Bitcoin proof verification consumes the exact one-use challenge before com
 test("Bitcoin owner identities use the CAIP-2 mainnet reference and remain immutable in the shared account registry", () => {
   assert.match(verifier, /BITCOIN_MAINNET_CHAIN_NAMESPACE = "bip122"/);
   assert.match(verifier, /BITCOIN_MAINNET_CHAIN_REFERENCE = "000000000019d6689c085ae165831e93"/);
-  assert.match(worker, /primaryWallet\.chain_namespace === "bip122" \? "bitcoin"/);
+  assert.match(worker, /const network = primaryWallet\?\.chain_namespace === "eip155"\s*\? "ethereum"\s*:\s*primaryWallet\?\.chain_namespace \|\| null/);
   assert.match(worker, /chainNamespace: BITCOIN_MAINNET_CHAIN_NAMESPACE/);
   assert.match(worker, /chainReference: BITCOIN_MAINNET_CHAIN_REFERENCE/);
   assert.match(worker, /wallet_role = 'primary'/);
@@ -69,7 +69,7 @@ test("Bitcoin owner identities use the CAIP-2 mainnet reference and remain immut
 });
 
 test("Bitcoin owners remain authenticated in Genesis status without acquiring an unsupported Genesis profile", () => {
-  assert.match(worker, /primaryWallet\?\.chain_namespace === "bip122" \? "bitcoin"/);
+  assert.match(worker, /const network = primaryWallet\?\.chain_namespace === "eip155"\s*\? "ethereum"\s*:\s*primaryWallet\?\.chain_namespace \|\| null/);
   assert.match(worker, /account && primaryWallet && network \?/);
   assert.match(genesis, /if \(!NETWORKS\.has\(primaryNetwork\)\)/);
   assert.match(genesis, /status: "PRIMARY_NETWORK_UNSUPPORTED"/);
