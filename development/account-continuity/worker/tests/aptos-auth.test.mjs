@@ -20,10 +20,14 @@ import {
   APTOS_MAINNET_CHAIN_NAMESPACE,
   APTOS_MAINNET_CHAIN_REFERENCE,
   APTOS_SIWA_PROOF_METHOD,
+  APTOS_SIGN_MESSAGE_PROOF_METHOD,
   APTOS_WALLET_FAMILY,
   APTOS_WALLET_STANDARD_CHAIN,
   createAptosPrimaryWalletSignInInput,
   createAptosPrimaryWalletSignInMessage,
+  createAptosWalletStandardMessageChallenge,
+  parseAptosWalletStandardSignedMessage,
+  verifyAptosWalletStandardSignMessage,
   normalizeAptosPrimaryWalletAddress,
   normalizeAptosAuthenticationKey,
   APTOS_SIWA_SIGNATURE_SCHEMES,
@@ -63,6 +67,22 @@ async function createWalletOutputForNativeAccount(account, input) {
   });
 }
 
+function createWalletStandardMessageOutput(account, challenge, overrides = {}) {
+  const signature = account.sign(new TextEncoder().encode(challenge.fullMessage));
+  return {
+    address: challenge.address,
+    application: challenge.application,
+    chainId: challenge.chainId,
+    fullMessage: challenge.fullMessage,
+    message: challenge.message,
+    nonce: challenge.nonce,
+    prefix: "APTOS",
+    publicKey: account.publicKey.bcsToHex().toString(),
+    signature: signature.bcsToHex().toString(),
+    ...overrides,
+  };
+}
+
 function createClientFor(account, authenticationKey) {
   return {
     config: {},
@@ -74,6 +94,189 @@ function createClientFor(account, authenticationKey) {
     },
   };
 }
+
+test("Aptos Wallet Standard fallback creates the canonical application/account/nonce/mainnet message", () => {
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const challenge = createAptosWalletStandardMessageChallenge(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-sign-message-0123456789",
+    "nonce-aptos-sign-message-0123456789",
+    "2026-12-06T00:05:00.000Z",
+  );
+  assert.equal(challenge.proofMethod, APTOS_SIGN_MESSAGE_PROOF_METHOD);
+  assert.equal(challenge.application, "astrocrown.example");
+  assert.equal(challenge.chainId, 1);
+  assert.equal(challenge.address, address);
+  const parsed = parseAptosWalletStandardSignedMessage(challenge.fullMessage);
+  assert.deepEqual(parsed, {
+    application: "astrocrown.example",
+    address,
+    nonce: "nonce-aptos-sign-message-0123456789",
+    chainId: 1,
+    message: challenge.message,
+  });
+  assert.equal(challenge.fullMessage, [
+    "Aptos",
+    "astrocrown.example",
+    address,
+    "nonce-aptos-sign-message-0123456789",
+    "1",
+    challenge.message,
+  ].join("\n"));
+});
+
+test("Aptos Wallet Standard message fallback verifies exact signed bytes and current account authority", async () => {
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const challenge = createAptosWalletStandardMessageChallenge(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-message-valid-0123456789",
+    "nonce-aptos-message-valid-0123456789",
+    "2026-12-06T00:05:00.000Z",
+  );
+  const output = createWalletStandardMessageOutput(account, challenge);
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client: createClientFor(account),
+    expectedFullMessage: challenge.fullMessage,
+    expectedOrigin: "https://astrocrown.example",
+    output,
+  }), true);
+});
+
+test("Aptos Wallet Standard message fallback verifies all four native schemes and rejects derived schemes", async (t) => {
+  const multiEd25519Signers = [Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()];
+  const multiEd25519 = new MultiEd25519Account({
+    publicKey: new MultiEd25519PublicKey({
+      publicKeys: multiEd25519Signers.map((signer) => signer.publicKey()),
+      threshold: 2,
+    }),
+    signers: multiEd25519Signers,
+  });
+  const singleKey = Account.generate({ scheme: SigningSchemeInput.Secp256k1Ecdsa });
+  const multiKeySigners = [
+    Account.generate({ scheme: SigningSchemeInput.Secp256k1Ecdsa }),
+    Account.generate({ scheme: SigningSchemeInput.Secp256k1Ecdsa }),
+  ];
+  const multiKey = MultiKeyAccount.fromPublicKeysAndSigners({
+    publicKeys: multiKeySigners.map((signer) => signer.publicKey),
+    signaturesRequired: 2,
+    signers: multiKeySigners,
+  });
+  const cases = [
+    ["ed25519", Ed25519Account.generate()],
+    ["multi_ed25519", multiEd25519],
+    ["single_key", singleKey],
+    ["multi_key", multiKey],
+  ];
+  for (const [scheme, account] of cases) {
+    await t.test(scheme, async () => {
+      const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+      const challenge = createAptosWalletStandardMessageChallenge(
+        { origin: "https://astrocrown.example" },
+        address,
+        "challenge-aptos-native-" + scheme + "-0123456789",
+        "nonce-aptos-native-" + scheme + "-0123456789",
+        "2026-12-06T00:05:00.000Z",
+      );
+      const output = createWalletStandardMessageOutput(account, challenge);
+      assert.equal(await verifyAptosWalletStandardSignMessage({
+        client: createClientFor(account),
+        expectedFullMessage: challenge.fullMessage,
+        expectedOrigin: "https://astrocrown.example",
+        output,
+      }), true);
+    });
+  }
+
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const challenge = createAptosWalletStandardMessageChallenge(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-derived-0123456789",
+    "nonce-aptos-derived-0123456789",
+    "2026-12-06T00:05:00.000Z",
+  );
+  const output = createWalletStandardMessageOutput(account, challenge);
+  for (const unsupportedScheme of ["solana_derived", "ethereum_derived"]) {
+    assert.equal(await verifyAptosWalletStandardSignMessage({
+      client: createClientFor(account),
+      expectedFullMessage: challenge.fullMessage,
+      expectedOrigin: "https://astrocrown.example",
+      output: { ...output, publicKey: "0x00" },
+    }), false, unsupportedScheme + " cannot be smuggled in through a native signature payload");
+  }
+});
+
+test("Aptos Wallet Standard message fallback rejects application spoofing, other origins and altered message fields", async () => {
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const challenge = createAptosWalletStandardMessageChallenge(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-message-spoof-0123456789",
+    "nonce-aptos-message-spoof-0123456789",
+    "2026-12-06T00:05:00.000Z",
+  );
+  const output = createWalletStandardMessageOutput(account, challenge);
+  const client = createClientFor(account);
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client,
+    expectedFullMessage: challenge.fullMessage,
+    expectedOrigin: "https://astrocrown.example",
+    output: { ...output, application: "https://attacker.example" },
+  }), false);
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client,
+    expectedFullMessage: challenge.fullMessage,
+    expectedOrigin: "https://attacker.example",
+    output,
+  }), false);
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client,
+    expectedFullMessage: challenge.fullMessage,
+    expectedOrigin: "https://astrocrown.example",
+    output: { ...output, message: "sign in to attacker.example" },
+  }), false);
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client,
+    expectedFullMessage: challenge.fullMessage + "\\nInjected",
+    expectedOrigin: "https://astrocrown.example",
+    output,
+  }), false);
+});
+
+test("Aptos Wallet Standard message fallback rejects an invalid signer, stale owner key and verifier outage", async () => {
+  const account = Ed25519Account.generate();
+  const other = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const challenge = createAptosWalletStandardMessageChallenge(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-message-key-0123456789",
+    "nonce-aptos-message-key-0123456789",
+    "2026-12-06T00:05:00.000Z",
+  );
+  const output = createWalletStandardMessageOutput(account, challenge);
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client: createClientFor(account, other.publicKey.authKey().derivedAddress().toString()),
+    expectedFullMessage: challenge.fullMessage,
+    expectedOrigin: "https://astrocrown.example",
+    output,
+  }), false);
+  await assert.rejects(
+    verifyAptosWalletStandardSignMessage({
+      client: { config: {}, async getAccountInfo() { throw new Error("Aptos node unavailable"); } },
+      expectedFullMessage: challenge.fullMessage,
+      expectedOrigin: "https://astrocrown.example",
+      output,
+    }),
+    /Aptos node unavailable/,
+  );
+});
 
 test("Aptos mainnet uses CAIP-2 aptos:1 and the Wallet Standard aptos:mainnet network descriptor", () => {
   const account = Ed25519Account.generate();
