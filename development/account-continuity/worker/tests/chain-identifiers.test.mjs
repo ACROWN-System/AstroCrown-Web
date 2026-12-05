@@ -193,6 +193,16 @@ test("CAIP extensibility migration normalises live Solana/TRON identities and pr
       "2026-12-05T00:08:00.000Z", "wallet-capabilities-only", "2026-12-05T00:08:00.000Z",
     );
 
+    // The same contract address can represent distinct chain-specific
+    // identities across networks, but cannot be registered twice on one chain.
+    assert.throws(() => addIdentity.run(
+      "contract-mainnet-duplicate", "account-three", "linked", "eip155", "1",
+      "0xcccccccccccccccccccccccccccccccccccccccc", "0xcccccccccccccccccccccccccccccccccccccccc",
+      "evm-checksummed-hex", "evm-1271-contract", "eip1271-contract-signature",
+      "2026-12-05T00:09:00.000Z", "wallet-capabilities-only", "2026-12-05T00:09:00.000Z",
+    ), /UNIQUE constraint failed/);
+
+
     assert.throws(
       () => db.prepare("UPDATE auth_wallet_identity_registry SET proof_method='changed' WHERE identity_id='solana-owner'").run(),
       /permanent primary wallet identity is immutable/i,
