@@ -86,7 +86,11 @@ test("unlink revokes only AstroCrown permission and re-link requires fresh walle
 
 test("an additional wallet cannot become an alternate owner or sign-in identity", async () => {
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-  assert.match(worker, /const linkedQuery = identityData\.chainNamespace === "eip155"/);
+  assert.match(worker, /const evmExternallyOwnedIdentity = identityData\.chainNamespace === "eip155" && identityData\.walletFamily === "evm-eoa";/);
+  assert.match(worker, /const linkedQuery = evmExternallyOwnedIdentity/);
+  assert.match(worker, /wallet_role = 'linked' AND active = 1/);
+  const authAdapters = worker.slice(worker.indexOf("const PRIMARY_WALLET_AUTH_ADAPTERS"), worker.indexOf("function primaryWalletAuthAdapter"));
+  assert.doesNotMatch(authAdapters, /eip1271|eip6492/);
   assert.match(worker, /wallet_role = 'linked' AND active = 1/);
   assert.match(worker, /This wallet is linked as an additional wallet and cannot be used to sign in or create another AstroCrown account/);
   assert.match(worker, /The permanent owner wallet cannot be linked or unlinked as an additional wallet/);
