@@ -2070,9 +2070,6 @@
     if (!signInResult || signInResult.status !== "Approved" || !signInResult.args) {
       throw new Error("The Aptos wallet sign-in request was rejected or cancelled. No AstroCrown account was changed.");
     }
-    if (changeContext.active && changeContext.active.changed) {
-      throw new Error("The Aptos wallet account or network changed during signing. Restart sign-in with the intended account.");
-    }
 
     var signedOutput = signInResult.args;
     var signedAddressValue = signedOutput.account && signedOutput.account.address;
