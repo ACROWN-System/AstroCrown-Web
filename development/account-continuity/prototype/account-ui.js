@@ -510,10 +510,6 @@
     return Boolean(account && Array.isArray(account.chains) && account.chains.indexOf("sui:mainnet") !== -1);
   }
 
-  function aptosAccountIsMainnet(account) {
-    return Boolean(account && Array.isArray(account.chains) && account.chains.indexOf("aptos:mainnet") !== -1);
-  }
-
   function normalizeAptosAddressForUi(address) {
     if (typeof address !== "string" || address !== address.trim() || !/^0x[0-9a-f]{1,64}$/i.test(address)) return "";
     return "0x" + address.slice(2).toLowerCase().padStart(64, "0");
@@ -3244,7 +3240,6 @@
         : primaryWallet && primaryWallet.chainNamespace === "sui" ? "Sui mainnet"
           : primaryWallet && primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
             : primaryWallet && primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
-              : primaryWallet && primaryWallet.chainNamespace === "aptos" ? "Aptos mainnet"
               : primaryWallet && primaryWallet.chainNamespace === "tron" ? "TRON mainnet"
                 : "the selected wallet network";
       return '<section class="account-dashboard-card account-linked-wallets-card">' +
