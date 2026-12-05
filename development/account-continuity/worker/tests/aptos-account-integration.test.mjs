@@ -11,6 +11,8 @@ const walletDiscovery = ui.slice(ui.indexOf("function walletHasAptosStandardFeat
 const aptosFlowStart = ui.indexOf("async function authenticateWithAptosWallet");
 const aptosFlowEnd = ui.indexOf("function bitcoinAddressFormat", aptosFlowStart);
 const aptosFlow = ui.slice(aptosFlowStart, aptosFlowEnd);
+const aptosHelperStart = ui.indexOf("async function readAptosWalletSnapshot");
+const aptosHelpers = ui.slice(aptosHelperStart, aptosFlowStart);
 
 test("Aptos account authentication is a separate, explicit mainnet SIWA proof adapter", () => {
   assert.match(adapters, /"aptos:aptos-siwa-v3": "aptos-wallet-standard"/);
@@ -68,8 +70,8 @@ test("Aptos discovery requires the official AIP-62 Wallet Standard methods and d
 });
 
 test("Aptos account login reuses authorized account reads and uses only AIP-116 signIn, never transaction signing", () => {
-  assert.match(aptosFlow, /accountFeature\.account\(\)/);
-  assert.match(aptosFlow, /networkFeature\.network\(\)/);
+  assert.match(aptosHelpers, /accountFeature\.account\(\)/);
+  assert.match(aptosHelpers, /networkFeature\.network\(\)/);
   assert.match(aptosFlow, /if \(!snapshot \|\| !snapshot\.mainnet\)/);
   assert.match(aptosFlow, /connectFeature\.connect\(false, \{/);
   assert.match(aptosFlow, /signInFeature\.signIn\(challenge\.input\)/);
@@ -83,6 +85,6 @@ test("Aptos account login reuses authorized account reads and uses only AIP-116 
 
 test("Aptos provider/network metadata is stored with CAIP-2 aptos:1 while the SIWA message uses aptos:mainnet", () => {
   assert.match(ui, /chainNamespace: "aptos", chainReference: "1"/);
-  assert.match(ui, /chainId: "aptos:mainnet"/);
-  assert.match(ui, /primaryWallet\.chainNamespace === "aptos" \? "Aptos mainnet"/);
+  assert.match(auth, /chainId: APTOS_WALLET_STANDARD_CHAIN/);
+  assert.match(ui, /chainNamespace === "aptos" \? "Aptos mainnet"/);
 });
