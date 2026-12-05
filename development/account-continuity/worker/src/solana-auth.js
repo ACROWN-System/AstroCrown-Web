@@ -41,6 +41,9 @@ function encodeBase58(bytes) {
   return "1".repeat(leadingZeros) + (encoded || (leadingZeros === 0 ? "1" : ""));
 }
 
+export const SOLANA_MAINNET_CHAIN_NAMESPACE = "solana";
+export const SOLANA_MAINNET_CHAIN_REFERENCE = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+
 export function normalizeSolanaAddress(address) {
   const decoded = decodeBase58(address);
   if (decoded.length !== 32 || encodeBase58(decoded) !== address) {
@@ -73,7 +76,7 @@ export function createSolanaPrimaryWalletSignInMessage(config, address, challeng
     "",
     "URI: " + config.origin,
     "Version: 1",
-    "Chain: solana:mainnet",
+    "Chain: " + SOLANA_MAINNET_CHAIN_NAMESPACE + ":" + SOLANA_MAINNET_CHAIN_REFERENCE,
     "Nonce: " + nonce,
     "Issued At: " + issuedAt,
     "Expiration Time: " + expiresAt,
