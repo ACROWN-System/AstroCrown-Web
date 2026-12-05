@@ -466,11 +466,27 @@ export async function handleGenesisWalletApi(request, env, config, accountIdenti
       if (!accountIdentity) {
         return response(401, { error: "Sign in to your AstroCrown account with its primary wallet first." });
       }
+      const primaryNetwork = String(accountIdentity.primaryWallet && accountIdentity.primaryWallet.network || "").toLowerCase();
+      if (!NETWORKS.has(primaryNetwork)) {
+        return response(200, {
+          enrolled: false,
+          status: "PRIMARY_NETWORK_UNSUPPORTED",
+          enrolmentAvailable: false,
+          primaryNetwork,
+          supportedPrimaryNetworks: Array.from(NETWORKS),
+          message: "Your AstroCrown account is signed in and remains fully usable. Genesis currently supports Ethereum Mainnet, TRON Mainnet and Solana Mainnet as permanent primary identity wallets. This account's immutable primary wallet is on " +
+            (primaryNetwork || "an unsupported network") +
+            ", so it cannot currently enrol in Genesis. No alternate wallet can replace or recover the account's primary identity."
+        });
+      }
       const identity = await currentIdentity(db, accountIdentity);
       if (!identity) {
         return response(200, {
           enrolled: false,
           status: "NOT_ENROLLED",
+          enrolmentAvailable: true,
+          primaryNetwork,
+          supportedPrimaryNetworks: Array.from(NETWORKS),
           message: "This AstroCrown account has not enrolled in the Genesis Programme. Enrolment is a separate, optional step."
         });
       }
