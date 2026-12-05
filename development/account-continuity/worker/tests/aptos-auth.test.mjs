@@ -197,6 +197,60 @@ test("Aptos SIWA refuses a key that no longer matches the account's on-chain aut
   }), false);
 });
 
+test("Aptos authentication fails closed if the current on-chain authentication-key read is unavailable", async () => {
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const input = createAptosPrimaryWalletSignInInput(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-unavailable-012345",
+    "nonce-unavailable-0123456789",
+    ISSUED_AT,
+    EXPIRATION_TIME,
+  );
+  const message = createAptosPrimaryWalletSignInMessage(input);
+  const output = createWalletOutput(account, input);
+  const client = {
+    config: {},
+    async getAccountInfo() { throw new Error("Aptos account state unavailable"); },
+  };
+  await assert.rejects(
+    verifyAptosPrimaryWalletSignIn({ client, expectedMessage: message, serializedOutput: output }),
+    /Aptos account state unavailable/,
+  );
+});
+
+test("Aptos authentication rejects an owner-key rotation that occurs during verification", async () => {
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const input = createAptosPrimaryWalletSignInInput(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-rotation-race-01234",
+    "nonce-rotation-race-0123456789",
+    ISSUED_AT,
+    EXPIRATION_TIME,
+  );
+  const message = createAptosPrimaryWalletSignInMessage(input);
+  const output = createWalletOutput(account, input);
+  const correctKey = account.publicKey.authKey().derivedAddress().toString();
+  const rotatedKey = Ed25519Account.generate().publicKey.authKey().derivedAddress().toString();
+  let accountStateReads = 0;
+  const client = {
+    config: {},
+    async getAccountInfo() {
+      accountStateReads += 1;
+      return {
+        authentication_key: accountStateReads === 1 ? correctKey : rotatedKey,
+      };
+    },
+  };
+  assert.equal(await verifyAptosPrimaryWalletSignIn({
+    client, expectedMessage: message, serializedOutput: output,
+  }), false);
+  assert.equal(accountStateReads, 2, "the account authentication key must be re-read after message verification");
+});
+
 test("Aptos verifier accepts only mainnet chain ID 1 and fails closed on a different ledger", async () => {
   assert.equal(await verifyAptosMainnetChain({
     async getLedgerInfo() { return { chain_id: "1" }; },
