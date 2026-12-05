@@ -146,7 +146,7 @@ test("Aptos Wallet Standard message fallback verifies exact signed bytes and cur
   }), true);
 });
 
-test("Aptos Wallet Standard message fallback verifies all four native schemes and rejects derived schemes", async (t) => {
+test("Aptos Wallet Standard message fallback verifies all four native schemes and rejects malformed key payloads", async (t) => {
   const multiEd25519Signers = [Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()];
   const multiEd25519 = new MultiEd25519Account({
     publicKey: new MultiEd25519PublicKey({
