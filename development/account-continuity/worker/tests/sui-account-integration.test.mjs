@@ -15,7 +15,8 @@ test("Sui is an explicit qualified mainnet personal-message adapter, not a gener
   assert.match(worker, /primary-wallet\/sui\/options/);
   assert.match(worker, /primary-wallet\/sui\/verify/);
   assert.match(diagnostics, /sui-wallet-standard/);
-  assert.match(auth, /SUI_PERSONAL_MESSAGE_PROOF_METHOD = "sui-personal-message"/);\n  assert.match(auth, /SUI_MAINNET_CHAIN_IDENTIFIER = "4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S"/);
+  assert.match(auth, /SUI_PERSONAL_MESSAGE_PROOF_METHOD = "sui-personal-message"/);
+  assert.match(auth, /SUI_MAINNET_CHAIN_IDENTIFIER = "4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S"/);
 });
 
 test("Sui verification requires the official mainnet chain identifier and server-side account authorization check", () => {
@@ -47,7 +48,9 @@ test("Sui Wallet Standard discovery checks the exact personal-message feature an
   assert.match(ui, /var accounts = Array\.isArray\(wallet\.accounts\) \? wallet\.accounts\.slice\(\) : \[\]/);
   assert.match(ui, /if \(!accounts\.length\) \{[\s\S]*?connectFeature\.connect\(\)/);
   assert.match(ui, /var accountsAfterSign = Array\.isArray\(wallet\.accounts\) \? wallet\.accounts\.slice\(\) : \[\]/);
-  assert.match(ui, /walletEvents\.on\("change"/);\n  assert.match(ui, /walletChangedWhileSigning/);\n  assert.match(ui, /chain: "sui:mainnet"/);
+  assert.match(ui, /walletEvents\.on\("change"/);
+  assert.match(ui, /walletChangedWhileSigning/);
+  assert.match(ui, /chain: "sui:mainnet"/);
   assert.match(ui, /WALLET_AUTH_ADAPTERS_READY = Object\.freeze\(\{[\s\S]*?sui: true/);
   assert.doesNotMatch(ui, /signAndExecuteTransaction|signTransaction\(/);
 });
