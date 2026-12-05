@@ -39,7 +39,7 @@ test("Aptos server verification uses official SIWA parsing, BCS deserialization,
   assert.match(auth, /verifySignInMessage/);
   assert.match(auth, /verifyAptosWalletStandardSignMessage/);
   assert.match(auth, /parseAptosWalletStandardSignedMessage/);
-  assert.match(auth, /publicKey\\.verifySignatureAsync/);
+  assert.ok(auth.includes("publicKey.verifySignatureAsync"));
   assert.match(auth, /getLedgerInfo/);
   assert.match(auth, /chain_id/);
   assert.match(worker, /verifyAptosMainnetChain/);
@@ -81,14 +81,14 @@ test("Aptos discovery requires the official AIP-62 Wallet Standard methods and d
   assert.doesNotMatch(walletDiscovery, /window\.aptos|window\.petra/);
 });
 
-test("Aptos account login reuses authorized account reads and uses only AIP-116 signIn, never transaction signing", () => {
+test("Aptos account login reuses authorized account reads, prefers SIWA and uses the strict signMessage fallback", () => {
   assert.match(aptosHelpers, /accountFeature\.account\(\)/);
   assert.match(aptosHelpers, /networkFeature\.network\(\)/);
   assert.match(aptosHelpers, /if \(!snapshot \|\| !snapshot\.mainnet\)/);
   assert.match(aptosHelpers, /connectFeature\.connect\(false, \{/);
   assert.match(aptosFlow, /signInFeature\.signIn\(challenge\.input\)/);
   assert.match(aptosFlow, /authenticateWithAptosMessageFallback/);
-  assert.match(aptosFlow, /optional AIP-116 aptos:signIn/);
+  assert.match(aptosFlow, /if \(!signInFeature \|\| typeof signInFeature\.signIn !== "function"\)/);
   assert.match(aptosFlow, /aptos:signMessage/);
   const fallbackStart = ui.indexOf("async function authenticateWithAptosMessageFallback");
   const fallbackEnd = ui.indexOf("function bitcoinAddressFormat", fallbackStart);
@@ -111,15 +111,15 @@ test("Aptos account login reuses authorized account reads and uses only AIP-116 
 
 test("Aptos signMessage fallback validates the exact host, address, nonce, chain and message before accepting signatures", () => {
   assert.match(auth, /const fullMessage = \[/);
-  assert.match(auth, /parts\\[0\\] !== "Aptos"/);
-  assert.match(auth, /parts\\[4\\] !== String\\(APTOS_MAINNET_CHAIN_ID\\)/);
-  assert.match(auth, /output\\.fullMessage !== expectedFullMessage/);
-  assert.match(auth, /output\\.application !== configuredOrigin/);
-  assert.match(auth, /verifiedSchemes\\.length !== 1/);
+  assert.ok(auth.includes('parts[0] !== "Aptos"'));
+  assert.ok(auth.includes("parts[4] !== String(APTOS_MAINNET_CHAIN_ID)"));
+  assert.ok(auth.includes("output.fullMessage !== expectedFullMessage"));
+  assert.ok(auth.includes("output.application !== configuredOrigin"));
+  assert.ok(auth.includes("verifiedSchemes.length !== 1"));
   assert.match(auth, /APTOS_SIWA_SIGNATURE_SCHEMES/);
-  assert.match(worker, /challenge\\.message !== payload\\.output\\.fullMessage/);
-  assert.match(worker, /challenge\\.proof_method !== APTOS_SIGN_MESSAGE_PROOF_METHOD/);
-  assert.match(worker, /expectedOrigin: config\\.origin/);
+  assert.ok(worker.includes("challenge.message !== payload.output.fullMessage"));
+  assert.ok(worker.includes("challenge.proof_method !== APTOS_SIGN_MESSAGE_PROOF_METHOD"));
+  assert.ok(worker.includes("expectedOrigin: config.origin"));
   assert.match(ui, /address: true,[\\s\\S]*application: true,[\\s\\S]*chainId: true/);
   assert.match(ui, /signedOutput\\.fullMessage !== challenge\\.fullMessage/);
   assert.match(ui, /signedOutput\\.nonce !== challenge\\.nonce/);
