@@ -7,6 +7,7 @@ const verifier = await readFile(new URL("../src/bitcoin-auth.js", import.meta.ur
 const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
 const genesis = await readFile(new URL("../src/genesis.js", import.meta.url), "utf8");
 const supporters = await readFile(new URL("../src/supporters.js", import.meta.url), "utf8");
+const genesisPage = await readFile(new URL("../../../../preview/supporters/supporters.js", import.meta.url), "utf8");
 const readiness = await readFile(new URL("../../WALLET-INTEGRATION-READINESS.md", import.meta.url), "utf8");
 
 test("Bitcoin BIP-322 mainnet endpoints route through the shared primary-wallet account service", () => {
@@ -74,8 +75,8 @@ test("Bitcoin owners remain authenticated in Genesis status without acquiring an
   assert.match(genesis, /status: "PRIMARY_NETWORK_UNSUPPORTED"/);
   assert.match(genesis, /enrolmentAvailable: false/);
   assert.match(genesis, /const identity = await currentIdentity\(db, accountIdentity\)/);
-  assert.match(supporters, /data\.status === "PRIMARY_NETWORK_UNSUPPORTED"/);
-  assert.match(supporters, /!genesisEnrolmentAvailable/);
+  assert.match(genesisPage, /data\.status === "PRIMARY_NETWORK_UNSUPPORTED"/);
+  assert.match(genesisPage, /!genesisEnrolmentAvailable/);
 });
 
 
