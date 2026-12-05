@@ -18,8 +18,8 @@ const aptosHelpers = ui.slice(aptosHelperStart, aptosFlowStart);
 test("Aptos account authentication is a separate, explicit mainnet SIWA proof adapter", () => {
   assert.match(adapters, /"aptos:aptos-siwa-v3": "aptos-wallet-standard"/);
   assert.match(adapters, /"aptos:aptos-sign-message-v1": "aptos-wallet-standard"/);
-  assert.match(worker, /primary-wallet\\/aptos\\/sign-message\\/options/);
-  assert.match(worker, /primary-wallet\\/aptos\\/sign-message\\/verify/);
+  assert.ok(worker.includes("/api/account/primary-wallet/aptos/sign-message/options"));
+  assert.ok(worker.includes("/api/account/primary-wallet/aptos/sign-message/verify"));
   assert.match(auth, /APTOS_SIGN_MESSAGE_PROOF_METHOD = "aptos-sign-message-v1"/);
   assert.match(worker, /primary-wallet\/aptos\/options/);
   assert.match(worker, /primary-wallet\/aptos\/verify/);
