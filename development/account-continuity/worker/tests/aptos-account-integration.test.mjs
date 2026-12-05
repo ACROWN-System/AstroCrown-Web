@@ -115,6 +115,9 @@ test("Aptos signMessage fallback validates the exact origin, address, nonce, cha
   assert.ok(auth.includes("parts[4] !== String(APTOS_MAINNET_CHAIN_ID)"));
   assert.ok(auth.includes("output.fullMessage !== expectedFullMessage"));
   assert.ok(auth.includes("output.application !== configuredOrigin"));
+  assert.match(auth, /AIP-62 declares address\/application\/chainId as optional response metadata/);
+  assert.match(worker, /payload\.output\.application !== undefined/);
+  assert.match(worker, /payload\.output\.chainId !== undefined/);
   assert.ok(auth.includes("verifiedSchemes.length !== 1"));
   assert.match(auth, /APTOS_SIWA_SIGNATURE_SCHEMES/);
   assert.ok(worker.includes("challenge.message !== payload.output.fullMessage"));
