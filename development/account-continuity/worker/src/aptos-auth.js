@@ -159,7 +159,9 @@ export async function verifyAptosWalletStandardSignMessage({ client, expectedFul
   if (!parsed ||
       parsed.application !== configuredOrigin ||
       (output.address !== undefined &&
-        normalizeAptosPrimaryWalletAddress(output.address).address !== parsed.address) ||
+        (output.address !== output.address.trim() ||
+          !/^0x[0-9a-f]{1,64}$/i.test(output.address) ||
+          normalizeAptosPrimaryWalletAddress(output.address).address !== parsed.address)) ||
       (output.application !== undefined && output.application !== configuredOrigin) ||
       (output.chainId !== undefined && output.chainId !== parsed.chainId) ||
       output.nonce !== parsed.nonce ||
