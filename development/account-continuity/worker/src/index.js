@@ -311,7 +311,8 @@ async function summary(db, account) {
         : primaryWallet.chain_namespace === "tron" ? "tron"
           : primaryWallet.chain_namespace === "solana" ? "solana"
             : primaryWallet.chain_namespace === "bip122" ? "bitcoin"
-              : primaryWallet.chain_namespace === "sui" ? "sui" : null,
+              : primaryWallet.chain_namespace === "sui" ? "sui"
+              : primaryWallet.chain_namespace === "aptos" ? "aptos" : null,
       createdAt: primaryWallet.created_at,
       family: primaryWallet.wallet_family,
       proofMethod: primaryWallet.proof_method,
@@ -2563,7 +2564,7 @@ async function status(db, request) {
     adminSessionExpiresAt: null,
     walletSignInAvailable: true,
     walletAuthFamily: "qualified-multi-family",
-    walletAuthFamilies: ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard"],
+    walletAuthFamilies: ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard", "aptos-wallet-standard"],
     emailVerificationDeliveryAvailable: false,
     passwordResetAvailable: false,
     activeSessionCount: 0,
