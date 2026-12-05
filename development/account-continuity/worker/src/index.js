@@ -2364,7 +2364,7 @@ async function status(db, request) {
     adminSessionExpiresAt: null,
     walletSignInAvailable: true,
     walletAuthFamily: "qualified-multi-family",
-    walletAuthFamilies: ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet"],
+    walletAuthFamilies: ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard"],
     emailVerificationDeliveryAvailable: false,
     passwordResetAvailable: false,
     activeSessionCount: 0,
