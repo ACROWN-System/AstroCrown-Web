@@ -94,7 +94,7 @@ test("Bitcoin provider adapters use documented direct wallet APIs and fail close
 });
 
 test("public wallet diagnostics identify EVM, Solana and Bitcoin sign-in proof families without implying transaction permission", () => {
-  assert.match(worker, /walletAuthFamilies: \["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet"\]/);
+  assert.match(worker, /walletAuthFamilies: \["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard"\]/);
   assert.match(worker, /BIP-322 Simple \(Bitcoin mainnet P2WPKH\/P2TR\)/);
   assert.match(worker, /signInAuthorizesTransaction: false/);
   assert.match(worker, /paymentAcceptanceEnabled: false/);
