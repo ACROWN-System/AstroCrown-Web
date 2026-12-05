@@ -2,9 +2,12 @@ import { Aptos, AptosConfig, Network } from "@aptos-labs/ts-sdk";
 import {
   createSignInMessage,
   deserializeSignInOutput,
+  deserializeSignInPublicKey,
+  deserializeSignInSignature,
   parseSignInMessage,
   verifySignInMessage,
   verifySignInSignature,
+  verifySignature,
 } from "@aptos-labs/siwa";
 
 export const APTOS_MAINNET_CHAIN_NAMESPACE = "aptos";
@@ -12,6 +15,7 @@ export const APTOS_MAINNET_CHAIN_REFERENCE = "1";
 export const APTOS_MAINNET_CHAIN_ID = 1;
 export const APTOS_WALLET_STANDARD_CHAIN = "aptos:mainnet";
 export const APTOS_SIWA_PROOF_METHOD = "aptos-siwa-v3";
+export const APTOS_SIGN_MESSAGE_PROOF_METHOD = "aptos-sign-message-v1";
 export const APTOS_WALLET_FAMILY = "aptos-wallet-standard";
 export const APTOS_ADDRESS_FORMAT = "aptos-hex-32";
 export const APTOS_MAINNET_FULLNODE = "https://fullnode.mainnet.aptoslabs.com/v1";
@@ -66,6 +70,135 @@ export function createAptosPrimaryWalletSignInInput(config, address, challengeId
 
 export function createAptosPrimaryWalletSignInMessage(input) {
   return createSignInMessage(input);
+}
+
+export function createAptosWalletStandardMessageChallenge(config, address, challengeId, nonce, expiresAt) {
+  const normalized = normalizeAptosPrimaryWalletAddress(address);
+  const origin = new URL(config.origin);
+  const application = origin.host;
+  const message = [
+    "Sign in to AstroCrown with this permanent Aptos owner wallet.",
+    "This is an off-chain message signature only. It does not authorize a transaction, transfer, contract call, staking action or payment.",
+    "Request ID: " + challengeId,
+    "Expires At: " + expiresAt,
+  ].join(" ");
+  // Exact AIP-62 reference format used by the official Aptos Wallet Standard
+  // example: Aptos, application, address, nonce, chain ID, and message.
+  const fullMessage = [
+    "Aptos",
+    application,
+    normalized.address,
+    nonce,
+    String(APTOS_MAINNET_CHAIN_ID),
+    message,
+  ].join("\\n");
+  return {
+    address: normalized.address,
+    application,
+    chainId: APTOS_MAINNET_CHAIN_ID,
+    nonce,
+    message,
+    fullMessage,
+    proofMethod: APTOS_SIGN_MESSAGE_PROOF_METHOD,
+  };
+}
+
+export function parseAptosWalletStandardSignedMessage(fullMessage) {
+  if (typeof fullMessage !== "string" || fullMessage.length < 64 || fullMessage.length > 4096 ||
+      fullMessage.includes("\\r")) return null;
+  const parts = fullMessage.split("\\n");
+  if (parts.length !== 6 || parts[0] !== "Aptos" ||
+      typeof parts[1] !== "string" || !parts[1] ||
+      typeof parts[2] !== "string" || !/^0x[0-9a-f]{64}$/.test(parts[2]) ||
+      typeof parts[3] !== "string" || !/^[A-Za-z0-9_-]{20,128}$/.test(parts[3]) ||
+      parts[4] !== String(APTOS_MAINNET_CHAIN_ID) ||
+      typeof parts[5] !== "string" || !parts[5] ||
+      parts[5].length > 1024) return null;
+  return {
+    application: parts[1],
+    address: parts[2],
+    nonce: parts[3],
+    chainId: APTOS_MAINNET_CHAIN_ID,
+    message: parts[5],
+  };
+}
+
+export async function verifyAptosWalletStandardSignMessage({ client, expectedFullMessage, output }) {
+  if (!client || typeof client.getAccountInfo !== "function" ||
+      typeof client.config !== "object" ||
+      typeof expectedFullMessage !== "string" ||
+      !output || typeof output !== "object" || Array.isArray(output)) return false;
+  const outputKeys = Object.keys(output).sort().join(",");
+  if (outputKeys !== "address,application,chainId,fullMessage,message,nonce,prefix,publicKey,signature" ||
+      output.prefix !== "APTOS" ||
+      typeof output.address !== "string" ||
+      typeof output.application !== "string" ||
+      output.chainId !== APTOS_MAINNET_CHAIN_ID ||
+      typeof output.fullMessage !== "string" ||
+      typeof output.message !== "string" ||
+      typeof output.nonce !== "string" ||
+      typeof output.publicKey !== "string" ||
+      typeof output.signature !== "string" ||
+      !/^0x(?:[0-9a-f]{2})+$/i.test(output.publicKey) ||
+      !/^0x(?:[0-9a-f]{2})+$/i.test(output.signature) ||
+      output.publicKey.length > APTOS_SIWA_MAX_BCS_HEX_LENGTH ||
+      output.signature.length > APTOS_SIWA_MAX_BCS_HEX_LENGTH ||
+      output.fullMessage !== expectedFullMessage) return false;
+
+  const parsed = parseAptosWalletStandardSignedMessage(expectedFullMessage);
+  if (!parsed ||
+      output.address !== parsed.address ||
+      (output.application !== parsed.application && output.application !== "https://" + parsed.application) ||
+      output.chainId !== parsed.chainId ||
+      output.nonce !== parsed.nonce ||
+      output.message !== parsed.message) return false;
+
+  const expectedAddress = normalizeAptosPrimaryWalletAddress(parsed.address).address;
+  const accountInfo = await client.getAccountInfo({ accountAddress: expectedAddress });
+  if (!accountInfo || typeof accountInfo.authentication_key !== "string") {
+    throw new Error("The Aptos mainnet node did not return the current account authentication key.");
+  }
+  const currentAuthenticationKey = normalizeAptosAuthenticationKey(accountInfo.authentication_key);
+
+  const verifiedSchemes = [];
+  for (const scheme of APTOS_SIWA_SIGNATURE_SCHEMES) {
+    let publicKey;
+    let signature;
+    try {
+      publicKey = await deserializeSignInPublicKey(scheme, output.publicKey);
+      signature = await deserializeSignInSignature(scheme, output.signature);
+    } catch {
+      continue;
+    }
+    let derivedAuthenticationKey;
+    try {
+      derivedAuthenticationKey = normalizeAptosAuthenticationKey(
+        publicKey.authKey().derivedAddress().toString(),
+      );
+    } catch {
+      continue;
+    }
+    if (derivedAuthenticationKey !== currentAuthenticationKey) continue;
+
+    let signatureIsValid = false;
+    try {
+      signatureIsValid = await verifySignature({
+        publicKey,
+        signature,
+        signingMessage: new TextEncoder().encode(expectedFullMessage),
+      }, { aptos: client });
+    } catch {
+      signatureIsValid = false;
+    }
+    if (signatureIsValid) verifiedSchemes.push(scheme);
+  }
+  if (verifiedSchemes.length !== 1) return false;
+
+  const latestAccountInfo = await client.getAccountInfo({ accountAddress: expectedAddress });
+  if (!latestAccountInfo || typeof latestAccountInfo.authentication_key !== "string") {
+    throw new Error("The Aptos mainnet node did not return the latest account authentication key.");
+  }
+  return normalizeAptosAuthenticationKey(latestAccountInfo.authentication_key) === currentAuthenticationKey;
 }
 
 export function createAptosMainnetVerificationClient() {
