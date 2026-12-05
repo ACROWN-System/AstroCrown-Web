@@ -2055,14 +2055,18 @@
     );
 
     var changeContext = await ensureAptosWalletChangeListeners(entry);
-    changeContext.active = { address: address, changed: false };
+    var activeSignInContext = { address: address, changed: false };
+    changeContext.active = activeSignInContext;
     var signInResult;
     try {
       signInResult = await signInFeature.signIn(challenge.input);
     } finally {
-      changeContext.active = null;
+      if (changeContext.active === activeSignInContext) changeContext.active = null;
     }
 
+    if (activeSignInContext.changed) {
+      throw new Error("The Aptos wallet account or network changed during signing. Restart sign-in with the intended account.");
+    }
     if (!signInResult || signInResult.status !== "Approved" || !signInResult.args) {
       throw new Error("The Aptos wallet sign-in request was rejected or cancelled. No AstroCrown account was changed.");
     }
