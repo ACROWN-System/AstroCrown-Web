@@ -72,8 +72,8 @@ test("Aptos discovery requires the official AIP-62 Wallet Standard methods and d
 test("Aptos account login reuses authorized account reads and uses only AIP-116 signIn, never transaction signing", () => {
   assert.match(aptosHelpers, /accountFeature\.account\(\)/);
   assert.match(aptosHelpers, /networkFeature\.network\(\)/);
-  assert.match(aptosFlow, /if \(!snapshot \|\| !snapshot\.mainnet\)/);
-  assert.match(aptosFlow, /connectFeature\.connect\(false, \{/);
+  assert.match(aptosHelpers, /if \(!snapshot \|\| !snapshot\.mainnet\)/);
+  assert.match(aptosHelpers, /connectFeature\.connect\(false, \{/);
   assert.match(aptosFlow, /signInFeature\.signIn\(challenge\.input\)/);
   assert.match(aptosFlow, /signedOutput\.signature\.bcsToHex\(\)/);
   assert.match(aptosFlow, /signedOutput\.account\.publicKey\.bcsToHex\(\)/);
