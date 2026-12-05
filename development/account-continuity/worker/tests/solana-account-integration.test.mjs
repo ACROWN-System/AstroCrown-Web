@@ -70,8 +70,10 @@ test("the account chooser uses Wallet Standard, exact mainnet account selection 
     'solana:signOffchainMessage',
     'solana:signMessage',
     'supportedMessageVersions.indexOf(1)',
-    'connectFeature.connect({ silent: true })',
+    'var accounts = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : []',
+    'var connected = await connectFeature.connect()',
     'addressStillSelected',
+    'var accountsAfterSign = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : []',
     'requiredSigners: [account.publicKey]',
     "solana:mainnet",
     "SOLANA_MAINNET_CHAIN_REFERENCE",
@@ -80,6 +82,8 @@ test("the account chooser uses Wallet Standard, exact mainnet account selection 
   assert.match(ui, /data-wallet-provider-id=/);
   assert.match(ui, /selectedPrimaryWalletEntryFromForm/);
   assert.match(ui, /authenticateWithSolanaWallet/);
+  assert.doesNotMatch(ui, /connectFeature\.connect\(\{\s*silent:/, "do not rely on deprecated silent-connect behavior");
+  assert.match(ui, /if \(!accounts\.length\) \{[\s\S]*?connectFeature\.connect\(\)/, "prompt only when no previously authorized account is exposed");
   assert.match(ui, /WALLET_AUTH_ADAPTERS_READY = Object\.freeze\(\{[\s\S]*?solana: true/);
   assert.doesNotMatch(ui, /WalletConnect QR|WalletConnectProvider|walletconnect:\/\/|WalletConnectModal|@walletconnect\//i);
   assert.match(ui, /Solana Wallet Standard/);
