@@ -517,6 +517,20 @@ test("one optional wallet-family discovery failure cannot hide successful provid
   assert.ok(discovery.includes("detectedContainer.hidden = false"));
 });
 
+test("EVM sign-in reuses previously authorized account access before requesting a new connection", () => {
+  const authStart = ui.indexOf("async function authenticateWithPrimaryWallet");
+  const providerStart = ui.indexOf("var provider = selectedWalletProviderFromForm();", authStart);
+  const accountSelectStart = ui.indexOf('var accountSelect = document.getElementById("account-wallet-account");', providerStart);
+  assert.ok(authStart >= 0 && providerStart > authStart && accountSelectStart > providerStart);
+  const accessFlow = ui.slice(providerStart, accountSelectStart);
+  const existingAccessCheck = accessFlow.indexOf('var accounts = await provider.request({ method: "eth_accounts" });');
+  const interactiveAccessRequest = accessFlow.indexOf('accounts = await provider.request({ method: "eth_requestAccounts" });');
+  assert.ok(existingAccessCheck >= 0, "read existing provider authorization first");
+  assert.ok(interactiveAccessRequest > existingAccessCheck, "only request access if no account is already authorized");
+  assert.match(accessFlow, /if \(!Array\.isArray\(accounts\) \|\| !accounts\.length\) \{/);
+  assert.doesNotMatch(accessFlow, /wallet_requestPermissions|walletAccessGrantedProviderId/);
+});
+
 test("the secondary wallet catalogue uses three columns on desktop and two on narrow screens", () => {
   assert.match(css, /\.account-wallet-catalog \{[\s\S]*?grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(css, /@media\(max-width:520px\) \{[\s\S]*?\.account-wallet-catalog \{ grid-template-columns:repeat\(2,minmax\(0,1fr\)\); \}/);
