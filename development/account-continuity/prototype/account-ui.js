@@ -2027,7 +2027,7 @@
 
     var signInFeature = wallet.features["aptos:signIn"];
     if (!signInFeature || typeof signInFeature.signIn !== "function") {
-      throw new Error("This Aptos wallet supports connection but does not expose the optional AIP-116 aptos:signIn feature required for AstroCrown account authentication.");
+      return authenticateWithAptosMessageFallback(entry, createAccount, referralId, consent, snapshot);
     }
 
     var challenge = await requestJson("/api/account/primary-wallet/aptos/options", Object.assign({
@@ -2116,6 +2116,116 @@
       requestPayload.referralId = referralId || "";
     }
     return requestJson("/api/account/primary-wallet/aptos/verify", requestPayload);
+  }
+
+
+  async function authenticateWithAptosMessageFallback(entry, createAccount, referralId, consent, snapshot) {
+    var wallet = entry && entry.wallet;
+    var signMessageFeature = wallet && wallet.features && wallet.features["aptos:signMessage"];
+    if (!signMessageFeature || typeof signMessageFeature.signMessage !== "function") {
+      throw new Error("This Aptos wallet exposes neither AIP-116 signIn nor the required AIP-62 signMessage feature. Wallet-only connection remains available, but account login cannot proceed.");
+    }
+
+    var address = snapshot.address;
+    var challenge = await requestJson("/api/account/primary-wallet/aptos/sign-message/options", Object.assign({
+      address: address,
+      chainReference: "1"
+    }, accountAgreementRequestPayload(consent)));
+    if (challenge.signatureOnly !== true || challenge.transactionAuthorized !== false ||
+        challenge.spendingAuthorized !== false ||
+        challenge.walletFamily !== "aptos-wallet-standard" ||
+        challenge.chainNamespace !== "aptos" || challenge.chainReference !== "1" ||
+        challenge.proofMethod !== "aptos-sign-message-v1" ||
+        challenge.address !== address || challenge.chainId !== 1 ||
+        typeof challenge.application !== "string" ||
+        typeof challenge.nonce !== "string" ||
+        typeof challenge.message !== "string" ||
+        typeof challenge.fullMessage !== "string") {
+      throw new Error("The server returned an invalid Aptos signMessage challenge. No account action was performed.");
+    }
+
+    showFeedback(
+      "Review the Aptos personal-message request in your wallet. This is an off-chain signature only; it cannot submit transactions, move assets, approve a contract or authorize payments.",
+      "info"
+    );
+
+    var changeContext = await ensureAptosWalletChangeListeners(entry);
+    var activeSignInContext = { address: address, changed: false };
+    changeContext.active = activeSignInContext;
+    var signMessageResult;
+    try {
+      signMessageResult = await signMessageFeature.signMessage({
+        address: true,
+        application: true,
+        chainId: true,
+        message: challenge.message,
+        nonce: challenge.nonce
+      });
+    } finally {
+      if (changeContext.active === activeSignInContext) changeContext.active = null;
+    }
+
+    if (activeSignInContext.changed) {
+      throw new Error("The Aptos wallet account or network changed during message signing. Restart sign-in with the intended account.");
+    }
+    if (!signMessageResult || signMessageResult.status !== "Approved" || !signMessageResult.args) {
+      throw new Error("The Aptos personal-message request was rejected or cancelled. No AstroCrown account was changed.");
+    }
+
+    var signedOutput = signMessageResult.args;
+    var signedAddress = normalizeAptosAddressForUi(signedOutput.address);
+    var acceptedApplications = [challenge.application, window.location.origin];
+    if (signedOutput.prefix !== "APTOS" ||
+        signedAddress !== address ||
+        typeof signedOutput.application !== "string" ||
+        acceptedApplications.indexOf(signedOutput.application) === -1 ||
+        signedOutput.chainId !== 1 ||
+        signedOutput.nonce !== challenge.nonce ||
+        signedOutput.message !== challenge.message ||
+        signedOutput.fullMessage !== challenge.fullMessage ||
+        !signedOutput.signature || typeof signedOutput.signature.bcsToHex !== "function" ||
+        !snapshot.account.publicKey || typeof snapshot.account.publicKey.bcsToHex !== "function") {
+      throw new Error("The Aptos wallet did not sign AstroCrown's exact application, account, mainnet, nonce and message challenge. The signature was not submitted.");
+    }
+
+    var afterSigning;
+    try {
+      afterSigning = await readAptosWalletSnapshot(entry);
+    } catch (_afterSignReadError) {
+      throw new Error("The Aptos wallet account or network could not be rechecked after message signing. The signature was not submitted.");
+    }
+    if (!afterSigning.mainnet || afterSigning.address !== address) {
+      throw new Error("The Aptos wallet account or network changed during message signing. The signature was not submitted; restart sign-in.");
+    }
+
+    var serializedOutput = {
+      address: signedAddress,
+      application: signedOutput.application,
+      chainId: signedOutput.chainId,
+      fullMessage: signedOutput.fullMessage,
+      message: signedOutput.message,
+      nonce: signedOutput.nonce,
+      prefix: signedOutput.prefix,
+      publicKey: snapshot.account.publicKey.bcsToHex().toString(),
+      signature: signedOutput.signature.bcsToHex().toString()
+    };
+    var requestPayload = {
+      challengeId: challenge.challengeId,
+      output: serializedOutput,
+      createAccount: createAccount === true
+    };
+    if (createAccount === true) {
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = entry.id;
+      requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+      requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+      requestPayload.referralId = referralId || "";
+    }
+    return requestJson("/api/account/primary-wallet/aptos/sign-message/verify", requestPayload);
   }
 
   function bitcoinAddressFormat(address) {
