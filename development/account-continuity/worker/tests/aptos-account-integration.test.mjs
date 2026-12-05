@@ -109,7 +109,7 @@ test("Aptos account login reuses authorized account reads, prefers SIWA and uses
   assert.doesNotMatch(aptosFlow, /signAndSubmitTransaction|signTransaction\(/);
 });
 
-test("Aptos signMessage fallback validates the exact host, address, nonce, chain and message before accepting signatures", () => {
+test("Aptos signMessage fallback validates the exact origin, address, nonce, chain and message before accepting signatures", () => {
   assert.match(auth, /const fullMessage = \[/);
   assert.ok(auth.includes('parts[0] !== "Aptos"'));
   assert.ok(auth.includes("parts[4] !== String(APTOS_MAINNET_CHAIN_ID)"));
@@ -120,10 +120,12 @@ test("Aptos signMessage fallback validates the exact host, address, nonce, chain
   assert.ok(worker.includes("challenge.message !== payload.output.fullMessage"));
   assert.ok(worker.includes("challenge.proof_method !== APTOS_SIGN_MESSAGE_PROOF_METHOD"));
   assert.ok(worker.includes("expectedOrigin: config.origin"));
-  assert.match(ui, /address: true,[\\s\\S]*application: true,[\\s\\S]*chainId: true/);
-  assert.match(ui, /signedOutput\\.fullMessage !== challenge\\.fullMessage/);
-  assert.match(ui, /signedOutput\\.nonce !== challenge\\.nonce/);
-  assert.match(ui, /signedOutput\\.chainId !== 1/);
+  assert.ok(ui.includes("address: true"));
+  assert.ok(ui.includes("application: true"));
+  assert.ok(ui.includes("chainId: true"));
+  assert.ok(ui.includes("signedOutput.fullMessage !== challenge.fullMessage"));
+  assert.ok(ui.includes("signedOutput.nonce !== challenge.nonce"));
+  assert.ok(ui.includes("signedOutput.chainId !== 1"));
 });
 
 test("Aptos provider/network metadata is stored with CAIP-2 aptos:1 while the SIWA message uses aptos:mainnet", () => {
