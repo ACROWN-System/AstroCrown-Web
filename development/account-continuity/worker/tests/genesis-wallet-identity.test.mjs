@@ -174,7 +174,6 @@ test("the account Worker preserves all six primary identity families when bridgi
   assert.ok(start >= 0 && end > start);
   const bridge = source.slice(start, end);
   for (const [namespace, network] of [
-    ["eip155", "ethereum"],
     ["tron", "tron"],
     ["solana", "solana"],
     ["bip122", "bitcoin"],
@@ -186,6 +185,11 @@ test("the account Worker preserves all six primary identity families when bridgi
       namespace + " must be represented as a signed-in primary network",
     );
   }
+  assert.match(
+    bridge,
+    /primaryWallet\?\.chain_namespace === "eip155"[\s\S]*?String\(primaryWallet\.chain_reference \|\| ""\) === "1"[\s\S]*?"ethereum"[\s\S]*?"eip155:"/,
+    "only EVM chain ID 1 is represented as Ethereum for Genesis; other EVM chains remain identifiable but ineligible",
+  );
 });
 
 test("Genesis page distinguishes unsupported primary networks and suppresses enrolment controls", async () => {
