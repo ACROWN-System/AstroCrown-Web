@@ -67,12 +67,15 @@ test("Bitcoin owner identities use the CAIP-2 mainnet reference and remain immut
   assert.match(readiness, /Bitcoin mainnet/);
 });
 
-test("Bitcoin owners do not silently acquire a Genesis profile on an unsupported Genesis network", () => {
-  assert.match(worker, /primaryWallet\?\.chain_namespace === "solana" \? "solana" : null/);
-  assert.doesNotMatch(worker, /primaryWallet\?\.chain_namespace === "bip122"/);
+test("Bitcoin owners remain authenticated in Genesis status without acquiring an unsupported Genesis profile", () => {
+  assert.match(worker, /primaryWallet\?\.chain_namespace === "bip122" \? "bitcoin"/);
   assert.match(worker, /account && primaryWallet && network \?/);
-  assert.match(genesis, /const network = String\(accountIdentity\.primaryWallet\.network \|\| ""\)/);
-  assert.match(supporters, /Only Ethereum, Tron and Solana mainnet wallets are supported/);
+  assert.match(genesis, /if \(!NETWORKS\.has\(primaryNetwork\)\)/);
+  assert.match(genesis, /status: "PRIMARY_NETWORK_UNSUPPORTED"/);
+  assert.match(genesis, /enrolmentAvailable: false/);
+  assert.match(genesis, /const identity = await currentIdentity\(db, accountIdentity\)/);
+  assert.match(supporters, /data\.status === "PRIMARY_NETWORK_UNSUPPORTED"/);
+  assert.match(supporters, /!genesisEnrolmentAvailable/);
 });
 
 
