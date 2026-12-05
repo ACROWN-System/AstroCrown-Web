@@ -2173,13 +2173,12 @@
     }
 
     var signedOutput = signMessageResult.args;
-    var signedAddress = normalizeAptosAddressForUi(signedOutput.address);
-    var acceptedApplications = [challenge.application, window.location.origin];
+    var signedAddress = signedOutput.address === undefined
+      ? address : normalizeAptosAddressForUi(signedOutput.address);
     if (signedOutput.prefix !== "APTOS" ||
         signedAddress !== address ||
-        typeof signedOutput.application !== "string" ||
-        acceptedApplications.indexOf(signedOutput.application) === -1 ||
-        signedOutput.chainId !== 1 ||
+        (signedOutput.application !== undefined && signedOutput.application !== challenge.application) ||
+        (signedOutput.chainId !== undefined && signedOutput.chainId !== 1) ||
         signedOutput.nonce !== challenge.nonce ||
         signedOutput.message !== challenge.message ||
         signedOutput.fullMessage !== challenge.fullMessage ||
@@ -2199,9 +2198,6 @@
     }
 
     var serializedOutput = {
-      address: signedAddress,
-      application: signedOutput.application,
-      chainId: signedOutput.chainId,
       fullMessage: signedOutput.fullMessage,
       message: signedOutput.message,
       nonce: signedOutput.nonce,
@@ -2209,6 +2205,9 @@
       publicKey: snapshot.account.publicKey.bcsToHex().toString(),
       signature: signedOutput.signature.bcsToHex().toString()
     };
+    if (signedOutput.address !== undefined) serializedOutput.address = signedAddress;
+    if (signedOutput.application !== undefined) serializedOutput.application = signedOutput.application;
+    if (signedOutput.chainId !== undefined) serializedOutput.chainId = signedOutput.chainId;
     var requestPayload = {
       challengeId: challenge.challengeId,
       output: serializedOutput,
