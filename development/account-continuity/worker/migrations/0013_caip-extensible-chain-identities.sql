@@ -93,9 +93,13 @@ CREATE UNIQUE INDEX auth_wallet_identity_active_evm_address_idx
   ON auth_wallet_identity_registry(address_key)
   WHERE chain_namespace = 'eip155' AND wallet_family = 'evm-eoa' AND active = 1;
 
+CREATE UNIQUE INDEX auth_wallet_identity_active_evm_chain_address_idx
+  ON auth_wallet_identity_registry(chain_reference, address_key)
+  WHERE chain_namespace = 'eip155' AND active = 1;
+
 CREATE UNIQUE INDEX auth_wallet_identity_active_chain_address_idx
   ON auth_wallet_identity_registry(chain_namespace, chain_reference, address_key)
-  WHERE active = 1 AND (chain_namespace <> 'eip155' OR wallet_family <> 'evm-eoa');
+  WHERE chain_namespace <> 'eip155' AND active = 1;
 
 CREATE INDEX auth_wallet_identity_account_role_idx
   ON auth_wallet_identity_registry(account_id, wallet_role, active, created_at);
