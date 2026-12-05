@@ -102,11 +102,21 @@ export async function verifyAptosPrimaryWalletSignIn({ client, expectedMessage, 
   const parsedExpected = parseSignInMessage(expectedMessage);
   if (!parsedExpected.valid) return false;
 
-  const decoded = await deserializeSignInOutput(serializedOutput);
+  let decoded;
+  try {
+    decoded = await deserializeSignInOutput(serializedOutput);
+  } catch {
+    return false;
+  }
   if (!decoded || decoded.version !== APTOS_SIWA_VERSION ||
       !APTOS_SIWA_SIGNATURE_SCHEMES.includes(decoded.type)) return false;
 
-  const signatureResult = await verifySignInSignature(decoded, { aptos: client });
+  let signatureResult;
+  try {
+    signatureResult = await verifySignInSignature(decoded, { aptos: client });
+  } catch {
+    return false;
+  }
   if (!signatureResult.valid) return false;
 
   // The upstream SIWA helper has a convenience fallback for account-state
@@ -130,11 +140,16 @@ export async function verifyAptosPrimaryWalletSignIn({ client, expectedMessage, 
     config: client.config,
     getAccountInfo: async () => accountInfo,
   };
-  const messageResult = await verifySignInMessage({
-    input: decoded.input,
-    expected: parsedExpected.data,
-    publicKey: decoded.publicKey,
-  }, { aptos: strictAptosClient });
+  let messageResult;
+  try {
+    messageResult = await verifySignInMessage({
+      input: decoded.input,
+      expected: parsedExpected.data,
+      publicKey: decoded.publicKey,
+    }, { aptos: strictAptosClient });
+  } catch {
+    return false;
+  }
   if (messageResult.valid !== true) return false;
 
   // Re-read after cryptographic/message checks so an in-flight key rotation
