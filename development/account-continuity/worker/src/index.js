@@ -2188,21 +2188,24 @@ async function verifyAptosWalletStandardMessageAuthentication(db, env, request, 
       !payload.output || typeof payload.output !== "object" || Array.isArray(payload.output)) {
     throw fail(400, "The Aptos Wallet Standard signMessage response is incomplete or contains unsupported fields.");
   }
-  const outputKeys = Object.keys(payload.output).sort().join(",");
-  if (outputKeys !== "address,application,chainId,fullMessage,message,nonce,prefix,publicKey,signature" ||
+  const allowedOutputKeys = new Set([
+    "address", "application", "chainId", "fullMessage", "message",
+    "nonce", "prefix", "publicKey", "signature",
+  ]);
+  if (Object.keys(payload.output).some((key) => !allowedOutputKeys.has(key)) ||
       payload.output.prefix !== "APTOS" ||
-      typeof payload.output.address !== "string" ||
-      typeof payload.output.application !== "string" ||
-      payload.output.chainId !== 1 ||
       typeof payload.output.fullMessage !== "string" ||
       typeof payload.output.message !== "string" ||
       typeof payload.output.nonce !== "string" ||
       typeof payload.output.publicKey !== "string" ||
       typeof payload.output.signature !== "string" ||
+      (payload.output.address !== undefined && typeof payload.output.address !== "string") ||
+      (payload.output.application !== undefined && typeof payload.output.application !== "string") ||
+      (payload.output.chainId !== undefined && payload.output.chainId !== 1) ||
       payload.output.fullMessage.length > 4096 ||
       payload.output.message.length > 1024 ||
       payload.output.nonce.length > 128 ||
-      payload.output.application.length > 255 ||
+      (payload.output.application !== undefined && payload.output.application.length > 255) ||
       payload.output.publicKey.length > 32768 ||
       payload.output.signature.length > 32768 ||
       !/^0x(?:[0-9a-f]{2})+$/i.test(payload.output.publicKey) ||
