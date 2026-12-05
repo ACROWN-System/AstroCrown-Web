@@ -1433,14 +1433,29 @@
     if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
 
     var requestedAddress = accountSelect.value || selectedWalletAddress;
-    var connected = await connectFeature.connect({ silent: Boolean(requestedAddress) });
-    var accounts = connected && Array.isArray(connected.accounts) ? connected.accounts : [];
+    // Wallet Standard wallets restore previously authorized accounts in their
+    // accounts property. Reuse those first; only call connect() when no usable
+    // Solana mainnet account is already exposed. The optional silent parameter
+    // is deprecated in the evolving standard and is not our authorization source.
+    var accounts = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
     accounts = accounts.filter(function (account) {
       return typeof account.address === "string" &&
         solanaAccountIsMainnet(account) &&
         account.publicKey instanceof Uint8Array &&
         account.publicKey.length === 32;
     });
+    if (!accounts.length) {
+      var connected = await connectFeature.connect();
+      var returnedAccounts = connected && Array.isArray(connected.accounts) ? connected.accounts : [];
+      accounts = returnedAccounts.length ? returnedAccounts
+        : Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
+      accounts = accounts.filter(function (account) {
+        return typeof account.address === "string" &&
+          solanaAccountIsMainnet(account) &&
+          account.publicKey instanceof Uint8Array &&
+          account.publicKey.length === 32;
+      });
+    }
     if (!accounts.length) {
       throw new Error("The selected Solana wallet did not expose a mainnet account with a canonical public key and supported message-signing feature.");
     }
@@ -1561,8 +1576,10 @@
       throw new Error("The Solana wallet returned a signature with an invalid length.");
     }
 
-    var afterSign = await connectFeature.connect({ silent: true });
-    var accountsAfterSign = afterSign && Array.isArray(afterSign.accounts) ? afterSign.accounts : [];
+    // The Wallet Standard account list is live and is updated on account
+    // changes. Re-read it after signing rather than triggering another connect
+    // prompt or relying on the soon-to-be-deprecated silent option.
+    var accountsAfterSign = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
     var addressStillSelected = accountsAfterSign.some(function (candidate) {
       return candidate.address === address && solanaAccountIsMainnet(candidate) &&
         candidate.publicKey instanceof Uint8Array && candidate.publicKey.length === 32;
