@@ -72,7 +72,7 @@ test("TRON identity uses the mainnet namespace and exact Base58Check address for
   const normalized = await normalizeTronPrimaryWalletAddress(address);
 
   assert.equal(TRON_MAINNET_CHAIN_NAMESPACE, "tron");
-  assert.equal(TRON_MAINNET_CHAIN_REFERENCE, "0x2b6653dc");
+  assert.equal(TRON_MAINNET_CHAIN_REFERENCE, "728126428");
   assert.equal(TRON_TIP191_PROOF_METHOD, "tip191-message");
   assert.equal(TRON_WALLET_FAMILY, "tronlink-browser-wallet");
   assert.equal(TRON_ADDRESS_FORMAT, "tron-base58check-41");
@@ -80,7 +80,7 @@ test("TRON identity uses the mainnet namespace and exact Base58Check address for
   assert.equal(normalized.addressKey, address);
   assert.equal(normalized.addressFormat, TRON_ADDRESS_FORMAT);
   assert.equal(normalized.chainNamespace, "tron");
-  assert.equal(normalized.chainReference, "0x2b6653dc");
+  assert.equal(normalized.chainReference, "728126428");
   assert.deepEqual(await normalizeTronMainnetAddress(address), {
     address,
     addressKey: address,
@@ -121,8 +121,8 @@ test("TRON sign-in challenge binds official mainnet chain ID and explicitly deni
 
   assert.ok(message.startsWith(new URL(origin).host + " wants you to sign in with your TRON account:"));
   assert.ok(message.includes(address));
-  assert.ok(message.includes("Chain: tron:0x2b6653dc"));
-  assert.ok(message.includes("Chain ID: 0x2b6653dc"));
+  assert.ok(message.includes("Chain: tron:728126428"));
+  assert.ok(message.includes("Chain ID: 728126428"));
   assert.match(message, /TIP-191 off-chain signature/i);
   assert.match(message, /does not authorize a blockchain transaction, contract call, token approval, asset transfer or spending/i);
   assert.ok(message.includes("Nonce: 00112233445566778899aabbccddeeff"));
