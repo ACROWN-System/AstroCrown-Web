@@ -249,6 +249,61 @@ test("Aptos Wallet Standard message fallback rejects application spoofing, other
   }), false);
 });
 
+test("Aptos stateless accounts authenticate with the protocol default authentication key equal to the address", async () => {
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const defaultAuthenticationKey = normalizeAptosAuthenticationKey(
+    account.publicKey.authKey().derivedAddress().toString(),
+  );
+  assert.equal(defaultAuthenticationKey, address);
+
+  const challenge = createAptosWalletStandardMessageChallenge(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-stateless-0123456789",
+    "nonce-aptos-stateless-0123456789",
+    "2026-12-06T00:05:00.000Z",
+  );
+  const output = createWalletStandardMessageOutput(account, challenge);
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client: createClientFor(account, address),
+    expectedFullMessage: challenge.fullMessage,
+    expectedOrigin: "https://astrocrown.example",
+    output,
+  }), true);
+});
+
+test("Aptos Wallet Standard fallback fails closed if the account authentication key rotates during verification", async () => {
+  const account = Ed25519Account.generate();
+  const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const replacement = Ed25519Account.generate();
+  const challenge = createAptosWalletStandardMessageChallenge(
+    { origin: "https://astrocrown.example" },
+    address,
+    "challenge-aptos-key-rotation-0123456789",
+    "nonce-aptos-key-rotation-0123456789",
+    "2026-12-06T00:05:00.000Z",
+  );
+  const output = createWalletStandardMessageOutput(account, challenge);
+  const initialKey = normalizeAptosAuthenticationKey(account.publicKey.authKey().derivedAddress().toString());
+  const rotatedKey = normalizeAptosAuthenticationKey(replacement.publicKey.authKey().derivedAddress().toString());
+  let reads = 0;
+  const client = {
+    config: {},
+    async getAccountInfo() {
+      reads += 1;
+      return { authentication_key: reads === 1 ? initialKey : rotatedKey };
+    },
+  };
+  assert.equal(await verifyAptosWalletStandardSignMessage({
+    client,
+    expectedFullMessage: challenge.fullMessage,
+    expectedOrigin: "https://astrocrown.example",
+    output,
+  }), false);
+  assert.equal(reads, 2, "the verifier must re-read the current key after signature verification");
+});
+
 test("Aptos Wallet Standard message fallback rejects an invalid signer, stale owner key and verifier outage", async () => {
   const account = Ed25519Account.generate();
   const other = Ed25519Account.generate();
