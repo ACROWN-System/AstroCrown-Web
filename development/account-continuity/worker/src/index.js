@@ -1750,10 +1750,13 @@ function createSuiMainnetVerificationClient(env) {
   } catch {
     throw fail(503, "The Sui mainnet verification endpoint is not configured correctly.");
   }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.hash ||
-      parsed.hostname === "localhost" || parsed.hostname.endsWith(".local") ||
-      parsed.hostname === "127.0.0.1" || parsed.hostname === "::1") {
-    throw fail(503, "The Sui mainnet verifier requires a trusted HTTPS endpoint.");
+  // Keep the public staging verifier on the published Mysten Labs mainnet
+  // endpoint. A deployment variable must not turn this account-signature
+  // verifier into a general-purpose outbound HTTP/gRPC proxy.
+  if (parsed.protocol !== "https:" || parsed.hostname.toLowerCase() !== "fullnode.mainnet.sui.io" ||
+      (parsed.port && parsed.port !== "443") || parsed.pathname !== "/" ||
+      parsed.search || parsed.username || parsed.password || parsed.hash) {
+    throw fail(503, "The Sui mainnet verifier must use the official fullnode.mainnet.sui.io HTTPS endpoint.");
   }
   return new SuiGrpcClient({ network: "mainnet", baseUrl: parsed.toString() });
 }
