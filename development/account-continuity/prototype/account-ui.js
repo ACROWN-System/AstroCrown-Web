@@ -3247,6 +3247,7 @@
         : primaryWallet && primaryWallet.chainNamespace === "sui" ? "Sui mainnet"
           : primaryWallet && primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
             : primaryWallet && primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
+              : primaryWallet && primaryWallet.chainNamespace === "aptos" ? "Aptos mainnet"
               : primaryWallet && primaryWallet.chainNamespace === "tron" ? "TRON mainnet"
                 : "the selected wallet network";
       return '<section class="account-dashboard-card account-linked-wallets-card">' +
