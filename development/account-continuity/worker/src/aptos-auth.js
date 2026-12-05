@@ -122,7 +122,7 @@ export function parseAptosWalletStandardSignedMessage(fullMessage) {
   };
 }
 
-export async function verifyAptosWalletStandardSignMessage({ client, expectedFullMessage, output }) {
+export async function verifyAptosWalletStandardSignMessage({ client, expectedFullMessage, expectedOrigin, output }) {
   if (!client || typeof client.getAccountInfo !== "function" ||
       typeof client.config !== "object" ||
       typeof expectedFullMessage !== "string" ||
@@ -145,9 +145,15 @@ export async function verifyAptosWalletStandardSignMessage({ client, expectedFul
       output.fullMessage !== expectedFullMessage) return false;
 
   const parsed = parseAptosWalletStandardSignedMessage(expectedFullMessage);
+  let configuredOrigin;
+  try {
+    configuredOrigin = new URL(expectedOrigin).origin;
+  } catch {
+    return false;
+  }
   if (!parsed ||
       output.address !== parsed.address ||
-      (output.application !== parsed.application && output.application !== "https://" + parsed.application) ||
+      (output.application !== parsed.application && output.application !== configuredOrigin) ||
       output.chainId !== parsed.chainId ||
       output.nonce !== parsed.nonce ||
       output.message !== parsed.message) return false;
