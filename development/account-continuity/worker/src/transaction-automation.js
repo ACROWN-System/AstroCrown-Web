@@ -703,6 +703,17 @@ export function evaluateSwapAutomationExecution({ grant, authorization, request,
   const dailyCap = BigInt(scope.dailyCapBaseUnits);
   const lifetimeCap = BigInt(scope.lifetimeCapBaseUnits);
   if (amount === 0n || amount > maxPerSwap) return { allowed: false, reason: "per_swap_limit_exceeded" };
+  if (amount > authorizedAllowance) return { allowed: false, reason: "verified_chain_allowance_insufficient" };
+  let currentChainAllowance;
+  try {
+    if (adapter.chainAllowanceReadbackVerified !== true) throw new Error("unverified");
+    currentChainAllowance = asBigInt(String(adapter.chainAllowanceRemainingBaseUnits || ""), "Current chain allowance");
+  } catch {
+    return { allowed: false, reason: "verified_chain_allowance_readback_missing" };
+  }
+  if (currentChainAllowance < amount || currentChainAllowance > authorizedAllowance) {
+    return { allowed: false, reason: "current_chain_allowance_out_of_bounds" };
+  }
   if (dailyUsed + amount > dailyCap) return { allowed: false, reason: "rolling_24_hour_cap_exceeded" };
   if (lifetimeUsed + amount > lifetimeCap) return { allowed: false, reason: "lifetime_cap_exceeded" };
   const trades = Number(usage?.tradesLast24Hours || 0);
@@ -764,6 +775,12 @@ export async function reserveSwapAutomationExecution({
     if (existing.grant_id !== grantId || existing.request_hash !== requestHash) {
       throw fail(409, "The idempotency key was already used for a different swap request.");
     }
+    if (existing.status === "reserved") {
+      if (grant.status !== "active" || Number(grant.expires_at) <= now || Number(grant.review_at) <= now) {
+        throw fail(403, "The existing unsubmitted reservation cannot be resumed because its grant is inactive, expired or due for review.");
+      }
+      throw fail(409, "A matching unsubmitted reservation already exists. Reconcile that reservation before any broadcast; AstroCrown will not automatically resubmit it.");
+    }
     return { reservationId: existing.reservation_id, status: existing.status, replayed: true };
   }
   const authorization = await db.prepare(
@@ -779,7 +796,9 @@ export async function reserveSwapAutomationExecution({
   for (const row of rows.results || []) {
     const amount = asBigInt(row.amount_base_units, "Saved reservation amount");
     lifetimeUsed += amount;
-    if (Number(row.created_at) >= now - DAY_SECONDS) {
+    if (["reserved", "submitted"].includes(row.status) || Number(row.created_at) >= now - DAY_SECONDS) {
+      // Pending reservations remain charged against rolling caps until independently reconciled.
+      // A delayed mempool transaction must not escape the daily limit merely by aging.
       dailyUsed += amount;
       tradesLast24Hours += 1;
     }
