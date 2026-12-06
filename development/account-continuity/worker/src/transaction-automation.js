@@ -542,24 +542,37 @@ export async function verifyTransactionAutomationChallenge({
       "WHERE grant_id = ? AND account_id = ? AND status = 'active' AND expires_at > ? LIMIT 1"
     ).bind(grant.grant_id, account.account_id, now).first();
     const nextStatus = authorization ? "revocation_pending" : "revoked";
-    const updated = await db.prepare(
-      "UPDATE auth_transaction_automation_grants SET status = ?,updated_at = ?,revoked_at = ? " +
-      "WHERE grant_id = ? AND account_id = ? AND scope_hash = ? AND status IN ('awaiting_chain_authorization','active','revocation_pending')"
-    ).bind(
-      nextStatus, now, authorization ? null : now,
-      grant.grant_id, account.account_id, challenge.scope_hash,
-    ).run();
-    if (Number(updated?.meta?.changes || 0) !== 1) {
+    const results = await db.batch([
+      db.prepare(
+        "UPDATE auth_transaction_automation_grants SET status = ?,updated_at = ?,revoked_at = ? " +
+        "WHERE grant_id = ? AND account_id = ? AND scope_hash = ? AND status IN ('awaiting_chain_authorization','active','revocation_pending')"
+      ).bind(
+        nextStatus, now, authorization ? null : now,
+        grant.grant_id, account.account_id, challenge.scope_hash,
+      ),
+      db.prepare(
+        "INSERT INTO auth_transaction_automation_events(event_id,account_id,grant_id,event_type,actor_wallet_account_id,metadata_json,created_at) " +
+        "SELECT ?,?,?,?,?,?,? WHERE EXISTS(" +
+        "SELECT 1 FROM auth_transaction_automation_grants WHERE grant_id = ? AND account_id = ? " +
+        "AND scope_hash = ? AND status = ? AND updated_at = ?)"
+      ).bind(
+        randomHex(), account.account_id, grant.grant_id,
+        authorization ? "grant_revocation_requested_chain_pending" : "grant_revoked_no_chain_authority",
+        owner.accountId,
+        JSON.stringify({
+          executionBlocked: true,
+          onChainRevocationRequired: Boolean(authorization),
+          authorizationId: authorization?.authorization_id || null,
+        }),
+        now, grant.grant_id, account.account_id, challenge.scope_hash, nextStatus, now,
+      ),
+    ]);
+    if (
+      Number(results?.[0]?.meta?.changes || 0) !== 1 ||
+      Number(results?.[1]?.meta?.changes || 0) !== 1
+    ) {
       throw fail(409, "The transaction-automation grant changed during revocation. Refresh and try again.");
     }
-    await eventInsert(db, account.account_id, grant.grant_id,
-      authorization ? "grant_revocation_requested_chain_pending" : "grant_revoked_no_chain_authority",
-      owner.accountId, {
-        executionBlocked: true,
-        onChainRevocationRequired: Boolean(authorization),
-        authorizationId: authorization?.authorization_id || null,
-      }, now,
-    ).run();
     return {
       grantId: grant.grant_id,
       status: nextStatus,
