@@ -576,21 +576,45 @@ export async function verifyTransactionAutomationChallenge({
 
 export async function listTransactionAutomationGrants(db, account, now = Math.floor(Date.now() / 1000)) {
   const rows = await db.prepare(
-    "SELECT grant_id,owner_wallet_account_id,source_wallet_account_id,scope_json,scope_hash,status,version," +
-    "created_at,updated_at,expires_at,review_at,revoked_at,usage_version " +
-    "FROM auth_transaction_automation_grants WHERE account_id = ? ORDER BY created_at DESC,grant_id DESC LIMIT 100"
+    "SELECT g.grant_id,g.owner_wallet_account_id,g.source_wallet_account_id,g.scope_json,g.scope_hash,g.status,g.version," +
+    "g.created_at,g.updated_at,g.expires_at,g.review_at,g.revoked_at,g.usage_version," +
+    "a.authorization_id AS chain_authorization_id,a.adapter_id AS chain_adapter_id," +
+    "a.authorization_kind AS chain_authorization_kind,a.source_asset_id AS chain_source_asset_id," +
+    "a.spender_account_id AS chain_spender_account_id,a.allowance_base_units AS chain_allowance_base_units," +
+    "a.expires_at AS chain_expires_at,a.status AS chain_status,a.verified_at AS chain_verified_at," +
+    "a.revoked_at AS chain_revoked_at,a.evidence_reference AS chain_evidence_reference " +
+    "FROM auth_transaction_automation_grants g " +
+    "LEFT JOIN auth_transaction_automation_authorizations a ON a.authorization_id = (" +
+    "SELECT a2.authorization_id FROM auth_transaction_automation_authorizations a2 " +
+    "WHERE a2.grant_id = g.grant_id AND a2.account_id = g.account_id " +
+    "ORDER BY a2.created_at DESC,a2.authorization_id DESC LIMIT 1) " +
+    "WHERE g.account_id = ? ORDER BY g.created_at DESC,g.grant_id DESC LIMIT 100"
   ).bind(account.account_id).all();
   const grants = [];
   for (const row of rows.results || []) {
-    const authorization = await db.prepare(
-      "SELECT authorization_id,adapter_id,authorization_kind,source_asset_id,spender_account_id,allowance_base_units," +
-      "expires_at,status,verified_at,revoked_at,evidence_reference " +
-      "FROM auth_transaction_automation_authorizations WHERE grant_id = ? AND account_id = ? LIMIT 1"
-    ).bind(row.grant_id, account.account_id).first();
+    const authorization = row.chain_authorization_id ? {
+      authorization_id: row.chain_authorization_id,
+      adapter_id: row.chain_adapter_id,
+      authorization_kind: row.chain_authorization_kind,
+      source_asset_id: row.chain_source_asset_id,
+      spender_account_id: row.chain_spender_account_id,
+      allowance_base_units: row.chain_allowance_base_units,
+      expires_at: row.chain_expires_at,
+      status: row.chain_status,
+      verified_at: row.chain_verified_at,
+      revoked_at: row.chain_revoked_at,
+      evidence_reference: row.chain_evidence_reference,
+    } : null;
     const scope = scopeFromGrant(row);
     let effectiveStatus = row.status;
-    if (Number(row.expires_at) <= now && !["revoked", "revocation_pending"].includes(row.status)) {
+    if (row.status !== "revoked" && Number(row.expires_at) <= now) {
       effectiveStatus = "expired";
+    } else if (
+      row.status !== "revoked" &&
+      authorization?.status === "active" &&
+      Number(authorization.expires_at) <= now
+    ) {
+      effectiveStatus = "chain_authorization_expired";
     } else if (row.status === "active" && Number(row.review_at) <= now) {
       effectiveStatus = "review_due";
     }
