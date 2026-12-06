@@ -84,6 +84,12 @@ function normalizeErc20AssetId(value, field) {
   };
 }
 
+export function requiresAdditionalSourceWalletProof(sourceWalletAccountId, ownerWalletAccountId) {
+  const source = normalizeEvmAccountId(sourceWalletAccountId, "Source wallet");
+  const owner = normalizeEvmAccountId(ownerWalletAccountId, "Owner wallet");
+  return source.value.toLowerCase() !== owner.value.toLowerCase();
+}
+
 function positiveUint256(value, field) {
   if (typeof value !== "string" || !/^[1-9][0-9]{0,77}$/.test(value)) {
     throw fail(400, field + " must be a positive integer string in raw token base units. Zero, decimals, signs and unlimited values are not accepted.");
@@ -364,7 +370,7 @@ export async function issueTransactionAutomationChallenge({
       message,
       expiresAt: challengeExpiresAt,
       ownerSignatureRequired: true,
-      sourceSignatureRequired: scope.sourceWalletAccountId.toLowerCase() !== owner.accountId.toLowerCase(),
+      sourceSignatureRequired: requiresAdditionalSourceWalletProof(scope.sourceWalletAccountId, owner.accountId),
       agentSignatureRequired: scope.operatorType === "agent",
       statusAfterApproval: "awaiting_chain_authorization",
       spendingAuthorized: false,
