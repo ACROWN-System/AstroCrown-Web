@@ -668,21 +668,13 @@ export function evaluateSwapAutomationExecution({ grant, authorization, request,
     Number(authorization.expires_at) > Number(scope.expiresAt)
   ) return { allowed: false, reason: "chain_authorization_does_not_match_scope" };
 
-  if (
-    !adapter ||
-    adapter.enabled !== true ||
-    adapter.qualified !== true ||
-    adapter.transactionDecoderVerified !== true ||
-    !ACTIVE_TRANSACTION_AUTOMATION_ADAPTERS.includes(adapter.id) ||
-    adapter.id !== authorization.adapter_id
-  ) return { allowed: false, reason: "no_qualified_execution_adapter" };
-
   if (!request || request.action !== "swap" ||
       request.sourceWalletAccountId !== scope.sourceWalletAccountId ||
       request.sourceAssetId !== scope.sourceAssetId ||
       request.destinationAssetId !== scope.destinationAssetId ||
       request.spenderAccountId !== scope.spenderAccountId ||
       request.recipientAccountId !== scope.recipientAccountId ||
+      !adapter ||
       adapter.chainReference !== normalizeEvmAccountId(scope.sourceWalletAccountId, "Source wallet").chainReference ||
       adapter.decodedAction !== "swap" ||
       adapter.decodedSourceWalletAccountId !== scope.sourceWalletAccountId ||
@@ -720,6 +712,15 @@ export function evaluateSwapAutomationExecution({ grant, authorization, request,
   if (!Number.isSafeInteger(request.slippageBps) || request.slippageBps < 0 || request.slippageBps > scope.maxSlippageBps) {
     return { allowed: false, reason: "slippage_limit_exceeded" };
   }
+
+  if (
+    adapter.enabled !== true ||
+    adapter.qualified !== true ||
+    adapter.transactionDecoderVerified !== true ||
+    !ACTIVE_TRANSACTION_AUTOMATION_ADAPTERS.includes(adapter.id) ||
+    adapter.id !== authorization.adapter_id
+  ) return { allowed: false, reason: "no_qualified_execution_adapter" };
+
   return { allowed: true, reason: "scope_and_limits_verified", amountBaseUnits: amount.toString() };
 }
 
