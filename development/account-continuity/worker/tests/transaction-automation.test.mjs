@@ -263,7 +263,7 @@ test("execution enforces per-swap, rolling daily, lifetime, trade-count and slip
   assert.equal(evaluateSwapAutomationExecution({ ...daily, now: NOW }).reason, "rolling_24_hour_cap_exceeded");
 
   const lifetime = await executionFixture();
-  lifetime.usage.lifetimeUsedBaseUnits = "9900000";
+  lifetime.usage.lifetimeUsedBaseUnits = "9950000";
   assert.equal(evaluateSwapAutomationExecution({ ...lifetime, now: NOW }).reason, "lifetime_cap_exceeded");
 
   const frequency = await executionFixture();
