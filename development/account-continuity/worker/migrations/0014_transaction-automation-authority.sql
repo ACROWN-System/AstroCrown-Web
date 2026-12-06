@@ -122,6 +122,12 @@ BEGIN
   SELECT RAISE(ABORT, 'automation execution usage version must advance exactly one reservation at a time');
 END;
 
+CREATE TRIGGER auth_transaction_automation_grants_no_delete
+BEFORE DELETE ON auth_transaction_automation_grants
+BEGIN
+  SELECT RAISE(ABORT, 'transaction automation grant records are permanent audit records');
+END;
+
 CREATE TRIGGER auth_transaction_automation_grant_scope_immutable
 BEFORE UPDATE OF
   grant_id, account_id, owner_wallet_account_id, source_wallet_account_id,
@@ -249,6 +255,28 @@ BEGIN
   SELECT RAISE(ABORT, 'invalid chain authorization status transition');
 END;
 
+CREATE TRIGGER auth_transaction_automation_authorization_expiry_guard
+BEFORE UPDATE OF status ON auth_transaction_automation_authorizations
+WHEN NEW.status = 'expired' AND OLD.status <> 'expired'
+  AND NEW.expires_at > CAST(strftime('%s', 'now') AS INTEGER)
+BEGIN
+  SELECT RAISE(ABORT, 'chain authorization may be marked expired only after its expiry');
+END;
+
+CREATE TRIGGER auth_transaction_automation_authorization_revocation_evidence_once
+BEFORE UPDATE OF revoked_at, revocation_evidence_reference
+ON auth_transaction_automation_authorizations
+WHEN OLD.revoked_at IS NOT NULL OR OLD.revocation_evidence_reference IS NOT NULL
+BEGIN
+  SELECT RAISE(ABORT, 'chain revocation evidence is immutable once recorded');
+END;
+
+CREATE TRIGGER auth_transaction_automation_authorizations_no_delete
+BEFORE DELETE ON auth_transaction_automation_authorizations
+BEGIN
+  SELECT RAISE(ABORT, 'chain authorization evidence cannot be deleted');
+END;
+
 CREATE TRIGGER auth_transaction_automation_grant_activation_guard
 BEFORE UPDATE OF status ON auth_transaction_automation_grants
 WHEN NEW.status = 'active' AND OLD.status <> 'active'
@@ -313,6 +341,16 @@ CREATE TABLE auth_transaction_automation_events (
 CREATE INDEX auth_transaction_automation_events_grant_idx
   ON auth_transaction_automation_events(account_id, grant_id, created_at, event_id);
 
+CREATE TRIGGER auth_transaction_automation_event_account_guard
+BEFORE INSERT ON auth_transaction_automation_events
+WHEN NOT EXISTS (
+  SELECT 1 FROM auth_transaction_automation_grants g
+  WHERE g.grant_id = NEW.grant_id AND g.account_id = NEW.account_id
+)
+BEGIN
+  SELECT RAISE(ABORT, 'automation audit event account must own the referenced grant');
+END;
+
 CREATE TRIGGER auth_transaction_automation_events_no_update
 BEFORE UPDATE ON auth_transaction_automation_events
 BEGIN
@@ -345,6 +383,12 @@ CREATE TABLE auth_transaction_automation_reservations (
       AND substr(transaction_hash, 3) NOT GLOB '*[^a-fA-F0-9]*')
   ),
   completed_at INTEGER CHECK (completed_at IS NULL OR completed_at > created_at),
+  CHECK (
+    (status IN ('reserved', 'submitted') AND completed_at IS NULL)
+    OR (status IN ('settled', 'released', 'failed') AND completed_at IS NOT NULL)
+  ),
+  CHECK (status NOT IN ('submitted', 'settled') OR transaction_hash IS NOT NULL),
+  CHECK (status <> 'released' OR transaction_hash IS NULL),
   UNIQUE (account_id, idempotency_key),
   UNIQUE (grant_id, grant_usage_version)
 );
@@ -398,8 +442,25 @@ CREATE TRIGGER auth_transaction_automation_reservation_submission_guard
 BEFORE UPDATE OF status ON auth_transaction_automation_reservations
 WHEN NEW.status = 'submitted' AND OLD.status = 'reserved'
 BEGIN
-  SELECT CASE WHEN NEW.transaction_hash IS NULL OR length(NEW.transaction_hash) < 8
-    THEN RAISE(ABORT, 'submitted reservations require a chain transaction hash') END;
+  SELECT CASE WHEN NEW.transaction_hash IS NULL OR length(NEW.transaction_hash) <> 66
+      OR substr(NEW.transaction_hash, 1, 2) <> '0x'
+      OR substr(NEW.transaction_hash, 3) GLOB '*[^a-fA-F0-9]*'
+    THEN RAISE(ABORT, 'submitted reservations require a valid EVM transaction hash') END;
+END;
+
+CREATE TRIGGER auth_transaction_automation_reservation_terminal_immutable
+BEFORE UPDATE ON auth_transaction_automation_reservations
+WHEN OLD.status IN ('settled', 'released', 'failed')
+BEGIN
+  SELECT RAISE(ABORT, 'finalized execution reservations are immutable');
+END;
+
+CREATE TRIGGER auth_transaction_automation_reservation_completion_once
+BEFORE UPDATE OF completed_at ON auth_transaction_automation_reservations
+WHEN OLD.completed_at IS NOT NULL OR NEW.completed_at IS NULL
+  OR NEW.status NOT IN ('settled', 'released', 'failed')
+BEGIN
+  SELECT RAISE(ABORT, 'reservation completion timestamp can be recorded once during finalization');
 END;
 
 CREATE TRIGGER auth_transaction_automation_reservation_finalization_guard
