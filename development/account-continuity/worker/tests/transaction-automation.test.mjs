@@ -348,6 +348,9 @@ test("the worker keeps automation permissions separate from login and linked-wal
   assert.match(worker, /transaction-automation-list/);
   assert.match(module, /THIS MESSAGE IS AN OFF-CHAIN RECORD ONLY/);
   assert.match(module, /transaction-automation-verification/);
+  const revokeBlock = module.slice(module.indexOf('if (challenge.action === "revoke") {', module.indexOf("export async function verifyTransactionAutomationChallenge")));
+  assert.match(revokeBlock, /await db\.batch\(\[/);
+  assert.match(revokeBlock, /INSERT INTO auth_transaction_automation_events[\s\S]*?WHERE EXISTS\(/);
   assert.match(module, /spendingAuthorized: false/);
   assert.match(module, /executionAvailable: false/);
   assert.match(module, /const ACTIVE_TRANSACTION_AUTOMATION_ADAPTERS = Object\.freeze\(\[\]\)/);
