@@ -305,6 +305,7 @@ test("the worker keeps automation permissions separate from login and linked-wal
   assert.match(worker, /\/api\/account\/transaction-automation\/verify/);
   assert.match(worker, /\/api\/account\/transaction-automation\/grants/);
   assert.match(module, /THIS MESSAGE IS AN OFF-CHAIN RECORD ONLY/);
+  assert.match(module, /transaction-automation-verification/);
   assert.match(module, /spendingAuthorized: false/);
   assert.match(module, /executionAvailable: false/);
   assert.match(module, /const ACTIVE_TRANSACTION_AUTOMATION_ADAPTERS = Object\.freeze\(\[\]\)/);
