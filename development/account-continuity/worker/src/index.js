@@ -2794,6 +2794,7 @@ async function api(request, env, config) {
   if (url.pathname === "/api/account/transaction-automation/grants" && request.method === "GET") {
     const account = await activeAccount(db, request);
     if (!account) throw fail(401, "Sign in with the permanent owner wallet to view transaction-automation permissions.");
+    await rateLimit(db, env, request, "transaction-automation-list", account.account_id, 30, 60);
     return json(200, await listTransactionAutomationGrants(db, account));
   }
   if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request);
