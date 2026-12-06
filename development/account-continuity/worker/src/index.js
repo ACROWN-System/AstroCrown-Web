@@ -3,6 +3,7 @@ import { SuiGrpcClient } from "@mysten/sui/grpc";
 import { createAptosMainnetVerificationClient, verifyAptosMainnetChain, normalizeAptosPrimaryWalletAddress, createAptosPrimaryWalletSignInInput, createAptosPrimaryWalletSignInMessage, createAptosWalletStandardMessageChallenge, verifyAptosWalletStandardSignMessage, APTOS_MAINNET_CHAIN_NAMESPACE, APTOS_MAINNET_CHAIN_REFERENCE, APTOS_SIWA_PROOF_METHOD, APTOS_SIGN_MESSAGE_PROOF_METHOD, APTOS_WALLET_FAMILY, APTOS_ADDRESS_FORMAT } from "./aptos-auth.js";
 import { formatCaip2ChainId, formatCaip10AccountId } from "./chain-identifiers.js";
 import { supporterStatusResponse } from "./supporters.js";
+import { issueTransactionAutomationChallenge, verifyTransactionAutomationChallenge, listTransactionAutomationGrants } from "./transaction-automation.js";
 import { handleGenesisWalletApi } from "./genesis.js";
 import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature, SOLANA_MAINNET_CHAIN_NAMESPACE, SOLANA_MAINNET_CHAIN_REFERENCE } from "./solana-auth.js";
 import { normalizeBitcoinMainnetAddress, createBitcoinPrimaryWalletSignInMessage, verifyBitcoinBip322SimpleSignature, BITCOIN_MAINNET_CHAIN_REFERENCE, BITCOIN_MAINNET_CHAIN_NAMESPACE, BITCOIN_BIP322_PROOF_METHOD, BITCOIN_WALLET_FAMILY } from "./bitcoin-auth.js";
@@ -2790,6 +2791,11 @@ async function api(request, env, config) {
   }
   if (url.pathname.startsWith("/api/supporters/")) return json(410, { error: "Legacy member registration endpoints are retired. Genesis identity is established and recovered through the primary wallet only." });
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());
+  if (url.pathname === "/api/account/transaction-automation/grants" && request.method === "GET") {
+    const account = await activeAccount(db, request);
+    if (!account) throw fail(401, "Sign in with the permanent owner wallet to view transaction-automation permissions.");
+    return json(200, await listTransactionAutomationGrants(db, account));
+  }
   if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request);
   if (url.pathname === "/api/account/browser-recognition" && request.method === "GET") return browserRecognitionStatus(db, request);
   if (url.pathname === "/api/account/primary-wallet/options" && request.method === "POST") {
@@ -2819,6 +2825,35 @@ async function api(request, env, config) {
   if (url.pathname === "/api/account/primary-wallet/aptos/sign-message/options" && request.method === "POST") {
     const payload = await bodyJson(request);
     return issueAptosWalletStandardMessageChallenge(db, env, request, payload, config);
+  }
+  if (url.pathname === "/api/account/transaction-automation/options") {
+    const account = await activeAccount(db, request);
+    if (!account) throw fail(401, "Sign in with the permanent owner wallet before creating or revoking automation permissions.");
+    const token = cookie(request, SESSION_COOKIE);
+    if (!token) throw fail(401, "The ordinary account session is no longer active.");
+    const result = await issueTransactionAutomationChallenge({
+      db,
+      account,
+      tokenHash: await hashText(token),
+      payload,
+      origin: config.origin,
+      rateLimit: (action, subject, maximum, seconds) => rateLimit(db, env, request, action, subject, maximum, seconds),
+    });
+    return json(200, result);
+  }
+  if (url.pathname === "/api/account/transaction-automation/verify") {
+    const account = await activeAccount(db, request);
+    if (!account) throw fail(401, "Sign in with the permanent owner wallet before confirming an automation permission.");
+    const token = cookie(request, SESSION_COOKIE);
+    if (!token) throw fail(401, "The ordinary account session is no longer active.");
+    const result = await verifyTransactionAutomationChallenge({
+      db,
+      account,
+      tokenHash: await hashText(token),
+      payload,
+      rateLimit: (action, subject, maximum, seconds) => rateLimit(db, env, request, action, subject, maximum, seconds),
+    });
+    return json(200, result);
   }
   if (url.pathname === "/api/account/wallet-links/options" && request.method === "POST") {
     const payload = await bodyJson(request);
