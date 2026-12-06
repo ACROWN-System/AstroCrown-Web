@@ -74,6 +74,38 @@ CREATE TABLE auth_transaction_automation_grants (
   CHECK (
     (status = 'revoked' AND revoked_at IS NOT NULL)
     OR (status <> 'revoked' AND revoked_at IS NULL)
+  ),
+  CHECK (json_extract(scope_json, '$.version') = 1),
+  CHECK (json_extract(scope_json, '$.action') = 'swap'),
+  CHECK (json_extract(scope_json, '$.sourceWalletAccountId') = source_wallet_account_id),
+  CHECK (json_extract(scope_json, '$.sourceAssetId') = source_asset_id),
+  CHECK (json_extract(scope_json, '$.destinationAssetId') = destination_asset_id),
+  CHECK (json_extract(scope_json, '$.spenderAccountId') = spender_account_id),
+  CHECK (json_extract(scope_json, '$.recipientAccountId') = recipient_account_id),
+  CHECK (json_extract(scope_json, '$.maxPerSwapBaseUnits') = max_per_swap_base_units),
+  CHECK (json_extract(scope_json, '$.dailyCapBaseUnits') = daily_cap_base_units),
+  CHECK (json_extract(scope_json, '$.lifetimeCapBaseUnits') = lifetime_cap_base_units),
+  CHECK (json_extract(scope_json, '$.maxSlippageBps') = max_slippage_bps),
+  CHECK (json_extract(scope_json, '$.maxTradesPerDay') = max_trades_per_day),
+  CHECK (json_extract(scope_json, '$.expiresAt') = expires_at),
+  CHECK (json_extract(scope_json, '$.reviewAt') = review_at),
+  CHECK (json_extract(scope_json, '$.operatorType') = operator_type),
+  CHECK (json_extract(scope_json, '$.operatorId') = operator_id),
+  CHECK (json_extract(scope_json, '$.operatorWalletAccountId') = operator_wallet_account_id),
+  CHECK (json_extract(scope_json, '$.onwardDelegationAllowed') = 0),
+  CHECK (
+    (operator_type = 'account-owner' AND operator_wallet_account_id = owner_wallet_account_id)
+    OR operator_type = 'agent'
+  ),
+  CHECK (
+    length(max_per_swap_base_units) < length(daily_cap_base_units)
+    OR (length(max_per_swap_base_units) = length(daily_cap_base_units)
+      AND max_per_swap_base_units <= daily_cap_base_units COLLATE BINARY)
+  ),
+  CHECK (
+    length(daily_cap_base_units) < length(lifetime_cap_base_units)
+    OR (length(daily_cap_base_units) = length(lifetime_cap_base_units)
+      AND daily_cap_base_units <= lifetime_cap_base_units COLLATE BINARY)
   )
 );
 
@@ -81,6 +113,14 @@ CREATE INDEX auth_transaction_automation_grants_account_idx
   ON auth_transaction_automation_grants(account_id, created_at DESC, grant_id);
 CREATE INDEX auth_transaction_automation_grants_status_expiry_idx
   ON auth_transaction_automation_grants(status, expires_at, review_at);
+
+CREATE TRIGGER auth_transaction_automation_grant_usage_version_step
+BEFORE UPDATE OF usage_version ON auth_transaction_automation_grants
+WHEN NEW.usage_version <> OLD.usage_version
+  AND NEW.usage_version <> OLD.usage_version + 1
+BEGIN
+  SELECT RAISE(ABORT, 'automation execution usage version must advance exactly one reservation at a time');
+END;
 
 CREATE TRIGGER auth_transaction_automation_grant_scope_immutable
 BEFORE UPDATE OF
@@ -149,9 +189,10 @@ CREATE TABLE auth_transaction_automation_authorizations (
   verified_at INTEGER NOT NULL CHECK (verified_at > 0),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'revoked', 'expired')),
   revoked_at INTEGER,
+  revocation_evidence_reference TEXT,
   CHECK (
-    (status = 'revoked' AND revoked_at IS NOT NULL)
-    OR (status <> 'revoked' AND revoked_at IS NULL)
+    (status = 'revoked' AND revoked_at IS NOT NULL AND revocation_evidence_reference IS NOT NULL)
+    OR (status <> 'revoked' AND revoked_at IS NULL AND revocation_evidence_reference IS NULL)
   )
 );
 
@@ -175,6 +216,8 @@ BEGIN
       AND g.spender_account_id = NEW.spender_account_id
       AND NEW.expires_at <= g.expires_at
       AND NEW.verified_at >= NEW.created_at
+      AND NEW.verified_at <= CAST(strftime('%s', 'now') AS INTEGER)
+      AND NEW.expires_at > CAST(strftime('%s', 'now') AS INTEGER)
       AND (
         length(NEW.allowance_base_units) < length(g.lifetime_cap_base_units)
         OR (
@@ -220,7 +263,9 @@ BEGIN
       AND a.spender_account_id = NEW.spender_account_id
       AND a.status = 'active'
       AND a.verified_at > 0
+      AND a.expires_at > CAST(strftime('%s', 'now') AS INTEGER)
       AND a.expires_at <= NEW.expires_at
+      AND NEW.review_at > CAST(strftime('%s', 'now') AS INTEGER)
   ) THEN RAISE(ABORT, 'grant cannot become active without matching verified on-chain or wallet permission evidence') END;
 END;
 
@@ -230,8 +275,30 @@ WHEN NEW.status = 'revoked' AND OLD.status <> 'revoked'
 BEGIN
   SELECT CASE WHEN EXISTS (
     SELECT 1 FROM auth_transaction_automation_authorizations a
-    WHERE a.grant_id = NEW.grant_id AND a.account_id = NEW.account_id AND a.status = 'active'
+    WHERE a.grant_id = NEW.grant_id AND a.account_id = NEW.account_id
+      AND a.status = 'active'
+      AND a.expires_at > CAST(strftime('%s', 'now') AS INTEGER)
   ) THEN RAISE(ABORT, 'grant cannot be marked revoked while chain spending authority remains active') END;
+END;
+
+CREATE TRIGGER auth_transaction_automation_grant_revocation_pending_guard
+BEFORE UPDATE OF status ON auth_transaction_automation_grants
+WHEN NEW.status = 'revocation_pending' AND OLD.status <> 'revocation_pending'
+BEGIN
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM auth_transaction_automation_authorizations a
+    WHERE a.grant_id = NEW.grant_id AND a.account_id = NEW.account_id
+      AND a.status = 'active'
+      AND a.expires_at > CAST(strftime('%s', 'now') AS INTEGER)
+  ) THEN RAISE(ABORT, 'revocation-pending requires an existing active chain authorization') END;
+END;
+
+CREATE TRIGGER auth_transaction_automation_grant_expiry_guard
+BEFORE UPDATE OF status ON auth_transaction_automation_grants
+WHEN NEW.status = 'expired' AND OLD.status <> 'expired'
+  AND NEW.expires_at > CAST(strftime('%s', 'now') AS INTEGER)
+BEGIN
+  SELECT RAISE(ABORT, 'a grant may be marked expired only after its expiry time');
 END;
 
 CREATE TABLE auth_transaction_automation_events (
@@ -272,8 +339,12 @@ CREATE TABLE auth_transaction_automation_reservations (
   created_at INTEGER NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('reserved', 'submitted', 'settled', 'released', 'failed')),
   grant_usage_version INTEGER NOT NULL CHECK (grant_usage_version > 0),
-  transaction_hash TEXT,
-  completed_at INTEGER,
+  transaction_hash TEXT CHECK (
+    transaction_hash IS NULL
+    OR (length(transaction_hash) = 66 AND substr(transaction_hash, 1, 2) = '0x'
+      AND substr(transaction_hash, 3) NOT GLOB '*[^a-fA-F0-9]*')
+  ),
+  completed_at INTEGER CHECK (completed_at IS NULL OR completed_at > created_at),
   UNIQUE (account_id, idempotency_key),
   UNIQUE (grant_id, grant_usage_version)
 );
@@ -290,7 +361,9 @@ BEGIN
       AND g.status = 'active'
       AND g.usage_version = NEW.grant_usage_version
       AND g.scope_hash = NEW.scope_hash
-  ) THEN RAISE(ABORT, 'execution reservation requires an active, unchanged grant usage version') END;
+      AND g.expires_at > CAST(strftime('%s', 'now') AS INTEGER)
+      AND g.review_at > CAST(strftime('%s', 'now') AS INTEGER)
+  ) THEN RAISE(ABORT, 'execution reservation requires an active, unexpired, reviewed grant usage version') END;
 END;
 
 CREATE TRIGGER auth_transaction_automation_reservation_identity_immutable
@@ -300,6 +373,14 @@ BEFORE UPDATE OF
 ON auth_transaction_automation_reservations
 BEGIN
   SELECT RAISE(ABORT, 'execution reservation identity and amount are immutable');
+END;
+
+CREATE TRIGGER auth_transaction_automation_reservation_hash_once
+BEFORE UPDATE OF transaction_hash ON auth_transaction_automation_reservations
+WHEN OLD.transaction_hash IS NOT NULL OR NEW.transaction_hash IS NULL
+  OR NEW.status <> 'submitted'
+BEGIN
+  SELECT RAISE(ABORT, 'a reservation transaction hash can be recorded exactly once when submitted');
 END;
 
 CREATE TRIGGER auth_transaction_automation_reservation_status_transition
@@ -329,6 +410,9 @@ BEGIN
     THEN RAISE(ABORT, 'final reservation states require independently recorded completion time') END;
   SELECT CASE WHEN NEW.status = 'released' AND OLD.status <> 'reserved'
     THEN RAISE(ABORT, 'a broadcast or submitted swap cannot release its reserved budget') END;
+  SELECT CASE WHEN NEW.status IN ('settled', 'failed') AND OLD.status = 'submitted'
+      AND (OLD.transaction_hash IS NULL OR length(OLD.transaction_hash) <> 66)
+    THEN RAISE(ABORT, 'a submitted execution can only be finalized with its transaction hash') END;
 END;
 
 CREATE TRIGGER auth_transaction_automation_reservations_no_delete
