@@ -681,6 +681,8 @@ export function evaluateSwapAutomationExecution({ grant, authorization, request,
       request.destinationAssetId !== scope.destinationAssetId ||
       request.spenderAccountId !== scope.spenderAccountId ||
       request.recipientAccountId !== scope.recipientAccountId ||
+      typeof request.routeDigest !== "string" ||
+      !/^[a-f0-9]{64}$/.test(request.routeDigest) ||
       !adapter ||
       adapter.chainReference !== normalizeEvmAccountId(scope.sourceWalletAccountId, "Source wallet").chainReference ||
       adapter.decodedAction !== "swap" ||
@@ -688,9 +690,11 @@ export function evaluateSwapAutomationExecution({ grant, authorization, request,
       adapter.decodedSourceAssetId !== scope.sourceAssetId ||
       adapter.decodedDestinationAssetId !== scope.destinationAssetId ||
       adapter.decodedAmountBaseUnits !== request.amountBaseUnits ||
+      adapter.decodedRouteDigest !== request.routeDigest ||
       adapter.decodedSpenderAccountId !== scope.spenderAccountId ||
       adapter.decodedRecipientAccountId !== scope.recipientAccountId ||
       !Number.isSafeInteger(adapter.decodedSlippageBps) ||
+      adapter.decodedSlippageBps !== request.slippageBps ||
       adapter.decodedSlippageBps < 0 ||
       adapter.decodedSlippageBps > scope.maxSlippageBps) {
     return { allowed: false, reason: "requested_swap_exceeds_or_changes_scope" };
