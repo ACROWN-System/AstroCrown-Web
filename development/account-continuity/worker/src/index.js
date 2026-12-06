@@ -2826,7 +2826,8 @@ async function api(request, env, config) {
     const payload = await bodyJson(request);
     return issueAptosWalletStandardMessageChallenge(db, env, request, payload, config);
   }
-  if (url.pathname === "/api/account/transaction-automation/options") {
+  if (url.pathname === "/api/account/transaction-automation/options" && request.method === "POST") {
+    const payload = await bodyJson(request);
     const account = await activeAccount(db, request);
     if (!account) throw fail(401, "Sign in with the permanent owner wallet before creating or revoking automation permissions.");
     const token = cookie(request, SESSION_COOKIE);
@@ -2841,7 +2842,8 @@ async function api(request, env, config) {
     });
     return json(200, result);
   }
-  if (url.pathname === "/api/account/transaction-automation/verify") {
+  if (url.pathname === "/api/account/transaction-automation/verify" && request.method === "POST") {
+    const payload = await bodyJson(request);
     const account = await activeAccount(db, request);
     if (!account) throw fail(401, "Sign in with the permanent owner wallet before confirming an automation permission.");
     const token = cookie(request, SESSION_COOKIE);
