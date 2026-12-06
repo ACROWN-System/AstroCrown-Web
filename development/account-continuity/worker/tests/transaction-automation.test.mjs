@@ -279,8 +279,16 @@ test("execution enforces per-swap, rolling daily, lifetime, trade-count and slip
   perSwap.adapter.decodedAmountBaseUnits = perSwap.request.amountBaseUnits;
   assert.equal(evaluateSwapAutomationExecution({ ...perSwap, now: NOW }).reason, "per_swap_limit_exceeded");
 
+  const dailyAtLimit = await executionFixture();
+  dailyAtLimit.usage.dailyUsedBaseUnits = "4900000";
+  assert.equal(
+    evaluateSwapAutomationExecution({ ...dailyAtLimit, now: NOW }).reason,
+    "no_qualified_execution_adapter",
+    "a swap that reaches exactly the daily cap should pass the cap check and remain blocked only by the disabled adapter",
+  );
+
   const daily = await executionFixture();
-  daily.usage.dailyUsedBaseUnits = "4900000";
+  daily.usage.dailyUsedBaseUnits = "4900001";
   assert.equal(evaluateSwapAutomationExecution({ ...daily, now: NOW }).reason, "rolling_24_hour_cap_exceeded");
 
   const lifetime = await executionFixture();
