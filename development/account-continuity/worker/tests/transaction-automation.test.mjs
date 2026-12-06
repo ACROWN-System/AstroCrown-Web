@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   normalizeTransactionAutomationScope,
+  requiresAdditionalSourceWalletProof,
   evaluateSwapAutomationExecution,
 } from "../src/transaction-automation.js";
 
@@ -117,6 +118,24 @@ test("owner-controlled permission scope is strict, canonical and explicitly boun
   assert.equal(scope.operatorWalletAccountId, OWNER);
   assert.equal(scope.onwardDelegationAllowed, false);
   assert.match(scope.operatorIdentityHash, /^[a-f0-9]{64}$/);
+});
+
+test("source-wallet proof distinguishes CAIP chain identities even when EVM addresses match", () => {
+  assert.equal(requiresAdditionalSourceWalletProof(OWNER, OWNER), false);
+  assert.equal(
+    requiresAdditionalSourceWalletProof(
+      "eip155:8453:0x1111111111111111111111111111111111111111",
+      OWNER,
+    ),
+    true,
+  );
+  assert.equal(
+    requiresAdditionalSourceWalletProof(
+      "eip155:1:0x1111111111111111111111111111111111111111",
+      OWNER,
+    ),
+    false,
+  );
 });
 
 test("agent-controlled permission requires a distinct, stable, chain-bound agent identity", async () => {
