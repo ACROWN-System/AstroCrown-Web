@@ -107,7 +107,7 @@ function epochSeconds(value, field) {
   return value;
 }
 
-async function normalizeScope(input, accountIdentifier, ownerWalletAccountId, now) {
+export async function normalizeTransactionAutomationScope(input, accountIdentifier, ownerWalletAccountId, now) {
   const required = [
     "sourceWalletAccountId",
     "sourceAssetId",
@@ -334,7 +334,7 @@ export async function issueTransactionAutomationChallenge({
       throw fail(400, "Provide only action=create and the exact swap-permission scope.");
     }
     const owner = await primaryOwner(db, account);
-    const scope = await normalizeScope(payload.scope, account.account_identifier, owner.accountId, now);
+    const scope = await normalizeTransactionAutomationScope(payload.scope, account.account_identifier, owner.accountId, now);
     const scopeJson = JSON.stringify(scope);
     const scopeHash = await sha256Hex(scopeJson);
     const grantId = randomHex();
@@ -388,6 +388,7 @@ export async function issueTransactionAutomationChallenge({
       throw fail(409, "The current immutable owner wallet does not match the wallet that created this grant.");
     }
     const scope = scopeFromGrant(grant);
+    scope.scope_hash = grant.scope_hash;
     const id = randomHex();
     const nonce = randomHex(24);
     const issuedAt = new Date(now * 1000).toISOString();
@@ -612,7 +613,14 @@ export async function listTransactionAutomationGrants(db, account, now = Math.fl
         revokedAt: authorization.revoked_at ? new Date(Number(authorization.revoked_at) * 1000).toISOString() : null,
         evidenceReference: authorization.evidence_reference,
       } : null,
-      spendingAuthorized: Boolean(authorization && authorization.status === "active" && row.status === "active"),
+      spendingAuthorized: Boolean(
+        authorization &&
+        authorization.status === "active" &&
+        Number(authorization.expires_at) > now &&
+        row.status === "active" &&
+        Number(row.expires_at) > now &&
+        Number(row.review_at) > now
+      ),
       executionAvailable: false,
     });
   }
@@ -645,13 +653,19 @@ export function evaluateSwapAutomationExecution({ grant, authorization, request,
   if (Number(grant.expires_at) <= now || Number(scope.expiresAt) <= now) return { allowed: false, reason: "grant_expired" };
   if (Number(grant.review_at) <= now || Number(scope.reviewAt) <= now) return { allowed: false, reason: "mandatory_review_due" };
   if (Number(authorization.expires_at) <= now) return { allowed: false, reason: "chain_authorization_expired" };
+  let authorizedAllowance;
+  try {
+    authorizedAllowance = asBigInt(String(authorization.allowance_base_units || ""), "Verified chain allowance");
+  } catch {
+    return { allowed: false, reason: "invalid_verified_chain_allowance" };
+  }
   if (
     authorization.source_asset_id !== scope.sourceAssetId ||
     authorization.spender_account_id !== scope.spenderAccountId ||
     authorization.source_wallet_account_id !== scope.sourceWalletAccountId ||
     authorization.account_id !== grant.account_id ||
-    BigInt(authorization.allowance_base_units || "0") > BigInt(scope.lifetimeCapBaseUnits) ||
-    BigInt(authorization.expires_at) > BigInt(scope.expiresAt)
+    authorizedAllowance > BigInt(scope.lifetimeCapBaseUnits) ||
+    Number(authorization.expires_at) > Number(scope.expiresAt)
   ) return { allowed: false, reason: "chain_authorization_does_not_match_scope" };
 
   if (
@@ -669,6 +683,7 @@ export function evaluateSwapAutomationExecution({ grant, authorization, request,
       request.destinationAssetId !== scope.destinationAssetId ||
       request.spenderAccountId !== scope.spenderAccountId ||
       request.recipientAccountId !== scope.recipientAccountId ||
+      adapter.chainReference !== normalizeEvmAccountId(scope.sourceWalletAccountId, "Source wallet").chainReference ||
       adapter.decodedAction !== "swap" ||
       adapter.decodedSourceWalletAccountId !== scope.sourceWalletAccountId ||
       adapter.decodedSourceAssetId !== scope.sourceAssetId ||
@@ -711,8 +726,18 @@ export function evaluateSwapAutomationExecution({ grant, authorization, request,
 export async function reserveSwapAutomationExecution({
   db, grantId, accountId, request, adapter, now = Math.floor(Date.now() / 1000),
 }) {
+  const requestKeys = [
+    "action", "sourceWalletAccountId", "sourceAssetId", "destinationAssetId",
+    "spenderAccountId", "recipientAccountId", "amountBaseUnits",
+    "slippageBps", "routeDigest", "idempotencyKey",
+  ];
+  if (!exactKeys(request, requestKeys)) {
+    throw fail(400, "The automated swap request contains missing or unsupported fields.");
+  }
   if (typeof request?.idempotencyKey !== "string" ||
-      !/^[A-Za-z0-9_-]{16,96}$/.test(request.idempotencyKey)) {
+      !/^[A-Za-z0-9_-]{16,96}$/.test(request.idempotencyKey) ||
+      typeof request.routeDigest !== "string" ||
+      !/^[a-f0-9]{64}$/.test(request.routeDigest)) {
     throw fail(400, "A stable, unique execution idempotency key is required.");
   }
   const grant = await db.prepare(
