@@ -2851,6 +2851,7 @@ async function api(request, env, config) {
       account,
       tokenHash: await hashText(token),
       payload,
+      rateLimit: (action, subject, maximum, seconds) => rateLimit(db, env, request, action, subject, maximum, seconds),
     });
     return json(200, result);
   }
