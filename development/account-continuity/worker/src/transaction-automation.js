@@ -425,9 +425,10 @@ export async function issueTransactionAutomationChallenge({
 }
 
 export async function verifyTransactionAutomationChallenge({
-  db, account, tokenHash, payload, now = Math.floor(Date.now() / 1000),
+  db, account, tokenHash, payload, rateLimit, now = Math.floor(Date.now() / 1000),
 }) {
   const id = challengeId(payload?.challengeId);
+  await rateLimit("transaction-automation-verification", account.account_id, 12, 300);
   if (typeof payload.message !== "string" || typeof payload.ownerSignature !== "string") {
     throw fail(400, "The owner-wallet authorization response is incomplete.");
   }
