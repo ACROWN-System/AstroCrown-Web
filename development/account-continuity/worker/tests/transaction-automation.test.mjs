@@ -330,6 +330,8 @@ test("the worker keeps automation permissions separate from login and linked-wal
   const module = await readFile(new URL("../src/transaction-automation.js", import.meta.url), "utf8");
   assert.match(worker, /\/api\/account\/transaction-automation\/options/);
   assert.match(worker, /\/api\/account\/transaction-automation\/verify/);
+  assert.match(worker, /transaction-automation\/options" && request\.method === "POST"\)\s*\{\s*const payload = await bodyJson\(request\)/);
+  assert.match(worker, /transaction-automation\/verify" && request\.method === "POST"\)\s*\{\s*const payload = await bodyJson\(request\)/);
   assert.match(worker, /\/api\/account\/transaction-automation\/grants/);
   assert.match(module, /THIS MESSAGE IS AN OFF-CHAIN RECORD ONLY/);
   assert.match(module, /transaction-automation-verification/);
