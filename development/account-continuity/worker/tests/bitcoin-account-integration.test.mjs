@@ -7,6 +7,7 @@ const verifier = await readFile(new URL("../src/bitcoin-auth.js", import.meta.ur
 const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
 const genesis = await readFile(new URL("../src/genesis.js", import.meta.url), "utf8");
 const supporters = await readFile(new URL("../src/supporters.js", import.meta.url), "utf8");
+const genesisPage = await readFile(new URL("../../../../preview/supporters/supporters.js", import.meta.url), "utf8");
 const readiness = await readFile(new URL("../../WALLET-INTEGRATION-READINESS.md", import.meta.url), "utf8");
 
 test("Bitcoin BIP-322 mainnet endpoints route through the shared primary-wallet account service", () => {
@@ -60,19 +61,22 @@ test("Bitcoin proof verification consumes the exact one-use challenge before com
 test("Bitcoin owner identities use the CAIP-2 mainnet reference and remain immutable in the shared account registry", () => {
   assert.match(verifier, /BITCOIN_MAINNET_CHAIN_NAMESPACE = "bip122"/);
   assert.match(verifier, /BITCOIN_MAINNET_CHAIN_REFERENCE = "000000000019d6689c085ae165831e93"/);
-  assert.match(worker, /primaryWallet\.chain_namespace === "bip122" \? "bitcoin"/);
+  assert.match(worker, /const network = primaryWallet\?\.chain_namespace === "eip155"\s*\? "ethereum"\s*:\s*primaryWallet\?\.chain_namespace \|\| null/);
   assert.match(worker, /chainNamespace: BITCOIN_MAINNET_CHAIN_NAMESPACE/);
   assert.match(worker, /chainReference: BITCOIN_MAINNET_CHAIN_REFERENCE/);
   assert.match(worker, /wallet_role = 'primary'/);
   assert.match(readiness, /Bitcoin mainnet/);
 });
 
-test("Bitcoin owners do not silently acquire a Genesis profile on an unsupported Genesis network", () => {
-  assert.match(worker, /primaryWallet\?\.chain_namespace === "solana" \? "solana" : null/);
-  assert.doesNotMatch(worker, /primaryWallet\?\.chain_namespace === "bip122"/);
+test("Bitcoin owners remain authenticated in Genesis status without acquiring an unsupported Genesis profile", () => {
+  assert.match(worker, /const network = primaryWallet\?\.chain_namespace === "eip155"\s*\? "ethereum"\s*:\s*primaryWallet\?\.chain_namespace \|\| null/);
   assert.match(worker, /account && primaryWallet && network \?/);
-  assert.match(genesis, /const network = String\(accountIdentity\.primaryWallet\.network \|\| ""\)/);
-  assert.match(supporters, /Only Ethereum, Tron and Solana mainnet wallets are supported/);
+  assert.match(genesis, /if \(!NETWORKS\.has\(primaryNetwork\)\)/);
+  assert.match(genesis, /status: "PRIMARY_NETWORK_UNSUPPORTED"/);
+  assert.match(genesis, /enrolmentAvailable: false/);
+  assert.match(genesis, /const identity = await currentIdentity\(db, accountIdentity\)/);
+  assert.match(genesisPage, /data\.status === "PRIMARY_NETWORK_UNSUPPORTED"/);
+  assert.match(genesisPage, /!genesisEnrolmentAvailable/);
 });
 
 
@@ -94,7 +98,7 @@ test("Bitcoin provider adapters use documented direct wallet APIs and fail close
 });
 
 test("public wallet diagnostics identify EVM, Solana and Bitcoin sign-in proof families without implying transaction permission", () => {
-  assert.match(worker, /walletAuthFamilies: \["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet"\]/);
+  assert.match(worker, /walletAuthFamilies: \["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard", "aptos-wallet-standard"\]/);
   assert.match(worker, /BIP-322 Simple \(Bitcoin mainnet P2WPKH\/P2TR\)/);
   assert.match(worker, /signInAuthorizesTransaction: false/);
   assert.match(worker, /paymentAcceptanceEnabled: false/);

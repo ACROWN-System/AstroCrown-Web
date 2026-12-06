@@ -34,11 +34,16 @@
   var walletTermsVersion = "wallet-connection-terms-draft-0.1-2026-12-02";
   var privacyPolicyVersion = "privacy-policy-draft-0.6-2026-12-03";
   var walletLossNoticeVersion = "wallet-loss-warning-2026-11-28-v2";
+  var SOLANA_MAINNET_CHAIN_REFERENCE = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+  var TRON_MAINNET_CHAIN_REFERENCE = "728126428";
   var accountTermsLastUpdated = "03/12/26";
   var walletTermsLastUpdated = "02/12/26";
   var privacyPolicyLastUpdated = "03/12/26";
   var discoveredWalletProviders = [];
   var discoveredSolanaWalletProviders = [];
+  var discoveredSuiWalletProviders = [];
+  var discoveredAptosWalletProviders = [];
+  var aptosWalletChangeContexts = new Map();
   var discoveredBitcoinWalletProviders = [];
   var discoveredTronWalletProviders = [];
   var announcedTronWalletProviders = new Map();
@@ -53,7 +58,6 @@
   var selectedWalletProvider = null;
   var selectedSolanaWallet = null;
   var selectedWalletProviderId = "";
-  var walletAccessGrantedProviderId = "";
   var selectedWalletAddress = "";
   var queryParams = new URLSearchParams(window.location.search);
   var forceBrowserDemo = queryParams.get("account-preview-demo") === "1";
@@ -421,28 +425,64 @@
     );
   }
 
+  function walletHasSuiMessageSigning(wallet) {
+    var features = wallet && wallet.features || {};
+    var personal = features["sui:signPersonalMessage"];
+    return Boolean(personal && typeof personal.signPersonalMessage === "function");
+  }
+
+  function walletHasAptosStandardFeatures(wallet) {
+    var features = wallet && wallet.features || {};
+    var requirements = [
+      ["aptos:connect", "connect"],
+      ["aptos:account", "account"],
+      ["aptos:network", "network"],
+      ["aptos:disconnect", "disconnect"],
+      ["aptos:onAccountChange", "onAccountChange"],
+      ["aptos:onNetworkChange", "onNetworkChange"],
+      ["aptos:signMessage", "signMessage"],
+      ["aptos:signTransaction", "signTransaction"]
+    ];
+    return requirements.every(function (requirement) {
+      var feature = features[requirement[0]];
+      return Boolean(feature && typeof feature[requirement[1]] === "function");
+    });
+  }
+
+  function walletHasAptosSignIn(wallet) {
+    var feature = wallet && wallet.features && wallet.features["aptos:signIn"];
+    return Boolean(feature && typeof feature.signIn === "function");
+  }
+
   function registerSolanaWalletStandardWallets() {
     var incoming = Array.prototype.slice.call(arguments);
     incoming.forEach(function (wallet) {
-      if (!wallet || typeof wallet.name !== "string" ||
-          !wallet.features || !wallet.features["standard:connect"] ||
-          typeof wallet.features["standard:connect"].connect !== "function" ||
-          !walletHasSolanaMessageSigning(wallet)) return;
-      var existing = Array.from(walletStandardWallets.values()).find(function (entry) {
-        return entry.wallet === wallet;
-      });
-      if (existing) return;
-      var id = "solana-standard-" + (++walletStandardSequence);
-      walletStandardWallets.set(id, {
-        id: id,
-        family: "solana",
-        wallet: wallet,
-        provider: null,
-        info: {
-          name: wallet.name.slice(0, 64),
-          rdns: "",
-          icon: typeof wallet.icon === "string" ? wallet.icon : ""
-        }
+      if (!wallet || typeof wallet.name !== "string" || !wallet.features) return;
+
+      var standardConnect = wallet.features["standard:connect"];
+      var canStandardConnect = Boolean(standardConnect && typeof standardConnect.connect === "function");
+      var families = [];
+      if (canStandardConnect && walletHasSolanaMessageSigning(wallet)) families.push("solana");
+      if (canStandardConnect && walletHasSuiMessageSigning(wallet)) families.push("sui");
+      if (walletHasAptosStandardFeatures(wallet)) families.push("aptos");
+
+      families.forEach(function (family) {
+        var existing = Array.from(walletStandardWallets.values()).find(function (entry) {
+          return entry.wallet === wallet && entry.family === family;
+        });
+        if (existing) return;
+        var id = family + "-standard-" + (++walletStandardSequence);
+        walletStandardWallets.set(id, {
+          id: id,
+          family: family,
+          wallet: wallet,
+          provider: null,
+          info: {
+            name: wallet.name.slice(0, 64),
+            rdns: "",
+            icon: typeof wallet.icon === "string" ? wallet.icon : ""
+          }
+        });
       });
     });
   }
@@ -466,6 +506,15 @@
       }));
   }
 
+  function suiAccountIsMainnet(account) {
+    return Boolean(account && Array.isArray(account.chains) && account.chains.indexOf("sui:mainnet") !== -1);
+  }
+
+  function normalizeAptosAddressForUi(address) {
+    if (typeof address !== "string" || address !== address.trim() || !/^0x[0-9a-f]{1,64}$/i.test(address)) return "";
+    return "0x" + address.slice(2).toLowerCase().padStart(64, "0");
+  }
+
   function walletStandardBase64url(bytes) {
     if (!(bytes instanceof Uint8Array)) throw new Error("The Solana wallet returned an invalid byte array.");
     var binary = "";
@@ -478,7 +527,25 @@
     // Wallet Standard's app-ready handshake registers wallets already present in
     // this page; a short yield also permits asynchronous browser-extension events.
     await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
-    discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values());
+    discoveredSolanaWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
+      return entry.family === "solana";
+    });
+  }
+
+  async function refreshSuiWalletStandardChoices() {
+    ensureWalletStandardDiscoveryListener();
+    await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
+    discoveredSuiWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
+      return entry.family === "sui";
+    });
+  }
+
+  async function refreshAptosWalletStandardChoices() {
+    ensureWalletStandardDiscoveryListener();
+    await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
+    discoveredAptosWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
+      return entry.family === "aptos";
+    });
   }
 
 
@@ -592,7 +659,11 @@
         { id: "rabby", name: "Rabby", family: "evm", match: ["rabby", "io.rabby"] },
         { id: "core-wallet", name: "Core Extension (Ava Labs)", family: "evm", match: ["core extension", "core wallet", "ava labs", "app.core.extension"] },
         { id: "solflare", name: "Solflare", family: "solana" },
-        { id: "backpack", name: "Backpack", family: "solana" }
+        { id: "backpack", name: "Backpack", family: "solana" },
+        { id: "slush", name: "Slush", family: "sui" },
+        { id: "nightly-sui", name: "Nightly", family: "sui" },
+        { id: "petra", name: "Petra", family: "aptos" },
+        { id: "martian", name: "Martian", family: "aptos" }
       ]
     },
     {
@@ -683,7 +754,8 @@
     evm: true,
     solana: true,
     bitcoin: true,
-    tron: true
+    tron: true,
+    sui: true
   });
 
   function walletCatalogCardMarkup(wallet, groupLabel) {
@@ -748,6 +820,8 @@
     var family = entry && entry.family || "unknown";
     return family === "evm" ? "EVM" :
       family === "solana" ? "Solana" :
+      family === "sui" ? "Sui" :
+      family === "aptos" ? "Aptos" :
       family === "bitcoin" ? "Bitcoin" :
       family === "tron" ? "TRON" : "Other";
   }
@@ -826,9 +900,9 @@
   }
 
   function walletCatalogProviderFor(wallet, providers) {
-    if (wallet.family === "solana") {
+    if (wallet.family === "solana" || wallet.family === "sui" || wallet.family === "aptos") {
       return providers.find(function (entry) {
-        return entry.family === "solana" &&
+        return entry.family === wallet.family &&
           walletProviderLabel(entry).name.toLowerCase() === wallet.name.toLowerCase();
       }) || null;
     }
@@ -874,13 +948,14 @@
 
     discoveredWalletProviders = [];
     discoveredSolanaWalletProviders = [];
+    discoveredSuiWalletProviders = [];
+    discoveredAptosWalletProviders = [];
     discoveredBitcoinWalletProviders = [];
     discoveredTronWalletProviders = [];
     discoveredPrimaryWalletProviders = [];
     selectedWalletProvider = null;
     selectedSolanaWallet = null;
     selectedWalletProviderId = "";
-    walletAccessGrantedProviderId = "";
     ensureEip6963WalletDiscoveryListener();
     announcedEip6963Providers.clear();
     try {
@@ -938,6 +1013,24 @@
     }
 
     try {
+      await refreshSuiWalletStandardChoices();
+    } catch (_suiDiscoveryError) {
+      discoveredSuiWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
+        return entry.family === "sui";
+      });
+      discoveryFailures.push("Sui");
+    }
+
+    try {
+      await refreshAptosWalletStandardChoices();
+    } catch (_aptosDiscoveryError) {
+      discoveredAptosWalletProviders = Array.from(walletStandardWallets.values()).filter(function (entry) {
+        return entry.family === "aptos";
+      });
+      discoveryFailures.push("Aptos");
+    }
+
+    try {
       discoverNamedBitcoinProviders(discoveredBitcoinWalletProviders);
     } catch (_bitcoinDiscoveryError) {
       discoveryFailures.push("Bitcoin");
@@ -966,7 +1059,7 @@
     discoveredPrimaryWalletProviders = deduplicateWalletProviders(
       discoveredWalletProviders.map(function (entry) {
         return Object.assign({ family: "evm" }, entry);
-      }).concat(discoveredSolanaWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders),
+      }).concat(discoveredSolanaWalletProviders, discoveredSuiWalletProviders, discoveredAptosWalletProviders, discoveredBitcoinWalletProviders, discoveredTronWalletProviders),
       "evm"
     );
     if (preferredWalletProviderHint) {
@@ -1020,7 +1113,7 @@
 
       var providerEntry = walletCatalogProviderFor(wallet, discoveredPrimaryWalletProviders);
       var fallbackFeatured = discoveredPrimaryWalletProviders.length === 0 && WALLET_FALLBACK_FEATURED.indexOf(id) !== -1;
-      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "bitcoin" || wallet.family === "tron") && Boolean(providerEntry));
+      card.hidden = fallbackFeatured || ((wallet.family === "evm" || wallet.family === "solana" || wallet.family === "sui" || wallet.family === "aptos" || wallet.family === "bitcoin" || wallet.family === "tron") && Boolean(providerEntry));
       card.classList.remove("is-detected", "is-not-ready");
       card.setAttribute("aria-pressed", "false");
       var state = card.querySelector("[data-wallet-catalog-state]");
@@ -1031,6 +1124,10 @@
         card.classList.add("is-not-ready");
       } else if (wallet.family === "solana") {
         if (state) state.textContent = "Solana wallet not detected";
+        if (badge) badge.textContent = "Not detected";
+        card.classList.add("is-not-ready");
+      } else if (wallet.family === "aptos") {
+        if (state) state.textContent = "Aptos wallet not detected";
         if (badge) badge.textContent = "Not detected";
         card.classList.add("is-not-ready");
       } else if (wallet.family === "bitcoin") {
@@ -1382,6 +1479,22 @@
       selectedSolanaWallet = entry.wallet;
       return entry;
     }
+    if (entry.family === "sui") {
+      if (!entry.wallet || !walletHasSuiMessageSigning(entry.wallet)) {
+        throw new Error("The selected Sui wallet does not expose the Wallet Standard personal-message signing feature.");
+      }
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      return entry;
+    }
+    if (entry.family === "aptos") {
+      if (!entry.wallet || !walletHasAptosStandardFeatures(entry.wallet)) {
+        throw new Error("The selected Aptos wallet no longer exposes the required AIP-62 Wallet Standard features.");
+      }
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      return entry;
+    }
     if (entry.family === "bitcoin") {
       if (!entry.provider || !entry.kind) {
         throw new Error("The selected Bitcoin wallet no longer exposes its direct browser signing interface.");
@@ -1431,14 +1544,29 @@
     if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
 
     var requestedAddress = accountSelect.value || selectedWalletAddress;
-    var connected = await connectFeature.connect({ silent: Boolean(requestedAddress) });
-    var accounts = connected && Array.isArray(connected.accounts) ? connected.accounts : [];
+    // Wallet Standard wallets restore previously authorized accounts in their
+    // accounts property. Reuse those first; only call connect() when no usable
+    // Solana mainnet account is already exposed. The optional silent parameter
+    // is deprecated in the evolving standard and is not our authorization source.
+    var accounts = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
     accounts = accounts.filter(function (account) {
       return typeof account.address === "string" &&
         solanaAccountIsMainnet(account) &&
         account.publicKey instanceof Uint8Array &&
         account.publicKey.length === 32;
     });
+    if (!accounts.length) {
+      var connected = await connectFeature.connect();
+      var returnedAccounts = connected && Array.isArray(connected.accounts) ? connected.accounts : [];
+      accounts = returnedAccounts.length ? returnedAccounts
+        : Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
+      accounts = accounts.filter(function (account) {
+        return typeof account.address === "string" &&
+          solanaAccountIsMainnet(account) &&
+          account.publicKey instanceof Uint8Array &&
+          account.publicKey.length === 32;
+      });
+    }
     if (!accounts.length) {
       throw new Error("The selected Solana wallet did not expose a mainnet account with a canonical public key and supported message-signing feature.");
     }
@@ -1509,14 +1637,14 @@
 
     var challenge = await requestJson("/api/account/primary-wallet/solana/options", Object.assign({
       address: address,
-      chainReference: "mainnet",
+      chainReference: SOLANA_MAINNET_CHAIN_REFERENCE,
       proofMethod: proofMethod
     }, accountAgreementRequestPayload(consent)));
     if (challenge.signatureOnly !== true ||
         challenge.transactionAuthorized !== false ||
         challenge.walletFamily !== "solana-wallet-standard" ||
         challenge.chainNamespace !== "solana" ||
-        challenge.chainReference !== "mainnet" ||
+        challenge.chainReference !== SOLANA_MAINNET_CHAIN_REFERENCE ||
         challenge.proofMethod !== proofMethod ||
         challenge.address !== address ||
         typeof challenge.message !== "string") {
@@ -1559,8 +1687,10 @@
       throw new Error("The Solana wallet returned a signature with an invalid length.");
     }
 
-    var afterSign = await connectFeature.connect({ silent: true });
-    var accountsAfterSign = afterSign && Array.isArray(afterSign.accounts) ? afterSign.accounts : [];
+    // The Wallet Standard account list is live and is updated on account
+    // changes. Re-read it after signing rather than triggering another connect
+    // prompt or relying on the soon-to-be-deprecated silent option.
+    var accountsAfterSign = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
     var addressStillSelected = accountsAfterSign.some(function (candidate) {
       return candidate.address === address && solanaAccountIsMainnet(candidate) &&
         candidate.publicKey instanceof Uint8Array && candidate.publicKey.length === 32;
@@ -1582,12 +1712,519 @@
       requestPayload.walletTermsVersion = walletTermsVersion;
       requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
       requestPayload.privacyPolicyVersion = privacyPolicyVersion;
-      requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
+      requestPayload.walletProviderId = entry.id;
       requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
       requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
       requestPayload.referralId = referralId || "";
     }
     return requestJson("/api/account/primary-wallet/solana/verify", requestPayload);
+  }
+
+
+  async function authenticateWithSuiWallet(entry, createAccount, referralId, consent, connectOnly) {
+    var wallet = entry && entry.wallet;
+    var connectFeature = wallet && wallet.features && wallet.features["standard:connect"];
+    var signFeature = wallet && wallet.features && wallet.features["sui:signPersonalMessage"];
+    if (!connectFeature || typeof connectFeature.connect !== "function" ||
+        !signFeature || typeof signFeature.signPersonalMessage !== "function") {
+      throw new Error("The selected Sui wallet no longer exposes the required Wallet Standard connect and personal-message signing capabilities.");
+    }
+    var accountSelect = document.getElementById("account-wallet-account");
+    var accountField = accountSelect ? accountSelect.closest("label") : null;
+    if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+
+    var requestedAddress = accountSelect.value || selectedWalletAddress;
+    // Wallet Standard restores previously authorized accounts in wallet.accounts.
+    // Request a new connection only when no eligible mainnet account is exposed.
+    var accounts = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
+    accounts = accounts.filter(function (account) {
+      return typeof account.address === "string" && suiAccountIsMainnet(account) &&
+        Array.isArray(account.features) && account.features.indexOf("sui:signPersonalMessage") !== -1;
+    });
+    if (!accounts.length) {
+      var connected = await connectFeature.connect();
+      var returnedAccounts = connected && Array.isArray(connected.accounts) ? connected.accounts : [];
+      accounts = returnedAccounts.length ? returnedAccounts
+        : Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
+      accounts = accounts.filter(function (account) {
+        return typeof account.address === "string" && suiAccountIsMainnet(account) &&
+          Array.isArray(account.features) && account.features.indexOf("sui:signPersonalMessage") !== -1;
+      });
+    }
+    if (!accounts.length) {
+      throw new Error("The selected Sui wallet did not expose an authorized mainnet account with personal-message signing capability.");
+    }
+
+    accountSelect.innerHTML = '<option value="">Choose an address…</option>';
+    accounts.forEach(function (account) {
+      var option = document.createElement("option");
+      option.value = account.address;
+      option.textContent = account.address.slice(0, 8) + "…" + account.address.slice(-6);
+      accountSelect.appendChild(option);
+    });
+    var preserved = requestedAddress && accounts.find(function (account) {
+      return account.address.toLowerCase() === requestedAddress.toLowerCase();
+    });
+    if (preserved) accountSelect.value = preserved.address;
+    else if (!requestedAddress && accounts.length === 1) accountSelect.value = accounts[0].address;
+    if (accountField) accountField.hidden = false;
+
+    if (!accountSelect.value || !accounts.some(function (account) {
+      return account.address === accountSelect.value;
+    })) {
+      selectedWalletAddress = "";
+      showFeedback(
+        requestedAddress
+          ? "Your previously selected Sui address is no longer available. Review the current mainnet accounts and explicitly choose one again."
+          : connectOnly === true
+            ? "Sui wallet connected. Choose the exact mainnet account for supported operations."
+            : "Choose the exact Sui mainnet account that will own your AstroCrown account.",
+        "info"
+      );
+      return null;
+    }
+
+    var address = accountSelect.value;
+    var account = accounts.find(function (candidate) { return candidate.address === address; });
+    selectedWalletAddress = address;
+    if (connectOnly === true) {
+      showFeedback("Sui wallet connected for this session. This does not create an AstroCrown account or authorize a transaction.", "success");
+      return { connected: true, address: address };
+    }
+
+    var challenge = await requestJson("/api/account/primary-wallet/sui/options", Object.assign({
+      address: address,
+      chainReference: "mainnet"
+    }, accountAgreementRequestPayload(consent)));
+    if (challenge.signatureOnly !== true || challenge.transactionAuthorized !== false ||
+        challenge.spendingAuthorized !== false ||
+        challenge.walletFamily !== "sui-wallet-standard" ||
+        challenge.chainNamespace !== "sui" || challenge.chainReference !== "mainnet" ||
+        challenge.proofMethod !== "sui-personal-message" || challenge.address !== address ||
+        typeof challenge.message !== "string") {
+      throw new Error("The server returned an invalid Sui wallet sign-in challenge. No account action was performed.");
+    }
+
+    showFeedback(
+      "Review the personal-message request in your Sui wallet. This is an off-chain signature only; it cannot transfer objects, move tokens, approve a contract or authorize a payment.",
+      "info"
+    );
+    // Listen for standard wallet account/chain/feature changes while the
+    // signature prompt is open. Even a transient context change aborts sign-in.
+    var walletChangedWhileSigning = false;
+    var unsubscribeWalletEvents = null;
+    var walletEvents = wallet.features && wallet.features["standard:events"];
+    if (walletEvents && typeof walletEvents.on === "function") {
+      try {
+        unsubscribeWalletEvents = walletEvents.on("change", function () {
+          walletChangedWhileSigning = true;
+        });
+      } catch (_eventError) {
+        // The live account/chain/capability re-check below remains mandatory.
+      }
+    }
+    var signed;
+    try {
+      signed = await signFeature.signPersonalMessage({
+        message: new TextEncoder().encode(challenge.message),
+        account: account,
+        chain: "sui:mainnet"
+      });
+    } finally {
+      if (typeof unsubscribeWalletEvents === "function") {
+        try { unsubscribeWalletEvents(); } catch (_unsubscribeError) { /* best effort */ }
+      }
+    }
+    if (walletChangedWhileSigning) {
+      throw new Error("The Sui wallet account, network or capabilities changed during signing. Restart sign-in with the exact intended account.");
+    }
+    if (!signed || typeof signed.bytes !== "string" || typeof signed.signature !== "string") {
+      throw new Error("The Sui wallet did not return the required Base64 signed-message bytes and signature.");
+    }
+
+    // The Wallet Standard account list is live. Recheck the exact account,
+    // chain and message-signing capability after the user approves the prompt.
+    var accountsAfterSign = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : [];
+    var addressStillSelected = accountsAfterSign.some(function (candidate) {
+      return candidate.address === address && suiAccountIsMainnet(candidate) &&
+        Array.isArray(candidate.features) && candidate.features.indexOf("sui:signPersonalMessage") !== -1;
+    });
+    if (!addressStillSelected) {
+      throw new Error("The Sui wallet account, network or signing capability changed during signing. The authorization was not submitted; restart sign-in.");
+    }
+
+    var requestPayload = {
+      challengeId: challenge.challengeId,
+      message: challenge.message,
+      signature: signed.signature,
+      signedMessageBytes: signed.bytes,
+      createAccount: createAccount === true
+    };
+    if (createAccount === true) {
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = selectedWalletProviderId || "unspecified";
+      requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+      requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+      requestPayload.referralId = referralId || "";
+    }
+    return requestJson("/api/account/primary-wallet/sui/verify", requestPayload);
+  }
+
+  async function readAptosWalletSnapshot(entry) {
+    var wallet = entry && entry.wallet;
+    var features = wallet && wallet.features || {};
+    var accountFeature = features["aptos:account"];
+    var networkFeature = features["aptos:network"];
+    if (!accountFeature || typeof accountFeature.account !== "function" ||
+        !networkFeature || typeof networkFeature.network !== "function") {
+      throw new Error("The Aptos wallet no longer exposes its current account and network features.");
+    }
+    var currentAccount = await accountFeature.account();
+    var currentNetwork = await networkFeature.network();
+    var addressValue = currentAccount && currentAccount.address;
+    var address = normalizeAptosAddressForUi(
+      addressValue && typeof addressValue.toString === "function" ? addressValue.toString() : addressValue
+    );
+    var networkName = currentNetwork && typeof currentNetwork.name === "string"
+      ? currentNetwork.name.toLowerCase() : "";
+    var chainId = currentNetwork ? Number(currentNetwork.chainId) : NaN;
+    if (!address || !currentAccount.publicKey ||
+        typeof currentAccount.publicKey.bcsToHex !== "function") {
+      throw new Error("The Aptos wallet did not return a valid account address and public key.");
+    }
+    return {
+      account: currentAccount,
+      network: currentNetwork,
+      address: address,
+      networkName: networkName,
+      chainId: chainId,
+      mainnet: networkName === "mainnet" && chainId === 1
+    };
+  }
+
+  async function readAptosWalletContext(entry) {
+    var wallet = entry && entry.wallet;
+    var features = wallet && wallet.features || {};
+    var connectFeature = features["aptos:connect"];
+    if (!walletHasAptosStandardFeatures(wallet) ||
+        !connectFeature || typeof connectFeature.connect !== "function") {
+      throw new Error("The selected Aptos wallet does not expose the required AIP-62 account, network and connection features.");
+    }
+
+    var snapshot = null;
+    try {
+      snapshot = await readAptosWalletSnapshot(entry);
+    } catch (_existingAptosAccessError) {
+      // An already-authorized wallet normally exposes account() and network()
+      // directly. Request connection only when those reads cannot be used.
+    }
+
+    if (!snapshot || !snapshot.mainnet) {
+      var connected = await connectFeature.connect(false, {
+        name: "mainnet",
+        chainId: 1
+      });
+      if (!connected || connected.status !== "Approved") {
+        throw new Error("Aptos wallet connection was cancelled or not approved. No AstroCrown account was changed.");
+      }
+      snapshot = await readAptosWalletSnapshot(entry);
+    }
+
+    if (!snapshot.mainnet) {
+      throw new Error("The Aptos wallet is not on Aptos mainnet (chain ID 1). Switch to mainnet in your wallet and try again.");
+    }
+    return snapshot;
+  }
+
+  async function ensureAptosWalletChangeListeners(entry) {
+    var wallet = entry && entry.wallet;
+    var features = wallet && wallet.features || {};
+    var accountChanges = features["aptos:onAccountChange"];
+    var networkChanges = features["aptos:onNetworkChange"];
+    if (!wallet || !accountChanges || typeof accountChanges.onAccountChange !== "function" ||
+        !networkChanges || typeof networkChanges.onNetworkChange !== "function") {
+      throw new Error("The Aptos wallet does not expose the required account and network change notifications.");
+    }
+
+    var context = aptosWalletChangeContexts.get(wallet);
+    if (!context) {
+      context = { active: null, ready: false, promise: null };
+      aptosWalletChangeContexts.set(wallet, context);
+    }
+    if (context.ready) return context;
+    if (!context.promise) {
+      context.promise = (async function () {
+        await accountChanges.onAccountChange(function (nextAccount) {
+          if (!context.active) return;
+          var nextAddressValue = nextAccount && nextAccount.address;
+          var nextAddress = normalizeAptosAddressForUi(
+            nextAddressValue && typeof nextAddressValue.toString === "function"
+              ? nextAddressValue.toString() : nextAddressValue
+          );
+          if (nextAddress !== context.active.address) context.active.changed = true;
+        });
+        await networkChanges.onNetworkChange(function (nextNetwork) {
+          if (!context.active) return;
+          var name = nextNetwork && typeof nextNetwork.name === "string"
+            ? nextNetwork.name.toLowerCase() : "";
+          if (name !== "mainnet" || Number(nextNetwork && nextNetwork.chainId) !== 1) {
+            context.active.changed = true;
+          }
+        });
+        context.ready = true;
+      })();
+    }
+    try {
+      await context.promise;
+      return context;
+    } catch (error) {
+      aptosWalletChangeContexts.delete(wallet);
+      throw error;
+    }
+  }
+
+  async function authenticateWithAptosWallet(entry, createAccount, referralId, consent, connectOnly) {
+    var wallet = entry && entry.wallet;
+    if (!walletHasAptosStandardFeatures(wallet)) {
+      throw new Error("The selected Aptos wallet no longer exposes the required AIP-62 Wallet Standard capabilities.");
+    }
+
+    var accountSelect = document.getElementById("account-wallet-account");
+    var accountField = accountSelect ? accountSelect.closest("label") : null;
+    if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
+
+    var requestedAddress = accountSelect.value || selectedWalletAddress;
+    var snapshot = await readAptosWalletContext(entry);
+    var address = snapshot.address;
+
+    accountSelect.innerHTML = '<option value="">Choose an address…</option>';
+    var option = document.createElement("option");
+    option.value = address;
+    option.textContent = address.slice(0, 8) + "…" + address.slice(-6);
+    accountSelect.appendChild(option);
+    if (accountField) accountField.hidden = false;
+
+    if (requestedAddress && requestedAddress !== address) {
+      accountSelect.value = "";
+      selectedWalletAddress = "";
+      showFeedback(
+        "The active Aptos wallet account differs from the previously selected address. Switch to the intended account in Petra or your Aptos wallet, then select it again. AstroCrown will not silently replace your owner identity.",
+        "info"
+      );
+      return null;
+    }
+
+    accountSelect.value = address;
+    selectedWalletAddress = address;
+    if (connectOnly === true) {
+      showFeedback("Aptos wallet connected for this browser session. This does not create an AstroCrown account or authorize a transaction.", "success");
+      return { connected: true, address: address };
+    }
+
+    var signInFeature = wallet.features["aptos:signIn"];
+    if (!signInFeature || typeof signInFeature.signIn !== "function") {
+      return authenticateWithAptosMessageFallback(entry, createAccount, referralId, consent, snapshot);
+    }
+
+    var challenge = await requestJson("/api/account/primary-wallet/aptos/options", Object.assign({
+      address: address,
+      chainReference: "1"
+    }, accountAgreementRequestPayload(consent)));
+    if (challenge.signatureOnly !== true || challenge.transactionAuthorized !== false ||
+        challenge.spendingAuthorized !== false ||
+        challenge.walletFamily !== "aptos-wallet-standard" ||
+        challenge.chainNamespace !== "aptos" || challenge.chainReference !== "1" ||
+        challenge.proofMethod !== "aptos-siwa-v3" || challenge.address !== address ||
+        !challenge.input || challenge.input.address !== address ||
+        challenge.input.chainId !== "aptos:mainnet" ||
+        typeof challenge.message !== "string") {
+      throw new Error("The server returned an invalid Aptos SIWA sign-in challenge. No account action was performed.");
+    }
+
+    showFeedback(
+      "Review the Aptos sign-in request in your wallet. This is an AIP-116 off-chain signature only; it cannot submit transactions, move assets, approve a contract or authorize payments.",
+      "info"
+    );
+
+    var changeContext = await ensureAptosWalletChangeListeners(entry);
+    var activeSignInContext = { address: address, changed: false };
+    changeContext.active = activeSignInContext;
+    var signInResult;
+    try {
+      signInResult = await signInFeature.signIn(challenge.input);
+    } finally {
+      if (changeContext.active === activeSignInContext) changeContext.active = null;
+    }
+
+    if (activeSignInContext.changed) {
+      throw new Error("The Aptos wallet account or network changed during signing. Restart sign-in with the intended account.");
+    }
+    if (!signInResult || signInResult.status !== "Approved" || !signInResult.args) {
+      throw new Error("The Aptos wallet sign-in request was rejected or cancelled. No AstroCrown account was changed.");
+    }
+
+    var signedOutput = signInResult.args;
+    var signedAddressValue = signedOutput.account && signedOutput.account.address;
+    var signedAddress = normalizeAptosAddressForUi(
+      signedAddressValue && typeof signedAddressValue.toString === "function"
+        ? signedAddressValue.toString() : signedAddressValue
+    );
+    if (signedAddress !== address ||
+        !signedOutput.input || signedOutput.input.address !== address ||
+        signedOutput.input.chainId !== "aptos:mainnet" ||
+        typeof signedOutput.type !== "string" ||
+        !signedOutput.signature || typeof signedOutput.signature.bcsToHex !== "function" ||
+        !signedOutput.account.publicKey || typeof signedOutput.account.publicKey.bcsToHex !== "function") {
+      throw new Error("The Aptos wallet signed a different address, network or message. The signature was not submitted.");
+    }
+
+    var afterSigning;
+    try {
+      afterSigning = await readAptosWalletSnapshot(entry);
+    } catch (_afterSignReadError) {
+      throw new Error("The Aptos wallet account or network could not be rechecked after signing. The signature was not submitted.");
+    }
+    if (!afterSigning.mainnet || afterSigning.address !== address) {
+      throw new Error("The Aptos wallet account or network changed during signing. The signature was not submitted; restart sign-in.");
+    }
+
+    var serializedOutput = {
+      version: "3",
+      type: signedOutput.type,
+      signature: signedOutput.signature.bcsToHex().toString(),
+      input: signedOutput.input,
+      publicKey: signedOutput.account.publicKey.bcsToHex().toString()
+    };
+    var requestPayload = {
+      challengeId: challenge.challengeId,
+      output: serializedOutput,
+      createAccount: createAccount === true
+    };
+    if (createAccount === true) {
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = entry.id;
+      requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+      requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+      requestPayload.referralId = referralId || "";
+    }
+    return requestJson("/api/account/primary-wallet/aptos/verify", requestPayload);
+  }
+
+
+  async function authenticateWithAptosMessageFallback(entry, createAccount, referralId, consent, snapshot) {
+    var wallet = entry && entry.wallet;
+    var signMessageFeature = wallet && wallet.features && wallet.features["aptos:signMessage"];
+    if (!signMessageFeature || typeof signMessageFeature.signMessage !== "function") {
+      throw new Error("This Aptos wallet exposes neither AIP-116 signIn nor the required AIP-62 signMessage feature. Wallet-only connection remains available, but account login cannot proceed.");
+    }
+
+    var address = snapshot.address;
+    var challenge = await requestJson("/api/account/primary-wallet/aptos/sign-message/options", Object.assign({
+      address: address,
+      chainReference: "1"
+    }, accountAgreementRequestPayload(consent)));
+    if (challenge.signatureOnly !== true || challenge.transactionAuthorized !== false ||
+        challenge.spendingAuthorized !== false ||
+        challenge.walletFamily !== "aptos-wallet-standard" ||
+        challenge.chainNamespace !== "aptos" || challenge.chainReference !== "1" ||
+        challenge.proofMethod !== "aptos-sign-message-v1" ||
+        challenge.address !== address || challenge.chainId !== 1 ||
+        typeof challenge.application !== "string" ||
+        typeof challenge.nonce !== "string" ||
+        typeof challenge.message !== "string" ||
+        typeof challenge.fullMessage !== "string") {
+      throw new Error("The server returned an invalid Aptos signMessage challenge. No account action was performed.");
+    }
+
+    showFeedback(
+      "Review the Aptos personal-message request in your wallet. This is an off-chain signature only; it cannot submit transactions, move assets, approve a contract or authorize payments.",
+      "info"
+    );
+
+    var changeContext = await ensureAptosWalletChangeListeners(entry);
+    var activeSignInContext = { address: address, changed: false };
+    changeContext.active = activeSignInContext;
+    var signMessageResult;
+    try {
+      signMessageResult = await signMessageFeature.signMessage({
+        address: true,
+        application: true,
+        chainId: true,
+        message: challenge.message,
+        nonce: challenge.nonce
+      });
+    } finally {
+      if (changeContext.active === activeSignInContext) changeContext.active = null;
+    }
+
+    if (activeSignInContext.changed) {
+      throw new Error("The Aptos wallet account or network changed during message signing. Restart sign-in with the intended account.");
+    }
+    if (!signMessageResult || signMessageResult.status !== "Approved" || !signMessageResult.args) {
+      throw new Error("The Aptos personal-message request was rejected or cancelled. No AstroCrown account was changed.");
+    }
+
+    var signedOutput = signMessageResult.args;
+    var signedAddress = signedOutput.address === undefined
+      ? address : normalizeAptosAddressForUi(signedOutput.address);
+    if (signedOutput.prefix !== "APTOS" ||
+        signedAddress !== address ||
+        (signedOutput.application !== undefined && signedOutput.application !== challenge.application) ||
+        (signedOutput.chainId !== undefined && signedOutput.chainId !== 1) ||
+        signedOutput.nonce !== challenge.nonce ||
+        signedOutput.message !== challenge.message ||
+        signedOutput.fullMessage !== challenge.fullMessage ||
+        !signedOutput.signature || typeof signedOutput.signature.bcsToHex !== "function" ||
+        !snapshot.account.publicKey || typeof snapshot.account.publicKey.bcsToHex !== "function") {
+      throw new Error("The Aptos wallet did not sign AstroCrown's exact application, account, mainnet, nonce and message challenge. The signature was not submitted.");
+    }
+
+    var afterSigning;
+    try {
+      afterSigning = await readAptosWalletSnapshot(entry);
+    } catch (_afterSignReadError) {
+      throw new Error("The Aptos wallet account or network could not be rechecked after message signing. The signature was not submitted.");
+    }
+    if (!afterSigning.mainnet || afterSigning.address !== address) {
+      throw new Error("The Aptos wallet account or network changed during message signing. The signature was not submitted; restart sign-in.");
+    }
+
+    var serializedOutput = {
+      fullMessage: signedOutput.fullMessage,
+      message: signedOutput.message,
+      nonce: signedOutput.nonce,
+      prefix: signedOutput.prefix,
+      publicKey: snapshot.account.publicKey.bcsToHex().toString(),
+      signature: signedOutput.signature.bcsToHex().toString()
+    };
+    if (signedOutput.address !== undefined) serializedOutput.address = signedAddress;
+    if (signedOutput.application !== undefined) serializedOutput.application = signedOutput.application;
+    if (signedOutput.chainId !== undefined) serializedOutput.chainId = signedOutput.chainId;
+    var requestPayload = {
+      challengeId: challenge.challengeId,
+      output: serializedOutput,
+      createAccount: createAccount === true
+    };
+    if (createAccount === true) {
+      requestPayload.accountTermsAccepted = consent && consent.accountTermsAccepted === true;
+      requestPayload.accountTermsVersion = accountTermsVersion;
+      requestPayload.walletTermsVersion = walletTermsVersion;
+      requestPayload.privacyAcknowledged = consent && consent.privacyAcknowledged === true;
+      requestPayload.privacyPolicyVersion = privacyPolicyVersion;
+      requestPayload.walletProviderId = entry.id;
+      requestPayload.walletLossAcknowledged = consent && consent.walletLossAcknowledged === true;
+      requestPayload.walletLossNoticeVersion = walletLossNoticeVersion;
+      requestPayload.referralId = referralId || "";
+    }
+    return requestJson("/api/account/primary-wallet/aptos/sign-message/verify", requestPayload);
   }
 
   function bitcoinAddressFormat(address) {
@@ -1950,7 +2587,7 @@
           challenge.walletFamily !== "tronlink-browser-wallet" ||
           challenge.proofMethod !== "tip191-message" ||
           challenge.chainNamespace !== "tron" ||
-          challenge.chainReference !== TRON_MAINNET_CHAIN_ID ||
+          challenge.chainReference !== TRON_MAINNET_CHAIN_REFERENCE ||
           challenge.addressFormat !== "tron-base58check-41" ||
           challenge.address !== address ||
           typeof challenge.message !== "string" || !challenge.message) {
@@ -2018,6 +2655,12 @@
     if (primaryEntry.family === "solana") {
       return authenticateWithSolanaWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
+    if (primaryEntry.family === "sui") {
+      return authenticateWithSuiWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
+    }
+    if (primaryEntry.family === "aptos") {
+      return authenticateWithAptosWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
+    }
     if (primaryEntry.family === "bitcoin") {
       return authenticateWithBitcoinWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
@@ -2025,26 +2668,16 @@
       return authenticateWithTronWallet(primaryEntry, createAccount, referralId, consent, connectOnly);
     }
     var provider = selectedWalletProviderFromForm();
-    if (walletAccessGrantedProviderId !== selectedWalletProviderId) {
-      try {
-        await provider.request({
-          method: "wallet_requestPermissions",
-          params: [{ eth_accounts: {} }]
-        });
-      } catch (permissionError) {
-        if (!permissionError || (permissionError.code !== -32601 && permissionError.code !== 4200)) throw permissionError;
-      }
-    }
+    // Reuse an existing origin authorization without prompting. Only request
+    // access when the wallet exposes no authorized account to this origin.
     var accounts = await provider.request({ method: "eth_accounts" });
-    if (!Array.isArray(accounts) || !accounts.length ||
-        accounts.some(function (item) { return typeof item !== "string" || !/^0x[0-9a-f]{40}$/i.test(item); })) {
+    if (!Array.isArray(accounts) || !accounts.length) {
       accounts = await provider.request({ method: "eth_requestAccounts" });
     }
     if (!Array.isArray(accounts) || !accounts.length ||
         accounts.some(function (item) { return typeof item !== "string" || !/^0x[0-9a-f]{40}$/i.test(item); })) {
       throw new Error("The selected wallet did not return a valid EVM account.");
     }
-    walletAccessGrantedProviderId = selectedWalletProviderId;
 
     var accountSelect = document.getElementById("account-wallet-account");
     var accountField = accountSelect ? accountSelect.closest("label") : null;
@@ -2421,6 +3054,16 @@
           typeof wallet.chainNamespace === "string" &&
           typeof wallet.chainReference === "string";
       }).slice(0, 12) : [];
+      // Upgrade public-only tab metadata written before CAIP-2 canonicalisation.
+      // The live provider is still rechecked before a saved connection is used.
+      walletOnlyConnections = walletOnlyConnections.map(function (wallet) {
+        if (wallet.chainNamespace === "solana" && wallet.chainReference === "mainnet") {
+          wallet.chainReference = SOLANA_MAINNET_CHAIN_REFERENCE;
+        } else if (wallet.chainNamespace === "tron" && wallet.chainReference.toLowerCase() === "0x2b6653dc") {
+          wallet.chainReference = TRON_MAINNET_CHAIN_REFERENCE;
+        }
+        return wallet;
+      });
       activeWalletOnlyConnectionId = sessionStorage.getItem("astrocrown.wallet-session.active") || "";
     } catch (_error) {
       walletOnlyConnections = [];
@@ -2456,8 +3099,10 @@
   function walletFamilyLabel(family) {
     return family === "evm" ? "EVM"
       : family === "solana" ? "Solana"
-        : family === "bitcoin" ? "Bitcoin"
-          : family === "tron" ? "TRON" : "Wallet";
+        : family === "sui" ? "Sui"
+          : family === "aptos" ? "Aptos"
+            : family === "bitcoin" ? "Bitcoin"
+            : family === "tron" ? "TRON" : "Wallet";
   }
 
   async function walletNetworkForEntry(entry) {
@@ -2479,8 +3124,29 @@
       if (!Number.isSafeInteger(chainId) || chainId <= 0) throw new Error("The selected wallet did not return a valid network identifier.");
       return { chainNamespace: "eip155", chainReference: String(chainId) };
     }
-    if (entry.family === "solana") return { chainNamespace: "solana", chainReference: "mainnet" };
-    if (entry.family === "tron") return { chainNamespace: "tron", chainReference: TRON_MAINNET_CHAIN_ID };
+    if (entry.family === "solana") return { chainNamespace: "solana", chainReference: SOLANA_MAINNET_CHAIN_REFERENCE };
+    if (entry.family === "sui") {
+      var suiAccountSelect = document.getElementById("account-wallet-account");
+      var suiAddress = suiAccountSelect && suiAccountSelect.value || selectedWalletAddress;
+      var suiAccounts = entry.wallet && Array.isArray(entry.wallet.accounts) ? entry.wallet.accounts : [];
+      if (!suiAddress || !suiAccounts.some(function (account) {
+        return account.address === suiAddress && suiAccountIsMainnet(account) &&
+          Array.isArray(account.features) && account.features.indexOf("sui:signPersonalMessage") !== -1;
+      })) {
+        throw new Error("The Sui wallet's current mainnet account and message-signing capability could not be verified. Reconnect the wallet and select the exact account again.");
+      }
+      return { chainNamespace: "sui", chainReference: "mainnet" };
+    }
+    if (entry.family === "aptos") {
+      var aptosContext = await readAptosWalletContext(entry);
+      var aptosSelect = document.getElementById("account-wallet-account");
+      var aptosSelectedAddress = aptosSelect && aptosSelect.value || selectedWalletAddress;
+      if (!aptosSelectedAddress || aptosSelectedAddress !== aptosContext.address) {
+        throw new Error("The active Aptos wallet account differs from the saved selection. Switch to the intended account in your wallet, then reconnect it.");
+      }
+      return { chainNamespace: "aptos", chainReference: "1" };
+    }
+    if (entry.family === "tron") return { chainNamespace: "tron", chainReference: TRON_MAINNET_CHAIN_REFERENCE };
     throw new Error("This wallet family does not yet have a supported connection record.");
   }
 
@@ -2538,7 +3204,7 @@
       var network = await walletNetworkForEntry(entry);
       var wallet = {
         connectionId: entry.family + ":" + network.chainNamespace + ":" + network.chainReference + ":" + connected.address,
-        providerId: selectedWalletProviderId,
+        providerId: entry.id,
         providerKey: walletProviderIdentityKey(entry, entry.family),
         providerName: walletProviderLabel(entry).name,
         family: entry.family,
@@ -2679,10 +3345,12 @@
 
   function additionalWalletManagerMarkup(linkedWallets, primaryWallet) {
     if (!primaryWallet || primaryWallet.chainNamespace !== "eip155") {
-      var ownerNetworkLabel = primaryWallet && primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
-        : primaryWallet && primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
-          : primaryWallet && primaryWallet.chainNamespace === "tron" ? "TRON mainnet"
-          : "the selected wallet network";
+      var ownerNetworkLabel = primaryWallet && primaryWallet.chainNamespace === "aptos" ? "Aptos mainnet"
+        : primaryWallet && primaryWallet.chainNamespace === "sui" ? "Sui mainnet"
+          : primaryWallet && primaryWallet.chainNamespace === "bip122" ? "Bitcoin mainnet"
+            : primaryWallet && primaryWallet.chainNamespace === "solana" ? "Solana mainnet"
+              : primaryWallet && primaryWallet.chainNamespace === "tron" ? "TRON mainnet"
+                : "the selected wallet network";
       return '<section class="account-dashboard-card account-linked-wallets-card">' +
         '<h2>Additional wallets</h2>' +
         '<span class="account-dashboard-status">Not enabled for this primary wallet family</span>' +
@@ -3243,7 +3911,6 @@
       selectedWalletAddress = "";
       var selectedId = event.target.value;
       event.target.dataset.lastSelectedProvider = selectedId;
-      if (selectedWalletProviderId !== selectedId) walletAccessGrantedProviderId = "";
       selectedWalletProviderId = selectedId;
       var selectedEntry = discoveredPrimaryWalletProviders.find(function (entry) { return entry.id === selectedId; });
       selectedWalletProvider = selectedEntry && selectedEntry.family === "evm" ? selectedEntry.provider : null;
