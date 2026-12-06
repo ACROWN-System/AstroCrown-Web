@@ -553,13 +553,15 @@ test("Aptos SIWA rejects a different account, changed nonce, altered signature a
   const account = Ed25519Account.generate();
   const otherAccount = Ed25519Account.generate();
   const address = normalizeAptosPrimaryWalletAddress(account.accountAddress.toString()).address;
+  const issuedAt = new Date(Date.now() - 30_000).toISOString();
+  const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString();
   const input = createAptosPrimaryWalletSignInInput(
     { origin: "https://astrocrown.example" },
     address,
     "challenge-aptos-negative-0123456789",
     "nonce-negative-0123456789abcdef",
-    "2026-12-06T00:00:00.000Z",
-    "2026-12-06T00:05:00.000Z",
+    issuedAt,
+    expiresAt,
   );
   const message = createAptosPrimaryWalletSignInMessage(input);
   const output = createWalletOutput(account, input);
