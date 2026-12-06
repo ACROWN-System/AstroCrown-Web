@@ -81,6 +81,7 @@ async function executionFixture(scopeOverrides = {}) {
     recipientAccountId: scope.recipientAccountId,
     amountBaseUnits: "100000",
     slippageBps: 50,
+    routeDigest: "e".repeat(64),
   };
   const adapter = {
     id: "eip155-test-adapter",
@@ -93,6 +94,7 @@ async function executionFixture(scopeOverrides = {}) {
     decodedSourceAssetId: scope.sourceAssetId,
     decodedDestinationAssetId: scope.destinationAssetId,
     decodedAmountBaseUnits: request.amountBaseUnits,
+    decodedRouteDigest: request.routeDigest,
     decodedSpenderAccountId: scope.spenderAccountId,
     decodedRecipientAccountId: scope.recipientAccountId,
     decodedSlippageBps: request.slippageBps,
@@ -271,6 +273,14 @@ test("execution rejects any scope mutation in the decoded swap request", async (
   const second = await executionFixture();
   second.adapter.decodedSpenderAccountId = "eip155:1:0x9999999999999999999999999999999999999999";
   assert.equal(evaluateSwapAutomationExecution({ ...second, now: NOW }).reason, "requested_swap_exceeds_or_changes_scope");
+
+  const route = await executionFixture();
+  route.adapter.decodedRouteDigest = "f".repeat(64);
+  assert.equal(evaluateSwapAutomationExecution({ ...route, now: NOW }).reason, "requested_swap_exceeds_or_changes_scope");
+
+  const slippage = await executionFixture();
+  slippage.request.slippageBps = 40;
+  assert.equal(evaluateSwapAutomationExecution({ ...slippage, now: NOW }).reason, "requested_swap_exceeds_or_changes_scope");
 });
 
 test("execution enforces per-swap, rolling daily, lifetime, trade-count and slippage caps before adapter activation", async () => {
