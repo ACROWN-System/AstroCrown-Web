@@ -719,8 +719,7 @@ export function evaluateSwapAutomationExecution({ grant, authorization, request,
       adapter.decodedRecipientAccountId !== scope.recipientAccountId ||
       !Number.isSafeInteger(adapter.decodedSlippageBps) ||
       adapter.decodedSlippageBps !== request.slippageBps ||
-      adapter.decodedSlippageBps < 0 ||
-      adapter.decodedSlippageBps > scope.maxSlippageBps) {
+      adapter.decodedSlippageBps < 0) {
     return { allowed: false, reason: "requested_swap_exceeds_or_changes_scope" };
   }
 
