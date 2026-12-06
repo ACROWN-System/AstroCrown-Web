@@ -312,6 +312,7 @@ test("execution enforces per-swap, rolling daily, lifetime, trade-count and slip
 
   const slippage = await executionFixture();
   slippage.request.slippageBps = 101;
+  slippage.adapter.decodedSlippageBps = 101;
   assert.equal(evaluateSwapAutomationExecution({ ...slippage, now: NOW }).reason, "slippage_limit_exceeded");
 });
 
