@@ -364,7 +364,7 @@ export async function issueTransactionAutomationChallenge({
       message,
       expiresAt: challengeExpiresAt,
       ownerSignatureRequired: true,
-      sourceSignatureRequired: normalizeEvmAccountId(scope.sourceWalletAccountId, "Source wallet").address.toLowerCase() !== owner.address.toLowerCase(),
+      sourceSignatureRequired: scope.sourceWalletAccountId.toLowerCase() !== owner.accountId.toLowerCase(),
       agentSignatureRequired: scope.operatorType === "agent",
       statusAfterApproval: "awaiting_chain_authorization",
       spendingAuthorized: false,
@@ -447,7 +447,7 @@ export async function verifyTransactionAutomationChallenge({
 
   const scope = scopeFromGrant({ scope_json: challenge.scope_json });
   const sourceNeedsSignature = challenge.action === "create" &&
-    normalizeEvmAccountId(scope.sourceWalletAccountId, "Source wallet").address.toLowerCase() !== owner.address.toLowerCase();
+    scope.sourceWalletAccountId.toLowerCase() !== owner.accountId.toLowerCase();
   const agentNeedsSignature = challenge.action === "create" && scope.operatorType === "agent";
   const required = ["challengeId", "message", "ownerSignature"];
   if (sourceNeedsSignature) required.push("sourceSignature");
