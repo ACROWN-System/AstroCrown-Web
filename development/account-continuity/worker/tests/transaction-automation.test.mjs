@@ -277,6 +277,16 @@ test("execution enforces per-swap, rolling daily, lifetime, trade-count and slip
   assert.equal(evaluateSwapAutomationExecution({ ...slippage, now: NOW }).reason, "slippage_limit_exceeded");
 });
 
+test("execution requires a fresh verified remaining-allowance readback", async () => {
+  const missing = await executionFixture();
+  missing.adapter.chainAllowanceReadbackVerified = false;
+  assert.equal(evaluateSwapAutomationExecution({ ...missing, now: NOW }).reason, "verified_chain_allowance_readback_missing");
+
+  const insufficient = await executionFixture();
+  insufficient.adapter.chainAllowanceRemainingBaseUnits = "50000";
+  assert.equal(evaluateSwapAutomationExecution({ ...insufficient, now: NOW }).reason, "current_chain_allowance_out_of_bounds");
+});
+
 test("no fabricated or unqualified adapter can activate automated execution", async () => {
   const fixture = await executionFixture();
   const result = evaluateSwapAutomationExecution({ ...fixture, now: NOW });
@@ -298,6 +308,8 @@ test("the worker keeps automation permissions separate from login and linked-wal
   assert.match(module, /spendingAuthorized: false/);
   assert.match(module, /executionAvailable: false/);
   assert.match(module, /const ACTIVE_TRANSACTION_AUTOMATION_ADAPTERS = Object\.freeze\(\[\]\)/);
+  assert.match(module, /A matching unsubmitted reservation already exists/);
+  assert.match(module, /Pending reservations remain charged against rolling caps/);
   assert.doesNotMatch(module, /privateKey|private_key|seedPhrase|mnemonic|wallet_sendCalls/);
 });
 
@@ -316,6 +328,10 @@ test("migration stores append-only scoped grants, authorization evidence, audit 
   assert.match(migration, /auth_transaction_automation_grant_revocation_guard/);
   assert.match(migration, /auth_transaction_automation_events_no_update/);
   assert.match(migration, /auth_transaction_automation_events_no_delete/);
+  assert.match(migration, /auth_transaction_automation_grants_no_delete/);
+  assert.match(migration, /auth_transaction_automation_authorizations_no_delete/);
+  assert.match(migration, /auth_transaction_automation_reservation_terminal_immutable/);
+  assert.match(migration, /auth_transaction_automation_event_account_guard/);
   assert.match(migration, /UNIQUE \(account_id, idempotency_key\)/);
   assert.match(migration, /UNIQUE \(grant_id, grant_usage_version\)/);
   assert.match(migration, /auth_transaction_automation_reservation_insert_guard/);
