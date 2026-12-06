@@ -95,6 +95,8 @@ async function executionFixture(scopeOverrides = {}) {
     decodedSpenderAccountId: scope.spenderAccountId,
     decodedRecipientAccountId: scope.recipientAccountId,
     decodedSlippageBps: request.slippageBps,
+    chainAllowanceReadbackVerified: true,
+    chainAllowanceRemainingBaseUnits: scope.lifetimeCapBaseUnits,
   };
   const usage = {
     dailyUsedBaseUnits: "0",
