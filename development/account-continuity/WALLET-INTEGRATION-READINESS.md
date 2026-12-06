@@ -1,5 +1,7 @@
 # AstroCrown wallet integration readiness
 
+> Transaction automation, delegation and swap execution have a separate authority boundary and release checklist. See [Transaction Automation Authority and Swap Readiness](TRANSACTION-AUTOMATION-AUTHORITY-READINESS.md). No spending authority is added by wallet sign-in or additional-wallet linking.
+
 This is the implementation gate for wallets presented in the AstroCrown account sign-in chooser.
 
 ## Non-negotiable account rules
