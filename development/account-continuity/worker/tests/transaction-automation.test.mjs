@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import {
   normalizeTransactionAutomationScope,
   requiresAdditionalSourceWalletProof,
+  listTransactionAutomationGrants,
   evaluateSwapAutomationExecution,
 } from "../src/transaction-automation.js";
 
@@ -343,6 +344,7 @@ test("the worker keeps automation permissions separate from login and linked-wal
   assert.match(worker, /transaction-automation\/options" && request\.method === "POST"\)\s*\{\s*const payload = await bodyJson\(request\)/);
   assert.match(worker, /transaction-automation\/verify" && request\.method === "POST"\)\s*\{\s*const payload = await bodyJson\(request\)/);
   assert.match(worker, /\/api\/account\/transaction-automation\/grants/);
+  assert.match(worker, /transaction-automation-list/);
   assert.match(module, /THIS MESSAGE IS AN OFF-CHAIN RECORD ONLY/);
   assert.match(module, /transaction-automation-verification/);
   assert.match(module, /spendingAuthorized: false/);
@@ -369,6 +371,7 @@ test("migration stores append-only scoped grants, authorization evidence, audit 
   assert.match(migration, /auth_transaction_automation_events_no_update/);
   assert.match(migration, /auth_transaction_automation_events_no_delete/);
   assert.match(migration, /auth_transaction_automation_grants_no_delete/);
+  assert.match(migration, /auth_transaction_automation_authorizations_grant_history_idx/);
   assert.match(migration, /auth_transaction_automation_authorizations_no_delete/);
   assert.match(migration, /auth_transaction_automation_reservation_terminal_immutable/);
   assert.match(migration, /auth_transaction_automation_event_account_guard/);
@@ -377,6 +380,52 @@ test("migration stores append-only scoped grants, authorization evidence, audit 
   assert.match(migration, /auth_transaction_automation_reservation_insert_guard/);
   assert.match(migration, /auth_transaction_automation_reservation_hash_once/);
   assert.doesNotMatch(migration, /private_key|seed_phrase|mnemonic|raw_signature|session_token TEXT\b/i);
+});
+
+test("grant listing uses one bounded authorization join and never claims execution is available", async () => {
+  const scope = await normalized();
+  let prepareCalls = 0;
+  const db = {
+    prepare(sql) {
+      prepareCalls += 1;
+      assert.match(sql, /LEFT JOIN auth_transaction_automation_authorizations/);
+      assert.match(sql, /LIMIT 100/);
+      return {
+        bind(accountId) {
+          assert.equal(accountId, "account-db-id");
+          return {
+            async all() {
+              return {
+                results: [{
+                  grant_id: "b".repeat(32),
+                  owner_wallet_account_id: OWNER,
+                  source_wallet_account_id: SOURCE,
+                  scope_json: JSON.stringify(scope),
+                  scope_hash: "a".repeat(64),
+                  status: "awaiting_chain_authorization",
+                  version: 1,
+                  created_at: NOW - 10,
+                  updated_at: NOW - 10,
+                  expires_at: scope.expiresAt,
+                  review_at: scope.reviewAt,
+                  revoked_at: null,
+                  usage_version: 0,
+                  chain_authorization_id: null,
+                }],
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+  const result = await listTransactionAutomationGrants(db, { account_id: "account-db-id" }, NOW);
+  assert.equal(prepareCalls, 1);
+  assert.equal(result.grants.length, 1);
+  assert.equal(result.grants[0].effectiveStatus, "awaiting_chain_authorization");
+  assert.equal(result.grants[0].spendingAuthorized, false);
+  assert.equal(result.grants[0].executionAvailable, false);
+  assert.equal(result.executionAvailable, false);
 });
 
 test("the permission module leaves all chain execution adapters disabled", async () => {
