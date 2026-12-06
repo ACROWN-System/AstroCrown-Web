@@ -208,6 +208,9 @@ CREATE UNIQUE INDEX auth_transaction_automation_one_active_authorization_idx
 CREATE INDEX auth_transaction_automation_authorizations_account_idx
   ON auth_transaction_automation_authorizations(account_id, status, expires_at);
 
+CREATE INDEX auth_transaction_automation_authorizations_grant_history_idx
+  ON auth_transaction_automation_authorizations(account_id, grant_id, created_at DESC, authorization_id DESC);
+
 CREATE TRIGGER auth_transaction_automation_authorization_insert_guard
 BEFORE INSERT ON auth_transaction_automation_authorizations
 BEGIN
