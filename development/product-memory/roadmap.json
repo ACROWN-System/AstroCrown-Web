@@ -441,6 +441,68 @@
         }
       ],
       "notes": "Deferred design work. Do not add reputation calculations, rating UI or schema until the model and safeguards are reviewed."
+    },
+    {
+      "id": "RM-0013",
+      "title": "Evaluate and qualify AstroCrown Secure Vaults and systemic autonomous treasury",
+      "status": "deferred",
+      "created_at": "2026-12-08",
+      "updated_at": "2026-12-08",
+      "priority": "exploratory",
+      "objective": "After the account creation/sign-in experience, Genesis Programme operation and launch-critical website are operational, identify and qualify the simplest established architecture for isolated user vaults and a separate autonomous AstroCrown treasury with distributed signing continuity and cryptographic agility.",
+      "capability_refs": [
+        "CAP-0018"
+      ],
+      "decision_refs": [],
+      "depends_on": [
+        "RM-0001"
+      ],
+      "entry_gates": [
+        "The current launch-critical account creation and sign-in experience is implemented and qualified for its intended scope.",
+        "The Genesis Programme is operational under its separate approved requirements, with qualifying-payment, membership, purchase and treasury controls qualified before activation.",
+        "The launch-critical website experience and principal pages are operational with accurate page-specific readiness and available-action disclosures.",
+        "The owner explicitly confirms that this deferred work may begin after the launch prerequisites are satisfied, or changes the priority through a new recorded direction.",
+        "A chain-by-chain research matrix compares established audited components and native mechanisms; the least complex eligible option is selected only after threat-model review.",
+        "The design separates user vault ownership and no-recovery consequences from AstroCrown treasury authority and organizational continuity.",
+        "The autonomous operating model defines enforceable NOVA scopes, recipient restrictions, transaction and rolling budget limits, expiry, monitoring and safe suspension.",
+        "The distributed signing model defines the participant count, threshold, independent failure domains, compromise assumptions and tolerated node failures.",
+        "Cryptographic agility and post-quantum migration are assessed against the complete transaction and consensus dependencies of each target blockchain.",
+        "The intended custody, legal, regulatory, accounting, operational and zero-budget constraints are reviewed before any user-facing or funded deployment."
+      ],
+      "exit_criteria": [
+        "A documented comparison identifies a maintained, audited and least-complex eligible architecture for each proposed chain, with rejected alternatives and limitations recorded.",
+        "A test-only user vault prototype demonstrates per-user isolation, standard primary-wallet authorization, optional dual-wallet authorization and the specified permanent lockout behavior without any recovery or administrator override.",
+        "A separate treasury prototype demonstrates autonomous routine execution within independent recipient, purpose, asset, amount, frequency, expiry and rolling-budget policies without per-transaction human approval.",
+        "The treasury prototype demonstrates no single human, entity, AI agent, server or node can independently sign or take control, and continues within the declared fault-tolerance envelope after individual node loss.",
+        "Automated node replacement and supported key-share refresh/resharing are demonstrated without reconstruction of the complete private key.",
+        "Negative tests demonstrate that NOVA and the backend cannot grant themselves authority, bypass policy, change critical verifiers or access user vaults.",
+        "The complete transaction path is assessed for classical, hybrid and post-quantum signature dependencies; unsupported protection is explicitly marked BLOCKED rather than claimed.",
+        "Independent security review covers contract/module logic, signing protocol, infrastructure separation, fault tolerance, upgrade governance, implementation and operational procedures.",
+        "Legal/operational custody classification, user disclosures, no-recovery consequences and treasury accounting are approved for the exact intended deployment scope.",
+        "Production use is separately authorized only after test evidence, independent review, operational readiness and all applicable release gates pass."
+      ],
+      "blockers": [
+        "Explicit owner deferral: account creation/sign-in, Genesis operation and launch-critical website readiness take precedence.",
+        "No chain-specific vault or treasury implementation has been selected or qualified.",
+        "No distributed signing threshold, node topology, key-share maintenance protocol or cryptographic migration mechanism is selected.",
+        "No claim of universal post-quantum or quantum-resistant blockchain operation is supported.",
+        "Any paid custody, infrastructure or service dependency remains outside the current $0 budget unless separately authorized."
+      ],
+      "evidence": [
+        {
+          "kind": "owner_direction",
+          "reference": "Owner direction recorded 2026-12-08: preserve the desired Secure Vault and autonomous systemic treasury outcome, but complete account creation/sign-in, Genesis and the broader launch-critical website first."
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/product-memory/ASTROCROWN-SECURE-VAULT-AND-SYSTEMIC-TREASURY-CONCEPT-2026-12-08.md"
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/account-continuity/WALLET-ONLY-ACCOUNT-AND-TRANSACTION-SAFETY-REQUIREMENTS.md"
+        }
+      ],
+      "notes": "Deferred future work only. No implementation, production funds, user-fund acceptance, deployment, payment, billing or paid service is authorized by this roadmap entry. Resume only after the entry gates and explicit owner priority are satisfied."
     }
   ]
 }
