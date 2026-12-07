@@ -31,6 +31,7 @@ The product memory links to those sources. It must not copy them into a second c
 | `research.json` | Dated external research sources and the exact claims each source supports |
 | [Auditory–Visual Interaction Feedback Research Memorandum](ASTROCROWN-AUDITORY-VISUAL-INTERACTION-FEEDBACK-RESEARCH-2026-11-27.md) | Dated research synthesis explaining the AstroCrown design rationale, supporting evidence, limitations, potential human-performance and financial pathways, and a proposed validation experiment; not an independent audit or proof of profit improvement |
 | [Professional Workspace and Account Reputation Concept](ASTROCROWN-PROFESSIONAL-AND-ACCOUNT-REPUTATION-CONCEPT-2026-12-05.md) | Candidate product brief preserving the professional multi-client workspace, independent crypto-only subscription model, Professional badge and account-based star reputation; not implementation approval |
+| [Secure Vaults and Systemic Autonomous Treasury Concept](ASTROCROWN-SECURE-VAULT-AND-SYSTEMIC-TREASURY-CONCEPT-2026-12-08.md) | Future concept preserving isolated user vaults, optional dual-wallet protection, an autonomous systemic treasury and cryptographic agility; implementation explicitly deferred until account creation/sign-in, Genesis and launch-critical website work are operational |
 | `roadmap.json` | Ordered work packages, dependencies, entry gates, exit criteria and blockers |
 | `validate.py` | Deterministic standard-library validator |
 | `tests/` | Positive and negative regression tests for the records and validator |
@@ -61,4 +62,4 @@ Passing validation establishes structural integrity only. It does not prove the 
 
 ## Initial status
 
-The initial records distinguish the owner's approved priorities from future candidates. The Living Market Laboratory and Market Time Machine remain research candidates. No claim is made that either is globally unique or implemented. The first immediate priority remains the homepage and Genesis Programme experience.
+The initial records distinguish the owner's approved priorities from future candidates. The Living Market Laboratory and Market Time Machine remain research candidates. No claim is made that either is globally unique or implemented. The immediate delivery order remains account creation/sign-in, Genesis Programme operation and the launch-critical website experience. The Secure Vault and Systemic Treasury concept is explicitly deferred until those priorities are operational.
