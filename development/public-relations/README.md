@@ -31,7 +31,7 @@ Avoid ambiguous repository language such as “PR target”, “PR branch” or 
 ## Weekly audience-demand observations
 
 - [Weekly Audience-Demand and Topic-Priority Scan — 2026-12-07](WEEKLY-AUDIENCE-DEMAND-AND-TOPIC-PRIORITIES-2026-12-07.md) — date-stamped scan; X-native demand unavailable, external developments and project-evidence-ranked topics.
-- [Weekly Audience-Demand and Topic-Priority Scan — 2026-11-30](WEEKLY-AUDIENCE-DEMAND-AND-TOPIC-PRIORITIES-2026-11-30.md) — historical observation preserved in draft GitHub pull request #232; not yet merged to main.
+- [Weekly Audience-Demand and Topic-Priority Scan — 2026-11-30](https://github.com/ACROWN-System/AstroCrown-Web/pull/232) — historical observation preserved in draft GitHub pull request #232; not yet merged to main.
 
 These weekly scans are editorial observation records, not platform-wide audience analytics, approval to publish, or substitutes for the strategic target universe.
 
