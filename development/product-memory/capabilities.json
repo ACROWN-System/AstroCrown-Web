@@ -690,6 +690,69 @@
       "decision_ref": null,
       "uniqueness_claim": "not_claimed",
       "notes": "Candidate concept for later refinement. Do not implement or publish a numerical rating until the owner selects the evidence model, calculation, minimum evidence threshold, dispute/appeal rules, moderation policy, privacy behavior and display semantics."
+    },
+    {
+      "id": "CAP-0018",
+      "title": "AstroCrown Secure Vaults and Systemic Autonomous Treasury",
+      "status": "candidate",
+      "created_at": "2026-12-08",
+      "updated_at": "2026-12-08",
+      "service_pillar": "cross_cutting",
+      "problem": "Users need a way to hold crypto assets under individually enforced authorization rules, while AstroCrown's own reserves and autonomous operations need systemic signing continuity that does not depend on one human, entity, key holder or server.",
+      "user_benefit": "An optional, individually isolated Secure Vault with standard single-owner-wallet authorization or optional two-wallet withdrawal authorization, alongside an AstroCrown treasury architecture that can support bounded autonomous operations without a human approving each routine transaction.",
+      "distinctive_value": "Separate user-owned vaults from AstroCrown's own treasury; combine immutable wallet ownership and explicit no-recovery rules for users with systemic distributed signing, bounded NOVA authority, autonomous continuity and cryptographic agility for platform operations.",
+      "stage": "future",
+      "repeat_use": "Users hold and manage assets under their chosen vault authorization mode; NOVA and approved services conduct permitted treasury operations continuously within independently enforced policies.",
+      "distribution_mechanism": "A future Secure Vault capability integrated with, but not conflated with, AstroCrown account identity, wallet connection, Genesis membership or treasury operations.",
+      "dependencies": [
+        "CAP-0001"
+      ],
+      "evidence": [
+        {
+          "kind": "owner_direction",
+          "reference": "Owner direction recorded 2026-12-08: preserve the Secure Vault and systemic autonomous treasury outcome for later; first complete account creation/sign-in, make Genesis operational and make the launch-critical website broadly operational."
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/account-continuity/ACCOUNT-AND-WALLET-ENTRY-UX-SPECIFICATION.md"
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/account-continuity/WALLET-ONLY-ACCOUNT-AND-TRANSACTION-SAFETY-REQUIREMENTS.md"
+        },
+        {
+          "kind": "repository_record",
+          "reference": "https://github.com/ACROWN-System/AstroCrown-Web/pull/256"
+        }
+      ],
+      "risks": [
+        "Loss of a required personal vault wallet can permanently prevent asset movement because no recovery or signer-replacement authority is intended.",
+        "Smart-contract bugs, privileged modules, upgrade paths, backend compromise or incorrect policy configuration may bypass or weaken the intended protections.",
+        "Distributed signing does not protect against a break in the underlying signature algorithm, compromise of a signing quorum, correlated infrastructure failure or attacks on the blockchain's consensus and base-layer cryptography.",
+        "No finite threshold system can remain available after unlimited node loss, compromise or collusion; the fault-tolerance envelope must be explicit and tested.",
+        "Autonomous treasury permissions can cause rapid losses if recipient, purpose, asset, amount, frequency and budget restrictions are not independently enforced.",
+        "Post-quantum or hybrid verification may not be supported by every target blockchain or by the complete transaction-submission path.",
+        "A technically programmable user vault may have custody, legal, regulatory and operational implications that must be assessed before public launch.",
+        "Custom cryptographic or contract code can increase rather than reduce attack surface; the least-complex eligible audited components must be preferred."
+      ],
+      "acceptance_criteria": [
+        "Every personal vault is independently isolated from other users and from AstroCrown's own treasury; there is no shared master key or omnibus authority path.",
+        "Standard personal-vault mode uses the user's immutable primary owner wallet; optional dual-wallet mode requires both separately registered wallets to authorize protected asset movements.",
+        "The second wallet is not an alternate owner, account login, recovery device or replacement authority; loss consequences are clearly disclosed and no recovery override exists.",
+        "Account sign-in, wallet connection, vault viewing and transaction authorization remain distinct; no seed phrase, mnemonic, private key or wallet password is requested or stored by AstroCrown.",
+        "AstroCrown strategic reserves and operational balances are isolated from user vaults and from one another under separately defined authority.",
+        "NOVA can execute routine permitted treasury operations without human approval for each transaction, while an independent policy layer enforces exact scopes, recipients, budgets, limits, expiry and fail-closed behavior.",
+        "No single human, organization, administrator, AI agent, server, signing node or infrastructure control plane can access a complete treasury key or independently authorize reserve withdrawals.",
+        "The selected distributed signing design defines participant count, threshold, adversary model and fault tolerance; tests demonstrate continued operation after the target number of individual node failures and safe suspension beyond that envelope.",
+        "Node monitoring, replacement and cryptographic-share refresh/resharing can maintain signing continuity without reconstructing the complete private key, within the selected protocol's supported limits.",
+        "Cryptographic agility and post-quantum migration are tested at the complete transaction path; no quantum-resistance claim is made where the relevant blockchain or signature layer remains vulnerable.",
+        "Each supported blockchain receives its own implementation, threat model, qualification and independent security review; no universal cross-chain compatibility is assumed.",
+        "The solution reuses the simplest maintained, audited eligible components and does not require paid services under the current budget without separate owner approval.",
+        "No production asset migration, user-fund acceptance or public security claim occurs before the relevant release gates and evidence are complete."
+      ],
+      "decision_ref": null,
+      "uniqueness_claim": "not_claimed",
+      "notes": "Owner-directed future candidate only. Explicitly deferred until account creation/sign-in, Genesis operation and launch-critical website readiness are achieved. The note preserves desired outcomes but selects no vendor, contract framework, MPC protocol, threshold, chain order or post-quantum implementation. Do not divert current launch work or treat draft PR #256 as live unattended transaction execution."
     }
   ]
 }
