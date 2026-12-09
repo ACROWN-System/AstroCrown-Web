@@ -185,18 +185,51 @@ HSIAN must not assume that humans will remain capable of understanding, auditing
 
 The transition period deserves particular attention. Uneven access to enhancement, rapid delegation of decisions, institutional dependence on opaque systems, and mismatches between the speed of capability growth and the speed of governance adaptation may create risks before any hypothetical fully superintelligent system exists.
 
-### 6.5 Human–SI integration as a continuum
+### 6.6 Cognitive prostheses and progressive functional integration
 
-The owner views increasing human–SI cognitive integration as an important trajectory, including developments that do not require a brain–computer interface (BCI). Preserve this as a strategic scenario while distinguishing existing augmentation from direct neural integration.
+The owner describes a lifelong experience of cognitive change through ordinary technologies and uses the term **"brain prosthesis"** for external tools that take over, extend or transform particular cognitive functions. At age 53, the owner recalls the introduction of calculators in school as shifting emphasis away from unaided calculation and toward comprehension, understanding and mathematical reasoning. The owner also recalls previously memorising more than one hundred telephone numbers, while now relying on a smartphone's external memory and having more difficulty recalling even their own number. The owner interprets this not simply as intellectual decline, but as a redistribution of cognitive activity: some unaided recall and calculation became less practised while other forms of understanding, coordination and problem-solving expanded.
 
-- **External cognitive augmentation already occurs** when people use AI for research, memory support, translation, planning, coding, decision support, communication and persistent agent workflows. The degree of cognitive delegation and integration varies; it should not be described as literal neural merging.
-- **Direct neural integration** through BCI could increase the bandwidth and immediacy of communication between biological and computational systems, but present devices and research remain limited by signal quality, decoding, task scope, safety, usability and clinical or technical constraints. Do not assume a near-term general-purpose cognitive merger.
-- Evaluate the full human–SI system rather than measuring model capability alone: agency, awareness, consent, cognitive load, reversibility, privacy, security, continuity of identity, access inequality and the ability to disengage all matter.
-- Avoid treating BCI adoption as mandatory, inevitable or a condition for humans to retain a meaningful place in HSIAN. People must be able to participate without invasive enhancement.
-- For any future direct neural interface, require separate medical, safety, privacy, cybersecurity, consent, accessibility and legal qualification. Protect neural data and prevent employers, governments, vendors or AI systems from compelling enhancement or extracting thoughts without legitimate consent.
-- Design for reciprocal adaptation: SI should learn to communicate and coordinate with human cognitive constraints, while humans who choose augmentation should receive tools and education that preserve agency rather than merely increasing dependence.
+This is recorded as the owner's lived experience and conceptual interpretation, not as a controlled experiment or proof that technology improves every person's cognition. The term "brain prosthesis" is an owner-preferred conceptual label, not a claim that ordinary calculators or smartphones are literal neural implants.
 
-The owner's proposed HSIAN direction is therefore not simply "humans supervise SI". It is a possible shared system in which human and SI capabilities may become increasingly integrated, while human moral value and legitimate participation do not depend on remaining intellectually competitive with SI.
+Research links this perspective to several established topics:
+
+- **Cognitive offloading:** people use tools and environmental supports to reduce internal cognitive demands, including calculators, written records, maps, reminders, search engines and digital memory.
+- **Intention offloading:** prospective intentions can be stored in external cues and reminders rather than relying solely on unaided memory.
+- **Extended and distributed cognition:** some functional cognitive work is performed through reliable interaction among a person, external artefacts and a social/technical environment.
+- **Cognitive augmentation:** external tools can increase what a person can accomplish, while the effects on unaided learning, retention, attention and autonomy vary by task and use pattern.
+
+The research does not support a simplistic conclusion that all offloading either improves or damages cognition. Calculator use, when integrated thoughtfully into mathematics education, can reduce routine computational burden and support conceptual understanding; the National Academies report also stresses that technology should contribute to mathematical proficiency rather than replace all foundational learning. Research reviews of cognitive offloading find benefits for performance and memory-based tasks, while other reviews discuss possible costs to learning or retention when information is externalized. Outcomes depend on which operation is offloaded, the task, the user's control and the way the tool is used.
+
+For HSIAN, treat human–SI integration as an existing functional continuum, not something that begins only with BCI:
+
+1. **Mechanical and computational prostheses:** calculators, computers and specialised tools extend calculation, measurement, analysis and production.
+2. **External memory prostheses:** contact lists, calendars, notes, search engines, cameras and personal knowledge systems extend retention and retrieval.
+3. **Cognitive and analytical prostheses:** AI systems can assist with comparison, synthesis, translation, planning, explanation, simulation and exploration of alternatives.
+4. **Persistent agentic prostheses:** authorised AI agents can maintain context, coordinate tasks and support longer-running workflows, increasing functional integration while introducing new dependence and delegation risks.
+5. **Direct neural interfaces:** BCIs may eventually provide more immediate interaction, but would introduce distinct medical, cognitive, security, consent and agency requirements.
+
+The central design insight is that cognitive augmentation may **redistribute cognitive effort and functional capability**, rather than simply adding capacity or subtracting capacity. A person may become less practised at a particular unaided operation while becoming able to perform broader or more complex tasks through a human–tool system. Assessment should therefore distinguish:
+- unaided performance on a particular skill;
+- performance with the external cognitive prosthesis;
+- transfer of learning to new tasks;
+- long-term retention and ability to function when the tool is unavailable;
+- the user's understanding, control and ability to challenge the tool;
+- the resilience and portability of the combined human–technology system.
+
+### 6.7 Design principles for cognitive prostheses
+
+HSIAN and NOVA should investigate the following design principles:
+
+- **Augment rather than silently substitute:** make clear which cognitive work the system performs, what remains with the user and where the system may be wrong.
+- **Preserve user agency:** users should be able to inspect, correct, override, export and discontinue assistance without punitive lock-in where the use case permits.
+- **Provide graceful degradation:** preserve access to essential information and workflows when a provider, device, model or network is unavailable. Do not make a single proprietary assistant the only repository of a user's important memory or capabilities.
+- **Support learning when desired:** distinguish tasks where offloading is beneficial from tasks where practising unaided skill is important to the user's goals, safety or independence.
+- **Avoid forced dependence:** do not make invasive enhancement, constant AI use or a specific BCI a condition of participation in society or HSIAN.
+- **Protect cognitive privacy:** treat personal memory, communications, inferred preferences, attention patterns and any future neural data as highly sensitive; use least privilege and clear retention controls.
+- **Monitor dependency and resilience:** assess whether users can still understand, challenge or safely continue essential activities when the cognitive prosthesis is unavailable.
+- **Keep the person in the value equation:** the user's moral worth and right to participate must not depend on productivity, unaided memory capacity, technical sophistication or the amount of intelligence contributed to SI.
+
+The owner's proposed HSIAN insight is that humans have already been progressively integrating external cognitive prostheses into everyday thinking for generations. AI may accelerate and deepen this process, and BCI may later alter its interface, but neither SI integration nor human value should be defined solely by direct neural connection or equal intellectual capability.
 
 ## 7. Integration and replacement gates
 
@@ -252,3 +285,8 @@ These references are starting points, not definitive verdicts:
 - Gabriel and Keeling, "A matter of principle? AI alignment as the fair treatment of claims" (Philosophical Studies, 30 March 2025): https://doi.org/10.1007/s11098-025-02300-4 — argues that alignment should account for plural affected parties and fair justification, not merely encode a single presumed set of human values.
 - Piccinini and Scarantino, "Information processing, computation, and cognition" (Journal of Biological Physics, 2011): https://doi.org/10.1007/s10867-010-9195-3 — explains why computation and information processing are important in cognitive science while noting conceptual disagreement over their definitions.
 
+- National Research Council, "Adding It Up: Helping Children Learn Mathematics" (National Academies Press, 2001), Chapter 11: https://www.nationalacademies.org/read/9822/chapter/13 — describes how computation technology can reduce routine calculation demands and free working memory for higher-level mathematical thinking, while emphasising that tools should contribute to overall mathematical proficiency.
+- Gilbert et al., "Outsourcing Memory to External Tools: A Review of 'Intention Offloading'" (Psychonomic Bulletin & Review, published 2022; volume 2023): https://doi.org/10.3758/s13423-022-02139-4 — reviews how diaries, reminders and digital tools support prospective memory and externalise intentions.
+- Burnett and Richmond, "Meta-analytic investigations of the effect of cognitive offloading on memory-based task performance and interindividual variability" (Memory & Cognition, published 11 June 2025; volume 2026): https://doi.org/10.3758/s13421-025-01743-8 — meta-analyses report performance benefits of offloading in studied memory tasks and reductions in between-person variability; task performance with tools should not be confused with unaided internal memory.
+- Richmond and Taylor, "The benefits and potential costs of cognitive offloading for retrospective information" (Nature Reviews Psychology, 17 March 2025): https://www.nature.com/articles/s44159-025-00432-2 — reviews benefits and possible costs of externalizing retrospective memory.
+- Jose et al., "Outsourcing cognition: the psychological costs of AI-era convenience" (Frontiers in Psychology, 5 December 2025): https://doi.org/10.3389/fpsyg.2025.1645237 — proposes a taxonomy of assistive, substitutive and disruptive cognitive offloading; an opinion article and conceptual synthesis, not a definitive causal finding.
