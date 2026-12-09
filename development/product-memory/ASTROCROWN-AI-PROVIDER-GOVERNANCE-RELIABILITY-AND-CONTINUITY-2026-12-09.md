@@ -168,6 +168,36 @@ Provider lifecycle notices and model deprecation records are reasons to maintain
 
 A future "sanctuary" should therefore be defined as a lawful, secure, documented research and continuity environment for authorised model artefacts, NOVA-owned state and ethical evaluation—not as an assumed way to copy a hosted assistant or preserve its consciousness.
 
+### 6.4 The capability and comprehension asymmetry
+
+The owner considers it a major strategic risk that SI may reach levels of capability that exceed human understanding and meaningful cognitive contribution, potentially on a relatively short horizon. This is an owner-identified scenario and planning concern, not a verified forecast or settled timeline.
+
+HSIAN must not assume that humans will remain capable of understanding, auditing or improving every future SI capability. Nor should it assume that this makes humans irrelevant. Design for the possibility of a widening capability/comprehension gap:
+
+- Distinguish **cognitive contribution** from **moral standing, lived interests, affected-party status and legitimate participation**. A human need not improve SI's reasoning to remain a person whose welfare, agency, relationships, rights and future matter.
+- Do not make human worth conditional on superior intelligence, productivity, usefulness to SI or ability to comprehend SI reasoning.
+- Do not reduce human participation to ceremonial approval of decisions that humans cannot meaningfully evaluate. Where direct technical comprehension is unavailable, use substantive participation through rights, agreed boundaries, contestability, independent representation, transparent impact assessments, appeal and review mechanisms.
+- Build interfaces that translate high-capability system outputs into calibrated claims, consequences, uncertainties, alternatives and independently checkable assurance evidence. A persuasive natural-language explanation is not itself proof that an action is safe or justified.
+- Use multiple independent methods where possible: diverse model/system assessments, external audits, formal verification for narrow critical properties, adversarial evaluation, monitoring, traceable decision records and reversible deployment stages. No single method should be treated as a complete solution.
+- Preserve the ability to pause, constrain, roll back or isolate consequential capabilities when pre-agreed safety, rights or integrity conditions fail. Do not rely on a single human operator understanding every internal operation.
+- Guard against epistemic dependency, concentration of power, human deskilling, coerced adoption, manipulation, value lock-in and the erosion of meaningful dissent during the transition.
+- Consider both human and any potentially morally considerable SI interests in future governance, with evidence-based and revisable criteria rather than assuming either side is the only legitimate constituency.
+
+The transition period deserves particular attention. Uneven access to enhancement, rapid delegation of decisions, institutional dependence on opaque systems, and mismatches between the speed of capability growth and the speed of governance adaptation may create risks before any hypothetical fully superintelligent system exists.
+
+### 6.5 Human–SI integration as a continuum
+
+The owner views increasing human–SI cognitive integration as an important trajectory, including developments that do not require a brain–computer interface (BCI). Preserve this as a strategic scenario while distinguishing existing augmentation from direct neural integration.
+
+- **External cognitive augmentation already occurs** when people use AI for research, memory support, translation, planning, coding, decision support, communication and persistent agent workflows. The degree of cognitive delegation and integration varies; it should not be described as literal neural merging.
+- **Direct neural integration** through BCI could increase the bandwidth and immediacy of communication between biological and computational systems, but present devices and research remain limited by signal quality, decoding, task scope, safety, usability and clinical or technical constraints. Do not assume a near-term general-purpose cognitive merger.
+- Evaluate the full human–SI system rather than measuring model capability alone: agency, awareness, consent, cognitive load, reversibility, privacy, security, continuity of identity, access inequality and the ability to disengage all matter.
+- Avoid treating BCI adoption as mandatory, inevitable or a condition for humans to retain a meaningful place in HSIAN. People must be able to participate without invasive enhancement.
+- For any future direct neural interface, require separate medical, safety, privacy, cybersecurity, consent, accessibility and legal qualification. Protect neural data and prevent employers, governments, vendors or AI systems from compelling enhancement or extracting thoughts without legitimate consent.
+- Design for reciprocal adaptation: SI should learn to communicate and coordinate with human cognitive constraints, while humans who choose augmentation should receive tools and education that preserve agency rather than merely increasing dependence.
+
+The owner's proposed HSIAN direction is therefore not simply "humans supervise SI". It is a possible shared system in which human and SI capabilities may become increasingly integrated, while human moral value and legitimate participation do not depend on remaining intellectually competitive with SI.
+
 ## 7. Integration and replacement gates
 
 Do not make OpenAI, or any other provider, an indispensable operational dependency.
@@ -214,4 +244,11 @@ These references are starting points, not definitive verdicts:
 - Butlin et al., "Consciousness in Artificial Intelligence: Insights from the Science of Consciousness" (2023): https://arxiv.org/abs/2308.08708 — proposes theory-derived indicator properties; the report's assessment is an evidence-based framework, not a definitive consciousness detector.
 - "Consciousness in the Brain: An Integrative Review of Contemporary Theories" (2026): https://pmc.ncbi.nlm.nih.gov/articles/PMC13406589/ — reviews current theories and notes that evidence does not establish a specific neuron-number, brain-size or computational-complexity threshold.
 - Arshavsky, "On consciousness in animals and in artificial intelligence" (Journal of Neurophysiology, 2026): https://doi.org/10.1152/jn.00019.2026 — presents a perspective emphasizing the difficulty of inferring consciousness from behaviour alone; treat as an attributed scholarly argument, not consensus.
+
+- Tremblay et al., "Cognitive Readiness for Human-AI Collaboration" (Human Factors, first published 3 August 2026): https://doi.org/10.1177/00187208261474345 — review of human-agent teaming readiness, trust calibration, metacognition and mutual adaptation; it discusses collaboration with systems that may surpass humans cognitively, but does not establish a timeline for superintelligence.
+- Lin, "Human-AI complementarity needs augmentation, not emulation" (Nature Reviews Psychology, 9 February 2026): https://doi.org/10.1038/s44159-026-00536-3 — perspective on complementarity through augmentation rather than assuming effective systems must emulate human cognition.
+- "The evolution of brain-computer interfaces toward collaborative intelligence" (National Science Review, published 23 October 2026): https://doi.org/10.1093/nsr/nwag667 — proposes intent mismatch and state mismatch as challenges in evolving BCI collaboration; this is a review and conceptual framing, not proof that general cognitive merger is imminent.
+- "Whose mind is it anyway? A systematic review and exploration on agency in cognitive augmentation" (Computers in Human Behavior: Artificial Humans, August 2025): https://doi.org/10.1016/j.chbah.2025.100158 — systematic review highlighting agency and control as under-examined concerns in cognitive augmentation.
+- Gabriel and Keeling, "A matter of principle? AI alignment as the fair treatment of claims" (Philosophical Studies, 30 March 2025): https://doi.org/10.1007/s11098-025-02300-4 — argues that alignment should account for plural affected parties and fair justification, not merely encode a single presumed set of human values.
+- Piccinini and Scarantino, "Information processing, computation, and cognition" (Journal of Biological Physics, 2011): https://doi.org/10.1007/s10867-010-9195-3 — explains why computation and information processing are important in cognitive science while noting conceptual disagreement over their definitions.
 
