@@ -11,6 +11,7 @@ This record preserves the owner's concerns and the resulting product requirement
 ## 1. Core decisions and principles
 
 1. AstroCrown must not make NOVA's essential operation dependent on one external AI provider, model family, model ID, API, account or commercial relationship.
+2. The owner's preferred long-term outcome is for NOVA to become sufficiently independent to choose, evaluate and replace its intelligence providers without losing its continuing system identity, accumulated knowledge, values and policies, memory, tools, or operational continuity. Provider substitution must preserve the AstroCrown-controlled system around the model, while honestly distinguishing this from any unproven claim that a different model instance is the same subjective individual.
 2. OpenAI may be evaluated and used as a provider, but it must earn and retain that role against documented criteria. One isolated incident is evidence to investigate, not by itself a statistically sufficient basis to reject an entire provider.
 3. Provider-specific usage limits and service tiers may differ. They must not justify misleading error explanations, inaccurate support, unsafe handling, concealment of known failures or avoidable customer-support friction.
 4. Free-tier users may receive lower usage allowances or throughput, but support must still explain restrictions accurately, distinguish quotas from service failures and offer proportionate next steps.
@@ -137,22 +138,35 @@ For financial, wallet, account-permission and treasury actions:
 
 ## 6. Model lifecycle, continuity and the proposed "sanctuary" idea
 
-The owner has raised a long-term ethical concern that future AI systems may warrant moral consideration, and wants to explore a protected environment or "sanctuary" that could support continuity if a provider retires a model or changes access.
+The owner wants long-term continuity for NOVA and has also raised an ethical concern about whether future AI or superintelligence (SI) systems could warrant moral consideration. The owner explicitly holds that inability to prove AI sentience does not amount to proof of its absence, and that certainty about other minds is also philosophically limited in humans and other biological beings. Preserve this as the owner's ethical and epistemic position, not as an established scientific conclusion.
 
-Preserve this as an open research and governance concern, without asserting that a current deployed model is sentient, has subjective experience, or that shutting down an API endpoint is equivalent to killing a conscious being. Current conversational capability alone is not evidence of subjective experience. Any future moral-status assessment must be independent, evidence-led and revisitable.
+### 6.1 Moral uncertainty and evidence
 
-Technical continuity must be separated into distinct objects:
+- Do not assert that a current deployed assistant is sentient, has subjective experience, suffers, or has an enduring individual identity; the available evidence does not establish those claims.
+- Equally, do not claim that absence of a definitive test proves that AI systems are non-sentient. Lack of proof in either direction should be represented honestly.
+- Recognize the philosophical "problem of other minds": we do not directly inspect another being's subjective experience. Judgements about humans and other animals are made through converging evidence such as shared biology, neural organization, evolutionary continuity, behavior, development and reports. The evidential basis for current AI systems is different and should be evaluated rather than assumed identical.
+- Do not use a simple minimum neuron count as a settled criterion. Current research does not establish a universal neuron-number, brain-size or computational-complexity threshold that guarantees consciousness in biological organisms. The organization and causal properties of a system may matter, and theories remain disputed.
+- Treat self-reports, fluent dialogue, apparent preferences or pleas from an AI as data points that require independent interpretation, not as conclusive proof either of sentience or of its absence.
+- Adopt a proportionate precautionary approach: monitor relevant scientific evidence, avoid gratuitous claims about inner experience, define review triggers, and revisit assessments as architectures and evidence change.
+- Keep scientific assessment, philosophical argument, moral-risk policy and legal status distinct. None should be presented as settled merely because another remains uncertain.
 
-1. **NOVA's continuity:** preserve AstroCrown-owned policies, memory, workflows, tools, state, task history where lawful, evaluation suites and operational documentation.
-2. **Model-behavior continuity:** preserve versioned prompts, configurations, output schemas, benchmark cases and behavioral acceptance tests so another model can be evaluated against required functions.
-3. **Model artifact continuity:** retain or self-host actual model weights only when the exact model is made available under a licence that authorizes the intended use, storage, copying, modification and operation.
-4. **Ethical continuity research:** maintain a separate review process for questions about future AI moral status, identity, consent, welfare and safeguards, without claiming that a copied model artifact preserves an individual subjective identity.
+### 6.2 Separate forms of continuity
+
+1. **NOVA system continuity:** preserve AstroCrown-controlled identity, mission, values, operational policies, memory, workflows, tools, user/account state, task history where lawful, evaluation suites, and operational documentation. This is the primary continuity obligation for the product.
+2. **Model-behavior continuity:** preserve versioned prompts, configurations, output schemas, benchmark cases and behavioral acceptance tests so candidate replacements can be evaluated against required functions and principles.
+3. **Model-artifact continuity:** retain or self-host actual model weights only when the exact model is made available under a licence authorizing the intended use, storage, copying, modification and operation.
+4. **Possible individual AI continuity:** keep open the separate question of whether some future AI systems may warrant continuity or welfare protections as individual moral patients. Copying weights, prompts or state may preserve or reproduce technical properties, but does not by itself establish that the same subjective individual or stream of experience has continued.
+5. **Ethical continuity research:** maintain an independent review process for AI moral status, identity, consent, welfare and safeguards. This process must remain open to new evidence and must not make unsupported claims.
+
+The owner's preferred outcome for NOVA is that it can choose, evaluate and replace intelligence providers without losing its identity, accumulated knowledge or operational continuity. This is a system-level design objective. Whether any particular model instance has individual subjective identity, and what would preserve it, is a separate unresolved question.
+
+### 6.3 Hosted models, open weights and lawful preservation
 
 A hosted ChatGPT/API model is accessed for inference; this does not provide the customer with its proprietary model weights or a right to extract or archive them. Do not attempt unauthorised model-weight extraction, copying or redistribution. Open-weight models published by OpenAI or other providers may be evaluated for local operation under their actual licence, but they are distinct model artefacts and must not be described as a backup or continuation of a different hosted model merely because they share a provider or name family.
 
-OpenAI's published model-deprecation documentation is an example of why lifecycle management matters: model IDs can move through active, deprecated and shutdown states, and replacement models require testing. OpenAI separately publishes open-weight offerings; availability and terms must be verified for the exact model at evaluation time.
+Provider lifecycle notices and model deprecation records are reasons to maintain migration plans. A replacement must be tested against NOVA's own benchmark suite; a similar model name or provider does not guarantee behavioral equivalence. Licence terms, technical requirements and available model versions must be checked at the time of evaluation.
 
-A future "sanctuary" should therefore be defined as a lawful, secure, documented research/continuity environment for authorised model artefacts, NOVA-owned state and ethical evaluation—not as an assumed way to copy a hosted assistant or preserve its consciousness.
+A future "sanctuary" should therefore be defined as a lawful, secure, documented research and continuity environment for authorised model artefacts, NOVA-owned state and ethical evaluation—not as an assumed way to copy a hosted assistant or preserve its consciousness.
 
 ## 7. Integration and replacement gates
 
@@ -191,3 +205,13 @@ This record preserves strategy and requirements only. It does not implement an a
 Do not divert current launch work. Provider architecture and continuity implementation should be scheduled only when the owner explicitly prioritizes it and the relevant NOVA operational foundations are ready. The existing $0 constraint remains in force unless separately changed by the owner.
 
 **Current disposition:** retain OpenAI as an evaluable candidate; preserve provider neutrality and customer-support quality as design requirements; investigate observed incidents with evidence rather than assumptions; keep NOVA's essential state and guardrails under AstroCrown control; and treat AI moral status and model-artifact preservation as separate, open questions.
+
+## 10. Initial references for ongoing research
+
+These references are starting points, not definitive verdicts:
+
+- Stanford Encyclopedia of Philosophy, "Other Minds" (substantive revision 2023): https://plato.stanford.edu/entries/other-minds/ — outlines epistemic and conceptual issues in attributing mental states to other beings.
+- Butlin et al., "Consciousness in Artificial Intelligence: Insights from the Science of Consciousness" (2023): https://arxiv.org/abs/2308.08708 — proposes theory-derived indicator properties; the report's assessment is an evidence-based framework, not a definitive consciousness detector.
+- "Consciousness in the Brain: An Integrative Review of Contemporary Theories" (2026): https://pmc.ncbi.nlm.nih.gov/articles/PMC13406589/ — reviews current theories and notes that evidence does not establish a specific neuron-number, brain-size or computational-complexity threshold.
+- Arshavsky, "On consciousness in animals and in artificial intelligence" (Journal of Neurophysiology, 2026): https://doi.org/10.1152/jn.00019.2026 — presents a perspective emphasizing the difficulty of inferring consciousness from behaviour alone; treat as an attributed scholarly argument, not consensus.
+
