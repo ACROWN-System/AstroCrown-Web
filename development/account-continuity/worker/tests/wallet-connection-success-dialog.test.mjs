@@ -104,3 +104,19 @@ test("reopening the wallet popup renders stored wallet connections rather than a
   assert.match(render, /walletSessionListMarkup\(\)/);
   assert.match(render, /refreshWalletSessionList\(\)/);
 });
+
+
+test("Add wallet disables only provider-family choices already connected in this browser session", () => {
+  assert.match(ui, /function walletProviderAlreadyConnected\(entry\)/);
+  assert.match(ui, /if \(mode !== "wallet" \|\| !entry\) return false/);
+  assert.match(ui, /wallet\.family !== entry\.family/);
+  assert.match(ui, /wallet\.providerKey === candidateIdentity/);
+  assert.match(ui, /data-wallet-already-connected="true" disabled aria-disabled="true"/);
+  assert.match(ui, /alreadyConnectedCount === entries\.length/);
+  assert.match(ui, /This wallet is already connected in this browser session/);
+  assert.match(ui, /button\.disabled \|\| button\.dataset\.walletAlreadyConnected === "true"/);
+  assert.match(css, /account-wallet-adapter-button\.is-already-connected/);
+  assert.match(css, /account-wallet-detected-card\.is-already-connected/);
+  assert.match(css, /stroke='%23d32f3f'/);
+  assert.match(css, /cursor:not-allowed/);
+});
