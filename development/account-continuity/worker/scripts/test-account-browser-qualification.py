@@ -508,7 +508,6 @@ def main() -> int:
                 account_identifiers_distinct=True,
             )
 
-            workspace_b_page.close()
             workspace_c_page.close()
 
             # Return to the first account's profile so the remaining link/logout
@@ -593,6 +592,13 @@ def main() -> int:
             page.locator("#account-dashboard").wait_for(state="hidden", timeout=15000)
             assert not page.locator("#account-dashboard").is_visible()
             record("Explicit sign-out ended the server account session and returned the browser to the public view")
+
+            workspace_b_after_a_signout = account_status_for_workspace(workspace_b_page, workspace_b_id)
+            assert workspace_b_after_a_signout["status"] == 200 and workspace_b_after_a_signout["body"].get("authenticated") is True, (
+                "Signing out of the first workspace revoked or replaced the separate second workspace session."
+            )
+            record("Signing out of the first account left the second workspace account authenticated")
+            workspace_b_page.close()
 
             # A linked wallet is still not the owner wallet and cannot sign in or recover the account.
             page.locator("#open-account-dialog").click()
