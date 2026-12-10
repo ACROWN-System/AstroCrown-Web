@@ -2,7 +2,7 @@ name: Account Browser Wallet Qualification
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/caip-extensible-wallet-identity-2026-12-05]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"

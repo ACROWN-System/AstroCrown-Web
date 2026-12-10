@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { normalizeDisplayName, randomDisplayName, explorerUrl, createMessage } from "../src/genesis.js";
+import { normalizeDisplayName, randomDisplayName, explorerUrl, createMessage, handleGenesisWalletApi } from "../src/genesis.js";
 
 test("display names normalize whitespace and reserve case-insensitive identity", () => {
   const normalized = normalizeDisplayName("  Silver   Comet  ");
@@ -97,4 +97,105 @@ test("Genesis enrolment proof clearly identifies the separate programme-enrolmen
   assert.ok(message.includes("creates a programme profile only"));
   assert.ok(message.includes("Genesis Member status requires a separate qualifying acquisition"));
   assert.ok(message.includes("off-chain message signature only"));
+});
+
+
+test("Genesis profile endpoint distinguishes signed-in unsupported primary networks from unauthenticated accounts", async () => {
+  const config = { origin: "https://astrocrown.example" };
+  const accountIdentity = (network) => ({
+    accountId: "account-" + network,
+    primaryWallet: { network, address: "0x" + "11".repeat(32) },
+  });
+
+  for (const network of ["bitcoin", "sui", "aptos", "cardano"]) {
+    const response = await handleGenesisWalletApi(
+      new Request("https://astrocrown.example/api/genesis/me"),
+      { SUPPORTERS_DB: {} },
+      config,
+      accountIdentity(network),
+    );
+    assert.equal(response.status, 200, network + " must remain an authenticated AstroCrown account");
+    const body = await response.json();
+    assert.equal(body.enrolled, false);
+    assert.equal(body.status, "PRIMARY_NETWORK_UNSUPPORTED");
+    assert.equal(body.enrolmentAvailable, false);
+    assert.equal(body.primaryNetwork, network);
+    assert.deepEqual(body.supportedPrimaryNetworks, ["ethereum", "tron", "solana"]);
+    assert.match(body.message, /account is signed in and remains fully usable/i);
+    assert.match(body.message, /immutable primary wallet/i);
+  }
+});
+
+test("Genesis retains its three existing primary identity networks and does not silently add Aptos or Sui", async () => {
+  const accountDb = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async first() { return null; },
+      };
+    },
+  };
+  const config = { origin: "https://astrocrown.example" };
+  for (const network of ["ethereum", "tron", "solana"]) {
+    const response = await handleGenesisWalletApi(
+      new Request("https://astrocrown.example/api/genesis/me"),
+      { SUPPORTERS_DB: accountDb },
+      config,
+      {
+        accountId: "account-" + network,
+        primaryWallet: { network, address: network === "ethereum" ? "0x" + "11".repeat(20) : "TNPeeaaFB7K9cmo4uQpcU32zGK8G1NYqeL" },
+      },
+    );
+    assert.equal(response.status, 200, network);
+    const body = await response.json();
+    assert.equal(body.enrolled, false);
+    assert.equal(body.status, "NOT_ENROLLED");
+    assert.equal(body.enrolmentAvailable, true);
+    assert.deepEqual(body.supportedPrimaryNetworks, ["ethereum", "tron", "solana"]);
+  }
+});
+
+test("Genesis stays unauthenticated only when the AstroCrown account identity is absent", async () => {
+  const response = await handleGenesisWalletApi(
+    new Request("https://astrocrown.example/api/genesis/me"),
+    { SUPPORTERS_DB: {} },
+    { origin: "https://astrocrown.example" },
+    null,
+  );
+  assert.equal(response.status, 401);
+  const body = await response.json();
+  assert.match(body.error, /sign in to your AstroCrown account/i);
+});
+
+test("the account Worker preserves all six primary identity families when bridging to Genesis", async () => {
+  const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const start = source.indexOf('if (url.pathname === "/api/genesis/directory" || url.pathname.startsWith("/api/genesis/"))');
+  const end = source.indexOf('if (url.pathname.startsWith("/api/supporters/"))', start);
+  assert.ok(start >= 0 && end > start);
+  const bridge = source.slice(start, end);
+  assert.match(
+    bridge,
+    /const network = primaryWallet\?\.chain_namespace === "eip155"\s*\? "ethereum"\s*:\s*primaryWallet\?\.chain_namespace \|\| null;/,
+    "the EVM namespace maps to the established Genesis Ethereum identity; other valid namespaces pass through as authenticated-but-unsupported networks",
+  );
+  assert.doesNotMatch(
+    bridge,
+    /chain_namespace === "(?:tron|solana|bip122|sui|aptos)"\s*\?/,
+    "non-EVM namespaces must not require a Worker routing change merely to remain authenticated",
+  );
+  const supportersUi = await readFile(new URL("../../../../preview/supporters/supporters.js", import.meta.url), "utf8");
+  assert.match(
+    supportersUi,
+    /mainnet: String\(connectedEvmChainId \|\| ""\)\.toLowerCase\(\) === "0x1"/,
+    "Genesis enrolment requires the same owner EVM wallet to be connected to Ethereum Mainnet",
+  );
+});
+
+test("Genesis page distinguishes unsupported primary networks and suppresses enrolment controls", async () => {
+  const source = await readFile(new URL("../../../../preview/supporters/supporters.js", import.meta.url), "utf8");
+  assert.match(source, /data\.status === "PRIMARY_NETWORK_UNSUPPORTED"/);
+  assert.match(source, /data\.enrolmentAvailable !== false/);
+  assert.match(source, /!genesisEnrolmentAvailable/);
+  assert.match(source, /genesisEnrolmentAvailable \? "Not enrolled in Genesis" : "Primary network not supported"/);
+  assert.match(source, /Genesis enrolment is not available for this account's primary network/);
 });

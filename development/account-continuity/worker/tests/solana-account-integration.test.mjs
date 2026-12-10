@@ -23,10 +23,11 @@ test("Solana challenges bind canonical mainnet address, family, proof format, no
   assert.ok(start >= 0 && end > start);
   const implementation = worker.slice(start, end);
   for (const expected of [
-    'payload.chainReference !== "mainnet"',
+    "payload.chainReference !== SOLANA_MAINNET_CHAIN_REFERENCE",
     '"solana-ed25519-message"',
     '"solana-offchain-message-v1"',
-    'const chainNamespace = "solana"',
+    "const chainNamespace = SOLANA_MAINNET_CHAIN_NAMESPACE",
+    "const chainReference = SOLANA_MAINNET_CHAIN_REFERENCE",
     'const addressFormat = "solana-base58-32"',
     'primaryWalletAuthAdapter(chainNamespace, proofMethod)',
     "CHALLENGE_SECONDS",
@@ -42,8 +43,8 @@ test("Solana verification consumes the one-use challenge and verifies the exact 
   const implementation = worker.slice(start, end);
   assert.ok(implementation.indexOf("UPDATE auth_wallet_identity_challenges SET used_at") <
     implementation.indexOf("verifySolanaPrimaryWalletSignature"));
-  assert.match(implementation, /challenge\.chain_namespace !== "solana"/);
-  assert.match(implementation, /challenge\.chain_reference !== "mainnet"/);
+  assert.match(implementation, /challenge\.chain_namespace !== SOLANA_MAINNET_CHAIN_NAMESPACE/);
+  assert.match(implementation, /challenge\.chain_reference !== SOLANA_MAINNET_CHAIN_REFERENCE/);
   assert.match(implementation, /challenge\.address_key !== normalized\.addressKey/);
   assert.match(implementation, /completePrimaryWalletAuthentication/);
   assert.match(implementation, /wallet-loss|walletLossAcknowledged/i);
@@ -69,15 +70,20 @@ test("the account chooser uses Wallet Standard, exact mainnet account selection 
     'solana:signOffchainMessage',
     'solana:signMessage',
     'supportedMessageVersions.indexOf(1)',
-    'connectFeature.connect({ silent: true })',
+    'var accounts = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : []',
+    'var connected = await connectFeature.connect()',
     'addressStillSelected',
+    'var accountsAfterSign = Array.isArray(wallet.accounts) ? wallet.accounts.slice() : []',
     'requiredSigners: [account.publicKey]',
-    'solana:mainnet',
+    "solana:mainnet",
+    "SOLANA_MAINNET_CHAIN_REFERENCE",
     'No connection or signing request has been made',
   ]) assert.ok(ui.includes(expected), expected + " Solana Wallet Standard behaviour is missing");
   assert.match(ui, /data-wallet-provider-id=/);
   assert.match(ui, /selectedPrimaryWalletEntryFromForm/);
   assert.match(ui, /authenticateWithSolanaWallet/);
+  assert.doesNotMatch(ui, /connectFeature\.connect\(\{\s*silent:/, "do not rely on deprecated silent-connect behavior");
+  assert.match(ui, /if \(!accounts\.length\) \{[\s\S]*?connectFeature\.connect\(\)/, "prompt only when no previously authorized account is exposed");
   assert.match(ui, /WALLET_AUTH_ADAPTERS_READY = Object\.freeze\(\{[\s\S]*?solana: true/);
   assert.doesNotMatch(ui, /WalletConnect QR|WalletConnectProvider|walletconnect:\/\/|WalletConnectModal|@walletconnect\//i);
   assert.match(ui, /Solana Wallet Standard/);

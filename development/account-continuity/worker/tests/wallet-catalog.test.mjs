@@ -35,7 +35,7 @@ test("detected wallets are presented first and the remaining catalogue is progre
   assert.match(ui, /id="account-wallet-provider-grid"/);
   assert.match(ui, /function detectedWalletCardMarkup\(entry\)/);
   assert.match(ui, /detectedContainer\.appendChild\(card\)/);
-  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(\(wallet\.family === "evm" \|\| wallet\.family === "solana" \|\| wallet\.family === "bitcoin" \|\| wallet\.family === "tron"\) && Boolean\(providerEntry\)\)/);
+  assert.match(ui, /card.hidden = fallbackFeatured \|\| \(\(wallet\.family === "evm" \|\| wallet\.family === "solana" \|\| wallet\.family === "sui" \|\| wallet\.family === "aptos" \|\| wallet\.family === "bitcoin" \|\| wallet\.family === "tron"\) && Boolean\(providerEntry\)\)/);
   assert.match(ui, /renderFeaturedWalletFallback\(detectedContainer, false\)/);
   assert.match(ui, /No compatible browser wallet detected\. Choose a common wallet below, or open More wallets\./);
 });
@@ -506,15 +506,30 @@ test("one optional wallet-family discovery failure cannot hide successful provid
   const end = ui.indexOf("async function discoverAdditionalWalletProviders()", start);
   assert.ok(start >= 0 && end > start, "wallet discovery routine must exist");
   const discovery = ui.slice(start, end);
-  for (const family of ["EVM", "Solana", "Bitcoin", "TRON"]) {
+  for (const family of ["EVM", "Solana", "Sui", "Aptos", "Bitcoin", "TRON"]) {
     assert.ok(discovery.includes("discoveryFailures.push(\"" + family + "\")"), family + " failures must be isolated");
   }
   assert.match(discovery, /try \{[\s\S]*?discoverNamedEvmProviders/);
   assert.match(discovery, /try \{[\s\S]*?await refreshSolanaWalletStandardChoices\(\)/);
+  assert.match(discovery, /refreshAptosWalletStandardChoices/);
   assert.match(discovery, /try \{[\s\S]*?discoverNamedBitcoinProviders/);
   assert.match(discovery, /try \{[\s\S]*?await refreshTronLinkProviderChoices\(\)/);
   assert.ok(discovery.indexOf("var walletBrandGroups = walletProviderBrandGroups") > discovery.indexOf("discoveredPrimaryWalletProviders = deduplicateWalletProviders"));
   assert.ok(discovery.includes("detectedContainer.hidden = false"));
+});
+
+test("EVM sign-in reuses previously authorized account access before requesting a new connection", () => {
+  const authStart = ui.indexOf("async function authenticateWithPrimaryWallet");
+  const providerStart = ui.indexOf("var provider = selectedWalletProviderFromForm();", authStart);
+  const accountSelectStart = ui.indexOf('var accountSelect = document.getElementById("account-wallet-account");', providerStart);
+  assert.ok(authStart >= 0 && providerStart > authStart && accountSelectStart > providerStart);
+  const accessFlow = ui.slice(providerStart, accountSelectStart);
+  const existingAccessCheck = accessFlow.indexOf('var accounts = await provider.request({ method: "eth_accounts" });');
+  const interactiveAccessRequest = accessFlow.indexOf('accounts = await provider.request({ method: "eth_requestAccounts" });');
+  assert.ok(existingAccessCheck >= 0, "read existing provider authorization first");
+  assert.ok(interactiveAccessRequest > existingAccessCheck, "only request access if no account is already authorized");
+  assert.match(accessFlow, /if \(!Array\.isArray\(accounts\) \|\| !accounts\.length\) \{/);
+  assert.doesNotMatch(accessFlow, /wallet_requestPermissions|walletAccessGrantedProviderId/);
 });
 
 test("the secondary wallet catalogue uses three columns on desktop and two on narrow screens", () => {

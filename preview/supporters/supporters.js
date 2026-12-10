@@ -44,6 +44,7 @@ import { identifyWalletCandidate, walletDisplayName, discoverDirectEvmProviders,
   var supporterRuntimeEnabled = false;
   var supporterAccountAuthenticated = false;
   var supporterMember = null;
+  var genesisEnrolmentAvailable = false;
   var purchaseInactivityInterval = null;
   var lastConnectedNetwork = null;
 
@@ -746,9 +747,9 @@ import { identifyWalletCandidate, walletDisplayName, discoverDirectEvmProviders,
     var accountLoginLink = document.getElementById("supporter-account-login");
     if (accountLoginLink) accountLoginLink.hidden = supporterAccountAuthenticated;
     var enrolmentControl = document.getElementById("genesis-enrolment-control");
-    if (enrolmentControl) enrolmentControl.hidden = !(supporterRuntimeEnabled && supporterAccountAuthenticated && !supporterMember);
-    if (enrolAcknowledgement) enrolAcknowledgement.disabled = !supporterAccountAuthenticated || Boolean(supporterMember);
-    if (enrolGenesisButton) enrolGenesisButton.disabled = !supporterAccountAuthenticated || !ready || !enrolAcknowledgement || !enrolAcknowledgement.checked || Boolean(supporterMember);
+    if (enrolmentControl) enrolmentControl.hidden = !(supporterRuntimeEnabled && supporterAccountAuthenticated && !supporterMember && genesisEnrolmentAvailable);
+    if (enrolAcknowledgement) enrolAcknowledgement.disabled = !supporterAccountAuthenticated || !genesisEnrolmentAvailable || Boolean(supporterMember);
+    if (enrolGenesisButton) enrolGenesisButton.disabled = !supporterAccountAuthenticated || !genesisEnrolmentAvailable || !ready || !enrolAcknowledgement || !enrolAcknowledgement.checked || Boolean(supporterMember);
     var connectedAddressAlreadyLinked = Boolean(
       wallet && supporterMember && Array.isArray(supporterMember.wallets) &&
       supporterMember.wallets.some(function (item) {
@@ -770,7 +771,9 @@ import { identifyWalletCandidate, walletDisplayName, discoverDirectEvmProviders,
     if (memberProfileState) {
       memberProfileState.textContent = supporterMember
         ? (supporterMember.genesisMember && supporterMember.genesisMember.status === "ACTIVE" ? "Genesis Member" : "Wallet verified")
-        : (supporterRuntimeEnabled ? (supporterAccountAuthenticated ? "Not enrolled in Genesis" : "AstroCrown account not signed in") : "Preview only");
+        : (supporterRuntimeEnabled ? (supporterAccountAuthenticated
+          ? (genesisEnrolmentAvailable ? "Not enrolled in Genesis" : "Primary network not supported")
+          : "AstroCrown account not signed in") : "Preview only");
     }
     if (!supporterRuntimeEnabled) {
       if (memberFeedback) setFeedback(memberFeedback,
@@ -787,16 +790,25 @@ import { identifyWalletCandidate, walletDisplayName, discoverDirectEvmProviders,
       return;
     }
     if (supporterAccountAuthenticated && !supporterMember) {
-      if (memberSummary) memberSummary.textContent = "Genesis enrolment not started";
-      if (!wallet) {
-        if (memberFeedback) setFeedback(memberFeedback,
-          "Your AstroCrown account is signed in but is not enrolled in Genesis. Connect the same primary wallet on this page, acknowledge the separate programme enrolment, then select Enrol in the Genesis Programme. No payment is requested in this step.", "neutral");
-      } else if (!wallet.mainnet) {
-        if (memberFeedback) setFeedback(memberFeedback,
-          "Switch the connected primary wallet to its supported mainnet before starting Genesis enrolment. No signature has been requested.", "error");
-      } else if (memberFeedback && memberFeedback.dataset.state === "neutral") {
-        setFeedback(memberFeedback,
-          "Your AstroCrown account is signed in. Genesis enrolment is a separate, optional process. Confirm the acknowledgement and use your exact primary wallet to continue with an off-chain signature.", "neutral");
+      if (!genesisEnrolmentAvailable) {
+        if (memberSummary) memberSummary.textContent = "Genesis unavailable for this primary network";
+        if (memberFeedback && memberFeedback.dataset.state !== "error") {
+          setFeedback(memberFeedback,
+            "Your AstroCrown account is signed in and remains usable. Genesis currently supports Ethereum, TRON and Solana as primary identity networks. This account's permanent primary wallet cannot currently enrol, and another wallet cannot replace it.",
+            "neutral");
+        }
+      } else {
+        if (memberSummary) memberSummary.textContent = "Genesis enrolment not started";
+        if (!wallet) {
+          if (memberFeedback) setFeedback(memberFeedback,
+            "Your AstroCrown account is signed in but is not enrolled in Genesis. Connect the same primary wallet on this page, acknowledge the separate programme enrolment, then select Enrol in the Genesis Programme. No payment is requested in this step.", "neutral");
+        } else if (!wallet.mainnet) {
+          if (memberFeedback) setFeedback(memberFeedback,
+            "Switch the connected primary wallet to its supported mainnet before starting Genesis enrolment. No signature has been requested.", "error");
+        } else if (memberFeedback && memberFeedback.dataset.state === "neutral") {
+          setFeedback(memberFeedback,
+            "Your AstroCrown account is signed in. Genesis enrolment is a separate, optional process. Confirm the acknowledgement and use your exact primary wallet to continue with an off-chain signature.", "neutral");
+        }
       }
       return;
     }
@@ -888,6 +900,7 @@ import { identifyWalletCandidate, walletDisplayName, discoverDirectEvmProviders,
 
   function applySupporterProfile(data) {
     supporterAccountAuthenticated = true;
+    genesisEnrolmentAvailable = true;
     if (!data || !data.walletIdentity || typeof data.walletIdentity.displayName !== "string" || !Array.isArray(data.wallets)) {
       throw new Error("The Genesis service returned an incomplete wallet identity.");
     }
@@ -926,6 +939,7 @@ import { identifyWalletCandidate, walletDisplayName, discoverDirectEvmProviders,
 
   async function refreshSupporterMember() {
     if (!supporterRuntimeMarkerPresent()) return;
+    genesisEnrolmentAvailable = false;
     try {
       var response = await fetch("/api/genesis/me", {
         method: "GET", credentials: "same-origin", headers: { "Accept": "application/json" }
@@ -935,25 +949,38 @@ import { identifyWalletCandidate, walletDisplayName, discoverDirectEvmProviders,
         if (data && data.enrolled === false) {
           supporterAccountAuthenticated = true;
           supporterMember = null;
-          if (memberSummary) memberSummary.textContent = "Genesis enrolment not started";
-          if (memberProfileState) memberProfileState.textContent = "Not enrolled in Genesis";
-          if (memberFeedback) setFeedback(memberFeedback,
-            "Your AstroCrown account is signed in, but this account has not enrolled in the Genesis Programme. Enrolment is a separate, optional step.", "neutral");
+          genesisEnrolmentAvailable = data.status !== "PRIMARY_NETWORK_UNSUPPORTED" &&
+            data.enrolmentAvailable !== false;
+          if (data.status === "PRIMARY_NETWORK_UNSUPPORTED") {
+            if (memberSummary) memberSummary.textContent = "Genesis unavailable for this primary network";
+            if (memberProfileState) memberProfileState.textContent = "Primary network not supported";
+            if (memberFeedback) setFeedback(memberFeedback,
+              data.message || "Your AstroCrown account is signed in. Genesis currently supports Ethereum, TRON and Solana primary identity networks only; this account cannot currently enrol.",
+              "neutral");
+          } else {
+            if (memberSummary) memberSummary.textContent = "Genesis enrolment not started";
+            if (memberProfileState) memberProfileState.textContent = "Not enrolled in Genesis";
+            if (memberFeedback) setFeedback(memberFeedback,
+              "Your AstroCrown account is signed in, but this account has not enrolled in the Genesis Programme. Enrolment is a separate, optional step.", "neutral");
+          }
         } else {
           applySupporterProfile(data);
         }
       } else if (response.status === 401) {
         supporterAccountAuthenticated = false;
         supporterMember = null;
+        genesisEnrolmentAvailable = false;
         if (memberProfileState) memberProfileState.textContent = "AstroCrown account not signed in";
         if (memberFeedback) setFeedback(memberFeedback,
           "Sign in to AstroCrown with your primary wallet first. Creating an AstroCrown account does not enrol it in Genesis.", "neutral");
       } else {
+        genesisEnrolmentAvailable = false;
         var data = {};
         try { data = await response.json(); } catch (_) {}
         setFeedback(memberFeedback, data.error || "The Genesis profile could not be checked. Payment acceptance remains disabled.", "error");
       }
     } catch (_) {
+      genesisEnrolmentAvailable = false;
       setFeedback(memberFeedback, "The Genesis profile could not be checked. Payment acceptance remains disabled.", "error");
     } finally {
       updateSupporterActionButtons();
@@ -963,6 +990,12 @@ import { identifyWalletCandidate, walletDisplayName, discoverDirectEvmProviders,
   async function runGenesisEnrolment() {
     var wallet = activeConnectedWallet();
     if (!supporterRuntimeMarkerPresent() || !supporterAccountAuthenticated || supporterMember) return;
+    if (!genesisEnrolmentAvailable) {
+      setFeedback(memberFeedback,
+        "Genesis enrolment is not available for this account's primary network. The AstroCrown account remains valid; its immutable primary wallet cannot be replaced by another wallet.",
+        "error");
+      return;
+    }
     if (!enrolAcknowledgement || !enrolAcknowledgement.checked) {
       setFeedback(memberFeedback, "Confirm that you are choosing to enrol in the Genesis Programme before continuing.", "error");
       return;

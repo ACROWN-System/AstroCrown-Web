@@ -319,7 +319,7 @@ async function uniqueRandomName(db) {
 async function getOrCreateIdentity(db, accountIdentity) {
   const network = String(accountIdentity.primaryWallet.network || "");
   if (!NETWORKS.has(network)) {
-    throw error(400, "The primary AstroCrown wallet network is not enabled for Genesis identity.");
+    throw error(400, "Genesis identity currently supports Ethereum Mainnet, TRON Mainnet and Solana Mainnet primary wallets only. The AstroCrown account and its permanent wallet identity remain valid.");
   }
   const address = await normalizeWalletAddress(network, accountIdentity.primaryWallet.address);
   const proofMethod = network === "ethereum" ? "EIP-191"
@@ -466,11 +466,27 @@ export async function handleGenesisWalletApi(request, env, config, accountIdenti
       if (!accountIdentity) {
         return response(401, { error: "Sign in to your AstroCrown account with its primary wallet first." });
       }
+      const primaryNetwork = String(accountIdentity.primaryWallet && accountIdentity.primaryWallet.network || "").toLowerCase();
+      if (!NETWORKS.has(primaryNetwork)) {
+        return response(200, {
+          enrolled: false,
+          status: "PRIMARY_NETWORK_UNSUPPORTED",
+          enrolmentAvailable: false,
+          primaryNetwork,
+          supportedPrimaryNetworks: Array.from(NETWORKS),
+          message: "Your AstroCrown account is signed in and remains fully usable. Genesis currently supports Ethereum Mainnet, TRON Mainnet and Solana Mainnet as permanent primary identity wallets. This account's immutable primary wallet is on " +
+            (primaryNetwork || "an unsupported network") +
+            ", so it cannot currently enrol in Genesis. No alternate wallet can replace or recover the account's primary identity."
+        });
+      }
       const identity = await currentIdentity(db, accountIdentity);
       if (!identity) {
         return response(200, {
           enrolled: false,
           status: "NOT_ENROLLED",
+          enrolmentAvailable: true,
+          primaryNetwork,
+          supportedPrimaryNetworks: Array.from(NETWORKS),
           message: "This AstroCrown account has not enrolled in the Genesis Programme. Enrolment is a separate, optional step."
         });
       }
@@ -495,7 +511,7 @@ export async function handleGenesisWalletApi(request, env, config, accountIdenti
       const alreadyEnrolled = await currentIdentity(db, accountIdentity);
       if (alreadyEnrolled) throw error(409, "This AstroCrown account is already enrolled in the Genesis Programme.");
       const network = String(accountIdentity.primaryWallet.network || "").toLowerCase();
-      if (!NETWORKS.has(network)) throw error(400, "The current AstroCrown primary wallet network is not enabled for Genesis enrolment.");
+      if (!NETWORKS.has(network)) throw error(400, "Genesis primary-wallet enrolment currently supports Ethereum Mainnet, TRON Mainnet and Solana Mainnet only. Your AstroCrown account remains valid, but its permanent primary wallet cannot be replaced with another wallet to enrol.");
       const address = await normalizeWalletAddress(network, accountIdentity.primaryWallet.address);
       const existing = await db.prepare(
         "SELECT identity_id,astro_account_id,identity_status FROM genesis_wallet_identities " +
@@ -521,7 +537,7 @@ export async function handleGenesisWalletApi(request, env, config, accountIdenti
       const challenge = await consumeChallenge(db, payload.challengeId, "IDENTIFY", config);
       if (challenge.identity_id !== null) throw error(409, "This Genesis enrolment challenge is invalid.");
       const network = String(accountIdentity.primaryWallet.network || "").toLowerCase();
-      if (!NETWORKS.has(network)) throw error(400, "The current AstroCrown primary wallet network is not enabled for Genesis enrolment.");
+      if (!NETWORKS.has(network)) throw error(400, "Genesis primary-wallet enrolment currently supports Ethereum Mainnet, TRON Mainnet and Solana Mainnet only. Your AstroCrown account remains valid, but its permanent primary wallet cannot be replaced with another wallet to enrol.");
       const address = await normalizeWalletAddress(network, accountIdentity.primaryWallet.address);
       if (challenge.network !== network || challenge.address_normalized !== address.normalized) {
         throw error(401, "The Genesis enrolment signature must come from this AstroCrown account's immutable primary wallet.");

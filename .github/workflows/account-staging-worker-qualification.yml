@@ -2,7 +2,7 @@ name: Account Staging Worker Qualification
 
 on:
   pull_request:
-    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication, feature/market-discovery-page-readiness]
+    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication, feature/market-discovery-page-readiness, feat/caip-extensible-wallet-identity-2026-12-05]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
@@ -133,7 +133,7 @@ jobs:
           assert.equal(status.authenticated, false);
           assert.equal(status.walletSignInAvailable, true);
           assert.equal(status.walletAuthFamily, "qualified-multi-family");
-          assert.deepEqual(status.walletAuthFamilies, ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet"]);
+          assert.deepEqual(status.walletAuthFamilies, ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard", "aptos-wallet-standard"]);
           assert.equal(status.scope, "staging-test-account-only");
           assert.equal("passkeyAvailable" in status, false);
           assert.equal("legacyPasskeySignInAvailable" in status, false);
@@ -141,10 +141,40 @@ jobs:
           const diagnosticResponse = await fetch(base + "/api/diagnostics/runtime");
           assert.equal(diagnosticResponse.status, 200);
           const diagnostics = await diagnosticResponse.json();
-          assert.equal(diagnostics.primaryWalletAuthentication, "EIP-191 personal_sign (EVM); Ed25519 or OCMS v1 message proof (Solana mainnet); BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR); TIP-191 off-chain message proof (TRON mainnet, TronLink)");
-          assert.deepEqual(diagnostics.walletAuthFamilies, ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet"]);
+          assert.equal(diagnostics.primaryWalletAuthentication, "EIP-191 personal_sign (EVM); Ed25519 or OCMS v1 message proof (Solana mainnet); BIP-322 Simple (Bitcoin mainnet P2WPKH/P2TR); TIP-191 off-chain message proof (TRON mainnet, TronLink); Sui Wallet Standard personal-message signature verified against Sui mainnet account authorization; Aptos Wallet Standard SIWA v3 or strict AIP-62 signMessage fallback with on-chain authentication-key verification");
+          assert.deepEqual(diagnostics.walletAuthFamilies, ["evm-eoa", "solana-wallet-standard", "bitcoin-browser-wallet", "tronlink-browser-wallet", "sui-wallet-standard", "aptos-wallet-standard"]);
           assert.equal(diagnostics.signInAuthorizesTransaction, false);
           assert.equal(diagnostics.paymentAcceptanceEnabled, false);
+
+          const invalidSuiNetworkResponse = await fetch(base + "/api/account/primary-wallet/sui/options", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({}, agreementFields, {
+              address: "0x" + "11".repeat(32),
+              chainReference: "sui:testnet",
+            })),
+          });
+          assert.equal(invalidSuiNetworkResponse.status, 400, "Sui authentication route must reject non-mainnet chain identifiers before creating a challenge");
+
+          const invalidAptosNetworkResponse = await fetch(base + "/api/account/primary-wallet/aptos/options", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({}, agreementFields, {
+              address: "0x" + "11".repeat(32),
+              chainReference: "2",
+            })),
+          });
+          assert.equal(invalidAptosNetworkResponse.status, 400, "Aptos authentication route must reject testnet chain identifiers before creating a challenge");
+
+          const invalidAptosMessageNetworkResponse = await fetch(base + "/api/account/primary-wallet/aptos/sign-message/options", {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({}, agreementFields, {
+              address: "0x" + "11".repeat(32),
+              chainReference: "aptos:testnet",
+            })),
+          });
+          assert.equal(invalidAptosMessageNetworkResponse.status, 400, "Aptos signMessage fallback must reject non-mainnet chain identifiers before creating a challenge");
 
           const missingAgreementResponse = await fetch(base + "/api/account/primary-wallet/options", {
             method: "POST",
@@ -313,9 +343,9 @@ jobs:
           assert.equal(tronChallenge.walletFamily, "tronlink-browser-wallet");
           assert.equal(tronChallenge.proofMethod, "tip191-message");
           assert.equal(tronChallenge.chainNamespace, "tron");
-          assert.equal(tronChallenge.chainReference, "0x2b6653dc");
+          assert.equal(tronChallenge.chainReference, "728126428");
           assert.equal(tronChallenge.addressFormat, "tron-base58check-41");
-          assert.ok(tronChallenge.message.includes("Chain: tron:0x2b6653dc"));
+          assert.ok(tronChallenge.message.includes("Chain: tron:728126428"));
           assert.ok(tronChallenge.message.includes("does not authorize a blockchain transaction"));
 
           const unsupportedTronAddress = await fetch(base + "/api/account/primary-wallet/tron/options", {

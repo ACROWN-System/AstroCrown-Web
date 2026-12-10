@@ -4,7 +4,7 @@ import {
 } from "./supporters.js";
 
 export const TRON_MAINNET_CHAIN_NAMESPACE = "tron";
-export const TRON_MAINNET_CHAIN_REFERENCE = "0x2b6653dc";
+export const TRON_MAINNET_CHAIN_REFERENCE = "728126428";
 export const TRON_TIP191_PROOF_METHOD = "tip191-message";
 export const TRON_WALLET_FAMILY = "tronlink-browser-wallet";
 export const TRON_ADDRESS_FORMAT = "tron-base58check-41";
