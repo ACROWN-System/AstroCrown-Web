@@ -1,0 +1,126 @@
+name: Account Live Staging Browser Qualification
+run-name: "AstroCrown live staging multi-window qualification"
+
+on:
+  workflow_dispatch:
+    inputs:
+      free_no_card_confirmation:
+        description: Confirm Cloudflare Workers Free and D1 Free only, with no active paid subscription or payment method.
+        required: true
+        type: choice
+        options:
+          - DO_NOT_RUN
+          - I_CONFIRMED_WORKERS_FREE_NO_CARD
+        default: DO_NOT_RUN
+      live_staging_qualification_authorization:
+        description: Explicitly authorize two synthetic unfunded test accounts to be created and retained in the isolated staging D1 for browser qualification.
+        required: true
+        type: choice
+        options:
+          - DO_NOT_RUN
+          - I_AUTHORIZE_LIVE_STAGING_BROWSER_QUALIFICATION
+        default: DO_NOT_RUN
+      staging_origin:
+        description: Exact deployed AstroCrown account staging Worker origin (workers.dev only).
+        required: true
+        type: string
+        default: https://astrocrown-account-staging-staging.sylvainbradford3.workers.dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astrocrown-account-live-staging-browser-qualification
+  cancel-in-progress: false
+
+jobs:
+  authorization:
+    name: Verify live-staging qualification authorization
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require main and both explicit owner confirmations
+        env:
+          SELECTED_REF: ${{ github.ref }}
+          FREE_CONFIRMATION: ${{ inputs.free_no_card_confirmation }}
+          QUALIFICATION_CONFIRMATION: ${{ inputs.live_staging_qualification_authorization }}
+          STAGING_ORIGIN: ${{ inputs.staging_origin }}
+        run: |
+          set -eu
+          if [ "$SELECTED_REF" != "refs/heads/main" ]; then
+            echo "::error::Live staging qualification is restricted to the reviewed main branch."
+            exit 1
+          fi
+          if [ "$FREE_CONFIRMATION" != "I_CONFIRMED_WORKERS_FREE_NO_CARD" ]; then
+            echo "::error::Free/no-card confirmation was not supplied. No browser test was run."
+            exit 1
+          fi
+          if [ "$QUALIFICATION_CONFIRMATION" != "I_AUTHORIZE_LIVE_STAGING_BROWSER_QUALIFICATION" ]; then
+            echo "::error::Explicit live-staging qualification authorization was not supplied."
+            exit 1
+          fi
+          if ! printf '%s\n' "$STAGING_ORIGIN" | grep -Eq '^https://astrocrown-account-staging-staging\.[a-z0-9-]+\.workers\.dev/?$'; then
+            echo "::error::The origin must be the exact AstroCrown account staging workers.dev Worker host."
+            exit 1
+          fi
+          echo "Owner authorization and workers.dev host validation passed. No Cloudflare credentials are used."
+
+  browser-qualification:
+    name: Chromium three-window qualification against deployed staging Worker
+    needs: authorization
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      inputs.free_no_card_confirmation == 'I_CONFIRMED_WORKERS_FREE_NO_CARD' &&
+      inputs.live_staging_qualification_authorization == 'I_AUTHORIZE_LIVE_STAGING_BROWSER_QUALIFICATION' &&
+      needs.authorization.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout reviewed main source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned browser-test dependencies
+        run: |
+          python -m pip install --disable-pip-version-check "playwright==1.57.0" "eth-account==0.13.7"
+          python -m playwright install --only-shell chromium
+
+      - name: Verify the exact live staging Worker is reachable
+        env:
+          STAGING_ORIGIN: ${{ inputs.staging_origin }}
+        run: |
+          set -eu
+          origin="${STAGING_ORIGIN%/}"
+          curl --fail --silent --show-error --retry 8 --retry-delay 3 --retry-connrefused "$origin/" -o "$RUNNER_TEMP/astrocrown-staging-homepage.html"
+          grep -q '<meta name="astro-account-runtime" content="worker-staging">' "$RUNNER_TEMP/astrocrown-staging-homepage.html"
+          grep -q 'data-page-status-dialog' "$RUNNER_TEMP/astrocrown-staging-homepage.html"
+          echo "The deployed staging Worker homepage and page-specific notice are present."
+
+      - name: Run three-window Chromium qualification against live staging
+        env:
+          STAGING_ORIGIN: ${{ inputs.staging_origin }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/account-live-staging-browser-qualification"
+          python development/account-continuity/worker/scripts/test-account-browser-qualification.py \
+            --base-url "$STAGING_ORIGIN" \
+            --environment live-staging \
+            --output-dir "$RUNNER_TEMP/account-live-staging-browser-qualification"
+
+      - name: Upload sanitized qualification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: account-live-staging-browser-qualification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/account-live-staging-browser-qualification/
+            ${{ runner.temp }}/astrocrown-staging-homepage.html
+          if-no-files-found: warn
+          retention-days: 7

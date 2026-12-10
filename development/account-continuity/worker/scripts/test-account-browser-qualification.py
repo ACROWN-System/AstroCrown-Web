@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Real-browser qualification for the wallet-owned AstroCrown account flow.
 
-Synthetic wallet keys are generated inside an ephemeral CI runner. The browser
-connects only to a local Wrangler Worker over local HTTPS. The Worker uses local
-D1 in local mode or two per-run disposable Cloudflare D1 databases in
-remote-ephemeral mode; shared staging and production databases are never used.
+Synthetic wallet keys are generated inside an ephemeral CI runner. The browser can target a local Wrangler Worker, a local Worker with disposable
+remote D1, or the explicitly authorized live staging Worker. The live-staging
+mode writes synthetic account fixtures only to the isolated staging D1.
 The browser receives no Cloudflare credentials. No funded wallet, blockchain
 transaction or external blockchain RPC is used by this test.
 """
@@ -18,6 +17,7 @@ import sys
 import traceback
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from eth_account import Account
 from eth_account.messages import encode_defunct
@@ -112,21 +112,45 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default=BASE_URL)
-    parser.add_argument("--environment", choices=("local", "remote-ephemeral"), default="local")
+    parser.add_argument("--environment", choices=("local", "remote-ephemeral", "live-staging"), default="local")
     parser.add_argument("--output-dir", required=True)
     args = parser.parse_args()
+
+    if args.environment == "live-staging":
+        target = urlparse(args.base_url)
+        if (
+            target.scheme != "https" or
+            not re.fullmatch(
+                r"astrocrown-account-staging-staging\.[a-z0-9-]+\.workers\.dev",
+                target.netloc,
+                flags=re.IGNORECASE,
+            ) or
+            target.path not in ("", "/") or target.query or target.fragment
+        ):
+            parser.error(
+                "live-staging mode accepts only the HTTPS AstroCrown account staging Worker origin."
+            )
+        args.base_url = args.base_url.rstrip("/")
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     report: dict[str, Any] = {
         "test": "AstroCrown wallet-owned account browser qualification",
         "environment": (
-            "ephemeral Cloudflare remote Worker preview with disposable remote D1"
+            "deployed AstroCrown staging Worker with its isolated shared staging D1"
+            if args.environment == "live-staging"
+            else "ephemeral Cloudflare remote Worker preview with disposable remote D1"
             if args.environment == "remote-ephemeral"
             else "ephemeral local Wrangler Worker and local D1"
         ),
-        "remote_cloudflare_access": args.environment == "remote-ephemeral",
-        "shared_staging_database_access": False,
+        "remote_cloudflare_access": args.environment in ("remote-ephemeral", "live-staging"),
+        "shared_staging_database_access": args.environment == "live-staging",
+        "synthetic_staging_accounts_created": 0,
+        "test_account_retention": (
+            "Any synthetic, unfunded test accounts successfully created in the staging-only D1 remain there and are not automatically deleted."
+            if args.environment == "live-staging"
+            else "No shared staging account records are created."
+        ),
         "production_database_access": False,
         "funded_wallets": False,
         "blockchain_transactions": False,
@@ -137,9 +161,11 @@ def main() -> int:
     # Fresh ephemeral EVM identities are created for each workflow run.
     owner = Account.create()
     secondary = Account.create()
+    workspace_owner = Account.create()
     wallets = [
         {"brand": "MetaMask", "address": owner.address, "private_key": owner.key.hex()},
         {"brand": "Rabby", "address": secondary.address, "private_key": secondary.key.hex()},
+        {"brand": "Browser wallet", "address": workspace_owner.address, "private_key": workspace_owner.key.hex()},
     ]
     key_by_address = {
         wallet["address"].lower(): wallet["private_key"] for wallet in wallets
@@ -168,6 +194,19 @@ def main() -> int:
         report["steps"].append(entry)
         print("PASS:", step, flush=True)
 
+    def acknowledge_workspace_notice(browser_page: Any) -> None:
+        notice = browser_page.locator("[data-page-status-dialog]")
+        notice.wait_for(state="visible", timeout=20000)
+        assert notice.locator("[data-page-status-environment]").inner_text().startswith("STAGING"), (
+            "A workspace did not show its own hosted-staging page-status notice."
+        )
+        notice.locator("[data-page-status-ack]").check()
+        notice.locator("[data-page-status-continue]").click()
+        browser_page.wait_for_function(
+            "() => !document.querySelector('[data-page-status-dialog]').open",
+            timeout=15000,
+        )
+
     browser = None
     page = None
     try:
@@ -180,10 +219,10 @@ def main() -> int:
                 ignore_https_errors=True,
                 viewport={"width": 1440, "height": 1000},
             )
+            context.expose_function("__astroCrownTestSignMessage", sign_message)
+            context.add_init_script(script=build_wallet_provider_script(wallets))
             page = context.new_page()
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
-            page.expose_function("__astroCrownTestSignMessage", sign_message)
-            page.add_init_script(script=build_wallet_provider_script(wallets))
 
             response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
             assert response is not None and response.status == 200, (
@@ -192,7 +231,11 @@ def main() -> int:
             assert page.locator('meta[name="astro-account-runtime"]').get_attribute("content") == "worker-staging", (
                 "The restricted staging site build did not include the account Worker runtime marker."
             )
-            record("Browser opened the HTTPS local Worker homepage")
+            workspace_id = page.evaluate("() => sessionStorage.getItem('astrocrown.account.workspace.v1')")
+            assert isinstance(workspace_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{22}", workspace_id), (
+                "The browser did not initialize a cryptographically random account workspace identifier."
+            )
+            record("Browser opened the HTTPS local Worker homepage with an independent account workspace")
 
             # Confirm the page-specific safety notice and the server-side acknowledgement.
             notice = page.locator("[data-page-status-dialog]")
@@ -249,7 +292,7 @@ def main() -> int:
             )
             wallet_status = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -329,7 +372,7 @@ def main() -> int:
             )
             status = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -364,7 +407,7 @@ def main() -> int:
             # linking, logout and owner-wallet continuity below.
             created_status = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -378,12 +421,163 @@ def main() -> int:
             assert created_status["body"].get("primaryIdentityWallet", {}).get("address", "").lower() == owner.address.lower(), (
                 "The created account does not identify the selected wallet as its primary owner."
             )
+            if args.environment == "live-staging":
+                report["synthetic_staging_accounts_created"] += 1
             record("New account identifier and primary owner were confirmed after signup")
+
+            # The signup-result OK action has already navigated to the account
+            # profile and closed the signup dialog. Authentication must not open
+            # the account menu by itself; the avatar click should open it.
+            account_menu = page.locator("#account-menu")
+            assert account_menu.is_hidden(), (
+                "The authenticated account menu should remain closed until the user explicitly opens it."
+            )
+            account_trigger = page.locator("#open-account-dialog")
+            assert account_trigger.get_attribute("data-account-authenticated") == "true", (
+                "The account avatar did not retain the authenticated server session state after signup."
+            )
+            assert account_trigger.get_attribute("aria-haspopup") == "menu", (
+                "The authenticated account avatar did not expose its account-menu role."
+            )
+            account_trigger.click()
+            account_menu.wait_for(state="visible", timeout=10000)
+
+            # Three top-level pages in the same Chromium browser context share the
+            # browser cookie jar but must keep independent workspace sessions.
+            with context.expect_page() as workspace_b_page_info:
+                account_menu.locator('[data-account-menu-action="new-workspace"]').click()
+            workspace_b_page = workspace_b_page_info.value
+            workspace_b_page.on("pageerror", lambda error: browser_errors.append(str(error)))
+            workspace_b_page.wait_for_load_state("domcontentloaded", timeout=20000)
+            acknowledge_workspace_notice(workspace_b_page)
+            record("Second workspace independently acknowledged its page-status safety notice")
+            assert workspace_b_page.evaluate("window.opener === null") is True, (
+                "The new workspace retained an opener relationship to the signed-in workspace."
+            )
+            workspace_b_id = workspace_b_page.evaluate(
+                "(sessionStorage.getItem('astrocrown.account.workspace.v1'))"
+            )
+            assert isinstance(workspace_b_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{22}", workspace_b_id), (
+                "Opening another workspace did not initialize a valid workspace identifier."
+            )
+            assert workspace_b_id != workspace_id, (
+                "The new workspace inherited the source tab's workspace identifier."
+            )
+
+            workspace_c_page = context.new_page()
+            workspace_c_page.on("pageerror", lambda error: browser_errors.append(str(error)))
+            workspace_c_response = workspace_c_page.goto(
+                args.base_url, wait_until="domcontentloaded", timeout=30000
+            )
+            assert workspace_c_response is not None and workspace_c_response.status == 200
+            acknowledge_workspace_notice(workspace_c_page)
+            record("Third workspace independently acknowledged its page-status safety notice")
+            workspace_c_id = workspace_c_page.evaluate(
+                "sessionStorage.getItem('astrocrown.account.workspace.v1')"
+            )
+            assert isinstance(workspace_c_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{22}", workspace_c_id), (
+                "A third top-level page did not initialize a valid workspace identifier."
+            )
+            assert workspace_c_id not in (workspace_id, workspace_b_id), (
+                "The third workspace reused another top-level page's workspace identifier."
+            )
+
+            def account_status_for_workspace(browser_page, workspace_identifier):
+                return browser_page.evaluate(
+                    """async (workspaceId) => {
+                      const response = await fetch(
+                        "/w/" + workspaceId + "/api/account/status",
+                        { credentials: "same-origin", cache: "no-store" }
+                      );
+                      return { status: response.status, body: await response.json() };
+                    }""",
+                    workspace_identifier,
+                )
+
+            # Authenticate a different synthetic primary owner in the second workspace.
+            workspace_b_page.locator("#open-account-dialog").click()
+            workspace_b_dialog = workspace_b_page.locator("#account-dialog")
+            workspace_b_dialog.wait_for(state="visible", timeout=10000)
+            assert workspace_b_page.locator("#account-dialog-context").inner_text() == "Wallet account"
+            workspace_b_page.locator("#account-agreement-accepted").check()
+            workspace_b_owner_card = workspace_b_page.locator(
+                '.account-wallet-detected-card[data-wallet-provider-id="injected-2"]'
+            )
+            workspace_b_owner_card.wait_for(state="visible", timeout=15000)
+            with workspace_b_page.expect_response(
+                lambda response: "/api/account/primary-wallet/verify" in response.url,
+                timeout=20000,
+            ) as workspace_b_owner_verify_info:
+                workspace_b_owner_card.click()
+            workspace_b_owner_verify_response = workspace_b_owner_verify_info.value
+            assert workspace_b_owner_verify_response.status == 409, (
+                "A new owner in the second workspace should receive the permanent-owner acknowledgement gate."
+            )
+            workspace_b_owner_panel = workspace_b_page.locator("#account-new-owner-panel")
+            workspace_b_owner_panel.wait_for(state="visible", timeout=10000)
+            workspace_b_page.locator("#account-wallet-loss-accepted").check()
+            with workspace_b_page.expect_response(
+                lambda response: "/api/account/primary-wallet/verify" in response.url,
+                timeout=20000,
+            ) as workspace_b_create_info:
+                workspace_b_page.locator("#account-create-confirmed").click()
+            workspace_b_create_response = workspace_b_create_info.value
+            assert workspace_b_create_response.status == 200, (
+                "The second workspace could not create an account using its separate synthetic owner wallet."
+            )
+            workspace_b_success = workspace_b_page.locator("dialog.account-result-dialog")
+            workspace_b_success.wait_for(state="visible", timeout=10000)
+            workspace_b_success.get_by_role("button", name="OK", exact=True).click()
+            workspace_b_page.wait_for_function(
+                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+                timeout=20000,
+            )
+            if args.environment == "live-staging":
+                report["synthetic_staging_accounts_created"] += 1
+
+            workspace_a_status = account_status_for_workspace(page, workspace_id)
+            workspace_b_status = account_status_for_workspace(workspace_b_page, workspace_b_id)
+            workspace_c_status = account_status_for_workspace(workspace_c_page, workspace_c_id)
+            assert workspace_a_status["status"] == 200 and workspace_a_status["body"].get("authenticated") is True, (
+                "Signing into the second workspace disturbed the first authenticated account."
+            )
+            assert workspace_b_status["status"] == 200 and workspace_b_status["body"].get("authenticated") is True, (
+                "The second workspace did not retain its own authenticated account session."
+            )
+            workspace_b_account_id = workspace_b_status["body"].get("accountIdentifier")
+            assert isinstance(workspace_b_account_id, str) and EXPECTED_ACCOUNT_ID.fullmatch(workspace_b_account_id), (
+                "The second workspace did not receive a valid AstroCrown account identifier."
+            )
+            assert workspace_b_account_id != account_id, (
+                "The two simultaneous workspaces unexpectedly resolved to the same AstroCrown account."
+            )
+            assert workspace_c_status["status"] == 200 and workspace_c_status["body"].get("authenticated") is False, (
+                "The third workspace inherited either authenticated account session."
+            )
+            record(
+                "Three simultaneous top-level pages retained two independent signed-in owner accounts and one isolated signed-out workspace",
+                workspace_count=3,
+                authenticated_workspace_count=2,
+                account_identifiers_distinct=True,
+            )
+
+            workspace_c_page.close()
+
+            # Return to the first account's profile so the remaining link/logout
+            # qualification continues in the original authenticated workspace.
+            page.locator("#open-account-dialog").click()
+            account_menu = page.locator("#account-menu")
+            account_menu.wait_for(state="visible", timeout=10000)
+            account_menu.locator('[data-account-menu-action="profile"]').click()
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+                timeout=15000,
+            )
 
             # The new standard account is not automatically a Genesis enrolment.
             genesis_profile = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/genesis/me", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/genesis/me", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -420,7 +614,7 @@ def main() -> int:
             )
             after_link = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -442,7 +636,7 @@ def main() -> int:
             page.locator("#account-signout").click()
             page.wait_for_function(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   const body = await response.json();
                   return body.authenticated === false;
                 }""",
@@ -451,6 +645,13 @@ def main() -> int:
             page.locator("#account-dashboard").wait_for(state="hidden", timeout=15000)
             assert not page.locator("#account-dashboard").is_visible()
             record("Explicit sign-out ended the server account session and returned the browser to the public view")
+
+            workspace_b_after_a_signout = account_status_for_workspace(workspace_b_page, workspace_b_id)
+            assert workspace_b_after_a_signout["status"] == 200 and workspace_b_after_a_signout["body"].get("authenticated") is True, (
+                "Signing out of the first workspace revoked or replaced the separate second workspace session."
+            )
+            record("Signing out of the first account left the second workspace account authenticated")
+            workspace_b_page.close()
 
             # A linked wallet is still not the owner wallet and cannot sign in or recover the account.
             page.locator("#open-account-dialog").click()
@@ -487,7 +688,7 @@ def main() -> int:
             )
             rejected_status = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -523,7 +724,7 @@ def main() -> int:
             )
             restored = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )

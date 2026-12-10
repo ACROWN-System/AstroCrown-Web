@@ -55,6 +55,77 @@
   var selectedWalletProviderId = "";
   var selectedWalletAddress = "";
   var queryParams = new URLSearchParams(window.location.search);
+  var workspaceStorageKey = "astrocrown.account.workspace.v1";
+  var workspaceIdPattern = /^[A-Za-z0-9_-]{22}$/;
+
+  function generateAccountWorkspaceId() {
+    var random = new Uint8Array(16);
+    if (!window.crypto || typeof window.crypto.getRandomValues !== "function") {
+      throw new Error("This browser does not provide secure random values required for an independent account workspace.");
+    }
+    window.crypto.getRandomValues(random);
+    var binary = "";
+    for (var i = 0; i < random.length; i++) binary += String.fromCharCode(random[i]);
+    return window.btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+  }
+
+  function initializeAccountWorkspace() {
+    var url = new URL(window.location.href);
+    var forceNew = url.searchParams.get("astrocrown_new_workspace") === "1";
+    var workspaceId = "";
+    var storageAvailable = true;
+
+    if (!forceNew) {
+      try {
+        workspaceId = window.sessionStorage.getItem(workspaceStorageKey) || "";
+      } catch (_error) {
+        storageAvailable = false;
+      }
+    }
+
+    if (!workspaceIdPattern.test(workspaceId) && !forceNew && !storageAvailable) {
+      var urlWorkspace = url.searchParams.get("acrown_workspace") || "";
+      if (workspaceIdPattern.test(urlWorkspace)) workspaceId = urlWorkspace;
+    }
+
+    if (forceNew || !workspaceIdPattern.test(workspaceId)) {
+      workspaceId = generateAccountWorkspaceId();
+    }
+
+    if (storageAvailable) {
+      try {
+        window.sessionStorage.setItem(workspaceStorageKey, workspaceId);
+      } catch (_error) {
+        storageAvailable = false;
+      }
+    }
+
+    url.searchParams.delete("astrocrown_new_workspace");
+    if (storageAvailable) {
+      url.searchParams.delete("acrown_workspace");
+    } else {
+      url.searchParams.set("acrown_workspace", workspaceId);
+    }
+    if (forceNew || url.search !== window.location.search) {
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+    return workspaceId;
+  }
+
+  var accountWorkspaceId = initializeAccountWorkspace();
+  // Share one read-only, non-secret API path builder with sibling first-party UI
+  // modules. The workspace ID remains routing metadata, never auth evidence.
+  Object.defineProperty(window, "AstroCrownAccountWorkspaceAPI", {
+    value: Object.freeze({
+      apiPath: function (path) {
+        if (typeof path !== "string" || path.indexOf("/api/") !== 0) return path;
+        return "/w/" + accountWorkspaceId + path;
+      }
+    }),
+    enumerable: false,
+    configurable: false,
+    writable: false
+  });
   var forceBrowserDemo = queryParams.get("account-preview-demo") === "1";
   var runtimeMarker = document.querySelector('meta[name="astro-account-runtime"]');
   var workerStagingMode = Boolean(
@@ -188,9 +259,10 @@
 
   async function requestJson(path, payload) {
     if (browserPreviewMode) return browserPreviewRequest(path, payload || {});
+    var requestPath = window.AstroCrownAccountWorkspaceAPI.apiPath(path);
     var response;
     try {
-      response = await fetch(path, {
+      response = await fetch(requestPath, {
         method: payload === undefined ? "GET" : "POST",
         credentials: "same-origin",
         cache: "no-store",
@@ -255,6 +327,7 @@
   function syncAccountButton() {
     if (!openButton) return;
     var authenticated = Boolean(accountState && accountState.authenticated === true);
+    openButton.dataset.accountAuthenticated = authenticated ? "true" : "false";
     var counts = accountState && accountState.communicationsUnreadCounts || {};
     var unread = Math.max(0, Number(counts.alerts || 0)) + Math.max(0, Number(counts.messages || 0));
     if (communicationsBadge) {
@@ -268,7 +341,10 @@
       );
       communicationsButton.setAttribute("title", unread ? unread + " pending communication(s)" : "Alerts and Messages");
     }
-    if (accountMenu) accountMenu.hidden = !authenticated;
+    if (accountMenu && !authenticated) {
+      accountMenu.hidden = true;
+      openButton.setAttribute("aria-expanded", "false");
+    }
     if (authenticated) {
       var avatarId = normalizeAvatarId(accountState.avatarId);
       openButton.classList.add("is-authenticated");
@@ -3680,7 +3756,12 @@
     }, true);
   }
 
-  openButton.addEventListener("click", function () {
+  // Delegate the avatar action from the document so it remains functional
+  // even if the header button's child markup is rebuilt during authentication.
+  document.addEventListener("click", function (event) {
+    var target = event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement;
+    var trigger = target && typeof target.closest === "function" ? target.closest("#open-account-dialog") : null;
+    if (!trigger) return;
     if (accountState && accountState.authenticated === true) {
       if (accountMenu && !accountMenu.hidden) closeAccountMenu(false);
       else openAccountMenu();
@@ -3690,16 +3771,8 @@
   });
   document.addEventListener("astrocrown:open-wallet-dialog", openWalletDialog);
   if (accountMenu) {
-    var accountMenuHoverEnabled = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    if (accountMenuHoverEnabled && openButton && openButton.parentElement) {
-      var accountMenuSlot = openButton.parentElement;
-      accountMenuSlot.addEventListener("mouseenter", function () {
-        if (accountState && accountState.authenticated === true) openAccountMenu(false);
-      });
-      accountMenuSlot.addEventListener("mouseleave", function () {
-        if (accountMenu && !accountMenu.contains(document.activeElement)) closeAccountMenu(false);
-      });
-    }
+    // Keep this menu click/keyboard driven. A hover-open handler can fire
+    // before the avatar click handler and make that same click close the menu.
     accountMenu.addEventListener("focusout", function (event) {
       if (!accountMenu.contains(event.relatedTarget) &&
           !(openButton && openButton.contains(event.relatedTarget))) closeAccountMenu(false);
@@ -3712,6 +3785,12 @@
         navigateToAccount();
       } else if (action.dataset.accountMenuAction === "signout") {
         signOutAccount();
+      } else if (action.dataset.accountMenuAction === "new-workspace") {
+        var newWorkspaceUrl = new URL(window.location.href);
+        newWorkspaceUrl.hash = "";
+        newWorkspaceUrl.searchParams.set("astrocrown_new_workspace", "1");
+        action.href = newWorkspaceUrl.toString();
+        closeAccountMenu(false);
       }
     });
     accountMenu.addEventListener("keydown", function (event) {

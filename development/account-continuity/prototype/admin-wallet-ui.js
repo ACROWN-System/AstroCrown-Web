@@ -115,6 +115,15 @@
     if (target) target.textContent = message || "";
   }
 
+  function workspaceApiPath(path) {
+    if (typeof path !== "string" || path.indexOf("/api/") !== 0) return path;
+    var workspaceApi = window.AstroCrownAccountWorkspaceAPI;
+    if (!workspaceApi || typeof workspaceApi.apiPath !== "function") {
+      throw new Error("The account workspace context is unavailable. Reload the account page before requesting administrator access.");
+    }
+    return workspaceApi.apiPath(path);
+  }
+
   async function requestJson(path, body) {
     var options = {
       method: body === undefined ? "GET" : "POST",
@@ -126,7 +135,7 @@
       options.headers["Content-Type"] = "application/json";
       options.body = JSON.stringify(body);
     }
-    var response = await fetch(path, options);
+    var response = await fetch(workspaceApiPath(path), options);
     var payload = {};
     try {
       payload = await response.json();
