@@ -21,7 +21,8 @@ test("browser recognition is not consulted by the account-session authentication
   const end = worker.indexOf("\nasync function summary", start);
   const authGate = worker.slice(start, end);
   assert.ok(authGate.includes("Only a server session created"));
-  assert.ok(authGate.includes("SESSION_COOKIE"));
+  assert.ok(authGate.includes("sessionCookieToken(request)"));
+  assert.ok(authGate.includes("sessionTokenHash(request, token)"));
   assert.ok(!authGate.includes("BROWSER_RECOGNITION_COOKIE"));
   assert.ok(worker.includes("verifyEvmPersonalSignature(payload.message, payload.signature, address)"));
 });
