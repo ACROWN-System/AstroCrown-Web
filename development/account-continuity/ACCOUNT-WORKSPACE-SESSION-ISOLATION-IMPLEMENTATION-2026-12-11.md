@@ -59,7 +59,9 @@ The new `worker/tests/workspace-isolation.test.mjs` covers:
 - rejection of malformed workspace paths;
 - browser-side per-tab identifier generation and the no-opener new-workspace action.
 
-The tests are necessary but do not prove browser cookie behavior across real desktop windows.
+The Account Browser Wallet Qualification workflow now exercises three simultaneous top-level pages in one Chromium browser context with the same browser cookie jar and shared synthetic provider fixture. It creates two distinct synthetic owner-wallet accounts in separate workspaces, verifies both remain authenticated concurrently while a third workspace remains signed out, signs out the first workspace and verifies the second remains authenticated, then confirms the original owner can sign back into the original account. The run also verifies that each additional workspace acknowledges its own page-status notice, the first workspace's linked wallet cannot substitute for the primary owner, and the flow uses off-chain EIP-191 proofs only without uncaught JavaScript errors.
+
+The tests are necessary but do not replace manual qualification with the intended real browser versions and actual wallet extensions/providers. In particular, synthetic provider tests cannot prove MetaMask/TronLink behaviour, browser-extension account selection across physical windows, hardware wallets, or every supported desktop/browser version.
 
 ## 5. Required qualification before staging
 
