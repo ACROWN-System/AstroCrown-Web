@@ -497,7 +497,9 @@ test("the authenticated Account avatar opens a compact menu by explicit click an
   assert.match(ui, /account-avatar-trigger-mark/);
   assert.match(ui, /account-avatar-trigger-menu-icon/);
   assert.match(css, /\.account-menu-panel/);
-  assert.match(ui, /openButton\.addEventListener\("click"/);
+  assert.match(ui, /document\.addEventListener\("click", function \(event\) \{[\s\S]*?target\.closest\("#open-account-dialog"\)/);
+  assert.doesNotMatch(ui, /openButton\.addEventListener\("click"/);
+  assert.match(ui, /openButton\.dataset\.accountAuthenticated = authenticated \? "true" : "false"/);
   assert.match(ui, /function openAccountMenu\(focusFirst\)/);
   assert.match(ui, /accountMenu\.addEventListener\("focusout"/);
   assert.match(ui, /accountMenu\.addEventListener\("keydown"/);
