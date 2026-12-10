@@ -137,9 +137,11 @@ def main() -> int:
     # Fresh ephemeral EVM identities are created for each workflow run.
     owner = Account.create()
     secondary = Account.create()
+    workspace_owner = Account.create()
     wallets = [
         {"brand": "MetaMask", "address": owner.address, "private_key": owner.key.hex()},
         {"brand": "Rabby", "address": secondary.address, "private_key": secondary.key.hex()},
+        {"brand": "Browser wallet", "address": workspace_owner.address, "private_key": workspace_owner.key.hex()},
     ]
     key_by_address = {
         wallet["address"].lower(): wallet["private_key"] for wallet in wallets
@@ -432,21 +434,69 @@ def main() -> int:
                     workspace_identifier,
                 )
 
+            # Authenticate a different synthetic primary owner in the second workspace.
+            workspace_b_page.locator("#open-account-dialog").click()
+            workspace_b_dialog = workspace_b_page.locator("#account-dialog")
+            workspace_b_dialog.wait_for(state="visible", timeout=10000)
+            assert workspace_b_page.locator("#account-dialog-context").inner_text() == "Wallet account"
+            workspace_b_page.locator("#account-agreement-accepted").check()
+            workspace_b_owner_card = workspace_b_page.locator(
+                '.account-wallet-detected-card[data-wallet-provider-id="injected-2"]'
+            )
+            workspace_b_owner_card.wait_for(state="visible", timeout=15000)
+            with workspace_b_page.expect_response(
+                lambda response: "/api/account/primary-wallet/verify" in response.url,
+                timeout=20000,
+            ) as workspace_b_owner_verify_info:
+                workspace_b_owner_card.click()
+            workspace_b_owner_verify_response = workspace_b_owner_verify_info.value
+            assert workspace_b_owner_verify_response.status == 409, (
+                "A new owner in the second workspace should receive the permanent-owner acknowledgement gate."
+            )
+            workspace_b_owner_panel = workspace_b_page.locator("#account-new-owner-panel")
+            workspace_b_owner_panel.wait_for(state="visible", timeout=10000)
+            workspace_b_page.locator("#account-wallet-loss-accepted").check()
+            with workspace_b_page.expect_response(
+                lambda response: "/api/account/primary-wallet/verify" in response.url,
+                timeout=20000,
+            ) as workspace_b_create_info:
+                workspace_b_page.locator("#account-create-confirmed").click()
+            workspace_b_create_response = workspace_b_create_info.value
+            assert workspace_b_create_response.status == 200, (
+                "The second workspace could not create an account using its separate synthetic owner wallet."
+            )
+            workspace_b_success = workspace_b_page.locator("dialog.account-result-dialog")
+            workspace_b_success.wait_for(state="visible", timeout=10000)
+            workspace_b_page.locator("#account-result-dialog-ok").click()
+            workspace_b_page.wait_for_function(
+                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+                timeout=20000,
+            )
+
             workspace_a_status = account_status_for_workspace(page, workspace_id)
             workspace_b_status = account_status_for_workspace(workspace_b_page, workspace_b_id)
             workspace_c_status = account_status_for_workspace(workspace_c_page, workspace_c_id)
             assert workspace_a_status["status"] == 200 and workspace_a_status["body"].get("authenticated") is True, (
-                "Opening additional workspaces disturbed the original authenticated account."
+                "Signing into the second workspace disturbed the first authenticated account."
             )
-            for label, state in (("second", workspace_b_status), ("third", workspace_c_status)):
-                assert state["status"] == 200 and state["body"].get("authenticated") is False, (
-                    f"The {label} workspace inherited the first workspace's account session."
-                )
+            assert workspace_b_status["status"] == 200 and workspace_b_status["body"].get("authenticated") is True, (
+                "The second workspace did not retain its own authenticated account session."
+            )
+            workspace_b_account_id = workspace_b_status["body"].get("accountIdentifier")
+            assert isinstance(workspace_b_account_id, str) and EXPECTED_ACCOUNT_ID.fullmatch(workspace_b_account_id), (
+                "The second workspace did not receive a valid AstroCrown account identifier."
+            )
+            assert workspace_b_account_id != account_id, (
+                "The two simultaneous workspaces unexpectedly resolved to the same AstroCrown account."
+            )
+            assert workspace_c_status["status"] == 200 and workspace_c_status["body"].get("authenticated") is False, (
+                "The third workspace inherited either authenticated account session."
+            )
             record(
-                "Three simultaneous top-level pages in one browser profile retained independent account sessions",
+                "Three simultaneous top-level pages retained two independent signed-in owner accounts and one isolated signed-out workspace",
                 workspace_count=3,
-                active_workspace="first",
-                other_workspaces_authenticated=False,
+                authenticated_workspace_count=2,
+                account_identifiers_distinct=True,
             )
 
             workspace_b_page.close()
