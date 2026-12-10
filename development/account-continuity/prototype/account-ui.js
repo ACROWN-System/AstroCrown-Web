@@ -113,6 +113,19 @@
   }
 
   var accountWorkspaceId = initializeAccountWorkspace();
+  // Share one read-only, non-secret API path builder with sibling first-party UI
+  // modules. The workspace ID remains routing metadata, never auth evidence.
+  Object.defineProperty(window, "AstroCrownAccountWorkspaceAPI", {
+    value: Object.freeze({
+      apiPath: function (path) {
+        if (typeof path !== "string" || path.indexOf("/api/") !== 0) return path;
+        return "/w/" + accountWorkspaceId + path;
+      }
+    }),
+    enumerable: false,
+    configurable: false,
+    writable: false
+  });
   var forceBrowserDemo = queryParams.get("account-preview-demo") === "1";
   var runtimeMarker = document.querySelector('meta[name="astro-account-runtime"]');
   var workerStagingMode = Boolean(
@@ -246,10 +259,7 @@
 
   async function requestJson(path, payload) {
     if (browserPreviewMode) return browserPreviewRequest(path, payload || {});
-    var requestPath = path;
-    if (typeof requestPath === "string" && requestPath.indexOf("/api/") === 0) {
-      requestPath = "/w/" + accountWorkspaceId + requestPath;
-    }
+    var requestPath = window.AstroCrownAccountWorkspaceAPI.apiPath(path);
     var response;
     try {
       response = await fetch(requestPath, {
