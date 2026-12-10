@@ -145,9 +145,9 @@ def main() -> int:
         ),
         "remote_cloudflare_access": args.environment in ("remote-ephemeral", "live-staging"),
         "shared_staging_database_access": args.environment == "live-staging",
-        "synthetic_staging_accounts_created": 2 if args.environment == "live-staging" else 0,
+        "synthetic_staging_accounts_created": 0,
         "test_account_retention": (
-            "Two synthetic, unfunded test accounts are created in the staging-only D1 and are not automatically deleted."
+            "Any synthetic, unfunded test accounts successfully created in the staging-only D1 remain there and are not automatically deleted."
             if args.environment == "live-staging"
             else "No shared staging account records are created."
         ),
@@ -421,6 +421,8 @@ def main() -> int:
             assert created_status["body"].get("primaryIdentityWallet", {}).get("address", "").lower() == owner.address.lower(), (
                 "The created account does not identify the selected wallet as its primary owner."
             )
+            if args.environment == "live-staging":
+                report["synthetic_staging_accounts_created"] += 1
             record("New account identifier and primary owner were confirmed after signup")
 
             # The signup-result OK action has already navigated to the account
@@ -530,6 +532,8 @@ def main() -> int:
                 "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
                 timeout=20000,
             )
+            if args.environment == "live-staging":
+                report["synthetic_staging_accounts_created"] += 1
 
             workspace_a_status = account_status_for_workspace(page, workspace_id)
             workspace_b_status = account_status_for_workspace(workspace_b_page, workspace_b_id)
