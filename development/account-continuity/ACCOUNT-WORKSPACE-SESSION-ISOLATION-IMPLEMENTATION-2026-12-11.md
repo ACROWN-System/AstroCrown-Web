@@ -1,0 +1,83 @@
+# Independent Account Workspace Session Isolation
+
+**Recorded:** 11 December 2026  
+**Status:** Implementation on a feature branch; automated and three-window browser qualification are pending. This is not a claim of a deployed or release-qualified capability.
+
+## 1. Requirement
+
+AstroCrown must support separate desktop windows in which users can work with distinct accounts without a sign-in, sign-out, refresh, wallet selection or account change in one window silently changing another window's account context.
+
+A workspace identifier is routing context only. It is not an identity, credential, authorization grant or substitute for the immutable primary-owner wallet proof.
+
+## 2. Implemented in this feature branch
+
+### Browser workspace identity
+
+- The account UI creates a 128-bit random workspace identifier with the browser cryptographic random generator and encodes it as a 22-character Base64URL value.
+- The identifier is held in per-tab `sessionStorage`; it is not an authentication secret.
+- All first-party API requests made through the account UI are routed through `/w/{workspace-id}/api/...`.
+- The Account menu's **Open another workspace** action opens a new top-level browsing context with `noopener noreferrer` and a one-time fresh-workspace marker. The new context generates a different identifier instead of inheriting the current account context.
+- Where session storage is unavailable, the non-secret identifier is retained in a URL query parameter so a refresh does not silently change workspace identity.
+
+### Worker and session binding
+
+- The Worker validates the workspace prefix and routes the request to the existing API handler after stripping only the workspace segment.
+- The Worker carries the workspace context on the internal request object. Client-supplied workspace IDs never authenticate a user.
+- Each non-legacy workspace uses a unique session-cookie name and a cookie Path limited to `/w/{workspace-id}/`, with `HttpOnly`, `SameSite=Strict`, and `Secure` on HTTPS.
+- The database session token hash is domain-separated by workspace ID. A token copied or replayed from workspace A therefore does not match the session hash in workspace B.
+- Primary-wallet challenges issued in a workspace include its identifier in the challenge reference. The verifier rejects a challenge issued in another workspace, including a workspace challenge presented to the legacy root route.
+- Administrator step-up, administrator wallet enrollment, additional-wallet linking and logout use the workspace-bound session hash and current workspace cookie.
+- No D1 schema migration is needed for this initial approach. The existing token-hash column stores the domain-separated digest.
+
+### Compatibility boundary
+
+- Root `/api/...` requests retain the legacy cookie/hash context for existing test fixtures and non-workspace compatibility. The current account UI sends its API calls through workspace-prefixed routes and does not adopt an existing root-scoped session.
+- A workspace does not inherit or migrate the old root cookie. The user must authenticate again with the permanent owner wallet when entering a new workspace.
+- Legacy root compatibility is not the multi-workspace product path and must not be used by new account UI code. A later release decision may retire legacy root account sessions after compatibility and expiry considerations are reviewed.
+
+## 3. Security properties and boundaries
+
+- The workspace identifier is random, non-secret routing metadata. Possession or knowledge of it never proves account ownership.
+- Authentication still requires a fresh, origin-bound, one-use wallet challenge and independent server-side verification of the exact wallet signature.
+- Session tokens remain in HttpOnly cookies; no JavaScript-readable bearer token or session token is introduced.
+- Cookie Path scoping is supplemented by distinct cookie names and workspace-bound database hashes. It is not treated as the sole authorization control.
+- Cross-workspace challenge replay, token-hash reuse, logout and session substitution must fail closed.
+- Wallet provider state may still be shared by a browser extension across windows. The account-session isolation change does not by itself guarantee independent wallet-provider selections or protect blockchain assets from a compromised wallet key.
+- The implementation does not add account recovery, owner-wallet replacement, social recovery, administrator takeover, seed-phrase handling, asset custody or transaction authority.
+
+## 4. Automated regression coverage added
+
+The new `worker/tests/workspace-isolation.test.mjs` covers:
+
+- strict workspace API path parsing and routing context;
+- the explicit legacy root context;
+- distinct workspace cookie names and cookie Path values;
+- workspace-domain-separated session hashes;
+- wallet authentication challenge binding to the issuing workspace;
+- rejection of malformed workspace paths;
+- browser-side per-tab identifier generation and the no-opener new-workspace action.
+
+The tests are necessary but do not prove browser cookie behavior across real desktop windows.
+
+## 5. Required qualification before staging
+
+Use at least three separate desktop windows in one browser profile and three different synthetic primary-owner accounts. Verify:
+
+1. each window receives a different workspace identifier;
+2. each owner wallet signs in only to its intended workspace;
+3. a workspace opened from the Account menu does not inherit the opener's session;
+4. reload and navigation preserve the same workspace and account;
+5. sign-in, sign-out, session expiry and account switching in one window do not affect the other two;
+6. a token from workspace A is rejected when deliberately replayed against workspace B;
+7. workspace A's cookie is not sent to workspace B's API path;
+8. a challenge issued in workspace A is rejected when submitted through workspace B or the legacy route;
+9. wallet extension account/network changes abort the affected operation rather than silently substituting identity;
+10. administrator step-up, additional-wallet management and revocation remain bound to the correct workspace.
+
+Also run the complete Account Staging Worker Qualification, Wallet-Only Account UI tests, Homepage Browser Smoke, Cloudflare Pages build, NOVA CI/CodeQL and the exact deployment preflight against the final branch head. Review the complete request routing, cookie issuance/deletion, session hashes and challenge flow on that exact commit.
+
+## 6. Release boundary
+
+- This branch does not change `main`, any deployed Worker or remote D1 database.
+- No shared migration, staging deployment, production deployment, Genesis payment activation, transaction, token approval, billing setting, paid service or new infrastructure is authorized.
+- Until merge, deployment and three-window browser qualification are completed, the deployed website must be described as using its existing single root-scoped session cookie, not as supporting independent simultaneous account workspaces.
