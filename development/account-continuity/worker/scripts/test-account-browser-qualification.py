@@ -195,10 +195,10 @@ def main() -> int:
                 ignore_https_errors=True,
                 viewport={"width": 1440, "height": 1000},
             )
+            context.expose_function("__astroCrownTestSignMessage", sign_message)
+            context.add_init_script(script=build_wallet_provider_script(wallets))
             page = context.new_page()
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
-            page.expose_function("__astroCrownTestSignMessage", sign_message)
-            page.add_init_script(script=build_wallet_provider_script(wallets))
 
             response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
             assert response is not None and response.status == 200, (
