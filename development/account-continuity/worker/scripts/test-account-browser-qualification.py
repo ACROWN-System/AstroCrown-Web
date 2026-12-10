@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Real-browser qualification for the wallet-owned AstroCrown account flow.
 
-Synthetic wallet keys are generated inside an ephemeral CI runner. The browser
-connects only to a local Wrangler Worker over local HTTPS. The Worker uses local
-D1 in local mode or two per-run disposable Cloudflare D1 databases in
-remote-ephemeral mode; shared staging and production databases are never used.
+Synthetic wallet keys are generated inside an ephemeral CI runner. The browser can target a local Wrangler Worker, a local Worker with disposable
+remote D1, or the explicitly authorized live staging Worker. The live-staging
+mode writes synthetic account fixtures only to the isolated staging D1.
 The browser receives no Cloudflare credentials. No funded wallet, blockchain
 transaction or external blockchain RPC is used by this test.
 """
@@ -18,6 +17,7 @@ import sys
 import traceback
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from eth_account import Account
 from eth_account.messages import encode_defunct
@@ -112,21 +112,45 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default=BASE_URL)
-    parser.add_argument("--environment", choices=("local", "remote-ephemeral"), default="local")
+    parser.add_argument("--environment", choices=("local", "remote-ephemeral", "live-staging"), default="local")
     parser.add_argument("--output-dir", required=True)
     args = parser.parse_args()
+
+    if args.environment == "live-staging":
+        target = urlparse(args.base_url)
+        if (
+            target.scheme != "https" or
+            not re.fullmatch(
+                r"astrocrown-account-staging-staging\\.[a-z0-9-]+\\.workers\\.dev",
+                target.netloc,
+                flags=re.IGNORECASE,
+            ) or
+            target.path not in ("", "/") or target.query or target.fragment
+        ):
+            parser.error(
+                "live-staging mode accepts only the HTTPS AstroCrown account staging Worker origin."
+            )
+        args.base_url = args.base_url.rstrip("/")
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     report: dict[str, Any] = {
         "test": "AstroCrown wallet-owned account browser qualification",
         "environment": (
-            "ephemeral Cloudflare remote Worker preview with disposable remote D1"
+            "deployed AstroCrown staging Worker with its isolated shared staging D1"
+            if args.environment == "live-staging"
+            else "ephemeral Cloudflare remote Worker preview with disposable remote D1"
             if args.environment == "remote-ephemeral"
             else "ephemeral local Wrangler Worker and local D1"
         ),
-        "remote_cloudflare_access": args.environment == "remote-ephemeral",
-        "shared_staging_database_access": False,
+        "remote_cloudflare_access": args.environment in ("remote-ephemeral", "live-staging"),
+        "shared_staging_database_access": args.environment == "live-staging",
+        "synthetic_staging_accounts_created": 2 if args.environment == "live-staging" else 0,
+        "test_account_retention": (
+            "Two synthetic, unfunded test accounts are created in the staging-only D1 and are not automatically deleted."
+            if args.environment == "live-staging"
+            else "No shared staging account records are created."
+        ),
         "production_database_access": False,
         "funded_wallets": False,
         "blockchain_transactions": False,
