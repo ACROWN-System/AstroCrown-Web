@@ -101,7 +101,9 @@ test("browser UI persists an independent tab workspace and offers a no-opener ne
 
   assert.match(ui, /window\.crypto\.getRandomValues\(random\)/);
   assert.match(ui, /sessionStorage\.setItem\(workspaceStorageKey, workspaceId\)/);
-  assert.match(ui, /requestPath = "\/w\/" \+ accountWorkspaceId \+ requestPath/);
+  assert.match(ui, /Object\.defineProperty\(window, "AstroCrownAccountWorkspaceAPI"/);
+  assert.match(ui, /apiPath: function \(path\)[\s\S]*?return "\/w\/" \+ accountWorkspaceId \+ path/);
+  assert.match(ui, /requestPath = window\.AstroCrownAccountWorkspaceAPI\.apiPath\(path\)/);
   assert.match(ui, /astrocrown_new_workspace/);
   assert.match(ui, /newWorkspaceUrl\.hash = ""/);
   assert.match(html, /data-account-menu-action="new-workspace" target="_blank" rel="noopener noreferrer"/);
