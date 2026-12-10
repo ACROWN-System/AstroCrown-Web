@@ -20,6 +20,12 @@ The confirmation names the wallet provider, identifies the network and shows a s
 
 The Wallet popup's **Connected wallets** section is a live view of the wallet-only records held for the current browser tab. Once the wallet-only connection, network and consent record are confirmed and the active selection is updated, the empty-state message is replaced immediately by a wallet entry. The active entry displays the provider name, network, shortened public address and a clear **Connected · Active** status. Previously connected entries remain available but are labelled as previously connected and must be re-confirmed before use. The list and count are refreshed after a selection and whenever the popup is rendered again.
 
+## Preventing duplicate wallet additions
+
+In the Wallet popup's **Add wallet** chooser, a provider/network choice already recorded in the current browser-session wallet list is marked **Already connected**, styled in red and disabled. Its cursor uses a red prohibition symbol; mouse and delegated click handling cannot start another connection. This check is limited to the same wallet provider identity and wallet family, so a different wallet or a different supported family remains selectable. It applies only to wallet-only Add wallet mode and does not block account sign-in.
+
+To use or re-confirm a wallet that is already in the session list, the user selects it from **Connected wallets** above. That route still rechecks the live provider address and network before updating the active selection.
+
 ## Authorization boundary
 
 The dialog explicitly states that this is a wallet-only browser-session connection. It does not mean the user is signed in to an AstroCrown account, that an account was created or linked, or that any transaction or spending permission was authorized.
@@ -39,4 +45,4 @@ A multi-address wallet that simply needs the user to choose an address is treate
 
 ## Verification
 
-A source-level regression test checks success ordering and authorization wording, failure explanations, technical-detail display and safe text insertion, and the distinction between an incomplete address selection and a genuine failure. Reduced-motion behaviour is also checked. Automated browser and live staging verification remain required before deployment.
+Source-level regression tests check success ordering and authorization wording, failure explanations, technical-detail display and safe text insertion, the distinction between an incomplete address selection and a genuine failure, and duplicate Add wallet prevention without blocking the Connected wallets re-selection path. Reduced-motion behaviour is also checked. Automated browser and live staging verification remain required before deployment.
