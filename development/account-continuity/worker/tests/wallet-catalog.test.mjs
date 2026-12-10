@@ -491,14 +491,17 @@ test("permanent wallet-owned account and Genesis records are excluded from stagi
   assert.match(staging, /Use synthetic records for automated test fixtures and disposable qualification cases/);
 });
 
-test("the Account label expands and the authenticated avatar/menu has compact dimensions", () => {
+test("the authenticated Account avatar opens a compact menu by explicit click and supports keyboard dismissal", () => {
   assert.match(noticeCss, /\.site-header \.avatar-trigger:not\(\.is-authenticated\)\{width:auto;min-width:82px/);
   assert.match(noticeCss, /\.site-header \.avatar-trigger\.is-authenticated\{width:auto;min-width:64px;max-width:none/);
   assert.match(ui, /account-avatar-trigger-mark/);
   assert.match(ui, /account-avatar-trigger-menu-icon/);
   assert.match(css, /\.account-menu-panel/);
-  assert.match(ui, /mouseenter/);
-  assert.match(ui, /focusout/);
+  assert.match(ui, /openButton\.addEventListener\("click"/);
+  assert.match(ui, /function openAccountMenu\(focusFirst\)/);
+  assert.match(ui, /accountMenu\.addEventListener\("focusout"/);
+  assert.match(ui, /accountMenu\.addEventListener\("keydown"/);
+  assert.doesNotMatch(ui, /accountMenuSlot\.addEventListener\("mouseenter"/);
 });
 
 test("one optional wallet-family discovery failure cannot hide successful providers from other families", () => {
