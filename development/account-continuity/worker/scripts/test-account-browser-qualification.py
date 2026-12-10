@@ -467,7 +467,7 @@ def main() -> int:
             )
             workspace_b_success = workspace_b_page.locator("dialog.account-result-dialog")
             workspace_b_success.wait_for(state="visible", timeout=10000)
-            workspace_b_page.locator("#account-result-dialog-ok").click()
+            workspace_b_success.get_by_role("button", name="OK", exact=True).click()
             workspace_b_page.wait_for_function(
                 "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
                 timeout=20000,
