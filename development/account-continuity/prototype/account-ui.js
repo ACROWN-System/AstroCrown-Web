@@ -3776,6 +3776,7 @@
         signOutAccount();
       } else if (action.dataset.accountMenuAction === "new-workspace") {
         var newWorkspaceUrl = new URL(window.location.href);
+        newWorkspaceUrl.hash = "";
         newWorkspaceUrl.searchParams.set("astrocrown_new_workspace", "1");
         action.href = newWorkspaceUrl.toString();
         closeAccountMenu(false);
