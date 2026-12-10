@@ -14,7 +14,11 @@ The dialog is shown after all of these conditions are satisfied:
 3. The wallet-only consent endpoint confirms the current wallet agreement.
 4. AstroCrown updates the active wallet-only browser-session selection.
 
-The confirmation names the wallet provider, identifies the network and shows a shortened public address. It uses a green success mark and a short, restrained confetti animation. The result dialog reuses the existing account result-dialog component.
+The confirmation names the wallet provider, identifies the network and shows a shortened public address. It uses a green success mark and a short, restrained confetti animation. The result dialog reuses the existing account result-dialog component. The Wallet popup remains open behind it and immediately shows the confirmed active wallet in its Connected wallets section.
+
+## Connected-wallet list in the Wallet popup
+
+The Wallet popup's **Connected wallets** section is a live view of the wallet-only records held for the current browser tab. Once the wallet-only connection, network and consent record are confirmed and the active selection is updated, the empty-state message is replaced immediately by a wallet entry. The active entry displays the provider name, network, shortened public address and a clear **Connected · Active** status. Previously connected entries remain available but are labelled as previously connected and must be re-confirmed before use. The list and count are refreshed after a selection and whenever the popup is rendered again.
 
 ## Authorization boundary
 

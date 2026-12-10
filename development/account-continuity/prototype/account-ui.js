@@ -2754,8 +2754,7 @@
         transactionAuthorized: false
       }
     }));
-    var list = document.getElementById("wallet-session-list");
-    if (list) list.innerHTML = walletSessionListMarkup();
+    refreshWalletSessionList();
   }
 
   async function connectWalletOnlyFromCurrentSelection() {
@@ -2861,6 +2860,14 @@
     }
   }
 
+  function walletSessionCountLabel() {
+    var count = walletOnlyConnections.length;
+    if (!count) return "No wallets connected in this browser session yet.";
+    return count === 1
+      ? "1 wallet connection available in this browser session."
+      : count + " wallet connections available in this browser session.";
+  }
+
   function walletSessionListMarkup() {
     hydrateWalletSessionConnections();
     if (!walletOnlyConnections.length) {
@@ -2868,12 +2875,26 @@
     }
     return '<ul class="wallet-session-list">' + walletOnlyConnections.map(function (wallet) {
       var selected = wallet.connectionId === activeWalletOnlyConnectionId;
+      var networkLabel = walletConnectionNetworkLabel(wallet);
+      var address = wallet.address || "";
+      var shortAddress = address.length > 22 ? address.slice(0, 10) + "…" + address.slice(-7) : address;
+      var status = selected ? "Connected · Active" : "Previously connected";
+      var helper = selected ? networkLabel + " · " + shortAddress : networkLabel + " · Select to reconnect";
       return '<li><button class="wallet-session-item' + (selected ? ' is-active' : '') +
-        '" type="button" data-wallet-session-id="' + escapeHtml(wallet.connectionId) + '" aria-pressed="' + (selected ? "true" : "false") + '">' +
+        '" type="button" data-wallet-session-id="' + escapeHtml(wallet.connectionId) + '" aria-pressed="' + (selected ? "true" : "false") +
+        '" aria-label="' + escapeHtml(wallet.providerName + (selected ? ", connected and active" : ", previously connected, select to reconnect") + ", " + networkLabel + ", " + address) + '">' +
         '<span class="wallet-session-item-main"><strong>' + escapeHtml(wallet.providerName) + '</strong><small>' +
-        escapeHtml(wallet.address) + '</small></span><span class="wallet-session-item-network">' +
-        escapeHtml(wallet.familyLabel) + '</span></button></li>';
+        escapeHtml(helper) + '</small></span><span class="wallet-session-item-status' + (selected ? ' is-active' : '') + '">' +
+        escapeHtml(status) + '</span></button></li>';
     }).join("") + '</ul>';
+  }
+
+  function refreshWalletSessionList() {
+    hydrateWalletSessionConnections();
+    var list = document.getElementById("wallet-session-list");
+    var count = document.getElementById("wallet-session-count");
+    if (count) count.textContent = walletSessionCountLabel();
+    if (list) list.innerHTML = walletSessionListMarkup();
   }
 
   function renderWalletOnly() {
@@ -2881,7 +2902,9 @@
       '<p class="account-dialog-description">Connect and select wallets independently of an AstroCrown account.</p>' +
       agreementMarkup("wallet") +
       '<section class="wallet-session-section" aria-labelledby="wallet-session-heading">' +
-        '<h3 id="wallet-session-heading">Connected wallets</h3>' +
+        '<div class="wallet-session-heading-row"><h3 id="wallet-session-heading">Connected wallets</h3>' +
+        '<span class="wallet-session-live-indicator"><span aria-hidden="true"></span> Session</span></div>' +
+        '<p class="wallet-session-count" id="wallet-session-count" aria-live="polite">' + escapeHtml(walletSessionCountLabel()) + '</p>' +
         '<div id="wallet-session-list">' + walletSessionListMarkup() + '</div>' +
       '</section>' +
       '<details class="wallet-add-section">' +
@@ -2891,6 +2914,7 @@
         '</div>' +
       '</details>' +
       walletSecurityNoticeMarkup("wallet");
+    refreshWalletSessionList();
     refreshWalletProviderChoices();
   }
 
