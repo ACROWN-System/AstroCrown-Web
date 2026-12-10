@@ -781,7 +781,7 @@
           ? '<img src="' + escapeHtml(icon) + '" alt="" referrerpolicy="no-referrer">'
           : escapeHtml(label.name.slice(0, 1).toUpperCase()));
     var followClass = /metamask/i.test(label.name + " " + (label.rdns || "")) ? " account-wallet-logo-follow" : "";
-    return '<span class="account-wallet-logo' + (logoMarkup.indexOf("<img") === 0 ? "" : " account-wallet-logo-fallback") + followClass +
+    return '<span class="account-wallet-logo' + (logoMarkup.indexOf("<img") === 0 ? "" : " account-wallet-logo-fallback") + (/^unisat$/i.test(label.name) ? " account-wallet-logo-dark" : "") + followClass +
         '" aria-hidden="true">' + logoMarkup + '</span>' +
       '<span class="account-wallet-card-copy"><strong>' + escapeHtml(label.name) +
         '</strong><small>' + escapeHtml(helperText || (isPreviouslyUsedWallet(entry) ? "Previously used on this browser" : "Detected in this browser")) + '</small></span>';
