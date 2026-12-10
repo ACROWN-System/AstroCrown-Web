@@ -37,7 +37,7 @@ test("legacy API requests remain explicitly in the legacy context", () => {
   assert.equal(workspaceCookiePath("legacy"), "/");
 });
 
-test("each workspace receives a distinct HttpOnly cookie name and path scope", () => {
+test("each workspace receives a distinct HttpOnly cookie name and path scope", async () => {
   const cookieA = sessionCookieNameForWorkspace(workspaceA);
   const cookieB = sessionCookieNameForWorkspace(workspaceB);
 
