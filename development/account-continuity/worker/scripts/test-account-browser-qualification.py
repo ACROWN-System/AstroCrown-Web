@@ -384,6 +384,74 @@ def main() -> int:
             )
             record("New account identifier and primary owner were confirmed after signup")
 
+            # Three top-level pages in the same Chromium browser context share the
+            # browser cookie jar but must keep independent workspace sessions.
+            page.locator("#open-account-dialog").click()
+            account_menu = page.locator("#account-menu")
+            account_menu.wait_for(state="visible", timeout=10000)
+            with page.expect_popup() as workspace_b_popup:
+                account_menu.locator('[data-account-menu-action="new-workspace"]').click()
+            workspace_b_page = workspace_b_popup.value
+            workspace_b_page.on("pageerror", lambda error: browser_errors.append(str(error)))
+            workspace_b_page.wait_for_load_state("domcontentloaded", timeout=20000)
+            workspace_b_id = workspace_b_page.evaluate(
+                "(sessionStorage.getItem('astrocrown.account.workspace.v1'))"
+            )
+            assert isinstance(workspace_b_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{22}", workspace_b_id), (
+                "Opening another workspace did not initialize a valid workspace identifier."
+            )
+            assert workspace_b_id != workspace_id, (
+                "The new workspace inherited the source tab's workspace identifier."
+            )
+
+            workspace_c_page = context.new_page()
+            workspace_c_page.on("pageerror", lambda error: browser_errors.append(str(error)))
+            workspace_c_response = workspace_c_page.goto(
+                args.base_url, wait_until="domcontentloaded", timeout=30000
+            )
+            assert workspace_c_response is not None and workspace_c_response.status == 200
+            workspace_c_id = workspace_c_page.evaluate(
+                "sessionStorage.getItem('astrocrown.account.workspace.v1')"
+            )
+            assert isinstance(workspace_c_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{22}", workspace_c_id), (
+                "A third top-level page did not initialize a valid workspace identifier."
+            )
+            assert workspace_c_id not in (workspace_id, workspace_b_id), (
+                "The third workspace reused another top-level page's workspace identifier."
+            )
+
+            def account_status_for_workspace(browser_page, workspace_identifier):
+                return browser_page.evaluate(
+                    """async (workspaceId) => {
+                      const response = await fetch(
+                        "/w/" + workspaceId + "/api/account/status",
+                        { credentials: "same-origin", cache: "no-store" }
+                      );
+                      return { status: response.status, body: await response.json() };
+                    }""",
+                    workspace_identifier,
+                )
+
+            workspace_a_status = account_status_for_workspace(page, workspace_id)
+            workspace_b_status = account_status_for_workspace(workspace_b_page, workspace_b_id)
+            workspace_c_status = account_status_for_workspace(workspace_c_page, workspace_c_id)
+            assert workspace_a_status["status"] == 200 and workspace_a_status["body"].get("authenticated") is True, (
+                "Opening additional workspaces disturbed the original authenticated account."
+            )
+            for label, state in (("second", workspace_b_status), ("third", workspace_c_status)):
+                assert state["status"] == 200 and state["body"].get("authenticated") is False, (
+                    f"The {label} workspace inherited the first workspace's account session."
+                )
+            record(
+                "Three simultaneous top-level pages in one browser profile retained independent account sessions",
+                workspace_count=3,
+                active_workspace="first",
+                other_workspaces_authenticated=False,
+            )
+
+            workspace_b_page.close()
+            workspace_c_page.close()
+
             # The new standard account is not automatically a Genesis enrolment.
             genesis_profile = page.evaluate(
                 """async () => {
