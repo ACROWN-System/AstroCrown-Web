@@ -170,6 +170,19 @@ def main() -> int:
         report["steps"].append(entry)
         print("PASS:", step, flush=True)
 
+    def acknowledge_workspace_notice(browser_page: Any) -> None:
+        notice = browser_page.locator("[data-page-status-dialog]")
+        notice.wait_for(state="visible", timeout=20000)
+        assert notice.locator("[data-page-status-environment]").inner_text().startswith("STAGING"), (
+            "A workspace did not show its own hosted-staging page-status notice."
+        )
+        notice.locator("[data-page-status-ack]").check()
+        notice.locator("[data-page-status-continue]").click()
+        browser_page.wait_for_function(
+            "() => !document.querySelector('[data-page-status-dialog]').open",
+            timeout=15000,
+        )
+
     browser = None
     page = None
     try:
@@ -410,6 +423,8 @@ def main() -> int:
             workspace_b_page = workspace_b_page_info.value
             workspace_b_page.on("pageerror", lambda error: browser_errors.append(str(error)))
             workspace_b_page.wait_for_load_state("domcontentloaded", timeout=20000)
+            acknowledge_workspace_notice(workspace_b_page)
+            record("Second workspace independently acknowledged its page-status safety notice")
             assert workspace_b_page.evaluate("window.opener === null") is True, (
                 "The new workspace retained an opener relationship to the signed-in workspace."
             )
@@ -429,6 +444,8 @@ def main() -> int:
                 args.base_url, wait_until="domcontentloaded", timeout=30000
             )
             assert workspace_c_response is not None and workspace_c_response.status == 200
+            acknowledge_workspace_notice(workspace_c_page)
+            record("Third workspace independently acknowledged its page-status safety notice")
             workspace_c_id = workspace_c_page.evaluate(
                 "sessionStorage.getItem('astrocrown.account.workspace.v1')"
             )
