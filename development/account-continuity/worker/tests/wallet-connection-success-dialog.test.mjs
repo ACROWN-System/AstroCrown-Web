@@ -43,3 +43,28 @@ test("wallet connection success animation uses green confirmation and respects r
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(css, /animation:none!important/);
 });
+
+test("wallet connection failures show a plain-language explanation and expandable original diagnostics", () => {
+  assert.match(ui, /function walletConnectionFailurePresentation\(error\)/);
+  assert.match(ui, /function showWalletConnectionFailureDialog\(error\)/);
+  assert.match(ui, /showWalletConnectionFailureDialog\(error\)/);
+  assert.match(ui, /The connection request was cancelled or declined in your wallet/);
+  assert.match(ui, /Your wallet already has a request waiting for a response/);
+  assert.match(ui, /Your wallet did not give AstroCrown access to the public wallet address/);
+  assert.match(ui, /AstroCrown could not reach its account service/);
+  assert.match(ui, /Your wallet returned its public address, but AstroCrown could not confirm the required wallet-only agreement record/);
+  assert.match(ui, /Technical details/);
+  assert.match(ui, /technicalCopy\.textContent = typeof technicalDetails === "string" \? technicalDetails : ""/);
+  assert.match(ui, /technicalPanel\.hidden = !\(typeof technicalDetails === "string" && technicalDetails\.trim\(\)\)/);
+  assert.match(ui, /serviceError\.httpStatus = response\.status/);
+  assert.match(ui, /Provider\/server code: /);
+  assert.doesNotMatch(ui, /technicalCopy\.innerHTML/);
+});
+
+test("an incomplete multi-address selection is not misreported as a failed connection", () => {
+  const start = ui.indexOf("async function connectWalletOnlyFromCurrentSelection()");
+  const end = ui.indexOf("\\n  async function selectWalletOnlyConnection(", start);
+  const connect = ui.slice(start, end);
+  assert.match(connect, /if \(!connected \|\| connected\.connected !== true\) return;/);
+  assert.doesNotMatch(connect, /if \(!connected[^\\n]*showWalletConnectionFailureDialog/);
+});

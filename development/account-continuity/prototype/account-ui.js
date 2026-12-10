@@ -201,7 +201,7 @@
     feedback.classList.toggle("is-visible", Boolean(message));
   }
 
-  function showAccountResultDialog(kind, heading, message, buttonLabel, onConfirm) {
+  function showAccountResultDialog(kind, heading, message, buttonLabel, onConfirm, technicalDetails) {
     var isWalletSuccess = kind === "wallet-success";
     var isSuccess = kind === "success" || isWalletSuccess;
     if (!accountResultDialog) {
@@ -226,6 +226,16 @@
       title.id = "account-result-dialog-title";
       var copy = document.createElement("p");
       copy.id = "account-result-dialog-message";
+      copy.className = "account-result-dialog-message";
+      var technical = document.createElement("details");
+      technical.className = "account-result-technical";
+      technical.hidden = true;
+      var technicalSummary = document.createElement("summary");
+      technicalSummary.textContent = "Technical details";
+      var technicalCopy = document.createElement("pre");
+      technicalCopy.className = "account-result-technical-copy";
+      technical.appendChild(technicalSummary);
+      technical.appendChild(technicalCopy);
       var close = document.createElement("button");
       close.type = "button";
       close.className = "account-primary";
@@ -240,6 +250,7 @@
       shell.appendChild(mark);
       shell.appendChild(title);
       shell.appendChild(copy);
+      shell.appendChild(technical);
       shell.appendChild(close);
       accountResultDialog.appendChild(shell);
       accountResultDialog.addEventListener("click", function (event) {
@@ -259,11 +270,18 @@
     var resultTitle = document.getElementById("account-result-dialog-title");
     var resultMessage = document.getElementById("account-result-dialog-message");
     var actionButton = accountResultDialog.querySelector("button");
+    var technicalPanel = accountResultDialog.querySelector(".account-result-technical");
+    var technicalCopy = accountResultDialog.querySelector(".account-result-technical-copy");
     var confettiLayer = accountResultDialog.querySelector(".account-result-confetti");
     if (resultMark) resultMark.textContent = isSuccess ? "✓" : "!";
     if (resultTitle) resultTitle.textContent = heading || (isSuccess ? "Completed successfully" : "The operation could not be completed");
     if (resultMessage) resultMessage.textContent = message || "";
     if (actionButton) actionButton.textContent = buttonLabel || (isSuccess ? "OK" : "Close");
+    if (technicalCopy) technicalCopy.textContent = typeof technicalDetails === "string" ? technicalDetails : "";
+    if (technicalPanel) {
+      technicalPanel.hidden = !(typeof technicalDetails === "string" && technicalDetails.trim());
+      technicalPanel.open = false;
+    }
     if (confettiLayer) {
       confettiLayer.classList.remove("is-active");
       if (isWalletSuccess) {
@@ -297,6 +315,99 @@
     showAccountResultDialog("wallet-success", "Wallet connected successfully", message, "Done");
   }
 
+  function walletConnectionDiagnosticValue(value, maxLength) {
+    if (typeof value !== "string" && typeof value !== "number") return "";
+    return String(value).replace(/[\\u0000-\\u001f\\u007f]/g, " ")
+      .replace(/\\s+/g, " ").trim().slice(0, maxLength || 500);
+  }
+
+  function walletConnectionFailurePresentation(error) {
+    var failure = error && typeof error === "object" ? error : {};
+    var name = walletConnectionDiagnosticValue(failure.name, 100);
+    var code = walletConnectionDiagnosticValue(failure.code, 80);
+    var message = walletConnectionDiagnosticValue(failure.message, 700);
+    var codeKey = code.toLowerCase();
+    var nameKey = name.toLowerCase();
+    var messageKey = message.toLowerCase();
+    var httpStatus = Number.isInteger(failure.httpStatus) ? failure.httpStatus : null;
+    var heading = "Wallet connection not completed";
+    var explanation = "AstroCrown could not complete and confirm this wallet connection. The website has not marked the wallet as connected for this browser session.";
+    var nextStep = "What to do: Make sure your wallet extension is open and unlocked, then try again. If the problem repeats, open Technical details below and share that information with AstroCrown support. Never share your recovery phrase or private key.";
+
+    if (codeKey === "4001" || nameKey.indexOf("userrejected") !== -1 ||
+        /user rejected|user denied|request was rejected|declined by (the )?user/.test(messageKey)) {
+      explanation = "The connection request was cancelled or declined in your wallet. AstroCrown has not added the wallet to this browser session.";
+      nextStep = "What to do: Nothing is wrong with your wallet. When you are ready, choose the wallet again and approve only its ordinary connection request. You can cancel at any time.";
+    } else if (codeKey === "-32002" || /already pending|request pending|pending request/.test(messageKey)) {
+      explanation = "Your wallet already has a request waiting for a response, so AstroCrown could not start another connection.";
+      nextStep = "What to do: Open the wallet extension, find the waiting AstroCrown request and approve or cancel it. Then return to AstroCrown and try again.";
+    } else if (codeKey === "4100" || /unauthorized|not authorized|permission denied/.test(messageKey)) {
+      explanation = "Your wallet did not give AstroCrown access to the public wallet address. No AstroCrown wallet session was confirmed.";
+      nextStep = "What to do: Open the wallet extension and review its connection request for this site. Approve only access to view/connect the wallet; do not approve a transaction or token-spending request.";
+    } else if (codeKey === "4900" || /provider disconnected|wallet is disconnected|wallet disconnected/.test(messageKey)) {
+      explanation = "Your wallet extension is disconnected from AstroCrown or is not responding, so the website could not read the wallet address.";
+      nextStep = "What to do: Open and unlock the wallet extension, check that it is enabled in this Edge profile, then reconnect from AstroCrown.";
+    } else if (codeKey === "4901" || /chain disconnected|network disconnected/.test(messageKey)) {
+      explanation = "Your wallet is not currently available on the network selected for this connection.";
+      nextStep = "What to do: Check the network selected inside your wallet, then reconnect. AstroCrown will not change networks or request a transaction for you.";
+    } else if (codeKey === "wallet_consent_unconfirmed" || nameKey === "walletconsentrecordunconfirmed" ||
+        /wallet connection agreement record could not be confirmed/.test(messageKey)) {
+      explanation = "Your wallet returned its public address, but AstroCrown could not confirm the required wallet-only agreement record. The wallet extension may still list AstroCrown as a connected site, but AstroCrown has not confirmed this browser-session connection.";
+      nextStep = "What to do: Check your internet connection and try the wallet connection again. Do not sign a message or approve a transaction to fix this recording problem.";
+    } else if (httpStatus === 429) {
+      explanation = "AstroCrown received too many requests in a short period and could not finish recording the connection.";
+      nextStep = "What to do: Wait briefly, then try again. Your wallet's public address and assets are not affected by this website response.";
+    } else if (httpStatus !== null && httpStatus >= 500) {
+      explanation = "AstroCrown's account service encountered a problem while confirming the connection. This is a website-side failure, not evidence that your wallet or its funds are damaged.";
+      nextStep = "What to do: Try again later. Your wallet extension may still show AstroCrown in its connected-sites list, but the website has not confirmed the browser-session connection.";
+    } else if (nameKey === "accountserviceunavailable" || /account service is not responding|failed to fetch|networkerror|load failed/.test(messageKey)) {
+      explanation = "AstroCrown could not reach its account service, so it could not finish confirming the connection.";
+      nextStep = "What to do: Check that the internet connection is working, refresh AstroCrown and try again. If other websites work but this keeps happening, the problem may be temporary on AstroCrown's side.";
+    } else if (/not currently detected|could not find this wallet|choose a detected wallet/.test(messageKey)) {
+      explanation = "AstroCrown could not find the selected wallet extension in this Edge browser profile.";
+      nextStep = "What to do: Check that the extension is installed and enabled in this Edge profile. Refresh AstroCrown's wallet list and select the wallet again.";
+    } else if (/valid evm account|valid wallet address|valid bitcoin address|valid solana address/.test(messageKey)) {
+      explanation = "The wallet did not provide a public address in a format AstroCrown can use.";
+      nextStep = "What to do: Reopen the wallet, select the intended account/address and try again. Do not enter or send a recovery phrase or private key.";
+    } else if (/valid network identifier|network identifier|chain id|network information/.test(messageKey)) {
+      explanation = "AstroCrown could not confirm which network your wallet is currently using.";
+      nextStep = "What to do: Check the network shown in your wallet, then reconnect. Do not switch to an unfamiliar network just to make the connection succeed.";
+    } else if (/changed during|network changed|address changed|selected wallet.*changed/.test(messageKey)) {
+      explanation = "The selected wallet address or network changed while AstroCrown was checking the connection. To protect against connecting the wrong wallet, AstroCrown stopped.";
+      nextStep = "What to do: Select the intended wallet address and network, then start the connection again.";
+    } else if (/locked|unlock/.test(messageKey)) {
+      explanation = "Your wallet appears to be locked, so AstroCrown could not read the selected public address.";
+      nextStep = "What to do: Unlock your wallet in its extension and retry. AstroCrown never needs your wallet password or recovery phrase.";
+    }
+
+    var technical = [];
+    if (name) technical.push("Error type: " + name);
+    if (code) technical.push("Provider/server code: " + code);
+    if (httpStatus !== null) technical.push("HTTP status: " + httpStatus);
+    if (message) technical.push("Original message: " + message);
+    if (failure.cause && typeof failure.cause === "object") {
+      var causeName = walletConnectionDiagnosticValue(failure.cause.name, 100);
+      var causeMessage = walletConnectionDiagnosticValue(failure.cause.message, 400);
+      if (causeName && causeName !== name) technical.push("Underlying error type: " + causeName);
+      if (causeMessage && causeMessage !== message) technical.push("Underlying message: " + causeMessage);
+    }
+    if (!technical.length) technical.push("No additional diagnostic details were supplied by the wallet or service.");
+
+    return { heading: heading, message: explanation + "\\n\\n" + nextStep, technicalDetails: technical.join("\\n") };
+  }
+
+  function showWalletConnectionFailureDialog(error) {
+    var presentation = walletConnectionFailurePresentation(error);
+    showAccountResultDialog(
+      "error",
+      presentation.heading,
+      presentation.message,
+      "Close",
+      null,
+      presentation.technicalDetails
+    );
+  }
+
   async function requestJson(path, payload) {
     if (browserPreviewMode) return browserPreviewRequest(path, payload || {});
     var requestPath = window.AstroCrownAccountWorkspaceAPI.apiPath(path);
@@ -313,12 +424,26 @@
         body: payload === undefined ? undefined : JSON.stringify(payload)
       });
     } catch (_error) {
-      throw new Error(workerStagingMode ? "The AstroCrown staging account service is not responding. No wallet account action was completed." : "The local AstroCrown account service is not running. No wallet account action was completed.");
+      var unavailableError = new Error(workerStagingMode ? "The AstroCrown staging account service is not responding. No wallet account action was completed." : "The local AstroCrown account service is not running. No wallet account action was completed.");
+      unavailableError.name = "AccountServiceUnavailable";
+      unavailableError.cause = _error;
+      throw unavailableError;
     }
     var data;
     try { data = await response.json(); }
-    catch (_error) { throw new Error("The local preview returned an unexpected response."); }
-    if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+    catch (_error) {
+      var invalidResponseError = new Error("The account service returned a response that AstroCrown could not read.");
+      invalidResponseError.name = "InvalidAccountServiceResponse";
+      invalidResponseError.cause = _error;
+      throw invalidResponseError;
+    }
+    if (!response.ok) {
+      var serviceError = new Error(data.error || "The request could not be completed.");
+      serviceError.name = "AccountServiceHttpError";
+      serviceError.httpStatus = response.status;
+      if (typeof data.code === "string" || typeof data.code === "number") serviceError.code = data.code;
+      throw serviceError;
+    }
     return data;
   }
 
@@ -2603,7 +2728,10 @@
     });
     if (result.accepted !== true || result.transactionAuthorized !== false ||
         result.accountCreated !== false || result.accountLinked !== false) {
-      throw new Error("The wallet connection agreement record could not be confirmed. The wallet has not been added to the AstroCrown session.");
+      var consentError = new Error("The wallet connection agreement record could not be confirmed. The wallet has not been added to the AstroCrown session.");
+      consentError.name = "WalletConsentRecordUnconfirmed";
+      consentError.code = "WALLET_CONSENT_UNCONFIRMED";
+      throw consentError;
     }
     return result;
   }
@@ -2667,6 +2795,7 @@
       showFeedback("Wallet connected for this browser session. No AstroCrown account was created or linked, and no transaction was authorized.", "success");
     } catch (error) {
       showFeedback(error.message || "The wallet could not be connected for this session.", "error");
+      showWalletConnectionFailureDialog(error);
     } finally {
       setBusy(false);
     }
