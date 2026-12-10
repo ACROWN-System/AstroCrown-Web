@@ -201,7 +201,8 @@
     feedback.classList.toggle("is-visible", Boolean(message));
   }
 
-  function showAccountResultDialog(kind, heading, message, buttonLabel, onConfirm, technicalDetails) {
+  function showAccountResultDialog(kind, heading, message, buttonLabel, onConfirm) {
+    var technicalDetails = arguments.length > 5 ? arguments[5] : null;
     var isWalletSuccess = kind === "wallet-success";
     var isSuccess = kind === "success" || isWalletSuccess;
     if (!accountResultDialog) {

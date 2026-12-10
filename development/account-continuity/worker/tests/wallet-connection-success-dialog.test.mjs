@@ -82,25 +82,25 @@ test("reselecting a saved wallet uses the same clear failure dialog when unavail
 });
 
 test("wallet popup replaces the empty state with the selected connected wallet and active status", () => {
-  assert.match(ui, /function walletSessionCountLabel\\(\\)/);
-  assert.match(ui, /function refreshWalletSessionList\\(\\)/);
+  assert.match(ui, /function walletSessionCountLabel\(\)/);
+  assert.match(ui, /function refreshWalletSessionList\(\)/);
   assert.match(ui, /Connected · Active/);
   assert.match(ui, /Previously connected/);
   assert.match(ui, /wallet-session-live-indicator/);
   assert.match(ui, /id="wallet-session-count" aria-live="polite"/);
   const dispatchStart = ui.indexOf("function dispatchWalletSessionSelection(wallet)");
-  const dispatchEnd = ui.indexOf("\\n  async function connectWalletOnlyFromCurrentSelection()", dispatchStart);
+  const dispatchEnd = ui.indexOf("\n  async function connectWalletOnlyFromCurrentSelection()", dispatchStart);
   assert.ok(dispatchStart >= 0 && dispatchEnd > dispatchStart);
   const dispatch = ui.slice(dispatchStart, dispatchEnd);
-  assert.match(dispatch, /refreshWalletSessionList\\(\\)/);
+  assert.match(dispatch, /refreshWalletSessionList\(\)/);
 });
 
 test("reopening the wallet popup renders stored wallet connections rather than a stale empty state", () => {
   const renderStart = ui.indexOf("function renderWalletOnly()");
-  const renderEnd = ui.indexOf("\\n  async function refreshBrowserRecognition()", renderStart);
+  const renderEnd = ui.indexOf("\n  async function refreshBrowserRecognition()", renderStart);
   assert.ok(renderStart >= 0 && renderEnd > renderStart);
   const render = ui.slice(renderStart, renderEnd);
-  assert.match(render, /walletSessionCountLabel\\(\\)/);
-  assert.match(render, /walletSessionListMarkup\\(\\)/);
-  assert.match(render, /refreshWalletSessionList\\(\\)/);
+  assert.match(render, /walletSessionCountLabel\(\)/);
+  assert.match(render, /walletSessionListMarkup\(\)/);
+  assert.match(render, /refreshWalletSessionList\(\)/);
 });
