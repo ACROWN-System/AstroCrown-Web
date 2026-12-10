@@ -202,6 +202,8 @@
   }
 
   function showAccountResultDialog(kind, heading, message, buttonLabel, onConfirm) {
+    var isWalletSuccess = kind === "wallet-success";
+    var isSuccess = kind === "success" || isWalletSuccess;
     if (!accountResultDialog) {
       accountResultDialog = document.createElement("dialog");
       accountResultDialog.className = "account-result-dialog";
@@ -209,6 +211,14 @@
       accountResultDialog.setAttribute("aria-describedby", "account-result-dialog-message");
       var shell = document.createElement("div");
       shell.className = "account-result-dialog-shell";
+      var confetti = document.createElement("span");
+      confetti.className = "account-result-confetti";
+      confetti.setAttribute("aria-hidden", "true");
+      for (var pieceIndex = 0; pieceIndex < 12; pieceIndex++) {
+        var piece = document.createElement("span");
+        piece.className = "account-result-confetti-piece";
+        confetti.appendChild(piece);
+      }
       var mark = document.createElement("span");
       mark.className = "account-result-dialog-mark";
       mark.setAttribute("aria-hidden", "true");
@@ -226,6 +236,7 @@
         accountResultDialog.onConfirm = null;
         if (typeof action === "function") action();
       });
+      shell.appendChild(confetti);
       shell.appendChild(mark);
       shell.appendChild(title);
       shell.appendChild(copy);
@@ -238,23 +249,52 @@
         }
       });
       accountResultDialog.addEventListener("cancel", function (event) {
-        if (accountResultDialog.dataset.kind === "success") event.preventDefault();
+        if (accountResultDialog.dataset.kind !== "error") event.preventDefault();
       });
       document.body.appendChild(accountResultDialog);
     }
-    accountResultDialog.dataset.kind = kind === "success" ? "success" : "error";
+    accountResultDialog.dataset.kind = isWalletSuccess ? "wallet-success" : isSuccess ? "success" : "error";
     accountResultDialog.onConfirm = typeof onConfirm === "function" ? onConfirm : null;
     var resultMark = accountResultDialog.querySelector(".account-result-dialog-mark");
     var resultTitle = document.getElementById("account-result-dialog-title");
     var resultMessage = document.getElementById("account-result-dialog-message");
     var actionButton = accountResultDialog.querySelector("button");
-    if (resultMark) resultMark.textContent = kind === "success" ? "✓" : "!";
-    if (resultTitle) resultTitle.textContent = heading || (kind === "success" ? "Completed successfully" : "The operation could not be completed");
+    var confettiLayer = accountResultDialog.querySelector(".account-result-confetti");
+    if (resultMark) resultMark.textContent = isSuccess ? "✓" : "!";
+    if (resultTitle) resultTitle.textContent = heading || (isSuccess ? "Completed successfully" : "The operation could not be completed");
     if (resultMessage) resultMessage.textContent = message || "";
-    if (actionButton) actionButton.textContent = buttonLabel || (kind === "success" ? "OK" : "Close");
+    if (actionButton) actionButton.textContent = buttonLabel || (isSuccess ? "OK" : "Close");
+    if (confettiLayer) {
+      confettiLayer.classList.remove("is-active");
+      if (isWalletSuccess) {
+        void confettiLayer.offsetWidth;
+        confettiLayer.classList.add("is-active");
+      }
+    }
     if (typeof accountResultDialog.showModal === "function" && !accountResultDialog.open) accountResultDialog.showModal();
     else accountResultDialog.setAttribute("open", "open");
     if (actionButton) actionButton.focus();
+  }
+
+  function walletConnectionNetworkLabel(wallet) {
+    if (wallet.chainNamespace === "eip155") {
+      return wallet.chainReference === "1" ? "Ethereum Mainnet" : "EVM network · Chain ID " + wallet.chainReference;
+    }
+    if (wallet.chainNamespace === "solana") return "Solana Mainnet";
+    if (wallet.chainNamespace === "bip122") return "Bitcoin Mainnet";
+    if (wallet.chainNamespace === "tron") return "TRON Mainnet";
+    return wallet.familyLabel || "Selected wallet network";
+  }
+
+  function showWalletConnectionSuccessDialog(wallet) {
+    var providerName = wallet && wallet.providerName || "Your wallet";
+    var address = wallet && typeof wallet.address === "string" ? wallet.address : "";
+    var shortAddress = address.length > 18 ? address.slice(0, 10) + "…" + address.slice(-6) : address;
+    var network = walletConnectionNetworkLabel(wallet || {});
+    var message = providerName + " is now connected to AstroCrown for this browser session. " +
+      "Network: " + network + ". Address: " + (shortAddress || "verified public address") + ". " +
+      "This is a wallet-only connection: no AstroCrown account was created or linked, and no transaction or spending permission was authorized.";
+    showAccountResultDialog("wallet-success", "Wallet connected successfully", message, "Done");
   }
 
   async function requestJson(path, payload) {
@@ -2623,6 +2663,7 @@
       else walletOnlyConnections.unshift(wallet);
       walletOnlyConnections = walletOnlyConnections.slice(0, 12);
       dispatchWalletSessionSelection(wallet);
+      showWalletConnectionSuccessDialog(wallet);
       showFeedback("Wallet connected for this browser session. No AstroCrown account was created or linked, and no transaction was authorized.", "success");
     } catch (error) {
       showFeedback(error.message || "The wallet could not be connected for this session.", "error");

@@ -950,6 +950,73 @@
 .account-result-dialog button { min-width:145px; min-height:42px; margin-top:5px; }
 .account-result-dialog button:focus-visible { outline:2px solid #ffd700; outline-offset:3px; }
 
+/* Wallet-only connection confirmation: clear success state and a brief, restrained celebration. */
+.account-result-dialog-shell { position:relative; isolation:isolate; }
+.account-result-dialog-shell > :not(.account-result-confetti) { position:relative; z-index:1; }
+.account-result-dialog[data-kind="wallet-success"] {
+  border-color:rgba(110,220,158,.62);
+  box-shadow:0 28px 100px rgba(0,0,0,.62),0 0 34px rgba(62,190,121,.13);
+}
+.account-result-dialog[data-kind="wallet-success"] .account-result-dialog-mark {
+  border-color:rgba(111,225,160,.72);
+  background:rgba(48,190,112,.17);
+  color:#9cf0bd;
+  box-shadow:0 0 24px rgba(79,210,137,.16);
+  animation:astro-wallet-success-pop 420ms cubic-bezier(.2,.85,.25,1.2) both;
+}
+.account-result-confetti {
+  display:none;
+  position:absolute;
+  inset:0;
+  z-index:0;
+  overflow:hidden;
+  pointer-events:none;
+}
+.account-result-confetti.is-active { display:block; }
+.account-result-confetti-piece {
+  position:absolute;
+  top:54px;
+  left:50%;
+  width:7px;
+  height:10px;
+  border-radius:2px;
+  opacity:0;
+  background:var(--burst-color,#8fe0b5);
+}
+.account-result-confetti.is-active .account-result-confetti-piece {
+  animation:astro-wallet-confetti-burst 880ms cubic-bezier(.16,.7,.25,1) both;
+}
+.account-result-confetti-piece:nth-child(1) { --burst-x:-126px; --burst-y:88px; --burst-r:210deg; --burst-color:#8fe0b5; animation-delay:0ms; }
+.account-result-confetti-piece:nth-child(2) { --burst-x:-104px; --burst-y:126px; --burst-r:145deg; --burst-color:#ffd978; animation-delay:25ms; }
+.account-result-confetti-piece:nth-child(3) { --burst-x:-76px; --burst-y:98px; --burst-r:260deg; --burst-color:#c3dcff; animation-delay:45ms; }
+.account-result-confetti-piece:nth-child(4) { --burst-x:-48px; --burst-y:132px; --burst-r:185deg; --burst-color:#8fe0b5; animation-delay:15ms; }
+.account-result-confetti-piece:nth-child(5) { --burst-x:-18px; --burst-y:108px; --burst-r:330deg; --burst-color:#f5f7fb; animation-delay:35ms; }
+.account-result-confetti-piece:nth-child(6) { --burst-x:22px; --burst-y:132px; --burst-r:245deg; --burst-color:#ffd978; animation-delay:10ms; }
+.account-result-confetti-piece:nth-child(7) { --burst-x:54px; --burst-y:102px; --burst-r:170deg; --burst-color:#8fe0b5; animation-delay:50ms; }
+.account-result-confetti-piece:nth-child(8) { --burst-x:86px; --burst-y:126px; --burst-r:300deg; --burst-color:#c3dcff; animation-delay:20ms; }
+.account-result-confetti-piece:nth-child(9) { --burst-x:118px; --burst-y:88px; --burst-r:230deg; --burst-color:#ffd978; animation-delay:40ms; }
+.account-result-confetti-piece:nth-child(10) { --burst-x:134px; --burst-y:132px; --burst-r:190deg; --burst-color:#8fe0b5; animation-delay:30ms; }
+.account-result-confetti-piece:nth-child(11) { --burst-x:-142px; --burst-y:112px; --burst-r:285deg; --burst-color:#c3dcff; animation-delay:55ms; }
+.account-result-confetti-piece:nth-child(12) { --burst-x:148px; --burst-y:108px; --burst-r:155deg; --burst-color:#f5f7fb; animation-delay:5ms; }
+@keyframes astro-wallet-success-pop {
+  0% { opacity:0; transform:scale(.58); }
+  72% { opacity:1; transform:scale(1.12); }
+  100% { opacity:1; transform:scale(1); }
+}
+@keyframes astro-wallet-confetti-burst {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.45) rotate(0); }
+  12% { opacity:1; }
+  100% { opacity:0; transform:translate(calc(-50% + var(--burst-x)),var(--burst-y)) scale(.8) rotate(var(--burst-r)); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .account-result-dialog[data-kind="wallet-success"] .account-result-dialog-mark,
+  .account-result-confetti.is-active .account-result-confetti-piece {
+    animation:none!important;
+  }
+  .account-result-confetti.is-active .account-result-confetti-piece { opacity:0!important; }
+}
+
+
 
 /* Inclusive wallet catalogue: connection type first, network nested inside. */
 .account-wallet-connection-groups { display:grid; gap:9px; }
