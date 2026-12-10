@@ -386,10 +386,8 @@ def main() -> int:
             )
             record("New account identifier and primary owner were confirmed after signup")
 
-            # The account dashboard remains open after the signup result. Close it
-            # before exercising the header's separate Account menu.
-            page.locator("#account-dialog-close").click()
-            page.locator("#account-dialog").wait_for(state="hidden", timeout=10000)
+            # The signup-result OK action has already navigated to the account
+            # profile and closed the signup dialog. Open the separate header menu.
             page.locator("#open-account-dialog").click()
 
             # Three top-level pages in the same Chromium browser context share the
