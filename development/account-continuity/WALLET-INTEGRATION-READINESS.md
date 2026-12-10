@@ -148,3 +148,12 @@ The staged TronLink adapter uses the same AstroCrown account record, expiring se
 - Xverse: [Connect to Xverse](https://docs.xverse.app/sats-connect/connecting-to-the-wallet/connect-to-xverse-wallet) · [getAddresses](https://docs.xverse.app/sats-connect/bitcoin-methods/getaddresses) · [signMessage](https://docs.xverse.app/sats-connect/bitcoin-methods/signmessage)
 - Leather: [getAddresses](https://docs.leather.io/developers/methods/getaddresses) · [signMessage](https://docs.leather.io/developers/bitcoin-methods/signmessage)
 - TronLink: [TIP-6963 provider discovery](https://docs.tronlink.org/dapp/getting-started/) · [provider events and TIP-6963](https://docs.tronlink.org/plugin-wallet/passive-messages/) · [TIP-191 message signing](https://docs.tronlink.org/dapp/message-signing/) · [TIP-3326 network switch](https://docs.tronlink.org/plugin-wallet/active-requests/)
+
+
+## Independent account workspace session isolation — implementation status
+
+The implementation is being developed in a separate feature branch and is documented in [Independent Account Workspace Session Isolation](ACCOUNT-WORKSPACE-SESSION-ISOLATION-IMPLEMENTATION-2026-12-11.md).
+
+The branch adds workspace-prefixed account API routing, workspace-scoped HttpOnly cookies, workspace-bound session-token hashes, workspace-bound primary-wallet challenges and an explicit no-opener **Open another workspace** action. The workspace identifier is non-secret routing metadata; owner-wallet signature verification remains the authentication authority.
+
+**Release status:** this implementation is not yet merged, staging-deployed or browser-qualified. The current `main` implementation must still be treated as using its existing shared root-scoped account session. Do not claim independent simultaneous account workspaces are available until the exact feature-branch CI and three-window real-browser qualification pass, the change is reviewed and merged, and staging is separately authorized and verified. No D1 migration or remote resource change is included in the current implementation.
