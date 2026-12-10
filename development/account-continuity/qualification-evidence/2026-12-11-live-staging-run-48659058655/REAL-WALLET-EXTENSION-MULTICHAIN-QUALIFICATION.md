@@ -119,3 +119,59 @@ A successful wallet-only connect does not qualify message signing. A signed mess
 - Live synthetic EVM browser test: `development/account-continuity/worker/scripts/test-account-browser-qualification.py`
 
 This document is a test protocol, not a claim that any real extension has passed. Update the evidence record only from observed outcomes.
+
+
+## 9. Required wallet-brand acceptance targets
+
+These brands are explicit compatibility targets and must have their own observed discovery, connection, selected-address and off-chain-signing result. A logo/catalogue entry, a shared chain family or a synthetic provider is not sufficient evidence.
+
+### Trust Wallet
+
+- Treat the Trust Wallet browser extension as an EVM provider first. Its official extension documentation describes standard Ethereum provider APIs and EIP-6963 discovery; qualify the actual provider announced by the user's installed extension, not a guessed `window.ethereum` alias.
+- The expected EVM proof is the same EIP-191 challenge and server-side verification used for other EVM wallets. Check cancellation, selected address, account change and chain change.
+- Do not infer that all of Trust Wallet's advertised chains can authenticate an AstroCrown account. Solana, Bitcoin, TRON and other networks require their own direct provider capability and existing AstroCrown verifier to be separately verified.
+
+### Coinbase Wallet
+
+- Treat the browser extension as an EVM provider. Prefer EIP-6963 discovery and verify the provider's actual wallet metadata (the documented Coinbase identifier is `com.coinbase.wallet`) rather than relying on whichever extension wins the shared `window.ethereum` slot.
+- Qualify EIP-1193 account access, chain ID, EIP-191 personal-message signature, cancellation and active-account changes. Confirm that a multi-provider wrapper does not create duplicate wallet cards or route a Coinbase selection to another installed provider.
+- Do not introduce Coinbase Wallet SDK, hosted onboarding or a relay merely to complete the extension test; the directly injected extension provider is the target.
+
+### Phantom
+
+- Qualify Phantom as two distinct adapter paths:
+  1. **EVM:** its direct `window.phantom.ethereum` provider, with the EIP-1193 / EIP-6963 discovery path and EIP-191 proof.
+  2. **Solana:** its direct Solana provider / Wallet Standard registration, mainnet identity check and supported off-chain message-signing feature (OCMS v1 where advertised, otherwise the supported `solana:signMessage` route).
+- Keep the EVM address and Solana public key as separate chain-scoped identities. Do not merge them merely because both are exposed by Phantom.
+- Test exact address re-checks before and after signing, cancellation and multiple-account selection. Do not test transaction signing.
+
+### Exodus
+
+- Exodus remains a required compatibility target, but the former Exodus Web3 Wallet browser extension is **not currently a valid direct-connection target**: Exodus says support ended on 1 October 2026, new users cannot install it, and existing extension users can no longer connect to Web3 apps. Exodus also says its mobile WalletConnect and dApp browser were removed.
+- Do not mark the existing `Exodus` desktop catalogue entry as a supported account-authentication adapter. Do not try to revive a discontinued extension, ask the user to import/export a seed phrase or private key, use WalletConnect, or substitute a custodial/hosted connection.
+- Exodus's newer Passkeys / embedded-wallet developer product is a distinct integration, not the discontinued Exodus Web3 extension. It documents EIP-6963 / Wallet Standard provider support and says a production app ID is required by contacting Exodus. This is not assumed to be free or in-scope for AstroCrown's $0 budget. Do not integrate it unless an independent no-cost route, product fit, custody model and security terms are verified.
+- Status until a supported direct interface is demonstrated: **BLOCKED / not qualified**, not "supported". Revisit only when Exodus provides a currently supported, user-controlled, no-cost direct provider that can complete AstroCrown's own off-chain challenge without relay or transaction authority.
+
+## 10. Required results matrix
+
+Maintain one row per wallet and chain route. Do not infer a successful chain route from another route using the same brand.
+
+| Wallet | EVM / EIP-191 | Solana | TRON | Bitcoin | Current next action |
+|---|---|---|---|---|---|
+| MetaMask | Real-extension test pending | Provider/chain route must be separately verified | Provider/chain route must be separately verified | Provider/chain route must be separately verified | Start with EVM |
+| Trust Wallet | Real-extension test pending | Verify direct provider and message-signing support | Verify direct provider and TIP-191 compatibility | Verify direct provider and BIP-322 compatibility | Test EVM first |
+| Coinbase Wallet | Real-extension test pending | Verify direct provider and message-signing support | Verify direct provider and TIP-191 compatibility | Verify direct provider and BIP-322 compatibility | Test EVM first |
+| Phantom | Real EVM-extension test pending | Real Wallet Standard / direct-provider test pending | Not assumed | Not assumed | Test EVM and Solana separately |
+| TronLink | Not assumed | Not assumed | Real-extension test pending | Not assumed | Test TRON |
+| Exodus | Former Web3 extension discontinued; blocked | Former Web3 extension discontinued; blocked | Not qualified | Not qualified | Revisit only with supported no-cost direct provider |
+| UniSat / Xverse / Leather | Not assumed | Not assumed | Not assumed | Real-provider tests pending | Test BIP-322 per provider |
+
+A row becomes PASSED only after the actual extension is identified, the user deliberately connects it, the exact chain and address are confirmed, the expected off-chain prompt is reviewed and approved, the server verifies the challenge, and the test stops at the safe unknown-owner boundary. Unsupported chain routes remain NOT QUALIFIED.
+
+## 11. Provider references
+
+- Trust Wallet: [official browser-extension and developer FAQ](https://trustwallet.com/browser-extension) — EVM provider API and EIP-6963 support.
+- Coinbase Wallet: [Coinbase Wallet injected Ethereum provider](https://main.d39g7xymw2r1c0.amplifyapp.com/wallet-sdk/docs/injected-provider) — EIP-1193 injected extension provider; confirm current provider metadata during the actual test.
+- Phantom: [Phantom Solana integration](https://docs.phantom.com/solana/integrating-phantom), [message signing](https://github.com/phantom/docs/blob/master/getting-started-with-solana/signing-a-message) and [browser extension setup](https://help.phantom.com/articles/4412436271635).
+- Exodus: [official notice ending support for Exodus Web3 Wallet](https://www.exodus.com/support/en/articles/8598807-getting-started-with-exodus-web3-wallet.), [ending WalletConnect and mobile dApp browser](https://www.exodus.com/support/en/articles/8598833-support-for-walletconnect-and-the-web3-browser-has-ended), [separate Passkeys embedded-wallet documentation](https://docs.exodus.com/passkeys/quickstart).
+- Multi-provider EVM discovery: [EIP-6963 specification](https://eips.ethereum.org/EIPS/eip-6963).
