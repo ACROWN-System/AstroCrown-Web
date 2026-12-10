@@ -2815,7 +2815,10 @@
         : entry.id === wallet.providerId;
     });
     if (!provider) {
-      showFeedback("This wallet is not currently detected. Use Add wallet to reconnect it before selecting it for an operation.", "error");
+      var undetectedError = new Error("This wallet is not currently detected. Use Add wallet to reconnect it before selecting it for an operation.");
+      undetectedError.name = "WalletProviderNotDetected";
+      showFeedback(undetectedError.message, "error");
+      showWalletConnectionFailureDialog(undetectedError);
       return;
     }
     var select = document.getElementById("account-wallet-provider");
@@ -2852,6 +2855,7 @@
       showFeedback("Wallet selected for the current browser session. No account was created or linked, and no transaction was authorized.", "success");
     } catch (error) {
       showFeedback(error.message || "The previously connected wallet could not be reselected.", "error");
+      showWalletConnectionFailureDialog(error);
     } finally {
       setBusy(false);
     }

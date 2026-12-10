@@ -70,3 +70,13 @@ test("an incomplete multi-address selection is not misreported as a failed conne
   const beforeCatch = connect.slice(0, connect.indexOf("} catch (error)"));
   assert.doesNotMatch(beforeCatch, /showWalletConnectionFailureDialog/);
 });
+
+test("reselecting a saved wallet uses the same clear failure dialog when unavailable or re-confirmation fails", () => {
+  const start = ui.indexOf("async function selectWalletOnlyConnection(connectionId)");
+  const end = ui.indexOf("\n  function walletSessionListMarkup()", start);
+  assert.ok(start >= 0 && end > start);
+  const select = ui.slice(start, end);
+  assert.match(select, /WalletProviderNotDetected/);
+  assert.match(select, /showWalletConnectionFailureDialog\\(undetectedError\\)/);
+  assert.match(select, /showWalletConnectionFailureDialog\\(error\\)/);
+});
