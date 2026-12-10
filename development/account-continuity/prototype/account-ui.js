@@ -66,7 +66,7 @@
     window.crypto.getRandomValues(random);
     var binary = "";
     for (var i = 0; i < random.length; i++) binary += String.fromCharCode(random[i]);
-    return window.btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    return window.btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
   }
 
   function initializeAccountWorkspace() {
