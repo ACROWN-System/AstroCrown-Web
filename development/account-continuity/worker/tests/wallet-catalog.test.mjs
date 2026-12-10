@@ -595,3 +595,18 @@ test("Bitcoin session re-selection refreshes the provider and verifies its curre
     "Bitcoin mainnet must not be asserted solely from the wallet family",
   );
 });
+
+test("EVM wallet reuse checks already-authorized addresses before requesting account access", () => {
+  const authStart = ui.indexOf("async function authenticateWithPrimaryWallet");
+  const providerStart = ui.indexOf("var provider = selectedWalletProviderFromForm();", authStart);
+  const accountSelectStart = ui.indexOf('var accountSelect = document.getElementById("account-wallet-account");', providerStart);
+  assert.ok(authStart >= 0 && providerStart > authStart && accountSelectStart > providerStart);
+  const accessFlow = ui.slice(providerStart, accountSelectStart);
+  const existingAccessCheck = accessFlow.indexOf('var accounts = await provider.request({ method: "eth_accounts" });');
+  const interactiveAccessRequest = accessFlow.indexOf('accounts = await provider.request({ method: "eth_requestAccounts" });');
+  assert.ok(existingAccessCheck >= 0, "existing EVM permission must be checked first");
+  assert.ok(interactiveAccessRequest > existingAccessCheck, "interactive account access is only the fallback");
+  assert.match(accessFlow, /if \(!Array\.isArray\(accounts\) \|\| !accounts\.length\) \{/);
+  assert.doesNotMatch(accessFlow, /wallet_requestPermissions/, "MetaMask-specific permission requests must not precede the existing-access check");
+  assert.doesNotMatch(accessFlow, /walletAccessGrantedProviderId/, "connection reuse must be based on provider authorization, not a tab-local flag");
+});

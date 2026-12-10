@@ -66,13 +66,21 @@ jobs:
               "privacyPolicyVersion",
               "walletLossAcknowledged",
               "eip6963:requestProvider",
-              "wallet_requestPermissions",
+              "eth_accounts",
+              "eth_requestAccounts",
               "personal_sign",
               "astrocrown:wallet-session-changed",
           )
           missing = [item for item in required_ui if item not in ui]
           if missing:
               raise SystemExit(f"Wallet-only account UI is missing required controls: {missing}")
+
+          if "wallet_requestPermissions" in ui:
+              raise SystemExit(
+                  "EVM account access must reuse already-authorized eth_accounts and request "
+                  "eth_requestAccounts only when no account is exposed; do not require a "
+                  "wallet-specific permission prompt."
+              )
 
           obsolete_signup_steps = (
               "account-create-review-step",
