@@ -393,7 +393,14 @@ def main() -> int:
             assert account_menu.is_hidden(), (
                 "The authenticated account menu should remain closed until the user explicitly opens it."
             )
-            page.locator("#open-account-dialog").click()
+            account_trigger = page.locator("#open-account-dialog")
+            assert account_trigger.get_attribute("data-account-authenticated") == "true", (
+                "The account avatar did not retain the authenticated server session state after signup."
+            )
+            assert account_trigger.get_attribute("aria-haspopup") == "menu", (
+                "The authenticated account avatar did not expose its account-menu role."
+            )
+            account_trigger.click()
             account_menu.wait_for(state="visible", timeout=10000)
 
             # Three top-level pages in the same Chromium browser context share the
