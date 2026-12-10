@@ -386,6 +386,12 @@ def main() -> int:
             )
             record("New account identifier and primary owner were confirmed after signup")
 
+            # The account dashboard remains open after the signup result. Close it
+            # before exercising the header's separate Account menu.
+            page.locator("#account-dialog-close").click()
+            page.locator("#account-dialog").wait_for(state="hidden", timeout=10000)
+            page.locator("#open-account-dialog").click()
+
             # Three top-level pages in the same Chromium browser context share the
             # browser cookie jar but must keep independent workspace sessions.
             page.locator("#open-account-dialog").click()
@@ -504,6 +510,17 @@ def main() -> int:
 
             workspace_b_page.close()
             workspace_c_page.close()
+
+            # Return to the first account's profile so the remaining link/logout
+            # qualification continues in the original authenticated workspace.
+            page.locator("#open-account-dialog").click()
+            account_menu = page.locator("#account-menu")
+            account_menu.wait_for(state="visible", timeout=10000)
+            account_menu.locator('[data-account-menu-action="profile"]').click()
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+                timeout=15000,
+            )
 
             # The new standard account is not automatically a Genesis enrolment.
             genesis_profile = page.evaluate(
