@@ -192,7 +192,11 @@ def main() -> int:
             assert page.locator('meta[name="astro-account-runtime"]').get_attribute("content") == "worker-staging", (
                 "The restricted staging site build did not include the account Worker runtime marker."
             )
-            record("Browser opened the HTTPS local Worker homepage")
+            workspace_id = page.evaluate("() => sessionStorage.getItem('astrocrown.account.workspace.v1')")
+            assert isinstance(workspace_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{22}", workspace_id), (
+                "The browser did not initialize a cryptographically random account workspace identifier."
+            )
+            record("Browser opened the HTTPS local Worker homepage with an independent account workspace")
 
             # Confirm the page-specific safety notice and the server-side acknowledgement.
             notice = page.locator("[data-page-status-dialog]")
@@ -249,7 +253,7 @@ def main() -> int:
             )
             wallet_status = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -329,7 +333,7 @@ def main() -> int:
             )
             status = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -364,7 +368,7 @@ def main() -> int:
             # linking, logout and owner-wallet continuity below.
             created_status = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -383,7 +387,7 @@ def main() -> int:
             # The new standard account is not automatically a Genesis enrolment.
             genesis_profile = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/genesis/me", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/genesis/me", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -420,7 +424,7 @@ def main() -> int:
             )
             after_link = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -442,7 +446,7 @@ def main() -> int:
             page.locator("#account-signout").click()
             page.wait_for_function(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   const body = await response.json();
                   return body.authenticated === false;
                 }""",
@@ -487,7 +491,7 @@ def main() -> int:
             )
             rejected_status = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
@@ -523,7 +527,7 @@ def main() -> int:
             )
             restored = page.evaluate(
                 """async () => {
-                  const response = await fetch("/api/account/status", { credentials: "same-origin", cache: "no-store" });
+                  const response = await fetch("/w/" + sessionStorage.getItem("astrocrown.account.workspace.v1") + "/api/account/status", { credentials: "same-origin", cache: "no-store" });
                   return { status: response.status, body: await response.json() };
                 }"""
             )
