@@ -6,6 +6,10 @@ const ui = await readFile(
   new URL("../../prototype/account-ui.js", import.meta.url),
   "utf8",
 );
+const adminWalletUi = await readFile(
+  new URL("../../prototype/admin-wallet-ui.js", import.meta.url),
+  "utf8",
+);
 const worker = await readFile(
   new URL("../src/index.js", import.meta.url),
   "utf8",
@@ -614,4 +618,20 @@ test("EVM wallet reuse checks already-authorized addresses before requesting acc
   assert.match(accessFlow, /if \(!Array\.isArray\(accounts\) \|\| !accounts\.length\) \{/);
   assert.doesNotMatch(accessFlow, /wallet_requestPermissions/, "MetaMask-specific permission requests must not precede the existing-access check");
   assert.doesNotMatch(accessFlow, /walletAccessGrantedProviderId/, "connection reuse must be based on provider authorization, not a tab-local flag");
+});
+
+test("administrator wallet and account requests retain their active workspace context", () => {
+  assert.match(ui, /Object\.defineProperty\(window, "AstroCrownAccountWorkspaceAPI"/);
+  assert.match(ui, /apiPath: function \(path\)[\s\S]*?return "\/w\/" \+ accountWorkspaceId \+ path/);
+  assert.match(ui, /window\.AstroCrownAccountWorkspaceAPI\.apiPath\(path\)/);
+
+  const routeHelper = adminWalletUi.indexOf("function workspaceApiPath(path)");
+  const requestHelper = adminWalletUi.indexOf("async function requestJson(path, body)");
+  assert.ok(routeHelper >= 0 && requestHelper > routeHelper);
+  assert.match(adminWalletUi.slice(routeHelper, requestHelper), /AstroCrownAccountWorkspaceAPI/);
+  assert.match(adminWalletUi.slice(routeHelper, requestHelper), /throw new Error\("The account workspace context is unavailable/);
+  assert.match(adminWalletUi, /fetch\(workspaceApiPath\(path\), options\)/);
+  assert.doesNotMatch(adminWalletUi, /fetch\(path, options\)/);
+  assert.match(adminWalletUi, /requestJson\("\/api\/admin\/wallet-options"/);
+  assert.match(adminWalletUi, /requestJson\("\/api\/account\/status"/);
 });
