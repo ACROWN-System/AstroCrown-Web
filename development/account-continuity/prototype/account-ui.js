@@ -3755,16 +3755,8 @@
   });
   document.addEventListener("astrocrown:open-wallet-dialog", openWalletDialog);
   if (accountMenu) {
-    var accountMenuHoverEnabled = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    if (accountMenuHoverEnabled && openButton && openButton.parentElement) {
-      var accountMenuSlot = openButton.parentElement;
-      accountMenuSlot.addEventListener("mouseenter", function () {
-        if (accountState && accountState.authenticated === true) openAccountMenu(false);
-      });
-      accountMenuSlot.addEventListener("mouseleave", function () {
-        if (accountMenu && !accountMenu.contains(document.activeElement)) closeAccountMenu(false);
-      });
-    }
+    // Keep this menu click/keyboard driven. A hover-open handler can fire
+    // before the avatar click handler and make that same click close the menu.
     accountMenu.addEventListener("focusout", function (event) {
       if (!accountMenu.contains(event.relatedTarget) &&
           !(openButton && openButton.contains(event.relatedTarget))) closeAccountMenu(false);
