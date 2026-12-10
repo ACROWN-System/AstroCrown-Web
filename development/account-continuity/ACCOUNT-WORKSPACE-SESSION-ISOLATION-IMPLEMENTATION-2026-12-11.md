@@ -65,27 +65,28 @@ The tests are necessary but do not replace manual qualification with the intende
 
 ## 5. Qualification completed on PR #264
 
-**Result:** Passed on exact head `fde9c09872ebde4aff68fa35014ed85e7933b886` on 11 December 2026. The browser qualification used three separate top-level pages in one Chromium browser context and three distinct synthetic primary-owner wallets. It verified:
+**Result:** The complete three-window Chromium wallet/account qualification passed on runtime commit `fde9c09872ebde4aff68fa35014ed85e7933b886` on 11 December 2026. It used three top-level pages in one Chromium browser context and three distinct synthetic primary-owner wallets.
 
-1. each window receives a different workspace identifier;
-2. each owner wallet signs in only to its intended workspace;
-3. a workspace opened from the Account menu does not inherit the opener's session;
-4. reload and navigation preserve the same workspace and account;
-5. sign-in, sign-out, session expiry and account switching in one window do not affect the other two;
-6. a token from workspace A is rejected when deliberately replayed against workspace B;
-7. workspace A's cookie is not sent to workspace B's API path;
-8. a challenge issued in workspace A is rejected when submitted through workspace B or the legacy route;
-9. wallet extension account/network changes abort the affected operation rather than silently substituting identity;
-10. administrator step-up, additional-wallet management and revocation remain bound to the correct workspace.
+The end-to-end browser run verified:
+- three separate workspace identifiers and separate page-status acknowledgements;
+- the **Open another workspace** action opened a new top-level page with `window.opener === null`;
+- workspace A and workspace B authenticated two different primary-owner wallets and received different AstroCrown account IDs;
+- workspace C remained signed out;
+- signing into B did not disturb A, and signing out of A left B authenticated;
+- Genesis remained separate from standard account creation;
+- the secondary wallet linked only after owner and candidate-wallet off-chain signatures;
+- the linked secondary wallet could not substitute for the immutable owner wallet;
+- the original owner wallet could sign back into the same account;
+- the test observed no blockchain transactions and no uncaught browser JavaScript errors.
 
-The successful browser evidence reported: two distinct owner accounts simultaneously authenticated in workspaces A and B; workspace C remained signed out; signing out of A left B authenticated; Genesis was not automatically enrolled; an additional wallet required owner and secondary off-chain signatures; a linked wallet could not replace the owner; the original owner could sign back into the same account; no blockchain transaction was submitted; and no uncaught browser JavaScript errors occurred.
+The Worker regression suite also passed. The new workspace tests cover strict workspace-path routing, explicit legacy routing, distinct cookie names and Path scopes, HttpOnly/SameSite cookie properties, domain-separated session hashes, challenge-to-workspace binding and rejection of malformed workspace paths. These are focused helper/source regression tests; they should not be described as a full adversarial cross-origin or session-expiry test.
 
-The exact PR head also passed Account Staging Worker Qualification (248 Worker tests plus the local schema/build/API/read-only-preflight stages), Wallet-Only Account UI and Independent Case Module Tests, Homepage Browser Smoke, Cloudflare Pages Static Preview Build, NOVA RSI Engine CI, NOVA RSI CodeQL Security Analysis and External Review Pipeline CI.
+The exact runtime commit also passed Account Staging Worker Qualification (248 Worker tests plus local schema/build/API/read-only-preflight stages), Wallet-Only Account UI and Independent Case Module Tests, Homepage Browser Smoke, Cloudflare Pages Static Preview Build, NOVA RSI Engine CI, NOVA RSI CodeQL Security Analysis and External Review Pipeline CI.
 
-These results qualify the feature branch and local ephemeral test environment. They do not constitute a remote staging deployment or production release. Before staging, review the complete request routing, cookie issuance/deletion, session hashes and challenge flow on the exact merge commit, then run the separately authorized deployment preflight and browser verification.
+**Qualification boundary:** these results establish the feature branch's automated and local ephemeral qualification. They do not establish remote staging behaviour or a production release. Before staging, review the complete request routing, cookie issuance/deletion, session hashes and challenge flow on the exact merge commit, then run the separately authorized deployment preflight and browser verification.
 
 ## 6. Release boundary
 
 - This branch does not change `main`, any deployed Worker or remote D1 database.
 - No shared migration, staging deployment, production deployment, Genesis payment activation, transaction, token approval, billing setting, paid service or new infrastructure is authorized.
-- Until merge, deployment and three-window browser qualification are completed, the deployed website must be described as using its existing single root-scoped session cookie, not as supporting independent simultaneous account workspaces.
+- The three-window feature-branch qualification is complete, but PR #264 is not merged or staged. The deployed website therefore still uses its existing single root-scoped session cookie and must not be described as supporting independent simultaneous account workspaces until a reviewed merge and separately authorized staging deployment are completed.
