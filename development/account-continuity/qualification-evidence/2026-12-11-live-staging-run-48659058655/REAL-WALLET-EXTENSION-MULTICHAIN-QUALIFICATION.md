@@ -152,7 +152,14 @@ These brands are explicit compatibility targets and must have their own observed
 - Exodus's newer Passkeys / embedded-wallet developer product is a distinct integration, not the discontinued Exodus Web3 extension. It documents EIP-6963 / Wallet Standard provider support and says a production app ID is required by contacting Exodus. This is not assumed to be free or in-scope for AstroCrown's $0 budget. Do not integrate it unless an independent no-cost route, product fit, custody model and security terms are verified.
 - Status until a supported direct interface is demonstrated: **BLOCKED / not qualified**, not "supported". Revisit only when Exodus provides a currently supported, user-controlled, no-cost direct provider that can complete AstroCrown's own off-chain challenge without relay or transaction authority.
 
-## 10. Required results matrix
+## 10. Browser interoperability notes
+
+
+- For the current desktop Edge environment, record the browser version with the Phantom extension result. Phantom's own help page says Chromium-based Edge can run the extension but is not an officially supported browser. A successful Edge test is therefore an observed compatibility result, not vendor-supported certification. [Phantom browser extension setup](https://help.phantom.com/articles/4412436271635).
+- EIP-6963 should allow multiple independently injected EVM providers to be discovered in one page, but extension-specific default-wallet settings can still affect which provider is announced or selected. Phantom documents an "Always Ask" option for EVM connections and recommends separate browser profiles when extensions compete. Do not allow silent provider substitution; verify the selected provider identity and exact address on every connection. [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) · [Phantom multiple-wallet guidance](https://help.phantom.com/articles/12182813094163).
+- Trust Wallet's official extension page states it supports Chrome and Chromium-based Edge and exposes standard Ethereum provider APIs plus EIP-6963. Coinbase's injected-provider documentation describes an EIP-1193 extension provider; verify current live `info.name`, `rdns`, provider object identity and event behavior rather than assuming a particular extension version. [Trust Wallet extension](https://trustwallet.com/browser-extension) · [Coinbase injected provider](https://main.d39g7xymw2r1c0.amplifyapp.com/wallet-sdk/docs/injected-provider).
+
+## 11. Required results matrix
 
 Maintain one row per wallet and chain route. Do not infer a successful chain route from another route using the same brand.
 
@@ -168,7 +175,7 @@ Maintain one row per wallet and chain route. Do not infer a successful chain rou
 
 A row becomes PASSED only after the actual extension is identified, the user deliberately connects it, the exact chain and address are confirmed, the expected off-chain prompt is reviewed and approved, the server verifies the challenge, and the test stops at the safe unknown-owner boundary. Unsupported chain routes remain NOT QUALIFIED.
 
-## 11. Provider references
+## 12. Provider references
 
 - Trust Wallet: [official browser-extension and developer FAQ](https://trustwallet.com/browser-extension) — EVM provider API and EIP-6963 support.
 - Coinbase Wallet: [Coinbase Wallet injected Ethereum provider](https://main.d39g7xymw2r1c0.amplifyapp.com/wallet-sdk/docs/injected-provider) — EIP-1193 injected extension provider; confirm current provider metadata during the actual test.
