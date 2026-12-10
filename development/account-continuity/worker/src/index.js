@@ -2498,9 +2498,9 @@ export {
 export default {
   async fetch(request, env) {
     try {
-      const routedRequest = routeWorkspaceRequest(request);
-      const restricted = gate(routedRequest, env);
+      const restricted = gate(request, env);
       if (restricted) return restricted;
+      const routedRequest = routeWorkspaceRequest(request);
       const config = configuration(env, routedRequest);
       if (routedRequest.method === "OPTIONS") return json(405, { error: "Cross-origin requests are not enabled." });
       if (new URL(routedRequest.url).origin !== config.origin) return json(403, { error: "The request host could not be verified." });
