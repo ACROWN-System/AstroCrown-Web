@@ -1415,7 +1415,7 @@ async function issuePrimaryWalletAuthenticationChallenge(db, env, request, paylo
   await rateLimit(db, env, request, "primary-wallet-auth-options", "wallet-sign-in", 20, 300);
   const now = Math.floor(Date.now() / 1000);
   const expires = now + CHALLENGE_SECONDS;
-  const challengeId = b64u(bytes(24));
+  const challengeId = workspaceChallengeId(request);
   const nonce = hex(bytes(16));
   const issuedAt = new Date(now * 1000).toISOString();
   const expiresAt = new Date(expires * 1000).toISOString();
