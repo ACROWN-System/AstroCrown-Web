@@ -44,6 +44,8 @@ A workspace identifier is routing context only. It is not an identity, credentia
 - Cross-workspace challenge replay, token-hash reuse, logout and session substitution must fail closed.
 - Wallet provider state may still be shared by a browser extension across windows. The account-session isolation change does not by itself guarantee independent wallet-provider selections or protect blockchain assets from a compromised wallet key.
 - The implementation does not add account recovery, owner-wallet replacement, social recovery, administrator takeover, seed-phrase handling, asset custody or transaction authority.
+- This is an isolation mechanism for ordinary independent workspace routing and session selection, not an adversarial sandbox between scripts executing with authority on the same origin. Same-origin XSS or malicious same-origin code remains capable of abusing the authenticated authority available in the compromised page; Path-scoped cookies do not, by themselves, prevent same-origin XSS. Existing CSP, output encoding, dependency review, origin/CSRF checks and least-privilege API controls remain essential.
+- A workspace identifier is not proof of identity and must never be treated as an authorization credential. The server still requires the matching HttpOnly session cookie, workspace-bound token hash and normal authorization checks.
 
 ## 4. Automated regression coverage added
 
