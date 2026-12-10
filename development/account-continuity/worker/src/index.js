@@ -6,6 +6,10 @@ import { normalizeBitcoinMainnetAddress, createBitcoinPrimaryWalletSignInMessage
 import { normalizeTronPrimaryWalletAddress, createTronPrimaryWalletSignInMessage, verifyTronPrimaryWalletSignature, TRON_MAINNET_CHAIN_REFERENCE, TRON_MAINNET_CHAIN_NAMESPACE, TRON_TIP191_PROOF_METHOD, TRON_WALLET_FAMILY, TRON_ADDRESS_FORMAT } from "./tron-auth.js";
 
 const SESSION_COOKIE = "acrown_account_session";
+const SESSION_COOKIE_PREFIX = "acrown_account_session_";
+const LEGACY_WORKSPACE_ID = "legacy";
+const WORKSPACE_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+const REQUEST_WORKSPACES = new WeakMap();
 const SESSION_SECONDS = 1800;
 const CHALLENGE_SECONDS = 300;
 const MAX_BODY_BYTES = 65536;
@@ -109,11 +113,75 @@ function cookie(request, name) {
   }
   return null;
 }
-function sessionCookie(token, url) {
-  return SESSION_COOKIE + "=" + token + "; Path=/; Max-Age=" + SESSION_SECONDS + "; HttpOnly; SameSite=Strict" + (url.protocol === "https:" ? "; Secure" : "");
+function workspaceIdForRequest(request) {
+  return REQUEST_WORKSPACES.get(request) || LEGACY_WORKSPACE_ID;
 }
-function clearCookie(url) {
-  return SESSION_COOKIE + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict" + (url.protocol === "https:" ? "; Secure" : "");
+function sessionCookieNameForWorkspace(workspaceId) {
+  if (workspaceId === LEGACY_WORKSPACE_ID) return SESSION_COOKIE;
+  if (typeof workspaceId !== "string" || !WORKSPACE_ID_PATTERN.test(workspaceId)) {
+    throw fail(400, "The account workspace identifier is invalid.");
+  }
+  return SESSION_COOKIE_PREFIX + workspaceId;
+}
+function workspaceCookiePath(workspaceId) {
+  if (workspaceId === LEGACY_WORKSPACE_ID) return "/";
+  if (typeof workspaceId !== "string" || !WORKSPACE_ID_PATTERN.test(workspaceId)) {
+    throw fail(400, "The account workspace identifier is invalid.");
+  }
+  return "/w/" + workspaceId + "/";
+}
+function sessionCookieToken(request) {
+  return cookie(request, sessionCookieNameForWorkspace(workspaceIdForRequest(request)));
+}
+async function workspaceSessionHash(workspaceId, token) {
+  if (workspaceId === LEGACY_WORKSPACE_ID) return hashText(token);
+  return hashText("astrocrown-account-session-v1:" + workspaceId + ":" + token);
+}
+async function sessionTokenHash(request, token) {
+  return workspaceSessionHash(workspaceIdForRequest(request), token);
+}
+function sessionCookie(token, url, workspaceId) {
+  const name = sessionCookieNameForWorkspace(workspaceId);
+  const path = workspaceCookiePath(workspaceId);
+  return name + "=" + token + "; Path=" + path + "; Max-Age=" + SESSION_SECONDS + "; HttpOnly; SameSite=Strict" + (url.protocol === "https:" ? "; Secure" : "");
+}
+function clearCookie(url, workspaceId) {
+  const name = sessionCookieNameForWorkspace(workspaceId);
+  const path = workspaceCookiePath(workspaceId);
+  return name + "=; Path=" + path + "; Max-Age=0; HttpOnly; SameSite=Strict" + (url.protocol === "https:" ? "; Secure" : "");
+}
+function requestWithWorkspace(sourceRequest, input, init) {
+  const request = new Request(input, init);
+  REQUEST_WORKSPACES.set(request, workspaceIdForRequest(sourceRequest));
+  return request;
+}
+function requestForWorkspace(input, init, workspaceId) {
+  const request = new Request(input, init);
+  REQUEST_WORKSPACES.set(request, workspaceId);
+  return request;
+}
+function routeWorkspaceRequest(request) {
+  const url = new URL(request.url);
+  const match = /^\/w\/([A-Za-z0-9_-]{22})(\/api\/.*)$/.exec(url.pathname);
+  if (!match) {
+    if (url.pathname.startsWith("/w/")) throw fail(404, "The account workspace API route is invalid.");
+    REQUEST_WORKSPACES.set(request, LEGACY_WORKSPACE_ID);
+    return request;
+  }
+  const workspaceId = match[1];
+  url.pathname = match[2];
+  const routed = new Request(url.toString(), request);
+  REQUEST_WORKSPACES.set(routed, workspaceId);
+  return routed;
+}
+function workspaceChallengeId(request) {
+  const random = b64u(bytes(24));
+  const workspaceId = workspaceIdForRequest(request);
+  return workspaceId === LEGACY_WORKSPACE_ID ? random : workspaceId + "_" + random;
+}
+function challengeBelongsToWorkspace(challengeId, workspaceId) {
+  if (typeof challengeId !== "string") return false;
+  return workspaceId === LEGACY_WORKSPACE_ID || challengeId.startsWith(workspaceId + "_");
 }
 function browserRecognitionCookie(token, url) {
   return BROWSER_RECOGNITION_COOKIE + "=" + token + "; Path=/; Max-Age=" + BROWSER_RECOGNITION_SECONDS + "; HttpOnly; SameSite=Strict" + (url.protocol === "https:" ? "; Secure" : "");
@@ -238,9 +306,9 @@ async function rateLimit(db, env, request, action, subject, maximum, seconds) {
 async function activeAccount(db, request) {
   // Browser recognition is never consulted here. Only a server session created
   // after a fresh, verified primary-wallet signature grants account access.
-  const token = cookie(request, SESSION_COOKIE);
+  const token = sessionCookieToken(request);
   if (!token) return null;
-  const tokenHash = await hashText(token);
+  const tokenHash = await sessionTokenHash(request, token);
   const now = Math.floor(Date.now() / 1000);
   const row = await db.prepare(
     "SELECT a.*, s.expires_at, s.admin_wallet_address, s.admin_authenticated_at, s.admin_expires_at " +
@@ -389,9 +457,9 @@ const ADMIN_PERMISSION_HOLDER_SQL =
   "AND w.active = 1 AND p.permission = ? LIMIT 1";
 async function requireAdminPermission(db, account, request, permission) {
   if (!ADMIN_PERMISSION_NAMES.includes(permission)) throw fail(403, "The requested administrator permission is not recognized.");
-  const token = cookie(request, SESSION_COOKIE);
+  const token = sessionCookieToken(request);
   if (!token) throw fail(401, "Sign in before using administrator services.");
-  const tokenHash = await hashText(token);
+  const tokenHash = await sessionTokenHash(request, token);
   const now = Math.floor(Date.now() / 1000);
   const holder = await db.prepare(ADMIN_PERMISSION_HOLDER_SQL)
     .bind(tokenHash, account.account_id, now, now, now, permission).first();
@@ -486,10 +554,10 @@ async function requireFreshAdminWalletSession(db, account, request) {
   if (state.adminSessionAuthorized !== true) {
     throw fail(403, "A fresh signature from an active enrolled administrator wallet is required.");
   }
-  const token = cookie(request, SESSION_COOKIE);
+  const token = sessionCookieToken(request);
   if (!token) throw fail(401, "The ordinary account session is no longer active.");
   return {
-    tokenHash: await hashText(token),
+    tokenHash: await sessionTokenHash(request, token),
     walletAddress: state.adminWalletAddress,
     now: Math.floor(Date.now() / 1000),
   };
@@ -555,9 +623,9 @@ async function issueAdminWalletEnrollmentChallenge(db, env, request, payload, co
     purpose = "wallet-enrollment";
     actorWalletAddress = stepUp.walletAddress;
   }
-  const token = cookie(request, SESSION_COOKIE);
+  const token = sessionCookieToken(request);
   if (!token) throw fail(401, "The ordinary account session is no longer active.");
-  const sessionHash = await hashText(token);
+  const sessionHash = await sessionTokenHash(request, token);
   const now = Math.floor(Date.now() / 1000);
   const expires = now + CHALLENGE_SECONDS;
   const challengeId = b64u(bytes(24));
@@ -597,9 +665,9 @@ async function verifyAdminWalletEnrollment(db, env, request, payload) {
   if (typeof payload.challengeId !== "string" || !/^[A-Za-z0-9_-]{24,64}$/.test(payload.challengeId)) {
     throw fail(400, "The administrator wallet challenge reference is invalid.");
   }
-  const token = cookie(request, SESSION_COOKIE);
+  const token = sessionCookieToken(request);
   if (!token) throw fail(401, "The ordinary account session is no longer active.");
-  const sessionHash = await hashText(token);
+  const sessionHash = await sessionTokenHash(request, token);
   const now = Math.floor(Date.now() / 1000);
   const challenge = await db.prepare(
     "SELECT * FROM auth_admin_wallet_challenges WHERE challenge_id = ? AND account_id = ? " +
@@ -692,8 +760,8 @@ async function verifyAdminWalletEnrollment(db, env, request, payload) {
       Number(results?.[2]?.meta?.changes || 0) !== 1) {
     throw fail(409, "Wallet enrollment state changed during verification. Refresh and begin again.");
   }
-  const refreshed = await activeAccount(db, new Request(request.url, {
-    headers: { Cookie: SESSION_COOKIE + "=" + token },
+  const refreshed = await activeAccount(db, requestWithWorkspace(request, request.url, {
+    headers: { Cookie: sessionCookieNameForWorkspace(workspaceIdForRequest(request)) + "=" + token },
   }));
   const result = await summary(db, refreshed);
   result.walletEnrolledAddress = address;
@@ -720,9 +788,9 @@ async function issueAdminWalletChallenge(db, env, request, payload, config) {
     "AND address = ? COLLATE NOCASE AND chain_id = ? AND active = 1"
   ).bind(account.account_id, address, chainId).first();
   if (!wallet) throw fail(403, "That wallet is not registered for this administrator account.");
-  const token = cookie(request, SESSION_COOKIE);
+  const token = sessionCookieToken(request);
   if (!token) throw fail(401, "The ordinary account session is no longer active.");
-  const sessionHash = await hashText(token);
+  const sessionHash = await sessionTokenHash(request, token);
   const now = Math.floor(Date.now() / 1000);
   const expires = now + CHALLENGE_SECONDS;
   const challengeId = b64u(bytes(24));
@@ -759,9 +827,9 @@ async function verifyAdminWalletChallenge(db, env, request, payload, config) {
   if (typeof payload.challengeId !== "string" || !/^[A-Za-z0-9_-]{24,64}$/.test(payload.challengeId)) {
     throw fail(400, "The administrator wallet challenge reference is invalid.");
   }
-  const token = cookie(request, SESSION_COOKIE);
+  const token = sessionCookieToken(request);
   if (!token) throw fail(401, "The ordinary account session is no longer active.");
-  const sessionHash = await hashText(token);
+  const sessionHash = await sessionTokenHash(request, token);
   const now = Math.floor(Date.now() / 1000);
   const challenge = await db.prepare(
     "SELECT * FROM auth_admin_wallet_challenges WHERE challenge_id = ? AND account_id = ? " +
@@ -828,8 +896,8 @@ async function verifyAdminWalletChallenge(db, env, request, payload, config) {
       Number(results?.[1]?.meta?.changes || 0) !== 1) {
     throw fail(409, "Administrator wallet state changed during verification. Sign in and try again.");
   }
-  const refreshed = await activeAccount(db, new Request(request.url, {
-    headers: { Cookie: SESSION_COOKIE + "=" + token },
+  const refreshed = await activeAccount(db, requestWithWorkspace(request, request.url, {
+    headers: { Cookie: sessionCookieNameForWorkspace(workspaceIdForRequest(request)) + "=" + token },
   }));
   const result = await summary(db, refreshed);
   if (result.adminSessionAuthorized !== true) throw fail(403, "The wallet signature was accepted, but the administrator session did not pass the final authorization check.");
@@ -841,9 +909,9 @@ async function endAdminWalletSession(db, request, payload) {
   if (Object.keys(payload).length !== 0) throw fail(400, "Administrator wallet sign-out accepts no request fields.");
   const account = await activeAccount(db, request);
   if (!account) throw fail(401, "Sign in before ending administrator access.");
-  const token = cookie(request, SESSION_COOKIE);
+  const token = sessionCookieToken(request);
   if (!token) throw fail(401, "The ordinary account session is no longer active.");
-  const sessionHash = await hashText(token);
+  const sessionHash = await sessionTokenHash(request, token);
   const previousAddress = account.admin_wallet_address || null;
   const result = await db.batch([
     db.prepare(
@@ -857,8 +925,8 @@ async function endAdminWalletSession(db, request, payload) {
       JSON.stringify({ purpose: "administrator-session-ended" }), previousAddress),
   ]);
   if (Number(result?.[0]?.meta?.changes || 0) !== 1) throw fail(401, "The ordinary account session is no longer active.");
-  const refreshed = await activeAccount(db, new Request(request.url, {
-    headers: { Cookie: SESSION_COOKIE + "=" + token },
+  const refreshed = await activeAccount(db, requestWithWorkspace(request, request.url, {
+    headers: { Cookie: sessionCookieNameForWorkspace(workspaceIdForRequest(request)) + "=" + token },
   }));
   const state = await summary(db, refreshed);
   state.message = "Administrator access ended. Your ordinary AstroCrown account remains signed in.";
@@ -915,8 +983,8 @@ async function revokeAdminWallet(db, request, payload) {
       Number(results?.[2]?.meta?.changes || 0) !== 1) {
     throw fail(409, "The administrator wallet changed during revocation. Refresh wallet status and try again.");
   }
-  const refreshed = await activeAccount(db, new Request(request.url, {
-    headers: { Cookie: SESSION_COOKIE + "=" + cookie(request, SESSION_COOKIE) },
+  const refreshed = await activeAccount(db, requestWithWorkspace(request, request.url, {
+    headers: { Cookie: sessionCookieNameForWorkspace(workspaceIdForRequest(request)) + "=" + sessionCookieToken(request) },
   }));
   return json(200, await summary(db, refreshed));
 }
@@ -1087,8 +1155,8 @@ async function acknowledgeAdminRevocationNotice(db, request, payload) {
   if (Number(result.meta?.changes || 0) !== 1) {
     throw fail(404, "That unacknowledged administrator notice could not be found for this account.");
   }
-  const refreshed = await activeAccount(db, new Request(request.url, {
-    headers: { Cookie: SESSION_COOKIE + "=" + cookie(request, SESSION_COOKIE) },
+  const refreshed = await activeAccount(db, requestWithWorkspace(request, request.url, {
+    headers: { Cookie: sessionCookieNameForWorkspace(workspaceIdForRequest(request)) + "=" + sessionCookieToken(request) },
   }));
   return json(200, await summary(db, refreshed));
 }
@@ -1165,7 +1233,7 @@ async function issueAdditionalWalletLinkChallenge(db, env, request, payload, con
     ).bind(account.account_id, address, chainId).first();
     if (!linked) throw fail(404, "That additional wallet is not currently linked to this account.");
   }
-  const token = cookie(request, SESSION_COOKIE);
+  const token = sessionCookieToken(request);
   if (!token) throw fail(401, "The ordinary account session is no longer active.");
   const now = Math.floor(Date.now() / 1000);
   const expires = now + CHALLENGE_SECONDS;
@@ -1183,7 +1251,7 @@ async function issueAdditionalWalletLinkChallenge(db, env, request, payload, con
   await db.prepare(
     "INSERT INTO auth_wallet_link_challenges(challenge_id,account_id,session_token_hash,action,owner_address,owner_chain_id,address,chain_id,message,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
   ).bind(
-    challengeId, account.account_id, await hashText(token), payload.action,
+    challengeId, account.account_id, await sessionTokenHash(request, token), payload.action,
     ownerAddress, ownerChainId, address, chainId, message, now, expires,
   ).run();
   return json(200, {
@@ -1214,9 +1282,9 @@ async function verifyAdditionalWalletLink(db, env, request, payload) {
   }
   const account = await activeAccount(db, request);
   if (!account) throw fail(401, "Sign in with your permanent owner wallet before managing additional wallets.");
-  const token = cookie(request, SESSION_COOKIE);
+  const token = sessionCookieToken(request);
   if (!token) throw fail(401, "The ordinary account session is no longer active.");
-  const tokenHash = await hashText(token);
+  const tokenHash = await sessionTokenHash(request, token);
   const now = Math.floor(Date.now() / 1000);
   const challenge = await db.prepare(
     "SELECT * FROM auth_wallet_link_challenges WHERE challenge_id = ? AND account_id = ? AND session_token_hash = ? AND used_at IS NULL AND expires_at > ?"
@@ -1313,8 +1381,8 @@ async function verifyAdditionalWalletLink(db, env, request, payload) {
       "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'additional_wallet_unlinked',?,'owner_signature_verified=true;wallet_capabilities_permission_revoked=true;transaction_authorized=false')"
     ).bind(b64u(bytes(16)), account.account_id, timestamp).run();
   }
-  const refreshed = await activeAccount(db, new Request(request.url, {
-    headers: { Cookie: SESSION_COOKIE + "=" + token },
+  const refreshed = await activeAccount(db, requestWithWorkspace(request, request.url, {
+    headers: { Cookie: sessionCookieNameForWorkspace(workspaceIdForRequest(request)) + "=" + token },
   }));
   if (!refreshed) throw fail(401, "The account session ended before the wallet update could be confirmed.");
   const result = await summary(db, refreshed);
@@ -1400,7 +1468,7 @@ async function walletIdentityAgreementDigest(env, identityData) {
   return hmac(secret, "astro-wallet-agreement-identity\0" + canonical);
 }
 
-async function completePrimaryWalletAuthentication(db, env, payload, config, identityData, now) {
+async function completePrimaryWalletAuthentication(db, env, payload, config, identityData, now, workspaceId) {
   validateAccountAgreement(payload);
   const identityQuery = identityData.chainNamespace === "eip155"
     ? db.prepare(
@@ -1446,7 +1514,7 @@ async function completePrimaryWalletAuthentication(db, env, payload, config, ide
     const userHandle = b64u(bytes(16));
     const walletId = hex(bytes(16));
     const token = b64u(bytes(32));
-    const tokenHash = await hashText(token);
+    const tokenHash = await workspaceSessionHash(workspaceId, token);
     const sessionRef = hex(bytes(16));
     const created = new Date().toISOString();
     const expires = now + SESSION_SECONDS;
@@ -1497,19 +1565,19 @@ async function completePrimaryWalletAuthentication(db, env, payload, config, ide
     } catch {
       throw fail(409, "This wallet could not be registered as a new AstroCrown identity. It may already be linked to an account; try signing in again.");
     }
-    const syntheticRequest = new Request(config.origin, {
-      headers: { Cookie: SESSION_COOKIE + "=" + token },
-    });
+    const syntheticRequest = requestForWorkspace(config.origin, {
+      headers: { Cookie: sessionCookieNameForWorkspace(workspaceId) + "=" + token },
+    }, workspaceId);
     accountRecord = await activeAccount(db, syntheticRequest);
     if (!accountRecord) throw fail(500, "The new wallet account session could not be initialized.");
     const result = await summary(db, accountRecord);
     result.walletAccountCreated = true;
     result.message = "Your AstroCrown account was created with your primary wallet. AstroCrown never receives your wallet's private key or recovery phrase.";
-    return json(200, result, { "Set-Cookie": sessionCookie(token, new URL(config.origin)) });
+    return json(200, result, { "Set-Cookie": sessionCookie(token, new URL(config.origin), workspaceId) });
   }
 
   const token = b64u(bytes(32));
-  const tokenHash = await hashText(token);
+  const tokenHash = await workspaceSessionHash(workspaceId, token);
   const sessionRef = hex(bytes(16));
   const expires = now + SESSION_SECONDS;
   const timestamp = new Date().toISOString();
@@ -1534,14 +1602,14 @@ async function completePrimaryWalletAuthentication(db, env, payload, config, ide
       "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'primary_wallet_sign_in',?,?)"
     ).bind(b64u(bytes(16)), identity.account_id, timestamp, auditDetail),
   ]);
-  accountRecord = await activeAccount(db, new Request(config.origin, {
-    headers: { Cookie: SESSION_COOKIE + "=" + token },
-  }));
+  accountRecord = await activeAccount(db, requestForWorkspace(config.origin, {
+    headers: { Cookie: sessionCookieNameForWorkspace(workspaceId) + "=" + token },
+  }, workspaceId));
   if (!accountRecord) throw fail(401, "Wallet sign-in could not be completed. Start again.");
   const result = await summary(db, accountRecord);
   result.walletAccountCreated = false;
   result.message = "You are signed in to AstroCrown with your primary identity wallet.";
-  return json(200, result, { "Set-Cookie": sessionCookie(token, new URL(config.origin)) });
+  return json(200, result, { "Set-Cookie": sessionCookie(token, new URL(config.origin), workspaceId) });
 }
 
 async function verifyPrimaryWalletAuthentication(db, env, request, payload, config) {
@@ -1562,7 +1630,7 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
   const challenge = await db.prepare(
     "SELECT * FROM auth_wallet_identity_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
   ).bind(payload.challengeId, now).first();
-  if (!challenge || payload.message !== challenge.message) {
+  if (!challenge || !challengeBelongsToWorkspace(payload.challengeId, workspaceIdForRequest(request)) || payload.message !== challenge.message) {
     throw fail(401, "The wallet sign-in request is missing, expired, already used or does not match the issued message.");
   }
   const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
@@ -1593,7 +1661,7 @@ async function verifyPrimaryWalletAuthentication(db, env, request, payload, conf
     walletFamily,
     proofMethod: challenge.proof_method,
     chainId,
-  }, now);
+  }, now, workspaceIdForRequest(request));
 }
 
 async function issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
@@ -1619,7 +1687,7 @@ async function issueSolanaPrimaryWalletAuthenticationChallenge(db, env, request,
   await rateLimit(db, env, request, "primary-wallet-auth-options-solana", "wallet-sign-in", 20, 300);
   const now = Math.floor(Date.now() / 1000);
   const expires = now + CHALLENGE_SECONDS;
-  const challengeId = b64u(bytes(24));
+  const challengeId = workspaceChallengeId(request);
   const nonce = hex(bytes(16));
   const issuedAt = new Date(now * 1000).toISOString();
   const expiresAt = new Date(expires * 1000).toISOString();
@@ -1676,7 +1744,7 @@ async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload
   const challenge = await db.prepare(
     "SELECT * FROM auth_wallet_identity_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
   ).bind(payload.challengeId, now).first();
-  if (!challenge || payload.message !== challenge.message) {
+  if (!challenge || !challengeBelongsToWorkspace(payload.challengeId, workspaceIdForRequest(request)) || payload.message !== challenge.message) {
     throw fail(401, "The Solana wallet sign-in request is missing, expired, already used or does not match the issued message.");
   }
   const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
@@ -1726,7 +1794,7 @@ async function verifySolanaPrimaryWalletAuthentication(db, env, request, payload
     walletFamily,
     proofMethod: challenge.proof_method,
     chainId: null,
-  }, now);
+  }, now, workspaceIdForRequest(request));
 }
 
 
@@ -1750,7 +1818,7 @@ async function issueBitcoinPrimaryWalletAuthenticationChallenge(db, env, request
   await rateLimit(db, env, request, "primary-wallet-auth-options-bitcoin", "wallet-sign-in", 20, 300);
   const now = Math.floor(Date.now() / 1000);
   const expires = now + CHALLENGE_SECONDS;
-  const challengeId = b64u(bytes(24));
+  const challengeId = workspaceChallengeId(request);
   const nonce = hex(bytes(16));
   const issuedAt = new Date(now * 1000).toISOString();
   const expiresAt = new Date(expires * 1000).toISOString();
@@ -1808,7 +1876,7 @@ async function verifyBitcoinPrimaryWalletAuthentication(db, env, request, payloa
   const challenge = await db.prepare(
     "SELECT * FROM auth_wallet_identity_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
   ).bind(payload.challengeId, now).first();
-  if (!challenge || payload.message !== challenge.message) {
+  if (!challenge || !challengeBelongsToWorkspace(payload.challengeId, workspaceIdForRequest(request)) || payload.message !== challenge.message) {
     throw fail(401, "The Bitcoin wallet sign-in request is missing, expired, already used or does not match the issued message.");
   }
   const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
@@ -1853,7 +1921,7 @@ async function verifyBitcoinPrimaryWalletAuthentication(db, env, request, payloa
     walletFamily,
     proofMethod: challenge.proof_method,
     chainId: null,
-  }, now);
+  }, now, workspaceIdForRequest(request));
 }
 
 async function issueTronPrimaryWalletAuthenticationChallenge(db, env, request, payload, config) {
@@ -1879,7 +1947,7 @@ async function issueTronPrimaryWalletAuthenticationChallenge(db, env, request, p
   await rateLimit(db, env, request, "primary-wallet-auth-options-tron", "wallet-sign-in", 20, 300);
   const now = Math.floor(Date.now() / 1000);
   const expires = now + CHALLENGE_SECONDS;
-  const challengeId = b64u(bytes(24));
+  const challengeId = workspaceChallengeId(request);
   const nonce = hex(bytes(16));
   const issuedAt = new Date(now * 1000).toISOString();
   const expiresAt = new Date(expires * 1000).toISOString();
@@ -1937,7 +2005,7 @@ async function verifyTronPrimaryWalletAuthentication(db, env, request, payload, 
   const challenge = await db.prepare(
     "SELECT * FROM auth_wallet_identity_challenges WHERE challenge_id = ? AND used_at IS NULL AND expires_at > ?"
   ).bind(payload.challengeId, now).first();
-  if (!challenge || payload.message !== challenge.message) {
+  if (!challenge || !challengeBelongsToWorkspace(payload.challengeId, workspaceIdForRequest(request)) || payload.message !== challenge.message) {
     throw fail(401, "The TRON wallet sign-in request is missing, expired, already used or does not match the issued message.");
   }
   const walletFamily = primaryWalletAuthAdapter(challenge.chain_namespace, challenge.proof_method);
@@ -1983,7 +2051,7 @@ async function verifyTronPrimaryWalletAuthentication(db, env, request, payload, 
     walletFamily,
     proofMethod: challenge.proof_method,
     chainId: null,
-  }, now);
+  }, now, workspaceIdForRequest(request));
 }
 
 async function browserRecognitionStatus(db, request) {
@@ -2188,16 +2256,16 @@ async function status(db, request) {
   });
 }
 async function logout(db, request, config) {
-  const token = cookie(request, SESSION_COOKIE);
-  if (token) await db.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(await hashText(token)).run();
-  return json(200, { authenticated: false, message: "You are signed out." }, { "Set-Cookie": clearCookie(new URL(config.origin)) });
+  const token = sessionCookieToken(request);
+  if (token) await db.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(await sessionTokenHash(request, token)).run();
+  return json(200, { authenticated: false, message: "You are signed out." }, { "Set-Cookie": clearCookie(new URL(config.origin), workspaceIdForRequest(request)) });
 }
 async function avatar(db, request, payload) {
   const account = await activeAccount(db, request);
   if (!account) throw fail(401, "Sign in before changing your avatar.");
   if (Object.keys(payload).length !== 1 || !AVATARS.includes(payload.avatarId)) throw fail(400, "Choose one of the available AstroCrown avatars.");
   await db.prepare("UPDATE auth_accounts SET avatar_id = ? WHERE account_id = ?").bind(payload.avatarId, account.account_id).run();
-  const updated = await activeAccount(db, new Request(request.url, { headers: { Cookie: SESSION_COOKIE + "=" + cookie(request, SESSION_COOKIE) } }));
+  const updated = await activeAccount(db, requestWithWorkspace(request, request.url, { headers: { Cookie: sessionCookieNameForWorkspace(workspaceIdForRequest(request)) + "=" + sessionCookieToken(request) } }));
   return json(200, await summary(db, updated));
 }
 async function communications(db, request) {
@@ -2419,31 +2487,39 @@ export {
   verifyEvmPersonalSignature as verifyAdminSiweSignature,
   diagnostics,
   staticAssets,
+  workspaceIdForRequest,
+  sessionCookieNameForWorkspace,
+  workspaceCookiePath,
+  workspaceSessionHash,
+  workspaceChallengeId,
+  challengeBelongsToWorkspace,
+  routeWorkspaceRequest,
 };
 export default {
   async fetch(request, env) {
     try {
-      const restricted = gate(request, env);
+      const routedRequest = routeWorkspaceRequest(request);
+      const restricted = gate(routedRequest, env);
       if (restricted) return restricted;
-      const config = configuration(env, request);
-      if (request.method === "OPTIONS") return json(405, { error: "Cross-origin requests are not enabled." });
-      if (new URL(request.url).origin !== config.origin) return json(403, { error: "The request host could not be verified." });
-      if (new URL(request.url).pathname.startsWith("/api/")) {
-        const pathname = new URL(request.url).pathname;
-        checkOrigin(request, config);
+      const config = configuration(env, routedRequest);
+      if (routedRequest.method === "OPTIONS") return json(405, { error: "Cross-origin requests are not enabled." });
+      if (new URL(routedRequest.url).origin !== config.origin) return json(403, { error: "The request host could not be verified." });
+      if (new URL(routedRequest.url).pathname.startsWith("/api/")) {
+        const pathname = new URL(routedRequest.url).pathname;
+        checkOrigin(routedRequest, config);
         if (
           env.ENVIRONMENT === "staging" &&
           pathname !== "/api/staging/acknowledge" &&
           pathname !== "/api/supporters/status" &&
           pathname !== "/api/genesis/status" &&
           pathname !== "/api/genesis/directory" &&
-          !(await hasStagingAcknowledgement(request, env))
+          !(await hasStagingAcknowledgement(routedRequest, env))
         ) {
           return json(428, { error: "Acknowledge the current AstroCrown public-staging safety notice before using account services." });
         }
-        return await api(request, env, config);
+        return await api(routedRequest, env, config);
       }
-      return await staticAssets(request, env);
+      return await staticAssets(routedRequest, env);
     } catch (error) {
       const code = Number(error?.status) || 500;
       return json(code, { error: code < 500 ? error.message : "The staging account service encountered an unexpected error." });
