@@ -77,6 +77,6 @@ test("reselecting a saved wallet uses the same clear failure dialog when unavail
   assert.ok(start >= 0 && end > start);
   const select = ui.slice(start, end);
   assert.match(select, /WalletProviderNotDetected/);
-  assert.match(select, /showWalletConnectionFailureDialog\\(undetectedError\\)/);
-  assert.match(select, /showWalletConnectionFailureDialog\\(error\\)/);
+  assert.match(select, /showWalletConnectionFailureDialog\(undetectedError\)/);
+  assert.match(select, /showWalletConnectionFailureDialog\(error\)/);
 });
