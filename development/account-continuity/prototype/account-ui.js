@@ -1028,12 +1028,33 @@
         '</strong><small>' + escapeHtml(helperText || (isPreviouslyUsedWallet(entry) ? "Previously used on this browser" : "Detected in this browser")) + '</small></span>';
   }
 
+  function walletProviderAlreadyConnected(entry) {
+    if (mode !== "wallet" || !entry) return false;
+    hydrateWalletSessionConnections();
+    var candidateIdentity = walletProviderIdentityKey(entry, entry.family || "evm");
+    return walletOnlyConnections.some(function (wallet) {
+      if (!wallet || wallet.family !== entry.family) return false;
+      if (typeof wallet.providerKey === "string" && wallet.providerKey) {
+        return wallet.providerKey === candidateIdentity;
+      }
+      return wallet.providerId === entry.id;
+    });
+  }
+
   function detectedWalletCardMarkup(entry) {
-    return '<button class="account-wallet-card account-wallet-detected-card" type="button"' +
-      ' data-wallet-provider-id="' + escapeHtml(entry.id) + '" aria-pressed="false">' +
-      detectedWalletCardContentMarkup(entry) +
-      '<span class="account-wallet-catalog-status account-wallet-detected-status">' +
-        (isPreviouslyUsedWallet(entry) ? "Previous wallet" : "Detected") + '</span>' +
+    var alreadyConnected = walletProviderAlreadyConnected(entry);
+    var alreadyConnectedMessage = "This wallet is already connected in this browser session. Select it from Connected wallets above to use or reconnect it.";
+    return '<button class="account-wallet-card account-wallet-detected-card' +
+      (alreadyConnected ? ' is-already-connected' : '') + '" type="button"' +
+      ' data-wallet-provider-id="' + escapeHtml(entry.id) + '"' +
+      (alreadyConnected
+        ? ' data-wallet-already-connected="true" disabled aria-disabled="true" title="' + escapeHtml(alreadyConnectedMessage) + '"'
+        : '') +
+      ' aria-pressed="false">' +
+      detectedWalletCardContentMarkup(entry, alreadyConnected ? alreadyConnectedMessage : undefined) +
+      '<span class="account-wallet-catalog-status account-wallet-detected-status' +
+        (alreadyConnected ? ' is-already-connected' : '') + '">' +
+        (alreadyConnected ? "Already connected" : isPreviouslyUsedWallet(entry) ? "Previous wallet" : "Detected") + '</span>' +
     '</button>';
   }
 
@@ -1044,24 +1065,42 @@
     var entry = entries[0];
     var label = walletProviderLabel(entry);
     var familyCounts = {};
+    var alreadyConnectedCount = 0;
     var adapters = entries.map(function (adapter) {
       var familyLabel = walletProviderFamilyLabel(adapter);
       familyCounts[familyLabel] = (familyCounts[familyLabel] || 0) + 1;
       var displayLabel = familyLabel + (familyCounts[familyLabel] > 1 ? " " + familyCounts[familyLabel] : "");
-      return '<button class="account-wallet-adapter-button" type="button" data-wallet-provider-id="' +
-        escapeHtml(adapter.id) + '" aria-pressed="false" aria-label="Continue with ' +
-        escapeHtml(label.name) + ' using ' + escapeHtml(displayLabel) + '">' +
+      var alreadyConnected = walletProviderAlreadyConnected(adapter);
+      if (alreadyConnected) alreadyConnectedCount += 1;
+      var alreadyConnectedMessage = "This wallet's " + displayLabel + " connection is already recorded in this browser session. Select it from Connected wallets above to use or reconnect it.";
+      return '<button class="account-wallet-adapter-button' +
+        (alreadyConnected ? ' is-already-connected' : '') + '" type="button" data-wallet-provider-id="' +
+        escapeHtml(adapter.id) + '"' +
+        (alreadyConnected
+          ? ' data-wallet-already-connected="true" disabled aria-disabled="true" title="' + escapeHtml(alreadyConnectedMessage) + '"'
+          : '') +
+        ' aria-pressed="false" aria-label="' +
+        escapeHtml(alreadyConnected
+          ? label.name + " using " + displayLabel + ". Already connected in this browser session. Use Connected wallets above."
+          : "Continue with " + label.name + " using " + displayLabel) + '">' +
         escapeHtml(displayLabel) + '</button>';
     }).join("");
     var networkLabels = entries.map(walletProviderFamilyLabel).filter(function (value, index, all) {
       return all.indexOf(value) === index;
     });
     var usedBefore = entries.some(isPreviouslyUsedWallet);
+    var allAlreadyConnected = alreadyConnectedCount === entries.length;
+    var helperText = allAlreadyConnected
+      ? "These wallet connections are already recorded in this browser session. Select one from Connected wallets above."
+      : alreadyConnectedCount
+        ? "Choose an available network connection. Already connected choices are marked and disabled."
+        : usedBefore ? "Previously used on this browser. Choose a connection." : "Choose a network connection";
     return '<div class="account-wallet-card account-wallet-detected-card account-wallet-multichain-card" role="group" aria-label="' +
       escapeHtml(label.name + " wallet. Available connections: " + networkLabels.join(", ")) + '">' +
-      detectedWalletCardContentMarkup(entry, usedBefore ? "Previously used on this browser. Choose a connection." : "Choose a network connection") +
-      '<span class="account-wallet-catalog-status account-wallet-detected-status">' +
-        (usedBefore ? "Previous wallet" : "Detected") + '</span>' +
+      detectedWalletCardContentMarkup(entry, helperText) +
+      '<span class="account-wallet-catalog-status account-wallet-detected-status' +
+        (allAlreadyConnected ? ' is-already-connected' : '') + '">' +
+        (allAlreadyConnected ? "Already connected" : usedBefore ? "Previous wallet" : "Detected") + '</span>' +
       '<div class="account-wallet-adapter-options" aria-label="Network connection options">' + adapters + '</div>' +
     '</div>';
   }
@@ -1243,7 +1282,10 @@
       if ((walletBrandGroupSizes.get(entry.id) || 1) > 1) {
         optionLabel += " · " + walletProviderFamilyLabel(entry);
       }
-      options.push('<option value="' + escapeHtml(entry.id) + '">' + escapeHtml(optionLabel) + '</option>');
+      var alreadyConnected = walletProviderAlreadyConnected(entry);
+      if (alreadyConnected) optionLabel += " · Already connected";
+      options.push('<option value="' + escapeHtml(entry.id) + '"' +
+        (alreadyConnected ? ' disabled' : '') + '>' + escapeHtml(optionLabel) + '</option>');
     });
 
     var catalogCards = Array.prototype.slice.call(catalog.querySelectorAll("[data-wallet-catalog-id]"));
@@ -2764,6 +2806,11 @@
       showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
       return;
     }
+    var selectedEntry = selectedPrimaryWalletEntryFromForm();
+    if (walletProviderAlreadyConnected(selectedEntry)) {
+      showFeedback("This wallet is already connected in this browser session. Select it from Connected wallets above instead of adding it again.", "info");
+      return;
+    }
     setBusy(true);
     try {
       var connected = await authenticateWithPrimaryWallet(false, "", null, true);
@@ -3540,6 +3587,7 @@
   content.addEventListener("click", async function (event) {
     var button = event.target.closest("button");
     if (!button || busy) return;
+    if (button.disabled || button.dataset.walletAlreadyConnected === "true") return;
     if (button.dataset.walletSessionId) {
       await selectWalletOnlyConnection(button.dataset.walletSessionId);
       return;
