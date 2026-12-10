@@ -6,6 +6,7 @@ This directory is the durable, repository-backed memory of AstroCrown's product 
 A new conversation or SI should be able to recover the important product-development state from these files and the linked authoritative records instead of relying on conversational history.
 
 ## Authority boundaries
+
 This subsystem is a product-strategy and decision layer. It does not replace:
 
 - `development/index-section/` — active homepage section requirements.
