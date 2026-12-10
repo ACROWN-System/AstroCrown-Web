@@ -55,6 +55,64 @@
   var selectedWalletProviderId = "";
   var selectedWalletAddress = "";
   var queryParams = new URLSearchParams(window.location.search);
+  var workspaceStorageKey = "astrocrown.account.workspace.v1";
+  var workspaceIdPattern = /^[A-Za-z0-9_-]{22}$/;
+
+  function generateAccountWorkspaceId() {
+    var random = new Uint8Array(16);
+    if (!window.crypto || typeof window.crypto.getRandomValues !== "function") {
+      throw new Error("This browser does not provide secure random values required for an independent account workspace.");
+    }
+    window.crypto.getRandomValues(random);
+    var binary = "";
+    for (var i = 0; i < random.length; i++) binary += String.fromCharCode(random[i]);
+    return window.btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  }
+
+  function initializeAccountWorkspace() {
+    var url = new URL(window.location.href);
+    var forceNew = url.searchParams.get("astrocrown_new_workspace") === "1";
+    var workspaceId = "";
+    var storageAvailable = true;
+
+    if (!forceNew) {
+      try {
+        workspaceId = window.sessionStorage.getItem(workspaceStorageKey) || "";
+      } catch (_error) {
+        storageAvailable = false;
+      }
+    }
+
+    if (!workspaceIdPattern.test(workspaceId) && !forceNew && !storageAvailable) {
+      var urlWorkspace = url.searchParams.get("acrown_workspace") || "";
+      if (workspaceIdPattern.test(urlWorkspace)) workspaceId = urlWorkspace;
+    }
+
+    if (forceNew || !workspaceIdPattern.test(workspaceId)) {
+      workspaceId = generateAccountWorkspaceId();
+    }
+
+    if (storageAvailable) {
+      try {
+        window.sessionStorage.setItem(workspaceStorageKey, workspaceId);
+      } catch (_error) {
+        storageAvailable = false;
+      }
+    }
+
+    url.searchParams.delete("astrocrown_new_workspace");
+    if (storageAvailable) {
+      url.searchParams.delete("acrown_workspace");
+    } else {
+      url.searchParams.set("acrown_workspace", workspaceId);
+    }
+    if (forceNew || url.search !== window.location.search) {
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+    return workspaceId;
+  }
+
+  var accountWorkspaceId = initializeAccountWorkspace();
   var forceBrowserDemo = queryParams.get("account-preview-demo") === "1";
   var runtimeMarker = document.querySelector('meta[name="astro-account-runtime"]');
   var workerStagingMode = Boolean(
@@ -188,9 +246,13 @@
 
   async function requestJson(path, payload) {
     if (browserPreviewMode) return browserPreviewRequest(path, payload || {});
+    var requestPath = path;
+    if (typeof requestPath === "string" && requestPath.indexOf("/api/") === 0) {
+      requestPath = "/w/" + accountWorkspaceId + requestPath;
+    }
     var response;
     try {
-      response = await fetch(path, {
+      response = await fetch(requestPath, {
         method: payload === undefined ? "GET" : "POST",
         credentials: "same-origin",
         cache: "no-store",
@@ -3712,6 +3774,11 @@
         navigateToAccount();
       } else if (action.dataset.accountMenuAction === "signout") {
         signOutAccount();
+      } else if (action.dataset.accountMenuAction === "new-workspace") {
+        var newWorkspaceUrl = new URL(window.location.href);
+        newWorkspaceUrl.searchParams.set("astrocrown_new_workspace", "1");
+        action.href = newWorkspaceUrl.toString();
+        closeAccountMenu(false);
       }
     });
     accountMenu.addEventListener("keydown", function (event) {
