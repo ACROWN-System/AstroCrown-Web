@@ -387,13 +387,17 @@ def main() -> int:
             record("New account identifier and primary owner were confirmed after signup")
 
             # The signup-result OK action has already navigated to the account
-            # profile and closed the signup dialog. Open the separate header menu.
+            # profile and closed the signup dialog. Authentication must not open
+            # the account menu by itself; the avatar click should open it.
+            account_menu = page.locator("#account-menu")
+            assert account_menu.is_hidden(), (
+                "The authenticated account menu should remain closed until the user explicitly opens it."
+            )
             page.locator("#open-account-dialog").click()
+            account_menu.wait_for(state="visible", timeout=10000)
 
             # Three top-level pages in the same Chromium browser context share the
             # browser cookie jar but must keep independent workspace sessions.
-            account_menu = page.locator("#account-menu")
-            account_menu.wait_for(state="visible", timeout=10000)
             with context.expect_page() as workspace_b_page_info:
                 account_menu.locator('[data-account-menu-action="new-workspace"]').click()
             workspace_b_page = workspace_b_page_info.value
