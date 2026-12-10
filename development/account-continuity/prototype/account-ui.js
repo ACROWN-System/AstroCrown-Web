@@ -330,7 +330,10 @@
       );
       communicationsButton.setAttribute("title", unread ? unread + " pending communication(s)" : "Alerts and Messages");
     }
-    if (accountMenu) accountMenu.hidden = !authenticated;
+    if (accountMenu && !authenticated) {
+      accountMenu.hidden = true;
+      openButton.setAttribute("aria-expanded", "false");
+    }
     if (authenticated) {
       var avatarId = normalizeAvatarId(accountState.avatarId);
       openButton.classList.add("is-authenticated");
