@@ -71,6 +71,7 @@ test("primary-wallet challenges are bound to the workspace that issued them", ()
   assert.match(challengeA, new RegExp("^" + workspaceA + "_[A-Za-z0-9_-]{32}$"));
   assert.equal(challengeBelongsToWorkspace(challengeA, workspaceA), true);
   assert.equal(challengeBelongsToWorkspace(challengeA, workspaceB), false);
+  assert.equal(challengeBelongsToWorkspace(challengeA, "legacy"), false);
 
   const legacyRequest = routeWorkspaceRequest(new Request(origin + "/api/account/status"));
   const legacyChallenge = workspaceChallengeId(legacyRequest);
