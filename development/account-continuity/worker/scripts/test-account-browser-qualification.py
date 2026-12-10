@@ -391,11 +391,14 @@ def main() -> int:
             page.locator("#open-account-dialog").click()
             account_menu = page.locator("#account-menu")
             account_menu.wait_for(state="visible", timeout=10000)
-            with page.expect_popup() as workspace_b_popup:
+            with context.expect_page() as workspace_b_page_info:
                 account_menu.locator('[data-account-menu-action="new-workspace"]').click()
-            workspace_b_page = workspace_b_popup.value
+            workspace_b_page = workspace_b_page_info.value
             workspace_b_page.on("pageerror", lambda error: browser_errors.append(str(error)))
             workspace_b_page.wait_for_load_state("domcontentloaded", timeout=20000)
+            assert workspace_b_page.evaluate("window.opener === null") is True, (
+                "The new workspace retained an opener relationship to the signed-in workspace."
+            )
             workspace_b_id = workspace_b_page.evaluate(
                 "(sessionStorage.getItem('astrocrown.account.workspace.v1'))"
             )
