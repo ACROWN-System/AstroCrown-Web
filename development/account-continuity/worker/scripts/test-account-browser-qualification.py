@@ -121,7 +121,7 @@ def main() -> int:
         if (
             target.scheme != "https" or
             not re.fullmatch(
-                r"astrocrown-account-staging-staging\\.[a-z0-9-]+\\.workers\\.dev",
+                r"astrocrown-account-staging-staging\.[a-z0-9-]+\.workers\.dev",
                 target.netloc,
                 flags=re.IGNORECASE,
             ) or
