@@ -317,8 +317,8 @@
 
   function walletConnectionDiagnosticValue(value, maxLength) {
     if (typeof value !== "string" && typeof value !== "number") return "";
-    return String(value).replace(/[\\u0000-\\u001f\\u007f]/g, " ")
-      .replace(/\\s+/g, " ").trim().slice(0, maxLength || 500);
+    return String(value).replace(/[\r\n\t]+/g, " ")
+      .replace(/\s+/g, " ").trim().slice(0, maxLength || 500);
   }
 
   function walletConnectionFailurePresentation(error) {
@@ -393,7 +393,7 @@
     }
     if (!technical.length) technical.push("No additional diagnostic details were supplied by the wallet or service.");
 
-    return { heading: heading, message: explanation + "\\n\\n" + nextStep, technicalDetails: technical.join("\\n") };
+    return { heading: heading, message: explanation + "\n\n" + nextStep, technicalDetails: technical.join("\n") };
   }
 
   function showWalletConnectionFailureDialog(error) {

@@ -63,8 +63,10 @@ test("wallet connection failures show a plain-language explanation and expandabl
 
 test("an incomplete multi-address selection is not misreported as a failed connection", () => {
   const start = ui.indexOf("async function connectWalletOnlyFromCurrentSelection()");
-  const end = ui.indexOf("\\n  async function selectWalletOnlyConnection(", start);
+  const end = ui.indexOf("\n  async function selectWalletOnlyConnection(", start);
+  assert.ok(start >= 0 && end > start);
   const connect = ui.slice(start, end);
   assert.match(connect, /if \(!connected \|\| connected\.connected !== true\) return;/);
-  assert.doesNotMatch(connect, /if \(!connected[^\\n]*showWalletConnectionFailureDialog/);
+  const beforeCatch = connect.slice(0, connect.indexOf("} catch (error)"));
+  assert.doesNotMatch(beforeCatch, /showWalletConnectionFailureDialog/);
 });
