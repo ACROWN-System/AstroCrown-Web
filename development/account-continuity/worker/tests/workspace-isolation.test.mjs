@@ -86,6 +86,15 @@ test("malformed workspace prefixes fail closed", () => {
   );
 });
 
+test("all four supported primary-wallet families issue workspace-bound challenges", async () => {
+  const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.equal(
+    source.split("const challengeId = workspaceChallengeId(request);").length - 1,
+    4,
+    "EVM, Solana, Bitcoin and TRON must all bind their authentication challenges to the issuing workspace",
+  );
+});
+
 test("browser UI persists an independent tab workspace and offers a no-opener new workspace", async () => {
   const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
