@@ -1,7 +1,7 @@
 # Independent Account Workspace Session Isolation
 
 **Recorded:** 11 December 2026  
-**Status:** Implementation on a feature branch; automated and three-window browser qualification are pending. This is not a claim of a deployed or release-qualified capability.
+**Status:** Implemented and qualified on PR #264 head `fde9c09872ebde4aff68fa35014ed85e7933b886`; PR is open and ready for review. Not merged, not staging-deployed and not released.
 
 ## 1. Requirement
 
@@ -63,9 +63,9 @@ The Account Browser Wallet Qualification workflow now exercises three simultaneo
 
 The tests are necessary but do not replace manual qualification with the intended real browser versions and actual wallet extensions/providers. In particular, synthetic provider tests cannot prove MetaMask/TronLink behaviour, browser-extension account selection across physical windows, hardware wallets, or every supported desktop/browser version.
 
-## 5. Required qualification before staging
+## 5. Qualification completed on PR #264
 
-Use at least three separate desktop windows in one browser profile and three different synthetic primary-owner accounts. Verify:
+**Result:** Passed on exact head `fde9c09872ebde4aff68fa35014ed85e7933b886` on 11 December 2026. The browser qualification used three separate top-level pages in one Chromium browser context and three distinct synthetic primary-owner wallets. It verified:
 
 1. each window receives a different workspace identifier;
 2. each owner wallet signs in only to its intended workspace;
@@ -78,7 +78,11 @@ Use at least three separate desktop windows in one browser profile and three dif
 9. wallet extension account/network changes abort the affected operation rather than silently substituting identity;
 10. administrator step-up, additional-wallet management and revocation remain bound to the correct workspace.
 
-Also run the complete Account Staging Worker Qualification, Wallet-Only Account UI tests, Homepage Browser Smoke, Cloudflare Pages build, NOVA CI/CodeQL and the exact deployment preflight against the final branch head. Review the complete request routing, cookie issuance/deletion, session hashes and challenge flow on that exact commit.
+The successful browser evidence reported: two distinct owner accounts simultaneously authenticated in workspaces A and B; workspace C remained signed out; signing out of A left B authenticated; Genesis was not automatically enrolled; an additional wallet required owner and secondary off-chain signatures; a linked wallet could not replace the owner; the original owner could sign back into the same account; no blockchain transaction was submitted; and no uncaught browser JavaScript errors occurred.
+
+The exact PR head also passed Account Staging Worker Qualification (248 Worker tests plus the local schema/build/API/read-only-preflight stages), Wallet-Only Account UI and Independent Case Module Tests, Homepage Browser Smoke, Cloudflare Pages Static Preview Build, NOVA RSI Engine CI, NOVA RSI CodeQL Security Analysis and External Review Pipeline CI.
+
+These results qualify the feature branch and local ephemeral test environment. They do not constitute a remote staging deployment or production release. Before staging, review the complete request routing, cookie issuance/deletion, session hashes and challenge flow on the exact merge commit, then run the separately authorized deployment preflight and browser verification.
 
 ## 6. Release boundary
 
