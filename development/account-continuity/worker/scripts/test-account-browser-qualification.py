@@ -394,7 +394,6 @@ def main() -> int:
 
             # Three top-level pages in the same Chromium browser context share the
             # browser cookie jar but must keep independent workspace sessions.
-            page.locator("#open-account-dialog").click()
             account_menu = page.locator("#account-menu")
             account_menu.wait_for(state="visible", timeout=10000)
             with context.expect_page() as workspace_b_page_info:
