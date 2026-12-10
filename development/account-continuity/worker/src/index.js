@@ -181,7 +181,8 @@ function workspaceChallengeId(request) {
 }
 function challengeBelongsToWorkspace(challengeId, workspaceId) {
   if (typeof challengeId !== "string") return false;
-  return workspaceId === LEGACY_WORKSPACE_ID || challengeId.startsWith(workspaceId + "_");
+  if (workspaceId === LEGACY_WORKSPACE_ID) return /^[A-Za-z0-9_-]{32}$/.test(challengeId);
+  return challengeId.startsWith(workspaceId + "_");
 }
 function browserRecognitionCookie(token, url) {
   return BROWSER_RECOGNITION_COOKIE + "=" + token + "; Path=/; Max-Age=" + BROWSER_RECOGNITION_SECONDS + "; HttpOnly; SameSite=Strict" + (url.protocol === "https:" ? "; Secure" : "");
