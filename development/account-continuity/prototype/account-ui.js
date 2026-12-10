@@ -317,6 +317,7 @@
   function syncAccountButton() {
     if (!openButton) return;
     var authenticated = Boolean(accountState && accountState.authenticated === true);
+    openButton.dataset.accountAuthenticated = authenticated ? "true" : "false";
     var counts = accountState && accountState.communicationsUnreadCounts || {};
     var unread = Math.max(0, Number(counts.alerts || 0)) + Math.max(0, Number(counts.messages || 0));
     if (communicationsBadge) {
@@ -3745,7 +3746,12 @@
     }, true);
   }
 
-  openButton.addEventListener("click", function () {
+  // Delegate the avatar action from the document so it remains functional
+  // even if the header button's child markup is rebuilt during authentication.
+  document.addEventListener("click", function (event) {
+    var target = event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement;
+    var trigger = target && typeof target.closest === "function" ? target.closest("#open-account-dialog") : null;
+    if (!trigger) return;
     if (accountState && accountState.authenticated === true) {
       if (accountMenu && !accountMenu.hidden) closeAccountMenu(false);
       else openAccountMenu();
