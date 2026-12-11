@@ -30,6 +30,7 @@ The product memory links to those sources. It must not copy them into a second c
 | `decisions.json` | Accepted/proposed/rejected decisions, alternatives, rationale, consequences and supersession |
 | `research.json` | Dated external research sources and the exact claims each source supports |
 | [Auditory–Visual Interaction Feedback Research Memorandum](ASTROCROWN-AUDITORY-VISUAL-INTERACTION-FEEDBACK-RESEARCH-2026-11-27.md) | Dated research synthesis explaining the AstroCrown design rationale, supporting evidence, limitations, potential human-performance and financial pathways, and a proposed validation experiment; not an independent audit or proof of profit improvement |
+| [AI Reasoning Efficiency and Latent Collaboration Research](ASTROCROWN-AI-REASONING-EFFICIENCY-AND-LATENT-COLLABORATION-2026-12-11.md) | Owner-directed engineering-efficiency principles, API usage/credential boundaries, prompt-caching practices and research-only evaluation of latent-space collaboration; not implementation or paid-service approval |
 | `roadmap.json` | Ordered work packages, dependencies, entry gates, exit criteria and blockers |
 | `validate.py` | Deterministic standard-library validator |
 | `tests/` | Positive and negative regression tests for the records and validator |
