@@ -505,6 +505,8 @@ def main() -> int:
             record("Connected wallets becomes empty when no wallet remains positively verified")
 
             # Reconnection is available through Add wallet, not through a historical row.
+            wallet_dialog.locator(".wallet-add-section > summary").click()
+            owner_card.wait_for(state="visible", timeout=10000)
             wallet_agreement.check()
             owner_card.click()
             reconnect_success_dialog = page.locator('dialog.account-result-dialog[data-kind="wallet-success"]')
