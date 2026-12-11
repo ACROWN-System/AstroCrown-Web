@@ -47,6 +47,15 @@ An expandable **Technical details** section shows the original error type, provi
 
 A multi-address wallet that simply needs the user to choose an address is treated as an incomplete selection, not as a connection failure. It keeps the existing address-selection prompt rather than showing a false failure.
 
+
+## Browser connection event contract
+
+The page emits `astrocrown:wallet-browser-connection-changed` when the temporary Wallet-button browser connection is selected or cleared. Its event detail declares `connectionScope: "browser-session"` and `durableAuthorizationsChanged: false`. A `wallet: null` value means that no explicitly completed wallet connection is currently verified in this page's runtime memory.
+
+This event is not an account-login event and must never be interpreted as a revocation, pause or deletion of persistent feature permissions, recurring-payment authorisations, chain permissions or smart-contract vault rules. Those authorities have their own authenticated account-management and chain-specific lifecycle. A browser disconnect or page reload changes only this browser connection state; it does not prove that any external/on-chain permission has been revoked.
+
+Future consumers must subscribe to the browser-specific event only for browser-connection UI behaviour. They must use the separate permission/automation authority records and their verified pause/revocation mechanisms for durable authorisation state.
+
 ## Verification
 
 Source-level and browser regression tests check success ordering and authorization wording, failure explanations, technical-detail display and safe text insertion, the distinction between an incomplete address selection and a genuine failure, passive current-status verification, non-interactive Connected wallets rows, and existing Add wallet behaviour. Reduced-motion behaviour is also checked. Automated browser and live staging verification remain required before deployment.
