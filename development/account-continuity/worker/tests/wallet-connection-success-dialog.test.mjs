@@ -81,6 +81,22 @@ test("reselecting a saved wallet uses the same clear failure dialog when unavail
   assert.match(select, /showWalletConnectionFailureDialog\(error\)/);
 });
 
+test("wallet session status is refreshed with passive provider reads and separates disconnected records", () => {
+  assert.match(ui, /async function passiveWalletSessionConnectionStatus\(wallet\)/);
+  assert.match(ui, /entry\.provider\.request\(\{ method: "eth_accounts" \}\)/);
+  const passiveStart = ui.indexOf("async function passiveWalletSessionConnectionStatus(wallet)");
+  const passiveEnd = ui.indexOf("\n  function refreshWalletSessionStatusFromProviderEvent()", passiveStart);
+  assert.ok(passiveStart >= 0 && passiveEnd > passiveStart);
+  const passiveCheck = ui.slice(passiveStart, passiveEnd);
+  assert.doesNotMatch(passiveCheck, /eth_requestAccounts|requestAccounts|wallet_connect|personal_sign|signMessage/);
+  assert.match(ui, /wallet\.connectionStatus !== "connected"/);
+  assert.match(ui, /No wallets are currently connected to AstroCrown/);
+  assert.match(ui, /data-wallet-status=/);
+  assert.match(ui, /Previously connected/);
+  assert.match(ui, /walletSessionStatusListenerSources/);
+  assert.match(css, /wallet-session-item\.is-disconnected/);
+});
+
 test("wallet popup replaces the empty state with the selected connected wallet and active status", () => {
   assert.match(ui, /function walletSessionCountLabel\(\)/);
   assert.match(ui, /function refreshWalletSessionList\(\)/);
