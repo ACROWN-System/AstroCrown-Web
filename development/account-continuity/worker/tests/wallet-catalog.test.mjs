@@ -588,7 +588,7 @@ test("wallet-only agreement writes are capped per originating IP before per-wall
   assert.ok(endpoint.indexOf(ipLimit) < endpoint.indexOf(identityLimit), "the IP ceiling must run before identity buckets are created");
 });
 
-test("Bitcoin session re-selection refreshes the provider and verifies its current mainnet address", () => {
+test("Bitcoin Add wallet connection refreshes the provider and verifies its current mainnet address", () => {
   assert.match(ui, /async function connectBitcoinWallet\(entry, forceRefresh\)/);
   assert.match(ui, /if \(forceRefresh !== true && entry\.bitcoinNetwork === "mainnet" &&\s*Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
   assert.match(ui, /entry\.bitcoinAccounts = null;[\s\S]*?entry\.bitcoinNetwork = "";/);
@@ -597,7 +597,7 @@ test("Bitcoin session re-selection refreshes the provider and verifies its curre
   assert.match(ui, /entry\.bitcoinNetwork !== "mainnet"/);
   assert.match(ui, /bitcoinNetworkIsMainnet\(connected\.network\)/);
   assert.match(ui, /leatherNetwork && !bitcoinNetworkIsMainnet\(leatherNetwork\)/);
-  assert.match(ui, /liveNetwork\.chainReference !== wallet\.chainReference/);
+  assert.match(ui, /await walletNetworkForEntry\(entry\)/);
   assert.doesNotMatch(
     ui,
     /if \(entry\.family === "bitcoin"\) return \{ chainNamespace: "bip122", chainReference: "000000000019d6689c085ae165831e93" \}/,
