@@ -334,6 +334,7 @@ def main() -> int:
             )
             secondary_card.wait_for(state="visible", timeout=10000)
             assert secondary_card.is_enabled(), "Connecting one provider must not disable another detected wallet."
+            wallet_agreement.check()
             rpc_before_blocked_click = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
             page.evaluate("""() => {
               const button = document.querySelector('.account-wallet-detected-card[data-wallet-provider-id="injected-0"]');
