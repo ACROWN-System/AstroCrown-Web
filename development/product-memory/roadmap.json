@@ -347,6 +347,58 @@
         }
       ],
       "notes": "The structural gate does not replace substantive evidence review or owner approval."
+    },
+    {
+      "id": "RM-0011",
+      "title": "Evaluate AI engineering efficiency and latent-space collaboration",
+      "status": "research_required",
+      "created_at": "2026-12-11",
+      "updated_at": "2026-12-11",
+      "priority": "exploratory",
+      "objective": "Determine whether code-minimization practices, prompt caching, focused context retrieval, model routing or latent-space multi-agent collaboration can materially improve verified AstroCrown engineering and SI outcomes per unit of total cost.",
+      "capability_refs": [
+        "CAP-0016"
+      ],
+      "decision_refs": [],
+      "depends_on": [
+        "RM-0001"
+      ],
+      "entry_gates": [
+        "Wallet-account and Genesis launch-critical work has reached the required owner-approved operational stage; this research must not displace it.",
+        "A representative benchmark set includes code review, security analysis and SI reasoning tasks with objective verification criteria.",
+        "Any experiment has a no-cost compute environment or separately approved budget and an explicit data-handling plan.",
+        "Provider-neutral architecture, credential controls and independent deterministic authorization gates are defined before external API integration."
+      ],
+      "exit_criteria": [
+        "A text/single-agent baseline is documented with task quality, model usage, retries, latency and human review effort.",
+        "Any latent-space method is reproduced on an identified model/runtime, with dependencies, license, hardware needs and limitations recorded.",
+        "The experiment compares identical tasks and reports correctly resolved outcomes, false positives, missed defects and total operating cost.",
+        "A documented decision either rejects adoption or identifies a narrowly scoped use whose benefit exceeds infrastructure, observability and maintenance costs.",
+        "No authority, wallet-signing, payment, persistent-permission or vault decision depends on latent representations."
+      ],
+      "blockers": [
+        "No external AI provider, paid API usage, dedicated GPU hosting or subscription is approved by this roadmap entry.",
+        "Latent-space methods require compatible model/runtime access that may not be available through a future selected hosted API."
+      ],
+      "evidence": [
+        {
+          "kind": "repository_record",
+          "reference": "development/product-memory/ASTROCROWN-AI-REASONING-EFFICIENCY-AND-LATENT-COLLABORATION-2026-12-11.md"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0005"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0006"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0007"
+        }
+      ],
+      "notes": "Exploratory research only and sequenced after RM-0001. A successful experiment is not itself approval to purchase, deploy, expose a public API or change account/financial authority."
     }
   ]
 }
