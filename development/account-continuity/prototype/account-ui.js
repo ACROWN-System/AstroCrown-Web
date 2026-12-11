@@ -24,6 +24,8 @@
   var walletOnlyConnections = [];
   var activeWalletOnlyConnectionId = "";
   var walletSessionHydrated = false;
+  var walletSessionStatusRefreshId = 0;
+  var walletSessionStatusListenerSources = new WeakSet();
   var accountState = { authenticated: false };
   var focusBeforeOpen = null;
   var busy = false;
@@ -1035,12 +1037,139 @@
     hydrateWalletSessionConnections();
     var candidateIdentity = walletProviderIdentityKey(entry, entry.family || "evm");
     return walletOnlyConnections.some(function (wallet) {
-      if (!wallet || wallet.family !== entry.family) return false;
+      if (!wallet || wallet.connectionStatus !== "connected" || wallet.family !== entry.family) return false;
       if (typeof wallet.providerKey === "string" && wallet.providerKey) {
         return wallet.providerKey === candidateIdentity;
       }
       return wallet.providerId === entry.id;
     });
+  }
+
+  function walletProviderForSessionWallet(wallet) {
+    if (!wallet) return null;
+    return discoveredPrimaryWalletProviders.find(function (entry) {
+      if (!entry || entry.family !== wallet.family) return false;
+      return wallet.providerKey
+        ? walletProviderIdentityKey(entry, wallet.family) === wallet.providerKey
+        : entry.id === wallet.providerId;
+    }) || null;
+  }
+
+  async function passiveWalletSessionConnectionStatus(wallet) {
+    var entry = walletProviderForSessionWallet(wallet);
+    if (!entry) return "unavailable";
+    try {
+      if (entry.family === "evm") {
+        if (!entry.provider || typeof entry.provider.request !== "function") return "unavailable";
+        // eth_accounts is a passive, origin-scoped read. Interactive connect
+        // methods are never invoked during a status refresh.
+        var evmState = await Promise.all([
+          entry.provider.request({ method: "eth_accounts" }),
+          entry.provider.request({ method: "eth_chainId" })
+        ]);
+        var evmAccounts = evmState[0];
+        var evmChain = evmState[1];
+        var evmChainId = typeof evmChain === "string" && /^0x[0-9a-f]+$/i.test(evmChain)
+          ? String(Number.parseInt(evmChain, 16)) : "";
+        if (!Array.isArray(evmAccounts)) return "unknown";
+        return evmAccounts.some(function (address) {
+          return typeof address === "string" && address.toLowerCase() === wallet.address.toLowerCase();
+        }) && evmChainId === wallet.chainReference ? "connected" : "disconnected";
+      }
+      if (entry.family === "tron") {
+        var tronWeb = entry.provider && entry.provider.tronWeb;
+        if (!tronWeb || typeof tronWeb.ready !== "boolean") return "unknown";
+        if (tronWeb.ready !== true || !tronWeb.defaultAddress ||
+            tronWeb.defaultAddress.base58 !== wallet.address) return "disconnected";
+        var tronChain = await entry.provider.request({ method: "eth_chainId" });
+        return isTronMainnetChainId(tronChain) && wallet.chainReference === TRON_MAINNET_CHAIN_ID
+          ? "connected" : "disconnected";
+      }
+      if (entry.family === "solana") {
+        var standardAccounts = entry.wallet && entry.wallet.accounts;
+        if (!Array.isArray(standardAccounts)) return "unknown";
+        return standardAccounts.some(function (account) {
+          return account && account.address === wallet.address && solanaAccountIsMainnet(account);
+        }) ? "connected" : "disconnected";
+      }
+      if (entry.family === "bitcoin" && entry.kind === "unisat") {
+        if (!entry.provider || typeof entry.provider.getAccounts !== "function" ||
+            typeof entry.provider.getChain !== "function") return "unknown";
+        // These getters read the existing UniSat site connection without a prompt.
+        var bitcoinState = await Promise.all([
+          entry.provider.getAccounts(),
+          entry.provider.getChain()
+        ]);
+        var bitcoinAccounts = bitcoinState[0];
+        var bitcoinChain = bitcoinState[1];
+        if (!Array.isArray(bitcoinAccounts) || !bitcoinChain) return "unknown";
+        return bitcoinChain.enum === "BITCOIN_MAINNET" &&
+          bitcoinAccounts.indexOf(wallet.address) !== -1 ? "connected" : "disconnected";
+      }
+      // Xverse and Leather do not share one qualified passive status API in
+      // this adapter. Do not guess that their saved session record is still live.
+      return "unknown";
+    } catch (_error) {
+      return "unknown";
+    }
+  }
+
+  function refreshWalletSessionStatusFromProviderEvent() {
+    if (mode !== "wallet" || !dialog.open) return;
+    refreshWalletSessionConnectionStatuses();
+  }
+
+  function attachWalletSessionStatusListeners() {
+    discoveredPrimaryWalletProviders.forEach(function (entry) {
+      var source = entry && (entry.provider || entry.wallet);
+      if (!source || (typeof source !== "object" && typeof source !== "function") ||
+          walletSessionStatusListenerSources.has(source)) return;
+      walletSessionStatusListenerSources.add(source);
+      var notify = function () { refreshWalletSessionStatusFromProviderEvent(); };
+      if (entry.family === "solana") {
+        var standardEvents = entry.wallet && entry.wallet.features && entry.wallet.features["standard:events"];
+        if (standardEvents && typeof standardEvents.on === "function") {
+          try { standardEvents.on("change", notify); } catch (_error) { /* optional event API */ }
+        }
+        return;
+      }
+      if (typeof source.on === "function") {
+        ["accountsChanged", "chainChanged", "disconnect", "connect", "networkChanged"].forEach(function (eventName) {
+          try { source.on(eventName, notify); } catch (_error) { /* optional provider event */ }
+        });
+      } else if (typeof source.addListener === "function") {
+        ["accountsChanged", "chainChanged", "disconnect", "connect", "networkChanged"].forEach(function (eventName) {
+          try { source.addListener(eventName, notify); } catch (_error) { /* optional provider event */ }
+        });
+      }
+    });
+  }
+
+  async function refreshWalletSessionConnectionStatuses() {
+    hydrateWalletSessionConnections();
+    var refreshId = ++walletSessionStatusRefreshId;
+    var snapshots = walletOnlyConnections.slice();
+    var statuses = await Promise.all(snapshots.map(function (wallet) {
+      return passiveWalletSessionConnectionStatus(wallet);
+    }));
+    if (refreshId !== walletSessionStatusRefreshId) return;
+    snapshots.forEach(function (wallet, index) {
+      var liveRecord = walletOnlyConnections.find(function (candidate) {
+        return candidate.connectionId === wallet.connectionId;
+      });
+      if (liveRecord) liveRecord.connectionStatus = statuses[index];
+    });
+    if (activeWalletOnlyConnectionId) {
+      var activeRecord = walletOnlyConnections.find(function (wallet) {
+        return wallet.connectionId === activeWalletOnlyConnectionId;
+      });
+      if (!activeRecord || activeRecord.connectionStatus !== "connected") {
+        activeWalletOnlyConnectionId = "";
+        persistWalletSessionConnections();
+      }
+    }
+    refreshWalletSessionList();
+    refreshWalletDuplicateChoiceStates();
   }
 
   function detectedWalletCardMarkup(entry) {
@@ -1359,6 +1488,10 @@
     var help = document.getElementById("account-wallet-selection-help");
     if (help) {
       help.textContent = "AstroCrown never asks for your seed phrase or private key. Keep your wallet recovery information private and use only the wallet provider’s own security and backup mechanisms.";
+    }
+    if (mode === "wallet") {
+      attachWalletSessionStatusListeners();
+      await refreshWalletSessionConnectionStatuses();
     }
   }
 
@@ -2869,7 +3002,8 @@
         address: connected.address,
         chainNamespace: network.chainNamespace,
         chainReference: network.chainReference,
-        connectedAt: new Date().toISOString()
+        connectedAt: new Date().toISOString(),
+        connectionStatus: "connected"
       };
       await recordWalletOnlyAgreement(wallet);
       resetAgreementGate("wallet");
@@ -2938,9 +3072,11 @@
         (liveEntry.family === "evm" ? " · Chain " + liveNetwork.chainReference : " · Mainnet");
       wallet.connectionId = liveEntry.family + ":" + liveNetwork.chainNamespace + ":" +
         liveNetwork.chainReference + ":" + wallet.address;
+      wallet.connectionStatus = "connected";
       await recordWalletOnlyAgreement(wallet);
       resetAgreementGate("wallet");
       dispatchWalletSessionSelection(wallet);
+      showWalletConnectionSuccessDialog(wallet);
       showFeedback("Wallet selected for the current browser session. No account was created or linked, and no transaction was authorized.", "success");
     } catch (error) {
       showFeedback(error.message || "The previously connected wallet could not be reselected.", "error");
@@ -2951,34 +3087,69 @@
   }
 
   function walletSessionCountLabel() {
-    var count = walletOnlyConnections.length;
-    if (!count) return "No wallets connected in this browser session yet.";
-    return count === 1
-      ? "1 wallet connection available in this browser session."
-      : count + " wallet connections available in this browser session.";
+    var connectedCount = walletOnlyConnections.filter(function (wallet) {
+      return wallet.connectionStatus === "connected";
+    }).length;
+    var previousCount = walletOnlyConnections.length - connectedCount;
+    if (!connectedCount && !previousCount) return "No wallets are currently connected in this browser session.";
+    var connectedLabel = connectedCount + " wallet" + (connectedCount === 1 ? "" : "s") + " currently connected";
+    if (!previousCount) return connectedLabel + ".";
+    return connectedCount
+      ? connectedLabel + " · " + previousCount + " previous connection" + (previousCount === 1 ? "" : "s") + "."
+      : "No wallets are currently connected · " + previousCount + " previous connection" +
+          (previousCount === 1 ? "" : "s") + ".";
+  }
+
+  function walletSessionItemMarkup(wallet, isConnected) {
+    var selected = isConnected && wallet.connectionId === activeWalletOnlyConnectionId;
+    var networkLabel = walletConnectionNetworkLabel(wallet);
+    var address = wallet.address || "";
+    var shortAddress = address.length > 22 ? address.slice(0, 10) + "…" + address.slice(-7) : address;
+    var status = isConnected
+      ? selected ? "Connected · Active" : "Connected"
+      : wallet.connectionStatus === "disconnected" ? "Disconnected"
+        : wallet.connectionStatus === "unavailable" ? "Wallet not detected" : "Status not verified";
+    var helper = isConnected
+      ? networkLabel + " · " + shortAddress
+      : networkLabel + " · Select to reconnect or verify";
+    var stateClass = isConnected ? (selected ? " is-active" : "")
+      : wallet.connectionStatus === "disconnected" ? " is-disconnected" : " is-unknown";
+    var ariaState = isConnected
+      ? (selected ? "connected and active" : "connected")
+      : wallet.connectionStatus === "disconnected" ? "disconnected, select to reconnect"
+        : wallet.connectionStatus === "unavailable" ? "wallet not detected, select to reconnect"
+          : "connection status not verified, select to reconnect";
+    return '<li><button class="wallet-session-item' + stateClass +
+      '" type="button" data-wallet-session-id="' + escapeHtml(wallet.connectionId) +
+      '" data-wallet-status="' + (isConnected ? "connected" : escapeHtml(wallet.connectionStatus || "unknown")) +
+      '" aria-pressed="' + (selected ? "true" : "false") +
+      '" aria-label="' + escapeHtml(wallet.providerName + ", " + ariaState + ", " + networkLabel + ", " + address) + '">' +
+      '<span class="wallet-session-item-main"><strong>' + escapeHtml(wallet.providerName) + '</strong><small>' +
+      escapeHtml(helper) + '</small></span><span class="wallet-session-item-status' +
+      (selected ? ' is-active' : stateClass) + '">' + escapeHtml(status) + '</span></button></li>';
   }
 
   function walletSessionListMarkup() {
     hydrateWalletSessionConnections();
-    if (!walletOnlyConnections.length) {
-      return '<p class="wallet-session-empty">No wallets connected in this browser session yet.</p>';
+    var connected = walletOnlyConnections.filter(function (wallet) {
+      return wallet.connectionStatus === "connected";
+    });
+    var previous = walletOnlyConnections.filter(function (wallet) {
+      return wallet.connectionStatus !== "connected";
+    });
+    var markup = connected.length
+      ? '<ul class="wallet-session-list">' + connected.map(function (wallet) {
+          return walletSessionItemMarkup(wallet, true);
+        }).join("") + '</ul>'
+      : '<p class="wallet-session-empty">No wallets are currently connected to AstroCrown in this browser session.</p>';
+    if (previous.length) {
+      markup += '<div class="wallet-session-previous-group"><p class="wallet-session-previous-heading">Previously connected</p>' +
+        '<ul class="wallet-session-list wallet-session-list-previous">' + previous.map(function (wallet) {
+          return walletSessionItemMarkup(wallet, false);
+        }).join("") + '</ul></div>';
     }
-    return '<ul class="wallet-session-list">' + walletOnlyConnections.map(function (wallet) {
-      var selected = wallet.connectionId === activeWalletOnlyConnectionId;
-      var networkLabel = walletConnectionNetworkLabel(wallet);
-      var address = wallet.address || "";
-      var shortAddress = address.length > 22 ? address.slice(0, 10) + "…" + address.slice(-7) : address;
-      var status = selected ? "Connected · Active" : "Previously connected";
-      var helper = selected ? networkLabel + " · " + shortAddress : networkLabel + " · Select to reconnect";
-      return '<li><button class="wallet-session-item' + (selected ? ' is-active' : '') +
-        '" type="button" data-wallet-session-id="' + escapeHtml(wallet.connectionId) + '" aria-pressed="' + (selected ? "true" : "false") +
-        '" aria-label="' + escapeHtml(wallet.providerName + (selected ? ", connected and active" : ", previously connected, select to reconnect") + ", " + networkLabel + ", " + address) + '">' +
-        '<span class="wallet-session-item-main"><strong>' + escapeHtml(wallet.providerName) + '</strong><small>' +
-        escapeHtml(helper) + '</small></span><span class="wallet-session-item-status' + (selected ? ' is-active' : '') + '">' +
-        escapeHtml(status) + '</span></button></li>';
-    }).join("") + '</ul>';
+    return markup;
   }
-
   function refreshWalletSessionList() {
     hydrateWalletSessionConnections();
     var list = document.getElementById("wallet-session-list");
@@ -3591,6 +3762,15 @@
     if (walletConnectButton) walletConnectButton.setAttribute("aria-expanded", "false");
     if (focusBeforeOpen && typeof focusBeforeOpen.focus === "function") focusBeforeOpen.focus();
   }
+
+  window.addEventListener("focus", function () {
+    if (mode === "wallet" && dialog.open) refreshWalletSessionConnectionStatuses();
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && mode === "wallet" && dialog.open) {
+      refreshWalletSessionConnectionStatuses();
+    }
+  });
 
   content.addEventListener("change", function (event) {
     if (event.target && event.target.id === "account-wallet-provider") {
