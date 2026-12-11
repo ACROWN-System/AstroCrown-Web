@@ -303,14 +303,95 @@ def main() -> int:
             assert wallet_agreement.is_checked() is False, (
                 "The agreement checkbox was not reset after the first wallet connection."
             )
-            record("Wallet-only connection records Wallet Terms and Privacy versions without account creation, linking or signature")
 
-            # Adding another wallet is a separate connection and requires fresh agreement confirmation.
+            # The success result must be clear, dismissible, and must not close
+            # the Wallet dialog behind it.
+            success_dialog = page.locator('dialog.account-result-dialog[data-kind="wallet-success"]')
+            success_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Wallet connected successfully"
+            success_message = page.locator("#account-result-dialog-message").inner_text()
+            assert "is now connected to AstroCrown for this browser session" in success_message
+            assert "no AstroCrown account was created or linked" in success_message
+            assert "no transaction or spending permission was authorized" in success_message
+            success_dialog.get_by_role("button", name="Done", exact=True).click()
+            success_dialog.wait_for(state="hidden", timeout=10000)
+            assert wallet_dialog.is_visible(), "Dismissing the result popup must leave the Wallet dialog open."
+
+            # The just-connected provider must become visibly unavailable in Add wallet.
+            # Other detected providers remain selectable, and a synthetic delegated
+            # click cannot bypass the disabled state.
+            owner_card.wait_for(state="visible", timeout=10000)
+            assert owner_card.is_disabled(), "The already-connected wallet choice was not disabled."
+            assert "is-already-connected" in (owner_card.get_attribute("class") or "")
+            assert owner_card.get_attribute("data-wallet-already-connected") == "true"
+            assert owner_card.locator(".account-wallet-detected-status").inner_text() == "Already connected"
+            disabled_cursor = owner_card.evaluate("(element) => getComputedStyle(element).cursor")
+            assert "data:image/svg+xml" in disabled_cursor and "not-allowed" in disabled_cursor, (
+                "The already-connected choice did not display the red prohibition cursor."
+            )
             secondary_card = page.locator(
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-1"]'
             )
-            secondary_card.wait_for(state="visible", timeout=15000)
-            wallet_agreement.check()
+            secondary_card.wait_for(state="visible", timeout=10000)
+            assert secondary_card.is_enabled(), "Connecting one provider must not disable another detected wallet."
+            rpc_before_blocked_click = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            page.evaluate("""() => {
+              const button = document.querySelector('.account-wallet-detected-card[data-wallet-provider-id="injected-0"]');
+              if (!button) throw new Error("The already-connected wallet card disappeared.");
+              button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+            }""")
+            assert page.evaluate("window.__astroCrownTestRpcMethods || []") == rpc_before_blocked_click, (
+                "A delegated click on an already-connected wallet reached the provider."
+            )
+            assert wallet_dialog.locator(".wallet-session-item").count() == 1
+
+            record("The wallet success popup confirms the outcome and only the connected provider is disabled in Add wallet")
+
+            # Simulate an AstroCrown-side consent-recording failure. It must show
+            # a plain-language result popup and must not add the attempted wallet.
+            def fail_wallet_consent_for_qualification(route):
+                route.fulfill(
+                    status=503,
+                    content_type="application/json",
+                    body=json.dumps({
+                        "error": "Synthetic wallet consent service failure for qualification.",
+                        "code": "QUALIFICATION_503",
+                    }),
+                )
+
+            page.route("**/api/wallet/connection/consent", fail_wallet_consent_for_qualification)
+            with page.expect_response(
+                lambda response: "/api/wallet/connection/consent" in response.url,
+                timeout=15000,
+            ) as failed_wallet_consent_info:
+                secondary_card.click()
+            failed_wallet_consent_response = failed_wallet_consent_info.value
+            assert failed_wallet_consent_response.status == 503
+            failure_dialog = page.locator('dialog.account-result-dialog[data-kind="error"]')
+            failure_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Wallet connection not completed"
+            failure_message = page.locator("#account-result-dialog-message").inner_text()
+            assert "AstroCrown's account service encountered a problem while confirming the connection" in failure_message
+            assert "This is a website-side failure" in failure_message
+            technical_panel = failure_dialog.locator(".account-result-technical")
+            assert technical_panel.is_visible()
+            technical_panel.locator("summary").click()
+            technical_text = failure_dialog.locator(".account-result-technical-copy").inner_text()
+            assert "Error type: AccountServiceHttpError" in technical_text
+            assert "Provider/server code: QUALIFICATION_503" in technical_text
+            assert "HTTP status: 503" in technical_text
+            assert "Synthetic wallet consent service failure for qualification." in technical_text
+            assert wallet_dialog.locator(".wallet-session-item").count() == 1, (
+                "A failed consent recording must not add the attempted wallet to the session list."
+            )
+            assert secondary_card.is_enabled(), "A failed attempt must not mark the wallet as already connected."
+            failure_dialog.get_by_role("button", name="Close", exact=True).click()
+            failure_dialog.wait_for(state="hidden", timeout=10000)
+            page.unroute("**/api/wallet/connection/consent", fail_wallet_consent_for_qualification)
+            record("A failed wallet connection shows a plain-language and technical result without adding a session wallet")
+
+            # Retry after the simulated service failure. A successful retry is
+            # recorded once, resets the consent checkbox and shows the success popup.
             with page.expect_response(
                 lambda response: "/api/wallet/connection/consent" in response.url,
                 timeout=15000,
@@ -327,7 +408,13 @@ def main() -> int:
             assert len(signing_events) == wallet_signatures_before, (
                 "Adding a Wallet-only address unexpectedly requested a signature."
             )
-            record("A second wallet can be added independently and each wallet connection requires fresh agreement")
+            second_success_dialog = page.locator('dialog.account-result-dialog[data-kind="wallet-success"]')
+            second_success_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Wallet connected successfully"
+            second_success_dialog.get_by_role("button", name="Done", exact=True).click()
+            second_success_dialog.wait_for(state="hidden", timeout=10000)
+            assert secondary_card.is_disabled(), "A successfully connected second provider should now be disabled in Add wallet."
+            record("A second wallet can be added after a failed attempt, with its own clear success popup")
 
             page.locator("#account-dialog-close").click()
             wallet_dialog.wait_for(state="hidden", timeout=10000)
@@ -343,6 +430,10 @@ def main() -> int:
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
             )
             owner_card.wait_for(state="visible", timeout=15000)
+            assert owner_card.is_enabled(), (
+                "The wallet-only duplicate guard must not disable owner-wallet sign-in in the Account context."
+            )
+            assert "is-already-connected" not in (owner_card.get_attribute("class") or "")
             account_rpc_before_agreement = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
             owner_card.click()
             assert page.locator("#account-agreement-error").is_visible(), (
