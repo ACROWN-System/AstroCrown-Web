@@ -18,9 +18,11 @@ The confirmation names the wallet provider, identifies the network and shows a s
 
 ## Connected-wallet list in the Wallet popup
 
-The **Connected wallets** section shows only wallet addresses whose current provider connection has been positively verified against the same address and network. EVM status uses `eth_accounts` and `eth_chainId`; TRON and Solana use their existing read-only provider state; UniSat uses its passive account and network getters. No status refresh calls `eth_requestAccounts`, signs a message or requests a transaction.
+The **Connected wallets** section is built only from wallet accounts the currently detected provider exposes through qualified, passive account and network reads. EVM uses `eth_accounts` and `eth_chainId`; TRON and Solana use their existing read-only provider state; UniSat uses its passive account and network getters. A provider without a qualified passive read is not displayed as connected. No status refresh calls `eth_requestAccounts`, signs a message or requests a transaction.
 
-Whenever the Wallet popup opens, or a provider account/network/disconnect event triggers a refresh, any previously displayed verification is invalidated until the new passive check completes. Only entries that pass that fresh check are displayed. Disconnected, unavailable or unverifiable entries are not shown. There is no historical-connection list and no reconnect button in this section. If no wallet is positively verified, the section says **No currently verified wallet connections**. A wallet can be connected again through the existing **Add wallet** chooser.
+Wallet connection state exists only in page memory. AstroCrown does not write wallet addresses, provider identifiers, network identifiers, connection timestamps or the active Wallet selection to `sessionStorage` or `localStorage`. Legacy Wallet-button storage keys from earlier builds are removed at startup. Opening the Wallet popup clears the visible list and rebuilds it from fresh provider reads. Provider account/network/disconnect events rebuild the list; when a provider no longer exposes the connection, it is removed from runtime memory and the active selection is cleared. A page reload starts with no AstroCrown wallet-connection state; a wallet appears again only if its provider currently exposes an authorized account to this site. There is no historical-connection list or reconnect button. If no current provider connection is exposed, the section says **No wallets currently connected**.
+
+The separate Terms & Privacy acceptance endpoint remains an append-only consent receipt. It stores a keyed wallet-identity digest together with the chain, provider and accepted policy versions to evidence agreement; it does not store a live connection, active selection, browser reconnection record or permission to transact.
 
 ## Add wallet scope
 
@@ -30,7 +32,7 @@ The existing **Add wallet** chooser and its provider-selection and duplicate-blo
 
 The dialog explicitly states that this is a wallet-only browser-session connection. It does not mean the user is signed in to an AstroCrown account, that an account was created or linked, or that any transaction or spending permission was authorized.
 
-A provider permission display by itself is not sufficient to trigger the AstroCrown success confirmation. Failed provider checks, unknown networks, or a rejected/unconfirmed consent record must not produce a success state.
+A provider permission display by itself is not sufficient to trigger the AstroCrown success confirmation. Failed provider checks, unknown networks, or a rejected/unconfirmed consent record must not produce a success state. Wallet-only connection state is never restored from application storage.
 
 The animation respects the browser's reduced-motion preference. It uses local CSS only, with no external library, asset request, sound, or third-party service.
 

@@ -215,7 +215,7 @@ test("wallet-only connection has its own context-specific Terms link and never c
   assert.match(ui, /wallet\.currentStatusVerified === true/);
   assert.match(ui, /walletSessionStatusRefreshId \+= 1/);
   assert.doesNotMatch(ui, /selectWalletOnlyConnection|data-wallet-session-id/);
-  assert.match(ui, /sessionStorage\.setItem\("astrocrown\.wallet-session\.v1"/);
+  assert.doesNotMatch(ui, /hydrateWalletSessionConnections|persistWalletSessionConnections|sessionStorage\.(?:getItem|setItem)\(["']astrocrown\.wallet-session\./);
   assert.match(ui, /astrocrown:wallet-session-changed/);
   assert.match(ui, /accountCreated: false/);
   assert.match(ui, /accountLinked: false/);

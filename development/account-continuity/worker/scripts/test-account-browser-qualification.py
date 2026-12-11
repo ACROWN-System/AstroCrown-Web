@@ -37,10 +37,16 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
 (() => {
   "use strict";
   const walletDefinitions = __WALLETS__;
+  sessionStorage.setItem("astrocrown.wallet-session.v1", JSON.stringify([
+    { connectionId: "legacy-wallet", providerId: "legacy", providerName: "Stale wallet",
+      family: "evm", address: "0x0000000000000000000000000000000000000001",
+      chainNamespace: "eip155", chainReference: "1" }
+  ]));
+  sessionStorage.setItem("astrocrown.wallet-session.active", "legacy-wallet");
   window.__astroCrownTestRpcMethods = [];
   function makeProvider(definition) {
     const listeners = new Map();
-    let siteConnected = true;
+    let siteConnected = false;
     function emit(eventName, value) {
       const group = listeners.get(eventName);
       if (group) group.forEach((listener) => listener(value));
@@ -256,7 +262,13 @@ def main() -> int:
             assert isinstance(workspace_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{22}", workspace_id), (
                 "The browser did not initialize a cryptographically random account workspace identifier."
             )
-            record("Browser opened the HTTPS local Worker homepage with an independent account workspace")
+            legacy_wallet_storage = page.evaluate(
+                """() => Object.keys(sessionStorage).filter((key) => key.startsWith("astrocrown.wallet-session."))"""
+            )
+            assert legacy_wallet_storage == [], (
+                "Legacy Wallet-button connection records were not removed at application startup."
+            )
+            record("Browser opened with an independent workspace and no persisted wallet-connection history")
 
             # Confirm the page-specific safety notice and the server-side acknowledgement.
             notice = page.locator("[data-page-status-dialog]")
@@ -321,6 +333,12 @@ def main() -> int:
                 "Wallet-only connection created or authenticated an AstroCrown account."
             )
             assert wallet_dialog.locator(".wallet-session-item").count() == 1
+            legacy_wallet_storage = page.evaluate(
+                """() => Object.keys(sessionStorage).filter((key) => key.startsWith("astrocrown.wallet-session."))"""
+            )
+            assert legacy_wallet_storage == [], (
+                "A successful Wallet connection must not persist its address or provider metadata."
+            )
             assert wallet_dialog.locator("#wallet-session-list button.wallet-session-item").count() == 0, (
                 "Connected wallet status rows must not be interactive reconnect buttons."
             )
@@ -496,11 +514,11 @@ def main() -> int:
                   const second = document.querySelector('.account-wallet-detected-card[data-wallet-provider-id="injected-1"]');
                   return document.querySelectorAll(".wallet-session-item").length === 0 &&
                     owner && !owner.disabled && second && !second.disabled &&
-                    document.getElementById("wallet-session-count").textContent === "No currently verified wallet connections.";
+                    document.getElementById("wallet-session-count").textContent === "No wallets currently connected.";
                 }""",
                 timeout=10000,
             )
-            assert page.locator("#wallet-session-count").inner_text() == "No currently verified wallet connections."
+            assert page.locator("#wallet-session-count").inner_text() == "No wallets currently connected."
             assert owner_card.is_enabled() and secondary_card.is_enabled()
             record("Connected wallets becomes empty when no wallet remains positively verified")
 

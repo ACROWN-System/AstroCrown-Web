@@ -389,7 +389,7 @@ test("detected wallet cards start the unified Account flow or independent Wallet
   assert.match(ui, /accountCreated: false/);
   assert.match(ui, /accountLinked: false/);
   assert.match(ui, /transactionAuthorized: false/);
-  assert.match(ui, /sessionStorage\.setItem\("astrocrown\.wallet-session\.v1"/);
+  assert.doesNotMatch(ui, /hydrateWalletSessionConnections|persistWalletSessionConnections|sessionStorage\.(?:getItem|setItem)\(["']astrocrown\.wallet-session\./);
   assert.match(ui, /Bitcoin Core is a desktop\/full-node application/);
 });
 
