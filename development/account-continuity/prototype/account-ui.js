@@ -1043,7 +1043,8 @@
     if (mode !== "wallet" || !entry) return false;
     var candidateIdentity = walletProviderIdentityKey(entry, entry.family || "evm");
     return walletOnlyConnections.some(function (wallet) {
-      return wallet && wallet.family === entry.family && wallet.providerKey === candidateIdentity;
+      if (!wallet || wallet.family !== entry.family) return false;
+      return wallet.providerKey === candidateIdentity;
     });
   }
 

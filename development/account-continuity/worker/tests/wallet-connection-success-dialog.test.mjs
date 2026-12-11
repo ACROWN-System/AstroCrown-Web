@@ -140,7 +140,7 @@ test("Add wallet disables only provider-family choices already connected in this
   assert.match(ui, /wallet\.providerKey === candidateIdentity/);
   assert.match(ui, /data-wallet-already-connected="true" disabled aria-disabled="true"/);
   assert.match(ui, /alreadyConnectedCount === entries\.length/);
-  assert.match(ui, /This wallet is already connected in this browser session/);
+  assert.match(ui, /This wallet provider already has an active connection in this browser session/);
   assert.match(ui, /button\.disabled \|\| button\.dataset\.walletAlreadyConnected === "true"/);
   assert.match(css, /account-wallet-adapter-button\.is-already-connected/);
   assert.match(css, /account-wallet-adapter-status/);

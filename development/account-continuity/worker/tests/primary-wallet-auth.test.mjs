@@ -192,7 +192,7 @@ test("the single Wallet account dialog separates returning authentication from g
   assert.match(ui, /AstroCrown provides no account recovery, owner-wallet replacement or ownership transfer/i);
   assert.match(ui, /Never enter or send your seed phrase or private key/i);
   const dialogStart = ui.indexOf("function renderSignIn()");
-  const dialogEnd = ui.indexOf("function hydrateWalletSessionConnections()", dialogStart);
+  const dialogEnd = ui.indexOf("function walletFamilyLabel(family)", dialogStart);
   assert.ok(dialogStart >= 0 && dialogEnd > dialogStart);
   assert.doesNotMatch(ui.slice(dialogStart, dialogEnd), /Genesis|qualifying USDT|multiplier|purchase allowance/i);
 });
@@ -212,8 +212,10 @@ test("wallet-only connection has its own context-specific Terms link and never c
   assert.match(ui, /walletOnly \? "wallet-connection-agreement-accepted" : "account-agreement-accepted"/);
   assert.match(ui, /function connectWalletOnlyFromCurrentSelection\(\)/);
   assert.match(ui, /function walletSessionItemMarkup\(wallet\)/);
-  assert.match(ui, /wallet\.currentStatusVerified === true/);
+  assert.match(ui, /async function readCurrentWalletConnections\(entry\)/);
+  assert.match(ui, /walletOnlyConnections = currentConnections/);
   assert.match(ui, /walletSessionStatusRefreshId \+= 1/);
+  assert.doesNotMatch(ui, /connectionStatus|currentStatusVerified/);
   assert.doesNotMatch(ui, /selectWalletOnlyConnection|data-wallet-session-id/);
   assert.doesNotMatch(ui, /hydrateWalletSessionConnections|persistWalletSessionConnections|sessionStorage\.(?:getItem|setItem)\(["']astrocrown\.wallet-session\./);
   assert.match(ui, /astrocrown:wallet-session-changed/);
