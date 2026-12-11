@@ -3,6 +3,7 @@
 **Recorded:** 2026-12-11  
 **Status:** Research direction and engineering guidance; latent collaboration is not approved for implementation  
 **Owner direction:** Preserve the “best code is no code” principle, maximize verified engineering output per unit of code, computation and API expenditure, and investigate whether latent-space collaboration can improve NOVA/SI reasoning efficiency.  
+**Product-memory tracking:** Candidate capability `CAP-0016`; exploratory research work package `RM-0011`. Both remain research-required and are sequenced after launch-critical work.  
 **Budget boundary:** No paid API, GPU hosting, subscription, infrastructure or deployment is authorized by this record.
 
 This memo complements, and does not replace, the provider-governance requirements in [PR #260](https://github.com/ACROWN-System/AstroCrown-Web/pull/260), the separate transaction-automation authority work in [PR #256](https://github.com/ACROWN-System/AstroCrown-Web/pull/256), or the active account, wallet and vault architecture. It records a research and engineering direction, not a provider selection or permission to activate AI services.
