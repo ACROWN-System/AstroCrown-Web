@@ -321,6 +321,9 @@ def main() -> int:
                 "Wallet-only connection created or authenticated an AstroCrown account."
             )
             assert wallet_dialog.locator(".wallet-session-item").count() == 1
+            assert wallet_dialog.locator("#wallet-session-list button.wallet-session-item").count() == 0, (
+                "Connected wallet status rows must not be interactive reconnect buttons."
+            )
             assert wallet_agreement.is_checked() is False, (
                 "The agreement checkbox was not reset after the first wallet connection."
             )
@@ -444,16 +447,14 @@ def main() -> int:
             # Disconnect the first wallet in the extension; status refresh must be passive.
             rpc_before_extension_disconnect = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
             page.evaluate("window.__astroCrownTestSetWalletConnected(0, false)")
-            first_session = page.locator(".wallet-session-item").filter(has_text="MetaMask")
             page.wait_for_function(
                 """() => {
-                  const item = Array.from(document.querySelectorAll(".wallet-session-item"))
-                    .find((node) => node.textContent.includes("MetaMask"));
-                  return Boolean(item && item.dataset.walletStatus === "disconnected");
+                  const rows = Array.from(document.querySelectorAll(".wallet-session-item"));
+                  return rows.length === 1 && !rows[0].textContent.includes("MetaMask");
                 }""",
                 timeout=10000,
             )
-            assert first_session.locator(".wallet-session-item-status").inner_text() == "Disconnected"
+            assert page.locator("#wallet-session-list button.wallet-session-item").count() == 0
             assert owner_card.is_enabled(), "A disconnected wallet must become selectable in Add wallet again."
             assert secondary_card.is_disabled(), "The still-connected wallet must remain protected from duplicate addition."
             rpc_after_extension_disconnect = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
@@ -464,31 +465,28 @@ def main() -> int:
             assert "eth_requestAccounts" not in new_rpc_methods, (
                 "A passive status refresh unexpectedly prompted the wallet to reconnect."
             )
-            record("Disconnecting one extension updates its row and re-enables only that wallet without a prompt")
+            record("Disconnecting one extension removes it from Connected wallets while retaining only the still-verified connection")
 
             page.evaluate("window.__astroCrownTestSetWalletConnected(1, false)")
             page.wait_for_function(
-                """() => Array.from(document.querySelectorAll(".wallet-session-item"))
-                  .filter((node) => node.dataset.walletStatus === "connected").length === 0"""
+                """() => document.querySelectorAll(".wallet-session-item").length === 0"""
             )
-            assert page.locator("#wallet-session-count").inner_text().startswith("No wallets are currently connected")
+            assert page.locator("#wallet-session-count").inner_text() == "No currently verified wallet connections."
             assert owner_card.is_enabled() and secondary_card.is_enabled()
-            record("The connected-wallet section stops claiming any wallet is connected after both extension disconnects")
+            record("Connected wallets becomes empty when no wallet remains positively verified")
 
-            # Only an explicit user click may reconnect the previous wallet.
+            # Reconnection is available through Add wallet, not through a historical row.
             wallet_agreement.check()
-            first_session.click()
-            page.wait_for_function(
-                """() => Array.from(document.querySelectorAll(".wallet-session-item"))
-                  .some((node) => node.dataset.walletStatus === "connected" && node.getAttribute("aria-pressed") === "true")"""
-            )
+            owner_card.click()
             reconnect_success_dialog = page.locator('dialog.account-result-dialog[data-kind="wallet-success"]')
             reconnect_success_dialog.wait_for(state="visible", timeout=10000)
             assert page.locator("#account-result-dialog-title").inner_text() == "Wallet connected successfully"
             reconnect_success_dialog.get_by_role("button", name="Done", exact=True).click()
             reconnect_success_dialog.wait_for(state="hidden", timeout=10000)
-            assert owner_card.is_disabled(), "Explicitly reconnected wallet should be protected from duplicate addition again."
-            record("A disconnected wallet can be explicitly reconnected and returns to Connected only after confirmation")
+            assert wallet_dialog.locator(".wallet-session-item").count() == 1
+            assert wallet_dialog.locator("#wallet-session-list button.wallet-session-item").count() == 0
+            assert owner_card.is_disabled(), "A newly reconnected wallet should still be protected from duplicate addition."
+            record("A disconnected wallet can be reconnected through Add wallet and appears only after confirmation")
 
             page.locator("#account-dialog-close").click()
             wallet_dialog.wait_for(state="hidden", timeout=10000)
