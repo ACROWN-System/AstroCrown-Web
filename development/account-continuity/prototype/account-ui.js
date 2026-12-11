@@ -1174,6 +1174,7 @@
 
   function detectedWalletCardMarkup(entry) {
     var alreadyConnected = walletProviderAlreadyConnected(entry);
+    var selected = selectedWalletProviderId === entry.id;
     var alreadyConnectedMessage = "This wallet is already connected in this browser session. Select it from Connected wallets above to use or reconnect it.";
     return '<button class="account-wallet-card account-wallet-detected-card' +
       (alreadyConnected ? ' is-already-connected' : '') + '" type="button"' +
@@ -1181,7 +1182,7 @@
       (alreadyConnected
         ? ' data-wallet-already-connected="true" disabled aria-disabled="true" title="' + escapeHtml(alreadyConnectedMessage) + '"'
         : '') +
-      ' aria-pressed="false">' +
+      ' aria-pressed="' + (selected ? "true" : "false") + '">' +
       detectedWalletCardContentMarkup(entry, alreadyConnected ? alreadyConnectedMessage : undefined) +
       '<span class="account-wallet-catalog-status account-wallet-detected-status' +
         (alreadyConnected ? ' is-already-connected' : '') + '">' +
@@ -1202,6 +1203,7 @@
       familyCounts[familyLabel] = (familyCounts[familyLabel] || 0) + 1;
       var displayLabel = familyLabel + (familyCounts[familyLabel] > 1 ? " " + familyCounts[familyLabel] : "");
       var alreadyConnected = walletProviderAlreadyConnected(adapter);
+      var selected = selectedWalletProviderId === adapter.id;
       if (alreadyConnected) alreadyConnectedCount += 1;
       var alreadyConnectedMessage = "This wallet's " + displayLabel + " connection is already recorded in this browser session. Select it from Connected wallets above to use or reconnect it.";
       return '<button class="account-wallet-adapter-button' +
@@ -1210,7 +1212,7 @@
         (alreadyConnected
           ? ' data-wallet-already-connected="true" disabled aria-disabled="true" title="' + escapeHtml(alreadyConnectedMessage) + '"'
           : '') +
-        ' aria-pressed="false" aria-label="' +
+        ' aria-pressed="' + (selected ? "true" : "false") + '" aria-label="' +
         escapeHtml(alreadyConnected
           ? label.name + " using " + displayLabel + ". Already connected in this browser session. Use Connected wallets above."
           : "Continue with " + label.name + " using " + displayLabel) + '">' +
