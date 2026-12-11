@@ -347,6 +347,100 @@
         }
       ],
       "notes": "The structural gate does not replace substantive evidence review or owner approval."
+    },
+    {
+      "id": "RM-0011",
+      "title": "Evaluate AstroCrown Professional workspace, client management and crypto-only subscriptions",
+      "status": "research_required",
+      "created_at": "2026-12-05",
+      "updated_at": "2026-12-05",
+      "priority": "exploratory",
+      "objective": "Evaluate a user-friendly professional workspace product using established broker and trading-platform patterns, while defining independent multi-client account contexts, free and paid feature entitlements, ACROWN-first crypto-only pricing and auditable subscription accounting.",
+      "capability_refs": [
+        "CAP-0016"
+      ],
+      "decision_refs": [],
+      "depends_on": [],
+      "entry_gates": [
+        "The current launch-critical homepage, wallet connection and account-creation work remains the immediate priority and is not displaced by this future product.",
+        "Official product references for independent desktop profiles, advisor portals, client permission controls and website-as-app installation have been reviewed.",
+        "The candidate application form is compared against PWA/site-as-app and native desktop alternatives, including actual wallet-extension compatibility and $0 operating requirements.",
+        "The session model accounts for shared browser cookies and wallet-provider state across same-origin windows; client-side workspace IDs alone are not treated as authentication isolation.",
+        "The professional role, client ownership, delegated permissions and wallet assignments are specified separately.",
+        "Free-tier limits, paid entitlements, crypto-only payment options, pricing methodology, treasury allocations and legal constraints are evaluated without inventing amounts."
+      ],
+      "exit_criteria": [
+        "A documented candidate evaluation uses PASS, FAIL, BLOCKED or N/A for mandatory criteria and identifies the least complex eligible option.",
+        "A prototype demonstrates independent client workspaces in separate desktop windows, including refresh, sign-in, sign-out, wallet changes and cross-window isolation tests.",
+        "Professional access is based on explicit client-granted permissions and cannot replace a client's immutable primary owner wallet.",
+        "The free tier is usable without a bank account or payment card and has a clearly documented, sustainable evaluation allowance.",
+        "ACROWN-first subscription pricing and the higher USDT alternative can be quoted transparently before confirmation, with no unapproved price or adjustment hard-coded.",
+        "Subscription receipts, operating expenses, retained value and actual ACS reserve transfers can be independently reconciled without using Genesis records."
+      ],
+      "blockers": [
+        "Exact plan names, feature limits, prices, currency adjustment and revenue-allocation percentages remain undecided.",
+        "No paid hosting, payment provider or native application dependency may be added under the current $0 development constraint without separate owner approval."
+      ],
+      "evidence": [
+        {
+          "kind": "external_research",
+          "reference": "SRC-0005"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0006"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0007"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0008"
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/DEVELOPMENT-AND-AUDIT-CONVENTION.md"
+        }
+      ],
+      "notes": "Future candidate only. This work package preserves the concept and competitor references; it does not authorize Professional implementation, payment activation or a change to the current wallet/account delivery priority."
+    },
+    {
+      "id": "RM-0012",
+      "title": "Define an abuse-resistant AstroCrown account reputation and star-rating model",
+      "status": "candidate",
+      "created_at": "2026-12-05",
+      "updated_at": "2026-12-05",
+      "priority": "exploratory",
+      "objective": "Refine the meaning, evidence sources, calculation and presentation of a star-based reputation associated with each AstroCrown account and its public profile.",
+      "capability_refs": [
+        "CAP-0017"
+      ],
+      "decision_refs": [],
+      "depends_on": [],
+      "entry_gates": [
+        "The owner selects whether reputation is based on verified peer feedback, verified account activity or separate non-collapsed signals.",
+        "The account-based model is reconciled with wallet-owned identities, AI-operated accounts and legitimate multiple accounts.",
+        "Threats from coordinated ratings, sybil activity, retaliation, spam, incentives and unfair scoring are documented.",
+        "Privacy, user control, moderation, disputes, correction and appeal requirements are defined."
+      ],
+      "exit_criteria": [
+        "The meaning of each displayed star and any aggregate is understandable and evidence-backed.",
+        "Insufficient evidence is displayed as Not yet rated rather than an invented zero or default score.",
+        "Rating eligibility, deduplication, provenance, moderation and dispute behavior pass negative and abuse-focused tests.",
+        "The rating is not determined by wealth, wallet balances, token holdings, subscription spending, Genesis status or trading returns.",
+        "Public profile display is privacy-aware, explainable and does not imply identity verification or professional accreditation."
+      ],
+      "blockers": [
+        "The rating evidence model and calculation have deliberately not been selected; owner refinement is required before implementation."
+      ],
+      "evidence": [
+        {
+          "kind": "owner_direction",
+          "reference": "Owner direction recorded 2026-12-05: add account-related star evaluation and refine the model later."
+        }
+      ],
+      "notes": "Deferred design work. Do not add reputation calculations, rating UI or schema until the model and safeguards are reviewed."
     }
   ]
 }

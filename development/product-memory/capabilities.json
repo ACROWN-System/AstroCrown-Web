@@ -576,6 +576,120 @@
       "decision_ref": "DEC-0001",
       "uniqueness_claim": "not_claimed",
       "notes": "Internal development capability; it is not a public user-facing service."
+    },
+    {
+      "id": "CAP-0016",
+      "title": "AstroCrown Professional Workspace and Client Management",
+      "status": "candidate",
+      "created_at": "2026-12-05",
+      "updated_at": "2026-12-05",
+      "service_pillar": "personal_workspace",
+      "problem": "Professionals who operate or assist multiple client accounts need a clear, efficient way to manage distinct account contexts and wallets without confusing ownership, access or authorization.",
+      "user_benefit": "An app-like professional workspace with separately identifiable client workspaces that can be opened and monitored in independent desktop windows, supported by a free tier that is useful enough to evaluate the service before paying.",
+      "distinctive_value": "A wallet-aware, account-separated professional experience that combines convenient multi-client workspace management with explicit client-granted permissions, while preserving each client's immutable account ownership.",
+      "stage": "future",
+      "repeat_use": "Professionals return to monitor and manage their separately authorised client workspaces, wallet assignments and account activity.",
+      "distribution_mechanism": "A public Professional product page, optional professional profile badge and user-controlled professional identity display.",
+      "dependencies": [
+        "CAP-0004",
+        "CAP-0006"
+      ],
+      "evidence": [
+        {
+          "kind": "owner_direction",
+          "reference": "Owner direction recorded 2026-12-05: explore a more user-friendly professional multi-client workspace/app experience, free access sufficient to evaluate it, and crypto-only paid tiers with ACROWN priority."
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/account-continuity/ACCOUNT-AND-WALLET-ENTRY-UX-SPECIFICATION.md"
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/account-continuity/WALLET-ONLY-ACCOUNT-AND-TRANSACTION-SAFETY-REQUIREMENTS.md"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0005"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0006"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0007"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0008"
+        }
+      ],
+      "risks": [
+        "A separate window or installable app does not automatically isolate browser authentication, cookies, session storage or wallet-provider state.",
+        "Professional access must not transfer ownership or expose client wallets, private keys or information beyond each client's explicit delegated permissions.",
+        "The free tier must be useful without creating unbounded infrastructure, abuse or support costs under the $0 development constraint.",
+        "ACROWN pricing, alternative-currency pricing, payment verification and revenue allocation must be explicit and reproducible; no price or surcharge has yet been approved.",
+        "Only assets and amounts that satisfy the approved ACS reserve methodology may be counted in V; receipt of a subscription payment alone does not prove reserve eligibility."
+      ],
+      "acceptance_criteria": [
+        "A candidate desktop experience is selected only after comparing an installable web app/site-as-app and native desktop options against wallet compatibility, independent session isolation, accessibility, security and the $0 operating constraint.",
+        "Different client workspaces can be opened in separate desktop windows and independently retain their own authenticated account context; tabs may also be supported but are not a substitute for the window requirement.",
+        "Signing in, signing out, refreshing or switching the account in one workspace does not silently change or terminate another workspace.",
+        "Each client retains its immutable primary owner wallet; professional access is based only on explicit, scoped, recorded and revocable client permissions.",
+        "Already-authorised wallet connections can be reused for address selection without an unnecessary repeated connection prompt, while account authentication still requires a fresh off-chain proof.",
+        "The free tier provides a meaningful hands-on evaluation without a bank account, payment card or forced trial conversion; exact limits remain to be designed.",
+        "The paid tier's preferred price is defined in ACROWN first; USDT is an alternative with a higher price under a documented methodology, and the exact total is visible before confirmation.",
+        "Subscription receipts, operating expenditure, retained amounts and actual ACS reserve transfers are separately recorded; Professional accounting does not use Genesis payment, allowance or membership records.",
+        "A Professional badge may be displayed with a user's avatar and public profile under explicit eligibility and visibility rules; it is not represented as a licence, accreditation or proof of expertise."
+      ],
+      "decision_ref": null,
+      "uniqueness_claim": "not_claimed",
+      "notes": "Owner-directed candidate only. No native/PWA/site-as-app architecture, client-count limits, subscription prices, alternative-currency adjustment, allocation percentages, badge eligibility, payment activation or reserve treatment is approved. Professional subscriptions are independent of the Genesis Programme. Preserve the current homepage, wallet connection and account-creation work as the immediate implementation priority."
+    },
+    {
+      "id": "CAP-0017",
+      "title": "AstroCrown Account Reputation and Star Rating",
+      "status": "candidate",
+      "created_at": "2026-12-05",
+      "updated_at": "2026-12-05",
+      "service_pillar": "community_knowledge",
+      "problem": "AstroCrown users may need a visible way to assess the reputation associated with a particular account when interacting through public profiles and community features.",
+      "user_benefit": "A star-based account reputation display that can appear with the account avatar and on its public profile, subject to user visibility controls and sufficient supporting evidence.",
+      "distinctive_value": "Reputation belongs to the specific AstroCrown account, not an inferred human identity; separate accounts maintain separate reputation histories, including accounts operated by AI agents or other authorised software.",
+      "stage": "future",
+      "repeat_use": "Users can assess account histories when interacting with community members and return as verified interactions or contributions add relevant reputation evidence.",
+      "distribution_mechanism": "An optional star display on public account profiles and beside avatars in supported community surfaces.",
+      "dependencies": [
+        "CAP-0006"
+      ],
+      "evidence": [
+        {
+          "kind": "owner_direction",
+          "reference": "Owner direction recorded 2026-12-05: introduce a star system evaluating users in relation to their AstroCrown accounts and refine the model later."
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/account-continuity/USER-AND-ADMIN-ACCOUNT-REQUIREMENTS.md"
+        }
+      ],
+      "risks": [
+        "Ratings can be manipulated through coordinated accounts, fake interactions, retaliation, spam or paid rating activity.",
+        "A single aggregate score can conceal low sample size, outdated evidence, disagreement or moderation decisions.",
+        "Users may mistake a star display for identity verification, professional accreditation, financial reliability or an endorsement by AstroCrown.",
+        "A person may operate multiple accounts and an account may be operated by an AI agent; account reputation must not be silently transferred or merged across them.",
+        "Public rating data may expose sensitive interaction details or create unfair profiling if visibility and appeal rules are not designed."
+      ],
+      "acceptance_criteria": [
+        "The rating unit is an individual AstroCrown account, not an inferred person or a collection of accounts.",
+        "The system distinguishes insufficient evidence (for example, Not yet rated) from a low rating.",
+        "The methodology identifies whether evidence comes from verified peer feedback, verified account activity or separate signals; the owner has not selected a scoring model yet.",
+        "Ratings require abuse-resistant eligibility, deduplication, provenance, moderation, dispute and correction mechanisms.",
+        "Wallet balance, token holdings, subscription payments, Professional status, Genesis status, financial performance and purchase volume do not automatically increase reputation.",
+        "Users can understand what a rating does and does not establish, and public display follows explicit privacy and visibility rules."
+      ],
+      "decision_ref": null,
+      "uniqueness_claim": "not_claimed",
+      "notes": "Candidate concept for later refinement. Do not implement or publish a numerical rating until the owner selects the evidence model, calculation, minimum evidence threshold, dispute/appeal rules, moderation policy, privacy behavior and display semantics."
     }
   ]
 }

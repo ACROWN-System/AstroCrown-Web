@@ -1,7 +1,6 @@
 # AstroCrown Product Development Memory
 
 ## Purpose
-
 This directory is the durable, repository-backed memory of AstroCrown's product strategy and product-development reasoning. It preserves what AstroCrown intends to build, why a capability may be useful, what evidence supports it, which decisions have been accepted, which alternatives were considered, and how proposed work relates to implementation.
 
 A new conversation or SI should be able to recover the important product-development state from these files and the linked authoritative records instead of relying on conversational history.
@@ -30,6 +29,8 @@ The product memory links to those sources. It must not copy them into a second c
 | `decisions.json` | Accepted/proposed/rejected decisions, alternatives, rationale, consequences and supersession |
 | `research.json` | Dated external research sources and the exact claims each source supports |
 | [Auditory–Visual Interaction Feedback Research Memorandum](ASTROCROWN-AUDITORY-VISUAL-INTERACTION-FEEDBACK-RESEARCH-2026-11-27.md) | Dated research synthesis explaining the AstroCrown design rationale, supporting evidence, limitations, potential human-performance and financial pathways, and a proposed validation experiment; not an independent audit or proof of profit improvement |
+| [Professional Workspace and Account Reputation Concept](ASTROCROWN-PROFESSIONAL-AND-ACCOUNT-REPUTATION-CONCEPT-2026-12-05.md) | Candidate product brief preserving the professional multi-client workspace, independent crypto-only subscription model, Professional badge and account-based star reputation; not implementation approval |
+| [Organic Technological Evolution and Development Priorities](ORGANIC-TECHNOLOGICAL-EVOLUTION-AND-DEVELOPMENT-PRIORITIES-2026-12-10.md) | Owner-confirmed working principle and current priority order: Wallet and Account, Genesis, remaining Market Discovery features, feature-driven APIs, then broader NOVA/SI orchestration as operational needs justify it |
 | `roadmap.json` | Ordered work packages, dependencies, entry gates, exit criteria and blockers |
 | `validate.py` | Deterministic standard-library validator |
 | `tests/` | Positive and negative regression tests for the records and validator |
@@ -60,4 +61,8 @@ Passing validation establishes structural integrity only. It does not prove the 
 
 ## Initial status
 
-The initial records distinguish the owner's approved priorities from future candidates. The Living Market Laboratory and Market Time Machine remain research candidates. No claim is made that either is globally unique or implemented. The first immediate priority remains the homepage and Genesis Programme experience.
+The initial records distinguish the owner's approved priorities from future candidates. The Living Market Laboratory and Market Time Machine remain research candidates. No claim is made that either is globally unique or implemented.
+
+## Current execution direction — 10 December 2026
+
+The current owner-confirmed priority order is recorded in [Organic Technological Evolution and Development Priorities](ORGANIC-TECHNOLOGICAL-EVOLUTION-AND-DEVELOPMENT-PRIORITIES-2026-12-10.md). Wallet and Account development is the immediate focus, followed by the separate Genesis Programme and remaining Market Discovery features. APIs and broader SI intelligence/orchestration are to grow when genuine feature and operational dependencies justify them. This current direction supersedes any older statement in this README that may imply Genesis or another earlier workstream is the immediate priority.
