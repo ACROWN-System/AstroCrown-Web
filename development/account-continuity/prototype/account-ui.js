@@ -485,7 +485,9 @@
     [content, dashboardContent, adminDashboardContent, communicationsContent].filter(Boolean).forEach(function (container) {
       Array.prototype.forEach.call(container.querySelectorAll("button, input, select"), function (element) {
         if (element.dataset.keepEnabled === "true") return;
-        element.disabled = value || element.dataset.originalDisabled === "true";
+        element.disabled = value ||
+          element.dataset.originalDisabled === "true" ||
+          element.dataset.walletAlreadyConnected === "true";
       });
     });
   }
