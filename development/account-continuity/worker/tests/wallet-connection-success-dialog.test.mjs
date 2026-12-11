@@ -160,6 +160,10 @@ test("provider disconnection clears the runtime selection and notifies wallet co
   assert.match(dispatch, /wallet: wallet \?/);
   assert.match(dispatch, /: null/);
   assert.match(dispatch, /activeWalletOnlyConnectionId = wallet \?/);
+  assert.match(dispatch, /selectedWalletAddress = ""/);
+  assert.match(dispatch, /selectedWalletProviderId = ""/);
+  assert.match(dispatch, /accountSelect\.innerHTML = .*Connect your wallet first/);
+  assert.match(dispatch, /accountLabel\.hidden = true/);
   assert.match(dispatch, /astrocrown:wallet-session-changed/);
 });
 

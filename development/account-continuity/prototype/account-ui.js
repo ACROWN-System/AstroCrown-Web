@@ -2887,6 +2887,21 @@
 
   function dispatchWalletSessionSelection(wallet) {
     activeWalletOnlyConnectionId = wallet ? wallet.connectionId : "";
+    if (!wallet && mode === "wallet") {
+      selectedWalletAddress = "";
+      selectedWalletProviderId = "";
+      selectedWalletProvider = null;
+      selectedSolanaWallet = null;
+      var providerSelect = document.getElementById("account-wallet-provider");
+      if (providerSelect) {
+        providerSelect.value = "";
+        providerSelect.dataset.lastSelectedProvider = "";
+      }
+      var accountSelect = document.getElementById("account-wallet-account");
+      var accountLabel = accountSelect ? accountSelect.closest("label") : null;
+      if (accountSelect) accountSelect.innerHTML = '<option value="">Connect your wallet first</option>';
+      if (accountLabel) accountLabel.hidden = true;
+    }
     document.dispatchEvent(new CustomEvent("astrocrown:wallet-session-changed", {
       detail: {
         wallet: wallet ? {

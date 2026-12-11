@@ -37,12 +37,16 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
 (() => {
   "use strict";
   const walletDefinitions = __WALLETS__;
-  sessionStorage.setItem("astrocrown.wallet-session.v1", JSON.stringify([
-    { connectionId: "legacy-wallet", providerId: "legacy", providerName: "Stale wallet",
-      family: "evm", address: "0x0000000000000000000000000000000000000001",
-      chainNamespace: "eip155", chainReference: "1" }
-  ]));
-  sessionStorage.setItem("astrocrown.wallet-session.active", "legacy-wallet");
+  try {
+    sessionStorage.setItem("astrocrown.wallet-session.v1", JSON.stringify([
+      { connectionId: "legacy-wallet", providerId: "legacy", providerName: "Stale wallet",
+        family: "evm", address: "0x0000000000000000000000000000000000000001",
+        chainNamespace: "eip155", chainReference: "1" }
+    ]));
+    sessionStorage.setItem("astrocrown.wallet-session.active", "legacy-wallet");
+  } catch (_error) {
+    // Opaque or restricted documents may not expose sessionStorage.
+  }
   window.__astroCrownTestRpcMethods = [];
   function makeProvider(definition) {
     const listeners = new Map();
@@ -540,7 +544,16 @@ def main() -> int:
             )
             assert page.locator("#wallet-session-count").inner_text() == "No wallets currently connected."
             assert owner_card.is_enabled() and secondary_card.is_enabled()
-            record("Connected wallets becomes empty when no wallet remains positively verified")
+            assert page.locator("#account-wallet-provider").input_value() == "", (
+                "Disconnecting the active wallet must clear the previous provider selection."
+            )
+            assert page.locator("#account-wallet-account").input_value() == "", (
+                "Disconnecting the active wallet must clear its previous address from the chooser."
+            )
+            assert page.locator("#account-wallet-account").locator("xpath=..").is_hidden(), (
+                "The previous wallet address selector must be hidden after disconnection."
+            )
+            record("Connected wallets becomes empty and clears the previous provider/address selection when no wallet remains verified")
 
             # Reconnection is available through Add wallet, not through a historical row.
             wallet_dialog.locator(".wallet-add-section > summary").click()
