@@ -40,10 +40,15 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
   window.__astroCrownTestRpcMethods = [];
   function makeProvider(definition) {
     const listeners = new Map();
+    let siteConnected = true;
+    function emit(eventName, value) {
+      const group = listeners.get(eventName);
+      if (group) group.forEach((listener) => listener(value));
+    }
     const provider = {
       isMetaMask: definition.brand === "MetaMask",
       isRabby: definition.brand === "Rabby",
-      isConnected: () => true,
+      isConnected: () => siteConnected,
       on(eventName, listener) {
         if (!listeners.has(eventName)) listeners.set(eventName, new Set());
         listeners.get(eventName).add(listener);
@@ -53,6 +58,12 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
         const group = listeners.get(eventName);
         if (group) group.delete(listener);
         return provider;
+      },
+      __setSiteConnected(value) {
+        siteConnected = value === true;
+        emit("accountsChanged", siteConnected ? [definition.address] : []);
+        if (!siteConnected) emit("disconnect", { code: 4900, message: "Synthetic site disconnection." });
+        else emit("connect", { chainId: "0x1" });
       },
       async request(payload) {
         const method = payload && payload.method;
@@ -67,7 +78,12 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
             }]
           }];
         }
-        if (method === "eth_accounts" || method === "eth_requestAccounts") {
+        if (method === "eth_accounts") {
+          return siteConnected ? [definition.address] : [];
+        }
+        if (method === "eth_requestAccounts") {
+          siteConnected = true;
+          emit("accountsChanged", [definition.address]);
           return [definition.address];
         }
         if (method === "eth_chainId") return "0x1";
@@ -93,6 +109,11 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
     return provider;
   }
   const providers = walletDefinitions.map(makeProvider);
+  window.__astroCrownTestSetWalletConnected = (index, value) => {
+    const provider = providers[index];
+    if (!provider) throw new Error("Unknown synthetic wallet provider index.");
+    provider.__setSiteConnected(value);
+  };
   const aggregate = {
     providers,
     request(payload) {
@@ -416,6 +437,55 @@ def main() -> int:
             second_success_dialog.wait_for(state="hidden", timeout=10000)
             assert secondary_card.is_disabled(), "A successfully connected second provider should now be disabled in Add wallet."
             record("A second wallet can be added after a failed attempt, with its own clear success popup")
+
+            # Disconnect the first wallet in the extension; status refresh must be passive.
+            rpc_before_extension_disconnect = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            page.evaluate("window.__astroCrownTestSetWalletConnected(0, false)")
+            first_session = page.locator(".wallet-session-item").filter(has_text="MetaMask")
+            page.wait_for_function(
+                """() => {
+                  const item = Array.from(document.querySelectorAll(".wallet-session-item"))
+                    .find((node) => node.textContent.includes("MetaMask"));
+                  return Boolean(item && item.dataset.walletStatus === "disconnected");
+                }""",
+                timeout=10000,
+            )
+            assert first_session.locator(".wallet-session-item-status").inner_text() == "Disconnected"
+            assert owner_card.is_enabled(), "A disconnected wallet must become selectable in Add wallet again."
+            assert secondary_card.is_disabled(), "The still-connected wallet must remain protected from duplicate addition."
+            rpc_after_extension_disconnect = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            new_rpc_methods = rpc_after_extension_disconnect[len(rpc_before_extension_disconnect):]
+            assert new_rpc_methods and set(new_rpc_methods).issubset({"eth_accounts", "eth_chainId"}), (
+                "Disconnect status refresh must use passive account/network reads only."
+            )
+            assert "eth_requestAccounts" not in new_rpc_methods, (
+                "A passive status refresh unexpectedly prompted the wallet to reconnect."
+            )
+            record("Disconnecting one extension updates its row and re-enables only that wallet without a prompt")
+
+            page.evaluate("window.__astroCrownTestSetWalletConnected(1, false)")
+            page.wait_for_function(
+                """() => Array.from(document.querySelectorAll(".wallet-session-item"))
+                  .filter((node) => node.dataset.walletStatus === "connected").length === 0"""
+            )
+            assert page.locator("#wallet-session-count").inner_text().startswith("No wallets are currently connected")
+            assert owner_card.is_enabled() and secondary_card.is_enabled()
+            record("The connected-wallet section stops claiming any wallet is connected after both extension disconnects")
+
+            # Only an explicit user click may reconnect the previous wallet.
+            wallet_agreement.check()
+            first_session.click()
+            page.wait_for_function(
+                """() => Array.from(document.querySelectorAll(".wallet-session-item"))
+                  .some((node) => node.dataset.walletStatus === "connected" && node.getAttribute("aria-pressed") === "true")"""
+            )
+            reconnect_success_dialog = page.locator('dialog.account-result-dialog[data-kind="wallet-success"]')
+            reconnect_success_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Wallet connected successfully"
+            reconnect_success_dialog.get_by_role("button", name="Done", exact=True).click()
+            reconnect_success_dialog.wait_for(state="hidden", timeout=10000)
+            assert owner_card.is_disabled(), "Explicitly reconnected wallet should be protected from duplicate addition again."
+            record("A disconnected wallet can be explicitly reconnected and returns to Connected only after confirmation")
 
             page.locator("#account-dialog-close").click()
             wallet_dialog.wait_for(state="hidden", timeout=10000)
