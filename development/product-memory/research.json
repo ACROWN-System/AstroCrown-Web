@@ -113,6 +113,82 @@
       "supports_decisions": [],
       "independent_verification": false,
       "license_note": "No data access, redistribution or commercial rights are inferred."
+    },
+    {
+      "id": "SRC-0005",
+      "title": "Latent collaboration in multi-agent systems (LatentMAS)",
+      "status": "observed",
+      "created_at": "2026-12-11",
+      "updated_at": "2026-12-11",
+      "publisher": "Proceedings of Machine Learning Research / ICML 2026",
+      "source_type": "industry_research",
+      "source_url": "https://proceedings.mlr.press/v306/zou26k.html",
+      "accessed_on": "2026-12-11",
+      "claim_supported": "The published LatentMAS paper describes multi-agent collaboration through latent-space representations and reports benchmark results across nine tasks, including code generation.",
+      "observations": [
+        "The paper reports up to 14.6% higher accuracy, 70.8–83.7% lower output-token usage and 4–4.3 times faster end-to-end inference in its tested settings.",
+        "The method exchanges model-internal latent representations through shared latent working memory rather than relying exclusively on text-mediated agent communication."
+      ],
+      "limitations": [
+        "Reported results are specific to the paper's models, benchmarks and experimental configuration; they do not establish guaranteed AstroCrown performance or API-billing savings.",
+        "The method requires compatible model/runtime access to latent representations; ordinary hosted APIs cannot be assumed to expose this interface.",
+        "The paper does not establish improved wallet, account, payment or smart-contract security."
+      ],
+      "supports_capabilities": [],
+      "supports_decisions": [],
+      "independent_verification": false,
+      "license_note": "Cite the published paper. No code reuse or production deployment rights are inferred from the paper; evaluate the implementation repository's current license separately."
+    },
+    {
+      "id": "SRC-0006",
+      "title": "LatentMAS open-source implementation and runtime requirements",
+      "status": "observed",
+      "created_at": "2026-12-11",
+      "updated_at": "2026-12-11",
+      "publisher": "Gen-Verse",
+      "source_type": "official_technical_documentation",
+      "source_url": "https://github.com/Gen-Verse/LatentMAS",
+      "accessed_on": "2026-12-11",
+      "claim_supported": "The project repository documents its current experimental implementation, model examples, setup dependencies and optional hybrid Hugging Face/vLLM execution path.",
+      "observations": [
+        "The repository gives Hugging Face model examples using Qwen3 and describes optional vLLM support.",
+        "Its hybrid vLLM path uses a separate Hugging Face model for latent rollout/alignment and recommends two GPUs for the documented setup.",
+        "The README warns that the latent KV-cache/embedding integration modifies vLLM internals that are not officially supported."
+      ],
+      "limitations": [
+        "Repository instructions are implementation documentation, not independent verification of performance or security.",
+        "The documented setup may change; inspect the exact commit, dependencies, maintenance state and hardware requirements before any experiment.",
+        "Self-hosting costs, GPU availability and operational complexity may outweigh hosted API-token savings."
+      ],
+      "supports_capabilities": [],
+      "supports_decisions": [],
+      "independent_verification": false,
+      "license_note": "The repository displays an Apache-2.0 license at the time reviewed. Verify the license file and all dependency/model/dataset licenses at the exact commit before reuse; no deployment approval is implied."
+    },
+    {
+      "id": "SRC-0007",
+      "title": "OpenAI API prompt caching documentation",
+      "status": "observed",
+      "created_at": "2026-12-11",
+      "updated_at": "2026-12-11",
+      "publisher": "OpenAI",
+      "source_type": "official_technical_documentation",
+      "source_url": "https://developers.openai.com/api/docs/guides/prompt-caching",
+      "accessed_on": "2026-12-11",
+      "claim_supported": "OpenAI documents prompt-prefix caching for supported models, including model-specific eligibility, cache-read and cache-write metering, retention and cache-hit diagnostics.",
+      "observations": [
+        "Stable repeated prompt prefixes may reduce repeated input processing, cached-input cost and time to first token on supported models.",
+        "The guide recommends stable prefixes, reusable conversation history, consistent tool definitions and monitoring cached-token and cache-write usage."
+      ],
+      "limitations": [
+        "This is vendor documentation and applies only to compatible OpenAI models and API features; it is not a cross-provider standard or independent savings study.",
+        "Caching is not guaranteed; model-specific minimum lengths, cache lifetime, routing, write rates and data-retention settings affect realized savings.",
+        "Prompt caching does not eliminate new output-generation cost or prove improved answer quality."
+      ],
+      "supports_capabilities": [],
+      "supports_decisions": [],
+      "independent_verification": false,
+      "license_note": "Documentation is a vendor source. Recheck current API behavior, pricing, retention and data controls before implementation; no API use or payment is authorized."
     }
   ]
 }
