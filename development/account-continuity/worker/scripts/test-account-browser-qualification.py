@@ -346,6 +346,9 @@ def main() -> int:
             assert "is-already-connected" in (owner_card.get_attribute("class") or "")
             assert owner_card.get_attribute("data-wallet-already-connected") == "true"
             assert owner_card.locator(".account-wallet-detected-status").inner_text() == "Already connected"
+            assert owner_card.get_attribute("aria-pressed") == "true", (
+                "Refreshing the already-connected state must preserve which detected wallet was selected."
+            )
             disabled_cursor = owner_card.evaluate("(element) => getComputedStyle(element).cursor")
             assert "data:image/svg+xml" in disabled_cursor and "not-allowed" in disabled_cursor, (
                 "The already-connected choice did not display the red prohibition cursor."
