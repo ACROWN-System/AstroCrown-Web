@@ -576,6 +576,59 @@
       "decision_ref": "DEC-0001",
       "uniqueness_claim": "not_claimed",
       "notes": "Internal development capability; it is not a public user-facing service."
+    },
+    {
+      "id": "CAP-0016",
+      "title": "AI-Assisted Engineering and SI Reasoning Efficiency",
+      "status": "research_required",
+      "created_at": "2026-12-11",
+      "updated_at": "2026-12-11",
+      "service_pillar": "internal_development_capability",
+      "problem": "As AstroCrown's codebase and future SI/API workloads grow, unnecessary code, repeated context, redundant model calls and inefficient agent collaboration may increase cost and maintenance without improving verified outcomes.",
+      "user_benefit": "AstroCrown maintainers and SI agents can resolve engineering and research tasks more accurately and efficiently while preserving security, auditability and budget control.",
+      "distinctive_value": "A measured approach combining minimal implementation, deterministic checks, focused context retrieval, provider-neutral model routing and selective research into latent-space collaboration.",
+      "stage": "future",
+      "repeat_use": "Apply the code-minimization and verification checklist to development tasks and measure model usage and verified outcomes for any future AI-assisted workflow.",
+      "distribution_mechanism": "Internal engineering, research and SI-agent workflows; not a public product feature.",
+      "dependencies": [
+        "CAP-0015"
+      ],
+      "evidence": [
+        {
+          "kind": "owner_direction",
+          "reference": "Owner direction, 2026-12-11: preserve the best-code-is-no-code principle and investigate improved intelligence output per unit of computation and API usage."
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0005"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0006"
+        },
+        {
+          "kind": "external_research",
+          "reference": "SRC-0007"
+        }
+      ],
+      "risks": [
+        "Latent collaboration results may not reproduce on AstroCrown tasks or compatible hosted model APIs.",
+        "Self-hosting latent models may cost more in GPU hardware, energy, memory and maintenance than the API tokens it saves.",
+        "Lower token use or latency can conceal reduced correctness, missed vulnerabilities or less interpretable agent decisions.",
+        "Additional model routing, caching and orchestration can increase complexity if not justified by measured benefits.",
+        "External API credentials or sensitive account and wallet data could be exposed if server-side boundaries and data-classification controls are not enforced."
+      ],
+      "acceptance_criteria": [
+        "The engineering review checklist removes or avoids redundant state, persistence, dependencies and abstractions without weakening necessary safety controls.",
+        "Any API efficiency change is measured using actual usage, cached-input/write counts where available, latency, retries and total cost.",
+        "Any latent collaboration experiment is compared with single-agent and text-agent baselines on identical representative tasks.",
+        "The primary metric is cost per correctly resolved and independently verified task, including false positives, missed defects and human review burden.",
+        "AI output remains advisory and cannot grant account, wallet, transaction, persistent-feature or vault authority.",
+        "No paid provider, GPU infrastructure, subscription or production integration is activated without separate explicit approval."
+      ],
+      "decision_ref": null,
+      "uniqueness_claim": "not_claimed",
+      "notes": "Exploratory internal capability only. Neuralese/latent-space collaboration is research-required, not an implementation decision. It must not displace wallet-account, Genesis or launch-critical work."
     }
   ]
 }
