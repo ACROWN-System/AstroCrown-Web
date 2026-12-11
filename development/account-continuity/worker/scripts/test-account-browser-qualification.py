@@ -252,6 +252,21 @@ def main() -> int:
             )
             context.expose_function("__astroCrownTestSignMessage", sign_message)
             context.add_init_script(script=build_wallet_provider_script(wallets))
+            context.add_init_script(
+                script=r"""
+(() => {
+  window.__astroCrownWalletBrowserEvents = [];
+  document.addEventListener("astrocrown:wallet-browser-connection-changed", (event) => {
+    const detail = event.detail || {};
+    window.__astroCrownWalletBrowserEvents.push({
+      connectionScope: detail.connectionScope,
+      durableAuthorizationsChanged: detail.durableAuthorizationsChanged,
+      wallet: detail.wallet || null
+    });
+  });
+})();
+"""
+            )
             page = context.new_page()
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
 
@@ -357,6 +372,14 @@ def main() -> int:
                 "Wallet-only connection created or authenticated an AstroCrown account."
             )
             assert wallet_dialog.locator(".wallet-session-item").count() == 1
+            connected_events = page.evaluate("window.__astroCrownWalletBrowserEvents || []")
+            assert any(
+                event
+                and event.get("connectionScope") == "browser-session"
+                and event.get("durableAuthorizationsChanged") is False
+                and isinstance(event.get("wallet"), dict)
+                for event in connected_events
+            ), "A successful browser wallet connection must emit an explicitly browser-scoped event without changing durable authorizations."
             legacy_wallet_storage = page.evaluate(
                 """() => Object.keys(sessionStorage).filter((key) => key.startsWith("astrocrown.wallet-session."))"""
             )
@@ -544,6 +567,14 @@ def main() -> int:
             )
             assert page.locator("#wallet-session-count").inner_text() == "No wallets currently connected."
             assert owner_card.is_enabled() and secondary_card.is_enabled()
+            disconnected_events = page.evaluate("window.__astroCrownWalletBrowserEvents || []")
+            assert any(
+                event
+                and event.get("connectionScope") == "browser-session"
+                and event.get("durableAuthorizationsChanged") is False
+                and event.get("wallet") is None
+                for event in disconnected_events
+            ), "A browser disconnect must emit a null browser connection without implying durable permission revocation."
             assert page.locator("#account-wallet-provider").input_value() == "", (
                 "Disconnecting the active wallet must clear the previous provider selection."
             )
