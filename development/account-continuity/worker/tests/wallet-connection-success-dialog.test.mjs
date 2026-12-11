@@ -110,6 +110,7 @@ test("Add wallet disables only provider-family choices already connected in this
   assert.match(ui, /function walletProviderAlreadyConnected\(entry\)/);
   assert.match(ui, /function refreshWalletDuplicateChoiceStates\(\)/);
   assert.match(ui, /refreshWalletDuplicateChoiceStates\(\)/);
+  assert.match(ui, /element\.dataset\.walletAlreadyConnected === "true"/);
   assert.match(ui, /account-wallet-adapter-status">Already connected/);
   assert.match(ui, /if \(mode !== "wallet" \|\| !entry\) return false/);
   assert.match(ui, /wallet\.family !== entry\.family/);
