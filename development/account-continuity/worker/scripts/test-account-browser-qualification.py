@@ -46,7 +46,7 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
   window.__astroCrownTestRpcMethods = [];
   function makeProvider(definition) {
     const listeners = new Map();
-    let siteConnected = false;
+    let siteConnected = true;
     function emit(eventName, value) {
       const group = listeners.get(eventName);
       if (group) group.forEach((listener) => listener(value));
@@ -299,6 +299,9 @@ def main() -> int:
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
             )
             owner_card.wait_for(state="visible", timeout=15000)
+            assert wallet_dialog.locator(".wallet-session-item").count() == 0, (
+                "An extension permission that already exposes eth_accounts must not populate Connected wallets before the user completes AstroCrown's Wallet flow."
+            )
             rpc_before_agreement = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
             owner_card.click()
             assert page.locator("#wallet-agreement-error").is_visible(), (
