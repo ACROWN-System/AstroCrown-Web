@@ -134,7 +134,9 @@
         "The method requires compatible model/runtime access to latent representations; ordinary hosted APIs cannot be assumed to expose this interface.",
         "The paper does not establish improved wallet, account, payment or smart-contract security."
       ],
-      "supports_capabilities": [],
+      "supports_capabilities": [
+        "CAP-0016"
+      ],
       "supports_decisions": [],
       "independent_verification": false,
       "license_note": "Cite the published paper. No code reuse or production deployment rights are inferred from the paper; evaluate the implementation repository's current license separately."
@@ -160,7 +162,9 @@
         "The documented setup may change; inspect the exact commit, dependencies, maintenance state and hardware requirements before any experiment.",
         "Self-hosting costs, GPU availability and operational complexity may outweigh hosted API-token savings."
       ],
-      "supports_capabilities": [],
+      "supports_capabilities": [
+        "CAP-0016"
+      ],
       "supports_decisions": [],
       "independent_verification": false,
       "license_note": "The repository displays an Apache-2.0 license at the time reviewed. Verify the license file and all dependency/model/dataset licenses at the exact commit before reuse; no deployment approval is implied."
@@ -185,7 +189,9 @@
         "Caching is not guaranteed; model-specific minimum lengths, cache lifetime, routing, write rates and data-retention settings affect realized savings.",
         "Prompt caching does not eliminate new output-generation cost or prove improved answer quality."
       ],
-      "supports_capabilities": [],
+      "supports_capabilities": [
+        "CAP-0016"
+      ],
       "supports_decisions": [],
       "independent_verification": false,
       "license_note": "Documentation is a vendor source. Recheck current API behavior, pricing, retention and data controls before implementation; no API use or payment is authorized."
