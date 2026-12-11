@@ -59,3 +59,15 @@ Future consumers must subscribe to the browser-specific event only for browser-c
 ## Verification
 
 Source-level and browser regression tests check success ordering and authorization wording, failure explanations, technical-detail display and safe text insertion, the distinction between an incomplete address selection and a genuine failure, passive current-status verification, non-interactive Connected wallets rows, and existing Add wallet behaviour. Reduced-motion behaviour is also checked. Automated browser and live staging verification remain required before deployment.
+
+## Qualification record — 11 December 2026
+
+The GitHub Actions **Account Browser Wallet Qualification** completed successfully on commit `7ca4214a2ee4eb8388f64175e24dc58351c5011d`:
+
+- Workflow run: [48810094841](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/48810094841).
+- Browser artifact: `account-browser-wallet-qualification-48810094841` (artifact ID `16535323609`; GitHub's downloadable artifact expires on 18 December 2026).
+- The isolated Chromium test observed a successful wallet connection event with `connectionScope: "browser-session"` and `durableAuthorizationsChanged: false`.
+- After both synthetic providers were disconnected, the test observed a `wallet: null` event with the same browser-only scope and `durableAuthorizationsChanged: false`.
+- The same qualification continued through account creation, owner continuity, wallet linking and independent workspace checks.
+
+This qualification uses synthetic wallet providers in an isolated Chromium browser and a local Worker with disposable local D1 schemas. It is not a real Edge-extension test of MetaMask, Trust Wallet, TronLink or other installed wallets, and it is not a live-staging deployment. The exact scope of this evidence must remain explicit.
