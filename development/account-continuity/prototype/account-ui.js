@@ -2902,8 +2902,10 @@
       if (accountSelect) accountSelect.innerHTML = '<option value="">Connect your wallet first</option>';
       if (accountLabel) accountLabel.hidden = true;
     }
-    document.dispatchEvent(new CustomEvent("astrocrown:wallet-session-changed", {
+    document.dispatchEvent(new CustomEvent("astrocrown:wallet-browser-connection-changed", {
       detail: {
+        connectionScope: "browser-session",
+        durableAuthorizationsChanged: false,
         wallet: wallet ? {
           providerId: wallet.providerId,
           providerName: wallet.providerName,
