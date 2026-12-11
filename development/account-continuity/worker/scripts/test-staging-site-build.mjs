@@ -174,7 +174,7 @@ test("staging publishes the explicit local wallet-logo allowlist only", async ()
   };
   for (const [name, nextName] of [
     ["renderDevelopmentNotice", "walletProviderMarkup"],
-    ["renderSignIn", "hydrateWalletSessionConnections"],
+    ["renderSignIn", "walletFamilyLabel"],
     ["renderWalletOnly", "refreshBrowserRecognition"],
   ]) {
     assert.doesNotMatch(accountOnlyFunction(name, nextName), /Genesis|qualifying USDT|multiplier|purchase allowance/i);
