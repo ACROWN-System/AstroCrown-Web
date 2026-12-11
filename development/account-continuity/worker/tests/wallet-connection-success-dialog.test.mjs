@@ -7,7 +7,7 @@ const css = await readFile(new URL("../../prototype/account-prototype.css", impo
 
 test("wallet-only connection confirmation appears only after the provider and consent path succeeds", () => {
   const start = ui.indexOf("async function connectWalletOnlyFromCurrentSelection()");
-  const end = ui.indexOf("\n  async function selectWalletOnlyConnection(", start);
+  const end = ui.indexOf("\n  function walletSessionCountLabel()", start);
   assert.ok(start >= 0 && end > start, "wallet-only connect handler must exist");
   const connect = ui.slice(start, end);
 
@@ -63,7 +63,7 @@ test("wallet connection failures show a plain-language explanation and expandabl
 
 test("an incomplete multi-address selection is not misreported as a failed connection", () => {
   const start = ui.indexOf("async function connectWalletOnlyFromCurrentSelection()");
-  const end = ui.indexOf("\n  async function selectWalletOnlyConnection(", start);
+  const end = ui.indexOf("\n  function walletSessionCountLabel()", start);
   assert.ok(start >= 0 && end > start);
   const connect = ui.slice(start, end);
   assert.match(connect, /if \(!connected \|\| connected\.connected !== true\) return;/);
@@ -86,7 +86,7 @@ test("Connected wallets never exposes old records as reconnect buttons", () => {
   assert.doesNotMatch(ui, /data-wallet-session-id/);
 });
 
-test("wallet session status is refreshed with passive provider reads and separates disconnected records", () => {
+test("wallet session status is refreshed passively and only confirms current provider state", () => {
   assert.match(ui, /async function passiveWalletSessionConnectionStatus\(wallet\)/);
   assert.match(ui, /entry\.provider\.request\(\{ method: "eth_accounts" \}\)/);
   const passiveStart = ui.indexOf("async function passiveWalletSessionConnectionStatus(wallet)");
@@ -99,7 +99,8 @@ test("wallet session status is refreshed with passive provider reads and separat
   assert.match(ui, /data-wallet-status="connected"/);
   assert.doesNotMatch(ui, /Previously connected/);
   assert.match(ui, /walletSessionStatusListenerSources/);
-  assert.match(css, /wallet-session-item\.is-disconnected/);
+  assert.match(css, /wallet-session-item \{/);
+  assert.match(css, /cursor:default/);
 });
 
 test("wallet popup replaces the empty state with the selected connected wallet and active status", () => {
