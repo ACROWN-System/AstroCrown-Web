@@ -88,6 +88,23 @@ test("Connected wallets contains only positively reverified runtime connections"
   assert.doesNotMatch(ui, /Previously connected|selectWalletOnlyConnection|data-wallet-session-id/);
 });
 
+test("Wallet button rechecks the exact provider, address and network after consent before adding runtime state", () => {
+  const providerLookupStart = ui.indexOf("function walletProviderForSessionWallet(wallet)");
+  const providerLookupEnd = ui.indexOf("\n  async function passiveWalletSessionConnectionStatus(wallet)", providerLookupStart);
+  assert.ok(providerLookupStart >= 0 && providerLookupEnd > providerLookupStart);
+  const lookup = ui.slice(providerLookupStart, providerLookupEnd);
+  assert.match(lookup, /entry\.id === wallet\.providerId/);
+  const connectStart = ui.indexOf("async function connectWalletOnlyFromCurrentSelection()");
+  const connectEnd = ui.indexOf("\n  function walletSessionCountLabel()", connectStart);
+  assert.ok(connectStart >= 0 && connectEnd > connectStart);
+  const connect = ui.slice(connectStart, connectEnd);
+  const consentIndex = connect.indexOf("await recordWalletOnlyAgreement(wallet)");
+  const verifyIndex = connect.indexOf("await passiveWalletSessionConnectionStatus(wallet)");
+  const addIndex = connect.indexOf("walletOnlyConnections.unshift(wallet)");
+  assert.ok(consentIndex >= 0 && verifyIndex > consentIndex && addIndex > verifyIndex);
+  assert.match(connect, /WALLET_CONNECTION_CHANGED/);
+});
+
 test("wallet connection refresh can only verify an existing successful in-memory connection", () => {
   const start = ui.indexOf("async function refreshWalletSessionConnectionStatuses()");
   const end = ui.indexOf("\n  function detectedWalletCardMarkup(entry)", start);

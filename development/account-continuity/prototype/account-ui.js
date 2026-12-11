@@ -1052,6 +1052,8 @@
   function walletProviderForSessionWallet(wallet) {
     if (!wallet) return null;
     return discoveredPrimaryWalletProviders.find(function (entry) {
+      return entry && entry.family === wallet.family && entry.id === wallet.providerId;
+    }) || discoveredPrimaryWalletProviders.find(function (entry) {
       if (!entry || entry.family !== wallet.family) return false;
       return walletProviderIdentityKey(entry, wallet.family) === wallet.providerKey;
     }) || null;
@@ -2946,6 +2948,14 @@
         entry, connected.address, network.chainNamespace, network.chainReference
       );
       await recordWalletOnlyAgreement(wallet);
+      if (await passiveWalletSessionConnectionStatus(wallet) !== "connected") {
+        var changedConnectionError = new Error(
+          "The wallet address or network changed before AstroCrown completed the connection. Please connect again using the wallet's current address and network."
+        );
+        changedConnectionError.name = "WalletConnectionChangedDuringConfirmation";
+        changedConnectionError.code = "WALLET_CONNECTION_CHANGED";
+        throw changedConnectionError;
+      }
       resetAgreementGate("wallet");
       walletSessionStatusRefreshId += 1;
       walletSessionStatusChecking = false;
