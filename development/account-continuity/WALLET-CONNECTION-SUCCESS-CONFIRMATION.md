@@ -22,7 +22,7 @@ The Wallet popup's **Connected wallets** section is a live view of the wallet-on
 
 ## Preventing duplicate wallet additions
 
-In the Wallet popup's **Add wallet** chooser, a provider/network choice already recorded in the current browser-session wallet list is marked **Already connected**, styled in red and disabled. Its cursor uses a red prohibition symbol; mouse and delegated click handling cannot start another connection. This check is limited to the same wallet provider identity and wallet family, so a different wallet or a different supported family remains selectable. It applies only to wallet-only Add wallet mode and does not block account sign-in.
+In the Wallet popup's **Add wallet** chooser, a provider/network choice already recorded in the current browser-session wallet list is marked **Already connected**, styled in red and disabled. Its cursor uses a red prohibition symbol; mouse and delegated click handling cannot start another connection. The chooser is refreshed immediately after a confirmed connection or re-selection, so the disabled state is visible without closing and reopening the popup. A failed or unconfirmed attempt does not add a session entry or disable the choice. This check is limited to the same wallet provider identity and wallet family, so a different wallet or a different supported family remains selectable. It applies only to wallet-only Add wallet mode and does not block account sign-in.
 
 To use or re-confirm a wallet that is already in the session list, the user selects it from **Connected wallets** above. That route still rechecks the live provider address and network before updating the active selection.
 
