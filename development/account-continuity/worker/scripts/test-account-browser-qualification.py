@@ -250,6 +250,7 @@ def main() -> int:
             context.add_init_script(script=build_wallet_provider_script(wallets))
             page = context.new_page()
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
+            page.on("console", lambda message: print("BROWSER CONSOLE:", message.type, message.text))
 
             response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
             assert response is not None and response.status == 200, (
@@ -311,12 +312,29 @@ def main() -> int:
                 "A wallet provider was contacted before the Wallet agreement checkbox was checked."
             )
             wallet_agreement.check()
-            with page.expect_response(
-                lambda response: "/api/wallet/connection/consent" in response.url,
-                timeout=15000,
-            ) as wallet_consent_info:
-                owner_card.click()
-            wallet_consent_response = wallet_consent_info.value
+            try:
+                with page.expect_response(
+                    lambda response: "/api/wallet/connection/consent" in response.url,
+                    timeout=15000,
+                ) as wallet_consent_info:
+                    owner_card.click()
+                wallet_consent_response = wallet_consent_info.value
+            except Exception:
+                diagnostics = page.evaluate(
+                    """() => ({
+                      rpcMethods: window.__astroCrownTestRpcMethods || [],
+                      selectedProvider: document.getElementById("account-wallet-provider")?.value || "",
+                      selectedAddress: document.getElementById("account-wallet-account")?.value || "",
+                      accountFieldHidden: document.getElementById("account-wallet-account")?.closest("label")?.hidden ?? true,
+                      feedback: document.getElementById("account-feedback")?.textContent || "",
+                      walletAgreementError: document.getElementById("wallet-agreement-error")?.textContent || "",
+                      walletRows: document.querySelectorAll(".wallet-session-item").length,
+                      walletStatusText: document.getElementById("wallet-session-count")?.textContent || ""
+                    })"""
+                )
+                print("WALLET CONNECT DIAGNOSTICS:", json.dumps(diagnostics, sort_keys=True))
+                print("BROWSER PAGE ERRORS:", json.dumps(browser_errors))
+                raise
             wallet_consent = wallet_consent_response.json()
             assert wallet_consent_response.status == 200 and wallet_consent.get("accepted") is True
             assert wallet_consent.get("consentScope") == "wallet"
