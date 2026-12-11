@@ -444,6 +444,28 @@ def main() -> int:
             assert secondary_card.is_disabled(), "A successfully connected second provider should now be disabled in Add wallet."
             record("A second wallet can be added after a failed attempt, with its own clear success popup")
 
+            # Reopening must not reuse old visual verification; both existing
+            # connections return only after fresh passive provider checks.
+            rpc_before_popup_reopen = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            page.locator("#account-dialog-close").click()
+            wallet_dialog.wait_for(state="hidden", timeout=10000)
+            page.locator("#wallet-connect-trigger").click()
+            wallet_dialog.wait_for(state="visible", timeout=10000)
+            assert wallet_dialog.locator(".wallet-session-item").count() == 0, (
+                "A previous Connected display must not be reused before the popup's fresh verification."
+            )
+            page.wait_for_function(
+                """() => document.querySelectorAll(".wallet-session-item").length === 2""",
+                timeout=15000,
+            )
+            rpc_after_popup_reopen = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            reopened_rpc_methods = rpc_after_popup_reopen[len(rpc_before_popup_reopen):]
+            assert reopened_rpc_methods and set(reopened_rpc_methods).issubset({"eth_accounts", "eth_chainId"}), (
+                "Reopening Connected wallets must perform only passive provider status reads."
+            )
+            assert "eth_requestAccounts" not in reopened_rpc_methods
+            record("Reopening the Wallet popup hides old status until both connections pass fresh passive verification")
+
             # Disconnect the first wallet in the extension; status refresh must be passive.
             rpc_before_extension_disconnect = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
             page.evaluate("window.__astroCrownTestSetWalletConnected(0, false)")
@@ -469,7 +491,14 @@ def main() -> int:
 
             page.evaluate("window.__astroCrownTestSetWalletConnected(1, false)")
             page.wait_for_function(
-                """() => document.querySelectorAll(".wallet-session-item").length === 0"""
+                """() => {
+                  const owner = document.querySelector('.account-wallet-detected-card[data-wallet-provider-id="injected-0"]');
+                  const second = document.querySelector('.account-wallet-detected-card[data-wallet-provider-id="injected-1"]');
+                  return document.querySelectorAll(".wallet-session-item").length === 0 &&
+                    owner && !owner.disabled && second && !second.disabled &&
+                    document.getElementById("wallet-session-count").textContent === "No currently verified wallet connections.";
+                }""",
+                timeout=10000,
             )
             assert page.locator("#wallet-session-count").inner_text() == "No currently verified wallet connections."
             assert owner_card.is_enabled() and secondary_card.is_enabled()
