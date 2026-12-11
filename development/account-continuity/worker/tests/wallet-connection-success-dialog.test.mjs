@@ -164,7 +164,9 @@ test("provider disconnection clears the runtime selection and notifies wallet co
   assert.match(dispatch, /selectedWalletProviderId = ""/);
   assert.match(dispatch, /accountSelect\.innerHTML = .*Connect your wallet first/);
   assert.match(dispatch, /accountLabel\.hidden = true/);
-  assert.match(dispatch, /astrocrown:wallet-session-changed/);
+  assert.match(dispatch, /astrocrown:wallet-browser-connection-changed/);
+  assert.match(dispatch, /connectionScope: "browser-session"/);
+  assert.match(dispatch, /durableAuthorizationsChanged: false/);
 });
 
 test("Add wallet disables only provider-family choices already connected in this browser session", () => {
