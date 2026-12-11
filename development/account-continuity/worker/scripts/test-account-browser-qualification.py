@@ -250,7 +250,6 @@ def main() -> int:
             context.add_init_script(script=build_wallet_provider_script(wallets))
             page = context.new_page()
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
-            page.on("console", lambda message: print("BROWSER CONSOLE:", message.type, message.text))
 
             response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
             assert response is not None and response.status == 200, (

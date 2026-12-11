@@ -1049,6 +1049,23 @@
     });
   }
 
+  function createWalletSessionConnection(entry, address, chainNamespace, chainReference) {
+    var providerKey = walletProviderIdentityKey(entry, entry.family || "evm");
+    var addressKey = chainNamespace === "eip155" ? address.toLowerCase() : address;
+    return {
+      connectionId: [providerKey, chainNamespace, chainReference, addressKey].join(":"),
+      providerId: entry.id,
+      providerKey: providerKey,
+      providerName: walletProviderLabel(entry).name,
+      family: entry.family,
+      familyLabel: walletFamilyLabel(entry.family) +
+        (entry.family === "evm" ? " · Chain " + chainReference : " · Mainnet"),
+      address: address,
+      chainNamespace: chainNamespace,
+      chainReference: chainReference
+    };
+  }
+
   function walletProviderForSessionWallet(wallet) {
     if (!wallet) return null;
     return discoveredPrimaryWalletProviders.find(function (entry) {

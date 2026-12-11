@@ -88,6 +88,21 @@ test("Connected wallets contains only positively reverified runtime connections"
   assert.doesNotMatch(ui, /Previously connected|selectWalletOnlyConnection|data-wallet-session-id/);
 });
 
+test("successful Wallet connection constructs only a temporary provider-address-network record", () => {
+  assert.match(ui, /function createWalletSessionConnection\(entry, address, chainNamespace, chainReference\)/);
+  assert.match(ui, /createWalletSessionConnection\(\s*entry, connected\.address, network\.chainNamespace, network\.chainReference\s*\)/);
+  const start = ui.indexOf("function createWalletSessionConnection(entry, address, chainNamespace, chainReference)");
+  const end = ui.indexOf("\n  function walletProviderForSessionWallet(wallet)", start);
+  assert.ok(start >= 0 && end > start);
+  const factory = ui.slice(start, end);
+  assert.match(factory, /providerId: entry\.id/);
+  assert.match(factory, /providerKey: providerKey/);
+  assert.match(factory, /address: address/);
+  assert.match(factory, /chainNamespace: chainNamespace/);
+  assert.match(factory, /chainReference: chainReference/);
+  assert.doesNotMatch(factory, /connectedAt|sessionStorage|localStorage/);
+});
+
 test("Wallet button rechecks the exact provider, address and network after consent before adding runtime state", () => {
   const providerLookupStart = ui.indexOf("function walletProviderForSessionWallet(wallet)");
   const providerLookupEnd = ui.indexOf("\n  async function passiveWalletSessionConnectionStatus(wallet)", providerLookupStart);
