@@ -22,11 +22,9 @@ The **Connected wallets** section shows only wallet addresses whose current prov
 
 Whenever the Wallet popup opens, or a provider account/network/disconnect event triggers a refresh, any previously displayed verification is invalidated until the new passive check completes. Only entries that pass that fresh check are displayed. Disconnected, unavailable or unverifiable entries are not shown. There is no historical-connection list and no reconnect button in this section. If no wallet is positively verified, the section says **No currently verified wallet connections**. A wallet can be connected again through the existing **Add wallet** chooser.
 
-## Preventing duplicate wallet additions
+## Add wallet scope
 
-In the Wallet popup's **Add wallet** chooser, a provider/network choice already recorded in the current browser-session wallet list is marked **Already connected**, styled in red and disabled. Its cursor uses a red prohibition symbol; mouse and delegated click handling cannot start another connection. The chooser is refreshed immediately after a confirmed connection or re-selection, so the disabled state is visible without closing and reopening the popup. A failed or unconfirmed attempt does not add a session entry or disable the choice. This check is limited to the same wallet provider identity and wallet family, so a different wallet or a different supported family remains selectable. It applies only to wallet-only Add wallet mode and does not block account sign-in.
-
-To reconnect or re-confirm a prior wallet, the user selects its row under **Previously connected**. That explicit action may initiate the wallet's normal connection permission flow and then rechecks the exact public address and network. It does not sign a message or authorize a transaction for a wallet-only connection.
+The existing **Add wallet** chooser and its provider-selection and duplicate-blocking behaviour are intentionally unchanged by this step. Those behaviours will be reviewed separately so that this change addresses only the accuracy and presentation of the **Connected wallets** section.
 
 ## Authorization boundary
 
