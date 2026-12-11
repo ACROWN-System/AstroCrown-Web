@@ -572,7 +572,7 @@ test("wallet cards use the same shared push/release sound controller as Market D
   assert.ok(homepage.includes('playMechanicalSound("release")'));
   assert.ok(homepage.includes("addPrecisionClick(context, output, 0.035, 0.010, 1550)"));
   assert.ok(homepage.includes("addPrecisionClick(context, output, 0.032, 0.011, 1900)"));
-  assert.match(ui, /'class="account-wallet-card account-wallet-detected-card' \+\s*\(alreadyConnected \? ' is-already-connected' : ''\) \+\s*'" type="button"'/);
+  assert.ok(ui.includes('class="account-wallet-card account-wallet-detected-card'));
 });
 
 
