@@ -1083,7 +1083,8 @@
         escapeHtml(alreadyConnected
           ? label.name + " using " + displayLabel + ". Already connected in this browser session. Use Connected wallets above."
           : "Continue with " + label.name + " using " + displayLabel) + '">' +
-        escapeHtml(displayLabel) + '</button>';
+        escapeHtml(displayLabel) +
+      (alreadyConnected ? '<span class="account-wallet-adapter-status">Already connected</span>' : '') + '</button>';
     }).join("");
     var networkLabels = entries.map(walletProviderFamilyLabel).filter(function (value, index, all) {
       return all.indexOf(value) === index;
@@ -2798,6 +2799,45 @@
       }
     }));
     refreshWalletSessionList();
+    refreshWalletDuplicateChoiceStates();
+  }
+
+  function refreshWalletDuplicateChoiceStates() {
+    if (mode !== "wallet") return;
+    var detectedContainer = document.getElementById("account-wallet-detected-grid");
+    var groups = walletProviderBrandGroups(discoveredPrimaryWalletProviders);
+    var groupSizes = new Map();
+    groups.forEach(function (group) {
+      group.forEach(function (entry) { groupSizes.set(entry.id, group.length); });
+    });
+
+    // Re-render from the already-qualified provider objects. Do not rediscover
+    // providers or reset the selected wallet while updating duplicate status.
+    if (detectedContainer) {
+      detectedContainer.innerHTML = "";
+      groups.forEach(function (group) {
+        var temporary = document.createElement("div");
+        temporary.innerHTML = detectedWalletBrandCardMarkup(group);
+        var card = temporary.firstElementChild;
+        if (card) detectedContainer.appendChild(card);
+      });
+    }
+
+    var providerSelect = document.getElementById("account-wallet-provider");
+    if (!providerSelect) return;
+    Array.prototype.forEach.call(providerSelect.options, function (option) {
+      if (!option.value) return;
+      var entry = discoveredPrimaryWalletProviders.find(function (candidate) {
+        return candidate.id === option.value;
+      });
+      if (!entry) return;
+      var label = walletProviderLabel(entry);
+      var alreadyConnected = walletProviderAlreadyConnected(entry);
+      option.disabled = alreadyConnected;
+      option.textContent = label.name +
+        (groupSizes.get(entry.id) > 1 ? " · " + walletProviderFamilyLabel(entry) : "") +
+        (alreadyConnected ? " · Already connected" : "");
+    });
   }
 
   async function connectWalletOnlyFromCurrentSelection() {
