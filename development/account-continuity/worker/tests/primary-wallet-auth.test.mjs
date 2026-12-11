@@ -212,8 +212,8 @@ test("wallet-only connection has its own context-specific Terms link and never c
   assert.match(ui, /walletOnly \? "wallet-connection-agreement-accepted" : "account-agreement-accepted"/);
   assert.match(ui, /function connectWalletOnlyFromCurrentSelection\(\)/);
   assert.match(ui, /function walletSessionItemMarkup\(wallet\)/);
-  assert.match(ui, /async function readCurrentWalletConnections\(entry\)/);
-  assert.match(ui, /walletOnlyConnections = currentConnections/);
+  assert.match(ui, /function passiveWalletSessionConnectionStatus\(wallet\)/);
+  assert.match(ui, /walletOnlyConnections = snapshots\.filter/);
   assert.match(ui, /walletSessionStatusRefreshId \+= 1/);
   assert.doesNotMatch(ui, /connectionStatus|currentStatusVerified/);
   assert.doesNotMatch(ui, /selectWalletOnlyConnection|data-wallet-session-id/);

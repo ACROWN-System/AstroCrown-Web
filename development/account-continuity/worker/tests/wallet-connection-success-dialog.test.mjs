@@ -71,48 +71,53 @@ test("an incomplete multi-address selection is not misreported as a failed conne
   assert.doesNotMatch(beforeCatch, /showWalletConnectionFailureDialog/);
 });
 
-test("Connected wallets keeps only current runtime connections and stores no wallet history", () => {
+test("Connected wallets contains only positively reverified runtime connections", () => {
   const itemStart = ui.indexOf("function walletSessionItemMarkup(wallet)");
   const itemEnd = ui.indexOf("\n  function walletSessionListMarkup()", itemStart);
   assert.ok(itemStart >= 0 && itemEnd > itemStart);
   const itemMarkup = ui.slice(itemStart, itemEnd);
   assert.match(itemMarkup, /<div class="wallet-session-item/);
   assert.doesNotMatch(itemMarkup, /<button|data-wallet-session-id/);
-  assert.match(ui, /async function readCurrentWalletConnections\(entry\)/);
-  assert.match(ui, /walletOnlyConnections = currentConnections/);
+  assert.match(ui, /function passiveWalletSessionConnectionStatus\(wallet\)/);
+  assert.match(ui, /walletOnlyConnections = snapshots\.filter/);
   assert.match(ui, /No wallets currently connected/);
-  assert.doesNotMatch(ui, /hydrateWalletSessionConnections|persistWalletSessionConnections/);
+  assert.match(ui, /Checking current wallet connections/);
+  assert.doesNotMatch(ui, /hydrateWalletSessionConnections|persistWalletSessionConnections|readCurrentWalletConnections/);
   assert.doesNotMatch(ui, /sessionStorage\.(?:getItem|setItem)\(["']astrocrown\.wallet-session\./);
   assert.doesNotMatch(ui, /connectionStatus|currentStatusVerified/);
   assert.doesNotMatch(ui, /Previously connected|selectWalletOnlyConnection|data-wallet-session-id/);
 });
 
-test("Connected wallet state is rebuilt from passive provider reads only", () => {
-  const passiveStart = ui.indexOf("async function readCurrentWalletConnections(entry)");
+test("wallet connection refresh can only verify an existing successful in-memory connection", () => {
+  const start = ui.indexOf("async function refreshWalletSessionConnectionStatuses()");
+  const end = ui.indexOf("\n  function detectedWalletCardMarkup(entry)", start);
+  assert.ok(start >= 0 && end > start);
+  const refresh = ui.slice(start, end);
+  assert.match(refresh, /var snapshots = walletOnlyConnections\.slice\(\)/);
+  assert.match(refresh, /passiveWalletSessionConnectionStatus\(wallet\)/);
+  assert.match(refresh, /walletOnlyConnections = snapshots\.filter/);
+  assert.doesNotMatch(refresh, /discoveredPrimaryWalletProviders\.map|readCurrentWalletConnections/);
+  const passiveStart = ui.indexOf("async function passiveWalletSessionConnectionStatus(wallet)");
   const passiveEnd = ui.indexOf("\n  function refreshWalletSessionStatusFromProviderEvent()", passiveStart);
   assert.ok(passiveStart >= 0 && passiveEnd > passiveStart);
-  const passiveCheck = ui.slice(passiveStart, passiveEnd);
-  assert.match(passiveCheck, /method: "eth_accounts"/);
-  assert.match(passiveCheck, /method: "eth_chainId"/);
-  assert.match(passiveCheck, /getAccounts\(\)/);
-  assert.match(passiveCheck, /getChain\(\)/);
-  assert.doesNotMatch(passiveCheck, /eth_requestAccounts|requestAccounts|wallet_connect|personal_sign|signMessage/);
-  assert.match(ui, /walletSessionStatusListenerSources/);
-  assert.match(ui, /refreshCurrentWalletConnections\(\)/);
-  assert.match(css, /wallet-session-item \{/);
-  assert.match(css, /cursor:default/);
+  const passive = ui.slice(passiveStart, passiveEnd);
+  assert.match(passive, /method: "eth_accounts"/);
+  assert.match(passive, /method: "eth_chainId"/);
+  assert.match(passive, /getAccounts\(\)/);
+  assert.match(passive, /getChain\(\)/);
+  assert.doesNotMatch(passive, /eth_requestAccounts|requestAccounts|wallet_connect|personal_sign|signMessage/);
 });
 
-test("the Wallet popup starts empty and repopulates only after a fresh provider scan", () => {
+test("the Wallet popup rechecks its in-memory connections and hides rows while checking", () => {
   const renderStart = ui.indexOf("function renderWalletOnly()");
   const renderEnd = ui.indexOf("\n  async function refreshBrowserRecognition()", renderStart);
   assert.ok(renderStart >= 0 && renderEnd > renderStart);
   const render = ui.slice(renderStart, renderEnd);
-  assert.match(render, /walletOnlyConnections = \[\]/);
-  assert.match(render, /walletSessionStatusRefreshId \+= 1/);
+  assert.match(render, /walletSessionStatusChecking = true/);
+  assert.doesNotMatch(render, /walletOnlyConnections = \[\]/);
   assert.match(render, /refreshWalletProviderChoices\(\)/);
+  assert.match(ui, /wallet-session-live-indicator/);
   assert.match(ui, /Connected · Active/);
-  assert.match(ui, /id="wallet-session-count" aria-live="polite"/);
 });
 
 test("provider disconnection clears the runtime selection and notifies wallet consumers", () => {
