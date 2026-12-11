@@ -69,7 +69,9 @@ jobs:
               "eth_accounts",
               "eth_requestAccounts",
               "personal_sign",
-              "astrocrown:wallet-session-changed",
+              "astrocrown:wallet-browser-connection-changed",
+              'connectionScope: "browser-session"',
+              "durableAuthorizationsChanged: false",
           )
           missing = [item for item in required_ui if item not in ui]
           if missing:
