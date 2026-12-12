@@ -1113,7 +1113,7 @@
       dialogMessage.textContent = selectedName + " was not detected in this browser yet.\n\n" +
         "1. Open the official installation page below and check that it supports your browser.\n" +
         "2. Install or enable the extension in a supported browser profile.\n" +
-        "3. Return to AstroCrown in that same browser.\n" +
+        "3. Return to AstroCrown in that same browser, close this popup and refresh the page.\n" +
         nextStep + "\n\n" +
         "No wallet connection or permission request has been made. Never share your recovery phrase or private key.";
     }
