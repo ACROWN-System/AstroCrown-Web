@@ -1,6 +1,6 @@
 # Wallet connection success confirmation
 
-**Status:** Implemented on a feature branch; pending automated checks and real-browser verification  
+**Status:** Draft feature branch; automated synthetic Chromium qualification passed on 12 December 2026; real Edge-extension verification remains outstanding  
 **Date:** 11 December 2026
 
 ## User experience
