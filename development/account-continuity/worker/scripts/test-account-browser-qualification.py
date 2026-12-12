@@ -28,22 +28,44 @@ BASE_URL = "https://127.0.0.1:8787"
 EXPECTED_ACCOUNT_ID = re.compile(r"^AC-[A-F0-9]{10}$")
 
 
-def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
-    """Install two isolated EIP-1193 test providers before application scripts."""
+def build_wallet_provider_script(wallets: list[dict[str, object]]) -> str:
+    """Install isolated EIP-1193 test providers, including one multi-address wallet."""
     safe_wallets = json.dumps(
-        [{"address": wallet["address"], "brand": wallet["brand"]} for wallet in wallets]
+        [{
+            "address": wallet["address"],
+            "addresses": wallet.get("addresses") or [wallet["address"]],
+            "brand": wallet["brand"],
+        } for wallet in wallets]
     )
     return r"""
 (() => {
   "use strict";
   const walletDefinitions = __WALLETS__;
+  try {
+    sessionStorage.setItem("astrocrown.wallet-session.v1", JSON.stringify([
+      { connectionId: "legacy-wallet", providerId: "legacy", providerName: "Stale wallet",
+        family: "evm", address: "0x0000000000000000000000000000000000000001",
+        chainNamespace: "eip155", chainReference: "1" }
+    ]));
+    sessionStorage.setItem("astrocrown.wallet-session.active", "legacy-wallet");
+  } catch (_error) {
+    // Opaque or restricted documents may not expose sessionStorage.
+  }
   window.__astroCrownTestRpcMethods = [];
   function makeProvider(definition) {
     const listeners = new Map();
+    let siteConnected = true;
+    const providerAccounts = () => Array.isArray(definition.addresses)
+      ? definition.addresses.slice()
+      : [definition.address];
+    function emit(eventName, value) {
+      const group = listeners.get(eventName);
+      if (group) group.forEach((listener) => listener(value));
+    }
     const provider = {
       isMetaMask: definition.brand === "MetaMask",
       isRabby: definition.brand === "Rabby",
-      isConnected: () => true,
+      isConnected: () => siteConnected,
       on(eventName, listener) {
         if (!listeners.has(eventName)) listeners.set(eventName, new Set());
         listeners.get(eventName).add(listener);
@@ -54,6 +76,12 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
         if (group) group.delete(listener);
         return provider;
       },
+      __setSiteConnected(value) {
+        siteConnected = value === true;
+        emit("accountsChanged", siteConnected ? providerAccounts() : []);
+        if (!siteConnected) emit("disconnect", { code: 4900, message: "Synthetic site disconnection." });
+        else emit("connect", { chainId: "0x1" });
+      },
       async request(payload) {
         const method = payload && payload.method;
         const params = payload && Array.isArray(payload.params) ? payload.params : [];
@@ -63,12 +91,17 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
             parentCapability: "eth_accounts",
             caveats: [{
               type: "restrictReturnedAccounts",
-              value: [definition.address]
+              value: providerAccounts()
             }]
           }];
         }
-        if (method === "eth_accounts" || method === "eth_requestAccounts") {
-          return [definition.address];
+        if (method === "eth_accounts") {
+          return siteConnected ? providerAccounts() : [];
+        }
+        if (method === "eth_requestAccounts") {
+          siteConnected = true;
+          emit("accountsChanged", providerAccounts());
+          return providerAccounts();
         }
         if (method === "eth_chainId") return "0x1";
         if (method === "net_version") return "1";
@@ -79,7 +112,7 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
             throw Object.assign(new Error("The test wallet received a malformed personal_sign payload."), { code: -32602 });
           }
           if (typeof requestedAddress !== "string" ||
-              requestedAddress.toLowerCase() !== definition.address.toLowerCase()) {
+              !providerAccounts().some((address) => address.toLowerCase() === requestedAddress.toLowerCase())) {
             throw Object.assign(new Error("The test wallet was asked to sign for a different address."), { code: 4100 });
           }
           return window.__astroCrownTestSignMessage(requestedAddress, messageHex);
@@ -93,6 +126,11 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
     return provider;
   }
   const providers = walletDefinitions.map(makeProvider);
+  window.__astroCrownTestSetWalletConnected = (index, value) => {
+    const provider = providers[index];
+    if (!provider) throw new Error("Unknown synthetic wallet provider index.");
+    provider.__setSiteConnected(value);
+  };
   const aggregate = {
     providers,
     request(payload) {
@@ -161,15 +199,22 @@ def main() -> int:
     # Fresh ephemeral EVM identities are created for each workflow run.
     owner = Account.create()
     secondary = Account.create()
+    secondary_alt = Account.create()
     workspace_owner = Account.create()
     wallets = [
         {"brand": "MetaMask", "address": owner.address, "private_key": owner.key.hex()},
-        {"brand": "Rabby", "address": secondary.address, "private_key": secondary.key.hex()},
+        {
+            "brand": "Rabby",
+            "address": secondary.address,
+            "addresses": [secondary.address, secondary_alt.address],
+            "private_key": secondary.key.hex(),
+        },
         {"brand": "Browser wallet", "address": workspace_owner.address, "private_key": workspace_owner.key.hex()},
     ]
     key_by_address = {
         wallet["address"].lower(): wallet["private_key"] for wallet in wallets
     }
+    key_by_address[secondary_alt.address.lower()] = secondary_alt.key.hex()
     signing_events: list[str] = []
     browser_errors: list[str] = []
 
@@ -221,6 +266,21 @@ def main() -> int:
             )
             context.expose_function("__astroCrownTestSignMessage", sign_message)
             context.add_init_script(script=build_wallet_provider_script(wallets))
+            context.add_init_script(
+                script=r"""
+(() => {
+  window.__astroCrownWalletBrowserEvents = [];
+  document.addEventListener("astrocrown:wallet-browser-connection-changed", (event) => {
+    const detail = event.detail || {};
+    window.__astroCrownWalletBrowserEvents.push({
+      connectionScope: detail.connectionScope,
+      durableAuthorizationsChanged: detail.durableAuthorizationsChanged,
+      wallet: detail.wallet || null
+    });
+  });
+})();
+"""
+            )
             page = context.new_page()
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
 
@@ -235,7 +295,13 @@ def main() -> int:
             assert isinstance(workspace_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{22}", workspace_id), (
                 "The browser did not initialize a cryptographically random account workspace identifier."
             )
-            record("Browser opened the HTTPS local Worker homepage with an independent account workspace")
+            legacy_wallet_storage = page.evaluate(
+                """() => Object.keys(sessionStorage).filter((key) => key.startsWith("astrocrown.wallet-session."))"""
+            )
+            assert legacy_wallet_storage == [], (
+                "Legacy Wallet-button connection records were not removed at application startup."
+            )
+            record("Browser opened with an independent workspace and no persisted wallet-connection history")
 
             # Confirm the page-specific safety notice and the server-side acknowledgement.
             notice = page.locator("[data-page-status-dialog]")
@@ -266,8 +332,21 @@ def main() -> int:
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
             )
             owner_card.wait_for(state="visible", timeout=15000)
+            assert wallet_dialog.locator(".wallet-session-item").count() == 0, (
+                "An extension permission that already exposes eth_accounts must not populate Connected wallets before the user completes AstroCrown's Wallet flow."
+            )
             rpc_before_agreement = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
             owner_card.click()
+            assert page.locator("#account-wallet-provider").input_value() == "injected-0", (
+                "Selecting a detected wallet must select it without starting a connection."
+            )
+            assert page.locator("#wallet-only-connect-action").is_enabled(), (
+                "The explicit Connect action must become available after selecting a detected wallet."
+            )
+            assert page.evaluate("window.__astroCrownTestRpcMethods || []") == rpc_before_agreement, (
+                "Selecting a detected wallet must not contact the wallet provider."
+            )
+            page.locator("#wallet-only-connect-action").click()
             assert page.locator("#wallet-agreement-error").is_visible(), (
                 "Wallet connection proceeded without the Wallet Terms and Privacy acknowledgement."
             )
@@ -275,12 +354,29 @@ def main() -> int:
                 "A wallet provider was contacted before the Wallet agreement checkbox was checked."
             )
             wallet_agreement.check()
-            with page.expect_response(
-                lambda response: "/api/wallet/connection/consent" in response.url,
-                timeout=15000,
-            ) as wallet_consent_info:
-                owner_card.click()
-            wallet_consent_response = wallet_consent_info.value
+            try:
+                with page.expect_response(
+                    lambda response: "/api/wallet/connection/consent" in response.url,
+                    timeout=15000,
+                ) as wallet_consent_info:
+                    page.locator("#wallet-only-connect-action").click()
+                wallet_consent_response = wallet_consent_info.value
+            except Exception:
+                diagnostics = page.evaluate(
+                    """() => ({
+                      rpcMethods: window.__astroCrownTestRpcMethods || [],
+                      selectedProvider: document.getElementById("account-wallet-provider")?.value || "",
+                      selectedAddress: document.getElementById("account-wallet-account")?.value || "",
+                      accountFieldHidden: document.getElementById("account-wallet-account")?.closest("label")?.hidden ?? true,
+                      feedback: document.getElementById("account-feedback")?.textContent || "",
+                      walletAgreementError: document.getElementById("wallet-agreement-error")?.textContent || "",
+                      walletRows: document.querySelectorAll(".wallet-session-item").length,
+                      walletStatusText: document.getElementById("wallet-session-count")?.textContent || ""
+                    })"""
+                )
+                print("WALLET CONNECT DIAGNOSTICS:", json.dumps(diagnostics, sort_keys=True))
+                print("BROWSER PAGE ERRORS:", json.dumps(browser_errors))
+                raise
             wallet_consent = wallet_consent_response.json()
             assert wallet_consent_response.status == 200 and wallet_consent.get("accepted") is True
             assert wallet_consent.get("consentScope") == "wallet"
@@ -300,22 +396,140 @@ def main() -> int:
                 "Wallet-only connection created or authenticated an AstroCrown account."
             )
             assert wallet_dialog.locator(".wallet-session-item").count() == 1
+            connected_events = page.evaluate("window.__astroCrownWalletBrowserEvents || []")
+            assert any(
+                event
+                and event.get("connectionScope") == "browser-session"
+                and event.get("durableAuthorizationsChanged") is False
+                and isinstance(event.get("wallet"), dict)
+                for event in connected_events
+            ), "A successful browser wallet connection must emit an explicitly browser-scoped event without changing durable authorizations."
+            legacy_wallet_storage = page.evaluate(
+                """() => Object.keys(sessionStorage).filter((key) => key.startsWith("astrocrown.wallet-session."))"""
+            )
+            assert legacy_wallet_storage == [], (
+                "A successful Wallet connection must not persist its address or provider metadata."
+            )
+            assert wallet_dialog.locator("#wallet-session-list button.wallet-session-item").count() == 0, (
+                "Connected wallet status rows must not be interactive reconnect buttons."
+            )
             assert wallet_agreement.is_checked() is False, (
                 "The agreement checkbox was not reset after the first wallet connection."
             )
-            record("Wallet-only connection records Wallet Terms and Privacy versions without account creation, linking or signature")
 
-            # Adding another wallet is a separate connection and requires fresh agreement confirmation.
+            # The success result must be clear, dismissible, and must not close
+            # the Wallet dialog behind it.
+            success_dialog = page.locator('dialog.account-result-dialog[data-kind="wallet-success"]')
+            success_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Wallet connected successfully"
+            success_message = page.locator("#account-result-dialog-message").inner_text()
+            assert "is now connected to AstroCrown for this browser session" in success_message
+            assert "no AstroCrown account was created or linked" in success_message
+            assert "no transaction or spending permission was authorized" in success_message
+            success_dialog.get_by_role("button", name="Done", exact=True).click()
+            success_dialog.wait_for(state="hidden", timeout=10000)
+            assert wallet_dialog.is_visible(), "Dismissing the result popup must leave the Wallet dialog open."
+
+            # The just-connected provider must become visibly unavailable in Add wallet.
+            # Other detected providers remain selectable, and a synthetic delegated
+            # click cannot bypass the disabled state.
+            owner_card.wait_for(state="visible", timeout=10000)
+            assert owner_card.is_disabled(), "The already-connected wallet choice was not disabled."
+            assert "is-already-connected" in (owner_card.get_attribute("class") or "")
+            assert owner_card.get_attribute("data-wallet-already-connected") == "true"
+            assert owner_card.locator(".account-wallet-detected-status").inner_text() == "Already connected"
+            assert owner_card.get_attribute("aria-pressed") == "true", (
+                "Refreshing the already-connected state must preserve which detected wallet was selected."
+            )
+            disabled_cursor = owner_card.evaluate("(element) => getComputedStyle(element).cursor")
+            assert "data:image/svg+xml" in disabled_cursor and "not-allowed" in disabled_cursor, (
+                "The already-connected choice did not display the red prohibition cursor."
+            )
             secondary_card = page.locator(
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-1"]'
             )
-            secondary_card.wait_for(state="visible", timeout=15000)
+            secondary_card.wait_for(state="visible", timeout=10000)
+            assert secondary_card.is_enabled(), "Connecting one provider must not disable another detected wallet."
             wallet_agreement.check()
+            rpc_before_blocked_click = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            page.evaluate("""() => {
+              const button = document.querySelector('.account-wallet-detected-card[data-wallet-provider-id="injected-0"]');
+              if (!button) throw new Error("The already-connected wallet card disappeared.");
+              button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+            }""")
+            assert page.evaluate("window.__astroCrownTestRpcMethods || []") == rpc_before_blocked_click, (
+                "A delegated click on an already-connected wallet reached the provider."
+            )
+            assert wallet_dialog.locator(".wallet-session-item").count() == 1
+
+            record("The wallet success popup confirms the outcome and only the connected provider is disabled in Add wallet")
+
+            # Simulate an AstroCrown-side consent-recording failure. It must show
+            # a plain-language result popup and must not add the attempted wallet.
+            def fail_wallet_consent_for_qualification(route):
+                route.fulfill(
+                    status=503,
+                    content_type="application/json",
+                    body=json.dumps({
+                        "error": "Synthetic wallet consent service failure for qualification.",
+                        "code": "QUALIFICATION_503",
+                    }),
+                )
+
+            secondary_card.click()
+            assert page.locator("#wallet-only-connect-action").is_enabled(), (
+                "Selecting the second wallet must make the explicit Connect action available."
+            )
+            page.locator("#wallet-only-connect-action").click()
+            address_selector = page.locator("#account-wallet-account")
+            address_selector.wait_for(state="visible", timeout=10000)
+            assert address_selector.locator("option").count() == 3, (
+                "The multi-address wallet must expose both current addresses plus the placeholder."
+            )
+            rpc_before_address_selection = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            address_selector.select_option(value=secondary.address)
+            assert page.evaluate("window.__astroCrownTestRpcMethods || []") == rpc_before_address_selection, (
+                "Choosing an address must not start the wallet connection or contact the provider again."
+            )
+            assert page.locator("#wallet-only-connect-action").is_enabled()
+            page.route("**/api/wallet/connection/consent", fail_wallet_consent_for_qualification)
+            with page.expect_response(
+                lambda response: "/api/wallet/connection/consent" in response.url,
+                timeout=15000,
+            ) as failed_wallet_consent_info:
+                page.locator("#wallet-only-connect-action").click()
+            failed_wallet_consent_response = failed_wallet_consent_info.value
+            assert failed_wallet_consent_response.status == 503
+            failure_dialog = page.locator('dialog.account-result-dialog[data-kind="error"]')
+            failure_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Wallet connection not completed"
+            failure_message = page.locator("#account-result-dialog-message").inner_text()
+            assert "AstroCrown's account service encountered a problem while confirming the connection" in failure_message
+            assert "This is a website-side failure" in failure_message
+            technical_panel = failure_dialog.locator(".account-result-technical")
+            assert technical_panel.is_visible()
+            technical_panel.locator("summary").click()
+            technical_text = failure_dialog.locator(".account-result-technical-copy").inner_text()
+            assert "Error type: AccountServiceHttpError" in technical_text
+            assert "Provider/server code: QUALIFICATION_503" in technical_text
+            assert "HTTP status: 503" in technical_text
+            assert "Synthetic wallet consent service failure for qualification." in technical_text
+            assert wallet_dialog.locator(".wallet-session-item").count() == 1, (
+                "A failed consent recording must not add the attempted wallet to the session list."
+            )
+            assert secondary_card.is_enabled(), "A failed attempt must not mark the wallet as already connected."
+            failure_dialog.get_by_role("button", name="Close", exact=True).click()
+            failure_dialog.wait_for(state="hidden", timeout=10000)
+            page.unroute("**/api/wallet/connection/consent", fail_wallet_consent_for_qualification)
+            record("A failed wallet connection shows a plain-language and technical result without adding a session wallet")
+
+            # Retry after the simulated service failure. A successful retry is
+            # recorded once, resets the consent checkbox and shows the success popup.
             with page.expect_response(
                 lambda response: "/api/wallet/connection/consent" in response.url,
                 timeout=15000,
             ) as second_wallet_consent_info:
-                secondary_card.click()
+                page.locator("#wallet-only-connect-action").click()
             second_wallet_consent_response = second_wallet_consent_info.value
             second_wallet_consent = second_wallet_consent_response.json()
             assert second_wallet_consent_response.status == 200
@@ -327,7 +541,107 @@ def main() -> int:
             assert len(signing_events) == wallet_signatures_before, (
                 "Adding a Wallet-only address unexpectedly requested a signature."
             )
-            record("A second wallet can be added independently and each wallet connection requires fresh agreement")
+            second_success_dialog = page.locator('dialog.account-result-dialog[data-kind="wallet-success"]')
+            second_success_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Wallet connected successfully"
+            second_success_dialog.get_by_role("button", name="Done", exact=True).click()
+            second_success_dialog.wait_for(state="hidden", timeout=10000)
+            assert secondary_card.is_disabled(), "A successfully connected second provider should now be disabled in Add wallet."
+            record("A second wallet can be added after a failed attempt, with its own clear success popup")
+
+            # Reopening must not reuse old visual verification; both existing
+            # connections return only after fresh passive provider checks.
+            rpc_before_popup_reopen = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            page.locator("#account-dialog-close").click()
+            wallet_dialog.wait_for(state="hidden", timeout=10000)
+            page.locator("#wallet-connect-trigger").click()
+            wallet_dialog.wait_for(state="visible", timeout=10000)
+            assert wallet_dialog.locator(".wallet-session-item").count() == 0, (
+                "A previous Connected display must not be reused before the popup's fresh verification."
+            )
+            page.wait_for_function(
+                """() => document.querySelectorAll(".wallet-session-item").length === 2""",
+                timeout=15000,
+            )
+            rpc_after_popup_reopen = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            reopened_rpc_methods = rpc_after_popup_reopen[len(rpc_before_popup_reopen):]
+            assert reopened_rpc_methods and set(reopened_rpc_methods).issubset({"eth_accounts", "eth_chainId"}), (
+                "Reopening Connected wallets must perform only passive provider status reads."
+            )
+            assert "eth_requestAccounts" not in reopened_rpc_methods
+            record("Reopening the Wallet popup hides old status until both connections pass fresh passive verification")
+
+            # Disconnect the first wallet in the extension; status refresh must be passive.
+            rpc_before_extension_disconnect = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            page.evaluate("window.__astroCrownTestSetWalletConnected(0, false)")
+            page.wait_for_function(
+                """() => {
+                  const rows = Array.from(document.querySelectorAll(".wallet-session-item"));
+                  return rows.length === 1 && !rows[0].textContent.includes("MetaMask");
+                }""",
+                timeout=10000,
+            )
+            assert page.locator("#wallet-session-list button.wallet-session-item").count() == 0
+            assert owner_card.is_enabled(), "A disconnected wallet must become selectable in Add wallet again."
+            assert secondary_card.is_disabled(), "The still-connected wallet must remain protected from duplicate addition."
+            rpc_after_extension_disconnect = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            new_rpc_methods = rpc_after_extension_disconnect[len(rpc_before_extension_disconnect):]
+            assert new_rpc_methods and set(new_rpc_methods).issubset({"eth_accounts", "eth_chainId"}), (
+                "Disconnect status refresh must use passive account/network reads only."
+            )
+            assert "eth_requestAccounts" not in new_rpc_methods, (
+                "A passive status refresh unexpectedly prompted the wallet to reconnect."
+            )
+            record("Disconnecting one extension removes it from Connected wallets while retaining only the still-verified connection")
+
+            page.evaluate("window.__astroCrownTestSetWalletConnected(1, false)")
+            page.wait_for_function(
+                """() => {
+                  const owner = document.querySelector('.account-wallet-detected-card[data-wallet-provider-id="injected-0"]');
+                  const second = document.querySelector('.account-wallet-detected-card[data-wallet-provider-id="injected-1"]');
+                  return document.querySelectorAll(".wallet-session-item").length === 0 &&
+                    owner && !owner.disabled && second && !second.disabled &&
+                    document.getElementById("wallet-session-count").textContent === "No wallets currently connected.";
+                }""",
+                timeout=10000,
+            )
+            assert page.locator("#wallet-session-count").inner_text() == "No wallets currently connected."
+            assert owner_card.is_enabled() and secondary_card.is_enabled()
+            disconnected_events = page.evaluate("window.__astroCrownWalletBrowserEvents || []")
+            assert any(
+                event
+                and event.get("connectionScope") == "browser-session"
+                and event.get("durableAuthorizationsChanged") is False
+                and event.get("wallet") is None
+                for event in disconnected_events
+            ), "A browser disconnect must emit a null browser connection without implying durable permission revocation."
+            assert page.locator("#account-wallet-provider").input_value() == "", (
+                "Disconnecting the active wallet must clear the previous provider selection."
+            )
+            assert page.locator("#account-wallet-account").input_value() == "", (
+                "Disconnecting the active wallet must clear its previous address from the chooser."
+            )
+            assert page.locator("#account-wallet-account").locator("xpath=..").is_hidden(), (
+                "The previous wallet address selector must be hidden after disconnection."
+            )
+            record("Connected wallets becomes empty and clears the previous provider/address selection when no wallet remains verified")
+
+            # Reconnection is available through Add wallet, not through a historical row.
+            wallet_dialog.locator(".wallet-add-section > summary").click()
+            owner_card.wait_for(state="visible", timeout=10000)
+            wallet_agreement.check()
+            owner_card.click()
+            assert page.locator("#wallet-only-connect-action").is_enabled()
+            page.locator("#wallet-only-connect-action").click()
+            reconnect_success_dialog = page.locator('dialog.account-result-dialog[data-kind="wallet-success"]')
+            reconnect_success_dialog.wait_for(state="visible", timeout=10000)
+            assert page.locator("#account-result-dialog-title").inner_text() == "Wallet connected successfully"
+            reconnect_success_dialog.get_by_role("button", name="Done", exact=True).click()
+            reconnect_success_dialog.wait_for(state="hidden", timeout=10000)
+            assert wallet_dialog.locator(".wallet-session-item").count() == 1
+            assert wallet_dialog.locator("#wallet-session-list button.wallet-session-item").count() == 0
+            assert owner_card.is_disabled(), "A newly reconnected wallet should still be protected from duplicate addition."
+            record("A disconnected wallet can be reconnected through Add wallet and appears only after confirmation")
 
             page.locator("#account-dialog-close").click()
             wallet_dialog.wait_for(state="hidden", timeout=10000)
@@ -343,6 +657,10 @@ def main() -> int:
                 '.account-wallet-detected-card[data-wallet-provider-id="injected-0"]'
             )
             owner_card.wait_for(state="visible", timeout=15000)
+            assert owner_card.is_enabled(), (
+                "The wallet-only duplicate guard must not disable owner-wallet sign-in in the Account context."
+            )
+            assert "is-already-connected" not in (owner_card.get_attribute("class") or "")
             account_rpc_before_agreement = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
             owner_card.click()
             assert page.locator("#account-agreement-error").is_visible(), (
@@ -662,11 +980,17 @@ def main() -> int:
             wrong_wallet_card.wait_for(state="visible", timeout=15000)
             page.locator("#account-agreement-accepted").check()
             before_wrong_sign = len(signing_events)
+            wrong_wallet_card.click()
+            wrong_wallet_address = page.locator("#account-wallet-account")
+            wrong_wallet_address.wait_for(state="visible", timeout=10000)
+            assert wrong_wallet_address.locator("option").count() == 3, (
+                "The linked multi-address wallet must expose both addresses for explicit Account identity selection."
+            )
             with page.expect_response(
                 lambda response: "/api/account/primary-wallet/verify" in response.url,
                 timeout=15000,
             ) as wrong_wallet_response_info:
-                wrong_wallet_card.click()
+                wrong_wallet_address.select_option(value=secondary.address)
             wrong_wallet_response = wrong_wallet_response_info.value
             page.wait_for_function(
                 """() => {

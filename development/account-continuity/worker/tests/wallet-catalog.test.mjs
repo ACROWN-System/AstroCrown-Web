@@ -376,20 +376,38 @@ test("a catalogue card cannot silently choose a wallet that was not detected", (
   assert.match(ui, /Select a detected wallet card before continuing/);
 });
 
-test("detected wallet cards start the unified Account flow or independent Wallet-only connection", () => {
+test("Wallet popup browser connections remain separate from persistent Account dashboard wallets", () => {
+  const walletStart = ui.indexOf("function renderWalletOnly()");
+  const walletEnd = ui.indexOf("async function refreshBrowserRecognition()", walletStart);
+  const walletView = ui.slice(walletStart, walletEnd);
+  assert.match(walletView, /walletSessionListMarkup\(\)/);
+  assert.match(ui, /var walletOnlyConnections = \[\]/);
+  assert.doesNotMatch(walletView, /accountState\.linkedWallets|primaryIdentityWallet/);
+  assert.match(ui, /var primaryWallet = accountState\.primaryIdentityWallet \|\| \{\}/);
+  assert.match(ui, /var linkedWallets = Array\.isArray\(accountState\.linkedWallets\)/);
+  assert.match(ui, /additionalWalletManagerMarkup\(linkedWallets, primaryWallet\)/);
+  assert.match(ui, /Additional-wallet linking is currently qualified only for accounts whose permanent owner is an EVM wallet/);
+});
+
+test("detected wallet cards select first and the Wallet-only Connect action starts the connection", () => {
   assert.doesNotMatch(ui, /id="account-wallet-signin"/);
   assert.doesNotMatch(ui, />Sign in with wallet<\/button>/);
+  assert.match(ui, /id="wallet-only-connect-action" type="button" disabled>Connect/);
+  assert.match(css, /\.wallet-only-connect-action \{ width:100%; margin-top:10px; \}/);
+  assert.match(ui, /if \(button\.id === "wallet-only-connect-action"\) \{\s*await connectWalletOnlyFromCurrentSelection\(\);/);
   assert.match(ui, /if \(mode === "signin"\) \{\s*await beginPrimaryWalletSignIn\(\);/);
-  assert.match(ui, /if \(mode === "wallet"\) \{\s*await connectWalletOnlyFromCurrentSelection\(\);/);
   assert.match(ui, /showAgreementGate\("account"\)/);
   assert.match(ui, /showAgreementGate\("wallet"\)/);
+  const walletCardHandler = ui.slice(ui.indexOf("if (button.dataset.walletProviderId)"), ui.indexOf('if (button.id === "open-account-hub")'));
+  assert.match(walletCardHandler, /Wallet selected\. Review the selection, then choose Connect/);
+  assert.doesNotMatch(walletCardHandler, /connectWalletOnlyFromCurrentSelection/);
   assert.match(ui, /accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
   assert.match(ui, /function recordWalletOnlyAgreement\(wallet\)/);
   assert.match(ui, /\/api\/wallet\/connection\/consent/);
   assert.match(ui, /accountCreated: false/);
   assert.match(ui, /accountLinked: false/);
   assert.match(ui, /transactionAuthorized: false/);
-  assert.match(ui, /sessionStorage\.setItem\("astrocrown\.wallet-session\.v1"/);
+  assert.doesNotMatch(ui, /hydrateWalletSessionConnections|persistWalletSessionConnections|sessionStorage\.(?:getItem|setItem)\(["']astrocrown\.wallet-session\./);
   assert.match(ui, /Bitcoin Core is a desktop\/full-node application/);
 });
 
@@ -572,7 +590,7 @@ test("wallet cards use the same shared push/release sound controller as Market D
   assert.ok(homepage.includes('playMechanicalSound("release")'));
   assert.ok(homepage.includes("addPrecisionClick(context, output, 0.035, 0.010, 1550)"));
   assert.ok(homepage.includes("addPrecisionClick(context, output, 0.032, 0.011, 1900)"));
-  assert.ok(ui.includes('class="account-wallet-card account-wallet-detected-card" type="button"'));
+  assert.ok(ui.includes('class="account-wallet-card account-wallet-detected-card'));
 });
 
 
@@ -588,7 +606,7 @@ test("wallet-only agreement writes are capped per originating IP before per-wall
   assert.ok(endpoint.indexOf(ipLimit) < endpoint.indexOf(identityLimit), "the IP ceiling must run before identity buckets are created");
 });
 
-test("Bitcoin session re-selection refreshes the provider and verifies its current mainnet address", () => {
+test("Bitcoin Add wallet connection refreshes the provider and verifies its current mainnet address", () => {
   assert.match(ui, /async function connectBitcoinWallet\(entry, forceRefresh\)/);
   assert.match(ui, /if \(forceRefresh !== true && entry\.bitcoinNetwork === "mainnet" &&\s*Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
   assert.match(ui, /entry\.bitcoinAccounts = null;[\s\S]*?entry\.bitcoinNetwork = "";/);
@@ -597,7 +615,7 @@ test("Bitcoin session re-selection refreshes the provider and verifies its curre
   assert.match(ui, /entry\.bitcoinNetwork !== "mainnet"/);
   assert.match(ui, /bitcoinNetworkIsMainnet\(connected\.network\)/);
   assert.match(ui, /leatherNetwork && !bitcoinNetworkIsMainnet\(leatherNetwork\)/);
-  assert.match(ui, /liveNetwork\.chainReference !== wallet\.chainReference/);
+  assert.match(ui, /await walletNetworkForEntry\(entry\)/);
   assert.doesNotMatch(
     ui,
     /if \(entry\.family === "bitcoin"\) return \{ chainNamespace: "bip122", chainReference: "000000000019d6689c085ae165831e93" \}/,
