@@ -361,6 +361,9 @@
     } else if (codeKey === "4901" || /chain disconnected|network disconnected/.test(messageKey)) {
       explanation = "Your wallet is not currently available on the network selected for this connection.";
       nextStep = "What to do: Check the network selected inside your wallet, then reconnect. AstroCrown will not change networks or request a transaction for you.";
+    } else if (/unisat must be switched to bitcoin mainnet/.test(messageKey)) {
+      explanation = "UniSat has responded to AstroCrown, but AstroCrown could not verify that it is set to Bitcoin Mainnet. UniSat may still show AstroCrown as a connected site; that confirms site access, not a completed AstroCrown wallet connection.";
+      nextStep = "What to do: Open UniSat's network selector and confirm that Bitcoin Mainnet is selected, not Testnet, Testnet4, Signet or Fractal Bitcoin Mainnet. Then return to AstroCrown and connect again. AstroCrown will not switch networks for you.";
     } else if (codeKey === "wallet_consent_unconfirmed" || nameKey === "walletconsentrecordunconfirmed" ||
         /wallet connection agreement record could not be confirmed/.test(messageKey)) {
       explanation = "Your wallet returned its public address, but AstroCrown could not confirm the required wallet-only agreement record. The wallet extension may still list AstroCrown as a connected site, but AstroCrown has not confirmed this browser-session connection.";
