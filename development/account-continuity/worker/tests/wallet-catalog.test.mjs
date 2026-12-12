@@ -377,9 +377,9 @@ test("non-detected wallet cards open concise official installation guidance with
   assert.match(ui, /dismiss\.textContent = "×"/);
   assert.match(ui, /dismiss\.setAttribute\("aria-label", "Close wallet installation dialog"\)/);
   assert.match(ui, /dismiss\.addEventListener\("click", function \(\) \{[\s\S]*?dialog\.close\(\)/);
-  assert.match(ui, /refresh\.textContent = "Refresh AstroCrown"/);
+  assert.match(ui, /refresh\.textContent = "Refresh"/);
   assert.match(ui, /refresh\.addEventListener\("click", function \(\) \{[\s\S]*?window\.location\.reload\(\)/);
-  assert.match(ui, /Install the " \+ selectedName \+\s*" extension using the official link below\. When you return to AstroCrown, click Refresh AstroCrown to detect the wallet\."/);
+  assert.match(ui, /Install the " \+ selectedName \+\s*" extension using the official link below\. When you return to AstroCrown, click Refresh to detect the wallet\."/);
   assert.doesNotMatch(ui, /Return to AstroCrown|Install or enable the extension in a supported browser profile|appears under Detected wallets, select it and press Connect/);
   assert.match(ui, /showWalletInstallationDialog\(button\.dataset\.walletCatalogId, selectedName\)/);
   assert.doesNotMatch(ui, /catalogHelp\.textContent = guidance/);
