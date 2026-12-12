@@ -369,6 +369,24 @@ test("the chooser exposes only provider families with a server-qualified message
   assert.match(worker, /primaryWalletAuthentication: "EIP-191 personal_sign \(EVM\)/);
 });
 
+test("non-detected wallet cards open official installation guidance without connecting", () => {
+  assert.match(ui, /var WALLET_INSTALLATION_URLS = Object\.freeze\(/);
+  assert.match(ui, /function showWalletInstallationDialog\(walletId, walletName\)/);
+  assert.match(ui, /link\.target = "_blank"/);
+  assert.match(ui, /link\.rel = "noopener noreferrer"/);
+  assert.match(ui, /Install or enable the extension in a supported browser profile/);
+  assert.match(ui, /appears under Detected wallets, select it and press Connect/);
+  assert.match(ui, /showWalletInstallationDialog\(button\.dataset\.walletCatalogId, selectedName\)/);
+  assert.doesNotMatch(ui, /catalogHelp\.textContent = guidance/);
+  for (const walletId of [
+    "xverse", "unisat", "leather", "tronlink", "metamask", "phantom", "rabby",
+    "core-wallet", "solflare", "backpack", "trust-wallet", "coinbase-wallet",
+    "okx-wallet", "bitget-wallet", "tokenpocket", "coin98",
+  ]) {
+    assert.match(ui, new RegExp('"' + walletId + '": "https://'));
+  }
+});
+
 test("a catalogue card cannot silently choose a wallet that was not detected", () => {
   assert.match(ui, /button\.dataset\.walletCatalogId && !button\.dataset\.walletProviderId/);
   assert.match(ui, /was not detected in this browser/);
