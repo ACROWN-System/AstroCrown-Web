@@ -468,6 +468,10 @@ def main() -> int:
                 timeout=15000,
             ) as failed_wallet_consent_info:
                 secondary_card.click()
+                assert page.locator("#wallet-only-connect-action").is_enabled(), (
+                    "Selecting the second wallet must make the explicit Connect action available."
+                )
+                page.locator("#wallet-only-connect-action").click()
             failed_wallet_consent_response = failed_wallet_consent_info.value
             assert failed_wallet_consent_response.status == 503
             failure_dialog = page.locator('dialog.account-result-dialog[data-kind="error"]')
@@ -500,6 +504,7 @@ def main() -> int:
                 timeout=15000,
             ) as second_wallet_consent_info:
                 secondary_card.click()
+                page.locator("#wallet-only-connect-action").click()
             second_wallet_consent_response = second_wallet_consent_info.value
             second_wallet_consent = second_wallet_consent_response.json()
             assert second_wallet_consent_response.status == 200
