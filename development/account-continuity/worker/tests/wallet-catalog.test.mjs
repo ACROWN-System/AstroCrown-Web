@@ -376,6 +376,18 @@ test("a catalogue card cannot silently choose a wallet that was not detected", (
   assert.match(ui, /Select a detected wallet card before continuing/);
 });
 
+test("Wallet popup browser connections remain separate from persistent Account dashboard wallets", () => {
+  const walletStart = ui.indexOf("function renderWalletOnly()");
+  const walletEnd = ui.indexOf("async function refreshBrowserRecognition()", walletStart);
+  const walletView = ui.slice(walletStart, walletEnd);
+  assert.match(walletView, /walletOnlyConnections/);
+  assert.doesNotMatch(walletView, /accountState\.linkedWallets|primaryIdentityWallet/);
+  assert.match(ui, /var primaryWallet = accountState\.primaryIdentityWallet \|\| \{\}/);
+  assert.match(ui, /var linkedWallets = Array\.isArray\(accountState\.linkedWallets\)/);
+  assert.match(ui, /additionalWalletManagerMarkup\(linkedWallets, primaryWallet\)/);
+  assert.match(ui, /Additional-wallet linking is currently qualified only for accounts whose permanent owner is an EVM wallet/);
+});
+
 test("detected wallet cards select first and the Wallet-only Connect action starts the connection", () => {
   assert.doesNotMatch(ui, /id="account-wallet-signin"/);
   assert.doesNotMatch(ui, />Sign in with wallet<\/button>/);
