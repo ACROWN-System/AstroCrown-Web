@@ -1023,6 +1023,16 @@
   }
 
   function showWalletInstallationDialog(walletId, walletName) {
+    if (walletId === "bitcoin-core") {
+      showAccountResultDialog(
+        "error",
+        "Bitcoin Core is a desktop application",
+        "Bitcoin Core is a desktop/full-node application, not a browser-injected wallet. Direct website connection is not supported. AstroCrown will not expose Bitcoin Core RPC credentials or use an unauthenticated RPC endpoint; any future connector requires a separately reviewed, locally controlled integration.",
+        "Close"
+      );
+      return;
+    }
+
     var officialUrl = WALLET_INSTALLATION_URLS[walletId];
     if (!officialUrl) {
       showAccountResultDialog(
