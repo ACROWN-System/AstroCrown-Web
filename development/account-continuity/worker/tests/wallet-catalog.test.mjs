@@ -369,15 +369,18 @@ test("the chooser exposes only provider families with a server-qualified message
   assert.match(worker, /primaryWalletAuthentication: "EIP-191 personal_sign \(EVM\)/);
 });
 
-test("non-detected wallet cards open official installation guidance without connecting", () => {
+test("non-detected wallet cards open concise official installation guidance without connecting", () => {
   assert.match(ui, /var WALLET_INSTALLATION_URLS = Object\.freeze\(/);
   assert.match(ui, /function showWalletInstallationDialog\(walletId, walletName\)/);
   assert.match(ui, /link\.target = "_blank"/);
   assert.match(ui, /link\.rel = "noopener noreferrer"/);
-  assert.match(ui, /close\.textContent = "Return to AstroCrown"/);
-  assert.match(ui, /close\.addEventListener\("click", function \(\) \{[\s\S]*?dialog\.close\(\)/);
-  assert.match(ui, /Install or enable the extension in a supported browser profile/);
-  assert.match(ui, /appears under Detected wallets, select it and press Connect/);
+  assert.match(ui, /dismiss\.textContent = "×"/);
+  assert.match(ui, /dismiss\.setAttribute\("aria-label", "Close wallet installation dialog"\)/);
+  assert.match(ui, /dismiss\.addEventListener\("click", function \(\) \{[\s\S]*?dialog\.close\(\)/);
+  assert.match(ui, /refresh\.textContent = "Refresh AstroCrown"/);
+  assert.match(ui, /refresh\.addEventListener\("click", function \(\) \{[\s\S]*?window\.location\.reload\(\)/);
+  assert.match(ui, /Install the " \+ selectedName \+\s*" extension using the official link below\. When you return to AstroCrown, click Refresh AstroCrown to detect the wallet\."/);
+  assert.doesNotMatch(ui, /Return to AstroCrown|Install or enable the extension in a supported browser profile|appears under Detected wallets, select it and press Connect/);
   assert.match(ui, /showWalletInstallationDialog\(button\.dataset\.walletCatalogId, selectedName\)/);
   assert.doesNotMatch(ui, /catalogHelp\.textContent = guidance/);
   for (const walletId of [
