@@ -28,6 +28,13 @@ Avoid ambiguous repository language such as “PR target”, “PR branch” or 
 
 - `ASTROCROWN-SPACE-EMPIRE-STRATEGIC-TARGET-UNIVERSE-2026-10-03.md` — active strategic X/public-relations target universe.
 
+## Weekly audience-demand observations
+
+- [Weekly Audience-Demand and Topic-Priority Scan — 2026-12-07](WEEKLY-AUDIENCE-DEMAND-AND-TOPIC-PRIORITIES-2026-12-07.md) — date-stamped scan; X-native demand unavailable, external developments and project-evidence-ranked topics.
+- [Weekly Audience-Demand and Topic-Priority Scan — 2026-11-30](https://github.com/ACROWN-System/AstroCrown-Web/pull/232) — historical observation preserved in draft GitHub pull request #232; not yet merged to main.
+
+These weekly scans are editorial observation records, not platform-wide audience analytics, approval to publish, or substitutes for the strategic target universe.
+
 ## Boundary with verification
 
 `development/verification/` remains responsible for external verification, audit, standards, assurance, benchmarking, regulatory and trust mechanisms.
