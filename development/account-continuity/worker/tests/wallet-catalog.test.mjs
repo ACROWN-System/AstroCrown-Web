@@ -380,7 +380,8 @@ test("Wallet popup browser connections remain separate from persistent Account d
   const walletStart = ui.indexOf("function renderWalletOnly()");
   const walletEnd = ui.indexOf("async function refreshBrowserRecognition()", walletStart);
   const walletView = ui.slice(walletStart, walletEnd);
-  assert.match(walletView, /walletOnlyConnections/);
+  assert.match(walletView, /walletSessionListMarkup\(\)/);
+  assert.match(ui, /var walletOnlyConnections = \[\]/);
   assert.doesNotMatch(walletView, /accountState\.linkedWallets|primaryIdentityWallet/);
   assert.match(ui, /var primaryWallet = accountState\.primaryIdentityWallet \|\| \{\}/);
   assert.match(ui, /var linkedWallets = Array\.isArray\(accountState\.linkedWallets\)/);
