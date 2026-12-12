@@ -83,6 +83,7 @@ The GitHub Actions **Account Browser Wallet Qualification** completed successful
 
 - Workflow run: [48980285391](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/48980285391).
 - Browser artifact: `account-browser-wallet-qualification-48980285391` (artifact ID `16619561313`; SHA-256 `1107b5b780918f0541effaafabdbc7359f10658178de30f9bb2133ff4f4b4c4d`; expires 19 December 2026).
+- Sanitized qualification report permanently retained in Git at `development/account-continuity/evidence/account-browser-wallet-qualification-48980285391.json`.
 - The Wallet-only test now verifies that a detected provider card only selects the provider, and that the explicit **Connect** action is required before provider access and consent recording.
 - A synthetic Rabby provider exposes two addresses. The test verifies that the first Connect action reveals the address selector, selecting an address does not trigger another provider request or consent write, and the user must press Connect again to continue.
 - The separate Account sign-in flow still requires the user to select the exact address; after that selection it continues through the existing off-chain owner authentication path.
