@@ -3706,7 +3706,8 @@
       if (mode === "signin" && selectedWalletAddress) {
         beginPrimaryWalletSignIn();
       } else if (mode === "wallet" && selectedWalletAddress) {
-        connectWalletOnlyFromCurrentSelection();
+        refreshWalletOnlyConnectAction();
+        showFeedback("Address selected. Choose Connect to continue.", "info");
       }
     }
   });
