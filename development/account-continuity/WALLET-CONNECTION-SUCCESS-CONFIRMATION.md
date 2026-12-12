@@ -58,7 +58,7 @@ Future consumers must subscribe to the browser-specific event only for browser-c
 
 ## Verification
 
-Source-level and browser regression tests check success ordering and authorization wording, failure explanations, technical-detail display and safe text insertion, the distinction between an incomplete address selection and a genuine failure, passive current-status verification, non-interactive Connected wallets rows, and existing Add wallet behaviour. Reduced-motion behaviour is also checked. Automated browser and live staging verification remain required before deployment.
+Source-level and browser regression tests check success ordering and authorization wording, failure explanations, technical-detail display and safe text insertion, the distinction between an incomplete address selection and a genuine failure, passive current-status verification, non-interactive Connected wallets rows, selection-before-Connect behaviour in the Wallet-only popup, and preservation of the Account sign-in flow. Reduced-motion behaviour is also checked. Automated browser and live staging verification remain required before deployment.
 
 ## Qualification record — 11 December 2026
 
