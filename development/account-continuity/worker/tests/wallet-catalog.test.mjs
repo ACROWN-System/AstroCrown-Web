@@ -376,13 +376,17 @@ test("a catalogue card cannot silently choose a wallet that was not detected", (
   assert.match(ui, /Select a detected wallet card before continuing/);
 });
 
-test("detected wallet cards start the unified Account flow or independent Wallet-only connection", () => {
+test("detected wallet cards select first and the Wallet-only Connect action starts the connection", () => {
   assert.doesNotMatch(ui, /id="account-wallet-signin"/);
   assert.doesNotMatch(ui, />Sign in with wallet<\/button>/);
+  assert.match(ui, /id="wallet-only-connect-action" type="button" disabled>Connect/);
+  assert.match(ui, /if \(button\.id === "wallet-only-connect-action"\) \{\s*await connectWalletOnlyFromCurrentSelection\(\);/);
   assert.match(ui, /if \(mode === "signin"\) \{\s*await beginPrimaryWalletSignIn\(\);/);
-  assert.match(ui, /if \(mode === "wallet"\) \{\s*await connectWalletOnlyFromCurrentSelection\(\);/);
   assert.match(ui, /showAgreementGate\("account"\)/);
   assert.match(ui, /showAgreementGate\("wallet"\)/);
+  const walletCardHandler = ui.slice(ui.indexOf("if (button.dataset.walletProviderId)"), ui.indexOf('if (button.id === "open-account-hub")'));
+  assert.match(walletCardHandler, /Wallet selected\. Review the selection, then choose Connect/);
+  assert.doesNotMatch(walletCardHandler, /connectWalletOnlyFromCurrentSelection/);
   assert.match(ui, /accounts\.length === 1\) accountSelect\.value = accounts\[0\]/);
   assert.match(ui, /function recordWalletOnlyAgreement\(wallet\)/);
   assert.match(ui, /\/api\/wallet\/connection\/consent/);
