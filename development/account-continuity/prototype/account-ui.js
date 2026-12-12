@@ -2774,6 +2774,7 @@
         '<option value="">Choose a detected wallet…</option>' +
       '</select>' +
       '</section>' +
+      (walletOnly ? '<button class="account-primary wallet-only-connect-action" id="wallet-only-connect-action" type="button" disabled>Connect</button>' : '') +
       '<label class="account-field account-wallet-account-field" for="account-wallet-account" hidden>' +
         (walletOnly ? "Choose the wallet address to connect" : "Choose the permanent owner wallet address") +
         '<select id="account-wallet-account" name="walletAccount"><option value="">Connect your wallet first</option></select>' +
@@ -2959,6 +2960,17 @@
         (groupSizes.get(entry.id) > 1 ? " · " + walletProviderFamilyLabel(entry) : "") +
         (alreadyConnected ? " · Already connected" : "");
     });
+    refreshWalletOnlyConnectAction();
+  }
+
+  function refreshWalletOnlyConnectAction() {
+    var button = document.getElementById("wallet-only-connect-action");
+    if (!button || mode !== "wallet") return;
+    var select = document.getElementById("account-wallet-provider");
+    var entry = select && select.value
+      ? discoveredPrimaryWalletProviders.find(function (candidate) { return candidate.id === select.value; })
+      : null;
+    button.disabled = !entry || walletProviderAlreadyConnected(entry);
   }
 
   async function connectWalletOnlyFromCurrentSelection() {
@@ -3687,6 +3699,7 @@
           card.setAttribute("aria-pressed", card.dataset.walletProviderId === selectedId ? "true" : "false");
         });
       });
+      refreshWalletOnlyConnectAction();
     }
     if (event.target && event.target.id === "account-wallet-account") {
       selectedWalletAddress = event.target.value || "";
@@ -3704,6 +3717,10 @@
     if (button.disabled || button.dataset.walletAlreadyConnected === "true") return;
     if (button.id === "account-create-confirmed") {
       await createAccountAfterOwnerAcknowledgement();
+      return;
+    }
+    if (button.id === "wallet-only-connect-action") {
+      await connectWalletOnlyFromCurrentSelection();
       return;
     }
     if (button.dataset.walletCatalogId && !button.dataset.walletProviderId) {
@@ -3728,18 +3745,14 @@
         showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
         return;
       }
-      if (mode === "wallet" && !showAgreementGate("wallet")) {
-        showFeedback("Please agree to the Terms & Conditions before connecting your wallet.", "error");
-        return;
-      }
-      var providerSelect = document.getElementById("account-wallet-provider");
+       var providerSelect = document.getElementById("account-wallet-provider");
       if (!providerSelect) return;
       providerSelect.value = button.dataset.walletProviderId;
       providerSelect.dispatchEvent(new Event("change", { bubbles: true }));
       if (mode === "signin") {
         await beginPrimaryWalletSignIn();
       } else if (mode === "wallet") {
-        await connectWalletOnlyFromCurrentSelection();
+        showFeedback("Wallet selected. Review the selection, then choose Connect to continue.", "info");
       }
       return;
     }
