@@ -980,11 +980,17 @@ def main() -> int:
             wrong_wallet_card.wait_for(state="visible", timeout=15000)
             page.locator("#account-agreement-accepted").check()
             before_wrong_sign = len(signing_events)
+            wrong_wallet_card.click()
+            wrong_wallet_address = page.locator("#account-wallet-account")
+            wrong_wallet_address.wait_for(state="visible", timeout=10000)
+            assert wrong_wallet_address.locator("option").count() == 3, (
+                "The linked multi-address wallet must expose both addresses for explicit Account identity selection."
+            )
             with page.expect_response(
                 lambda response: "/api/account/primary-wallet/verify" in response.url,
                 timeout=15000,
             ) as wrong_wallet_response_info:
-                wrong_wallet_card.click()
+                wrong_wallet_address.select_option(value=secondary.address)
             wrong_wallet_response = wrong_wallet_response_info.value
             page.wait_for_function(
                 """() => {
