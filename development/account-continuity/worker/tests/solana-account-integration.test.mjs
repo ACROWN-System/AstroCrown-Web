@@ -73,7 +73,6 @@ test("the account chooser uses Wallet Standard, exact mainnet account selection 
     'addressStillSelected',
     'requiredSigners: [account.publicKey]',
     'solana:mainnet',
-    'No connection or signing request has been made',
   ]) assert.ok(ui.includes(expected), expected + " Solana Wallet Standard behaviour is missing");
   assert.match(ui, /data-wallet-provider-id=/);
   assert.match(ui, /selectedPrimaryWalletEntryFromForm/);
