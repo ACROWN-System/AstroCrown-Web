@@ -39,6 +39,7 @@
   var busy = false;
   var pendingAdminWalletMessage = null;
   var accountResultDialog = null;
+  var walletInstallationDialog = null;
   var linkedWalletCandidate = null;
   var accountTermsVersion = "account-terms-draft-0.6-2026-12-03";
   var walletTermsVersion = "wallet-connection-terms-draft-0.1-2026-12-02";
@@ -921,6 +922,27 @@
     "Xverse": "xverse.svg"
   };
 
+  // Official vendor installation pages for wallet providers already displayed
+  // as supported choices in the catalogue. These links never initiate a connection.
+  var WALLET_INSTALLATION_URLS = Object.freeze({
+    "xverse": "https://www.xverse.app/download",
+    "unisat": "https://unisat.io/download.html",
+    "leather": "https://leather.io/wallet/extension",
+    "tronlink": "https://www.tronlink.org/dlDetails/",
+    "metamask": "https://metamask.io/download",
+    "phantom": "https://phantom.com/download/",
+    "rabby": "https://rabby.io/",
+    "core-wallet": "https://support.core.app/en/articles/6066879-core-extension-how-do-i-add-the-core-extension",
+    "solflare": "https://www.solflare.com/download/",
+    "backpack": "https://backpack.app/download",
+    "trust-wallet": "https://trustwallet.com/browser-extension",
+    "coinbase-wallet": "https://help.coinbase.com/en-in/wallet/browser-extension/coinbase-wallet-extension",
+    "okx-wallet": "https://web3.okx.com/extension",
+    "bitget-wallet": "https://web3.bitget.com/wallet-download",
+    "tokenpocket": "https://www.tokenpocket.pro/en/download/extension",
+    "coin98": "https://coin98.com/"
+  });
+
   // A compact, familiar first choice when this browser has no injected EVM wallet.
   // These same brands are removed from More wallets while this fallback is visible.
   var WALLET_FALLBACK_FEATURED = [
@@ -998,6 +1020,118 @@
       container.appendChild(card);
     });
     container.hidden = false;
+  }
+
+  function showWalletInstallationDialog(walletId, walletName) {
+    var officialUrl = WALLET_INSTALLATION_URLS[walletId];
+    if (!officialUrl) {
+      showAccountResultDialog(
+        "error",
+        "Installation link unavailable",
+        "AstroCrown does not yet have a verified official installation page for " +
+          (walletName || "this wallet") + ". No connection or permission was requested.",
+        "Close"
+      );
+      return;
+    }
+
+    if (!walletInstallationDialog) {
+      var dialog = document.createElement("dialog");
+      dialog.className = "account-result-dialog account-wallet-install-dialog";
+      dialog.setAttribute("aria-labelledby", "account-wallet-install-title");
+      dialog.setAttribute("aria-describedby", "account-wallet-install-message");
+
+      var shell = document.createElement("div");
+      shell.className = "account-result-dialog-shell";
+
+      var mark = document.createElement("span");
+      mark.className = "account-result-dialog-mark";
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = "i";
+
+      var title = document.createElement("h2");
+      title.id = "account-wallet-install-title";
+
+      var message = document.createElement("p");
+      message.id = "account-wallet-install-message";
+      message.className = "account-result-dialog-message";
+
+      var link = document.createElement("a");
+      link.className = "account-primary";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.style.display = "block";
+      link.style.width = "100%";
+      link.style.textAlign = "center";
+      link.style.textDecoration = "none";
+
+      var close = document.createElement("button");
+      close.type = "button";
+      close.className = "account-secondary";
+      close.textContent = "Close";
+      close.addEventListener("click", function () {
+        if (typeof dialog.close === "function") dialog.close();
+        else dialog.removeAttribute("open");
+      });
+
+      shell.appendChild(mark);
+      shell.appendChild(title);
+      shell.appendChild(message);
+      shell.appendChild(link);
+      shell.appendChild(close);
+      dialog.appendChild(shell);
+
+      dialog.addEventListener("click", function (event) {
+        if (event.target === dialog) {
+          if (typeof dialog.close === "function") dialog.close();
+          else dialog.removeAttribute("open");
+        }
+      });
+      dialog.addEventListener("close", function () {
+        var restoreFocus = dialog.restoreFocusElement;
+        dialog.restoreFocusElement = null;
+        if (restoreFocus && document.contains(restoreFocus) && typeof restoreFocus.focus === "function") {
+          restoreFocus.focus();
+        }
+      });
+
+      document.body.appendChild(dialog);
+      walletInstallationDialog = dialog;
+    }
+
+    var dialogTitle = walletInstallationDialog.querySelector("#account-wallet-install-title");
+    var dialogMessage = walletInstallationDialog.querySelector("#account-wallet-install-message");
+    var installLink = walletInstallationDialog.querySelector("a.account-primary");
+    var selectedName = walletName || "This wallet";
+    var nextStep = mode === "wallet"
+      ? "4. Return to AstroCrown, refresh the page and open Wallet again. When " + selectedName +
+        " appears under Detected wallets, select it and press Connect."
+      : "4. Return to AstroCrown, refresh the page and open Account again. When " + selectedName +
+        " appears under Detected wallets, select it to continue.";
+    if (dialogTitle) dialogTitle.textContent = "Add " + selectedName + " to this browser";
+    if (dialogMessage) {
+      dialogMessage.textContent = selectedName + " was not detected in this browser yet.\n\n" +
+        "1. Open the official installation page below and check that it supports your browser.\n" +
+        "2. Install or enable the extension in a supported browser profile.\n" +
+        "3. Return to AstroCrown in that same browser.\n" +
+        nextStep + "\n\n" +
+        "No wallet connection or permission request has been made. Never share your recovery phrase or private key.";
+    }
+    if (installLink) {
+      installLink.href = officialUrl;
+      installLink.textContent = walletId === "core-wallet"
+        ? "Open Core's official installation instructions"
+        : "Get " + selectedName + " extension";
+      installLink.setAttribute("aria-label", "Open the official " + selectedName + " installation page in a new tab");
+    }
+
+    walletInstallationDialog.restoreFocusElement = document.activeElement;
+    if (typeof walletInstallationDialog.showModal === "function" && !walletInstallationDialog.open) {
+      walletInstallationDialog.showModal();
+    } else {
+      walletInstallationDialog.setAttribute("open", "open");
+    }
+    if (installLink) installLink.focus();
   }
 
   function walletProviderFamilyLabel(entry) {
@@ -3728,20 +3862,9 @@
       return;
     }
     if (button.dataset.walletCatalogId && !button.dataset.walletProviderId) {
-      var family = button.dataset.walletFamily || "unknown";
-      var catalogHelp = document.getElementById("account-wallet-selection-help");
       var walletName = button.querySelector(".account-wallet-card-copy strong");
       var selectedName = walletName ? walletName.textContent : "This wallet";
-      var guidance = button.dataset.walletCatalogId === "bitcoin-core"
-        ? "Bitcoin Core is a desktop/full-node application, not a browser-injected wallet. Direct website connection is not supported. AstroCrown will not expose Bitcoin Core RPC credentials or use an unauthenticated RPC endpoint; any future connector requires a separately reviewed, locally controlled integration."
-        : family === "evm"
-          ? selectedName + " was not detected in this browser. Install or enable its official extension, or open AstroCrown inside that wallet's supported browser, then reopen the wallet selector."
-          : family.indexOf("bitcoin") === 0
-            ? selectedName + " was not detected as a direct Bitcoin browser wallet. Open its official extension and reopen the wallet selector. AstroCrown will not use Bitcoin Core RPC credentials or a relay connection."
-            : family === "solana"
-              ? selectedName + " was not detected through Solana Wallet Standard. Open its official browser wallet, enable it and reopen the wallet selector. No connection or signing request has been made."
-              : selectedName + " is listed under this connection type, but its secure signing and verification adapter is not enabled in this staging build. No connection or permission has been requested.";
-      if (catalogHelp) catalogHelp.textContent = guidance;
+      showWalletInstallationDialog(button.dataset.walletCatalogId, selectedName);
       return;
     }
     if (button.dataset.walletProviderId) {
