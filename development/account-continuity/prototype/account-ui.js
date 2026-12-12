@@ -1065,20 +1065,39 @@
       link.style.textAlign = "center";
       link.style.textDecoration = "none";
 
-      var close = document.createElement("button");
-      close.type = "button";
-      close.className = "account-secondary";
-      close.textContent = "Return to AstroCrown";
-      close.addEventListener("click", function () {
-        if (typeof dialog.close === "function") dialog.close();
+      var dismiss = document.createElement("button");
+      dismiss.type = "button";
+      dismiss.className = "account-dialog-close account-wallet-install-close";
+      dismiss.textContent = "×";
+      dismiss.setAttribute("aria-label", "Close wallet installation dialog");
+      dismiss.style.position = "absolute";
+      dismiss.style.top = "10px";
+      dismiss.style.right = "10px";
+      dismiss.style.zIndex = "2";
+      dismiss.style.width = "36px";
+      dismiss.style.height = "36px";
+      dismiss.style.minWidth = "36px";
+      dismiss.style.minHeight = "36px";
+      dismiss.style.margin = "0";
+      dismiss.addEventListener("click", function () {
+        if (typeof dialog.close === "function" && dialog.open) dialog.close();
         else dialog.removeAttribute("open");
       });
 
+      var refresh = document.createElement("button");
+      refresh.type = "button";
+      refresh.className = "account-secondary";
+      refresh.textContent = "Refresh AstroCrown";
+      refresh.addEventListener("click", function () {
+        window.location.reload();
+      });
+
+      shell.appendChild(dismiss);
       shell.appendChild(mark);
       shell.appendChild(title);
       shell.appendChild(message);
       shell.appendChild(link);
-      shell.appendChild(close);
+      shell.appendChild(refresh);
       dialog.appendChild(shell);
 
       dialog.addEventListener("click", function (event) {
@@ -1103,19 +1122,10 @@
     var dialogMessage = walletInstallationDialog.querySelector("#account-wallet-install-message");
     var installLink = walletInstallationDialog.querySelector("a.account-primary");
     var selectedName = walletName || "This wallet";
-    var nextStep = mode === "wallet"
-      ? "4. Return to AstroCrown, refresh the page and open Wallet again. When " + selectedName +
-        " appears under Detected wallets, select it and press Connect."
-      : "4. Return to AstroCrown, refresh the page and open Account again. When " + selectedName +
-        " appears under Detected wallets, select it to continue.";
     if (dialogTitle) dialogTitle.textContent = "Add " + selectedName + " to this browser";
     if (dialogMessage) {
-      dialogMessage.textContent = selectedName + " was not detected in this browser yet.\n\n" +
-        "1. Open the official installation page below and check that it supports your browser.\n" +
-        "2. Install or enable the extension in a supported browser profile.\n" +
-        "3. Return to AstroCrown in that same browser, close this popup and refresh the page.\n" +
-        nextStep + "\n\n" +
-        "No wallet connection or permission request has been made. Never share your recovery phrase or private key.";
+      dialogMessage.textContent = "Install the " + selectedName +
+        " extension using the official link below. When you return to AstroCrown, click Refresh AstroCrown to detect the wallet.";
     }
     if (installLink) {
       installLink.href = officialUrl;
