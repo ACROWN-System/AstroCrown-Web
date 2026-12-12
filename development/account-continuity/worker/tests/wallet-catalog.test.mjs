@@ -380,6 +380,7 @@ test("detected wallet cards select first and the Wallet-only Connect action star
   assert.doesNotMatch(ui, /id="account-wallet-signin"/);
   assert.doesNotMatch(ui, />Sign in with wallet<\/button>/);
   assert.match(ui, /id="wallet-only-connect-action" type="button" disabled>Connect/);
+  assert.match(css, /\.wallet-only-connect-action \\{ width:100%; margin-top:10px; \\}/);
   assert.match(ui, /if \(button\.id === "wallet-only-connect-action"\) \{\s*await connectWalletOnlyFromCurrentSelection\(\);/);
   assert.match(ui, /if \(mode === "signin"\) \{\s*await beginPrimaryWalletSignIn\(\);/);
   assert.match(ui, /showAgreementGate\("account"\)/);
