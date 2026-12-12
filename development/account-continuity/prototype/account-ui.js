@@ -1068,7 +1068,7 @@
       var close = document.createElement("button");
       close.type = "button";
       close.className = "account-secondary";
-      close.textContent = "Close";
+      close.textContent = "Return to AstroCrown";
       close.addEventListener("click", function () {
         if (typeof dialog.close === "function") dialog.close();
         else dialog.removeAttribute("open");
