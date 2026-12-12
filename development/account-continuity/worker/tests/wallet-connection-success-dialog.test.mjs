@@ -44,6 +44,17 @@ test("wallet connection success animation uses green confirmation and respects r
   assert.match(css, /animation:none!important/);
 });
 
+test("selecting a multi-address Wallet-only address does not bypass the explicit Connect action", () => {
+  const start = ui.indexOf('content.addEventListener("change", function (event)');
+  const end = ui.indexOf('content.addEventListener("click", async function (event)', start);
+  assert.ok(start >= 0 && end > start);
+  const handler = ui.slice(start, end);
+  const walletBranch = handler.slice(handler.indexOf('mode === "wallet" && selectedWalletAddress'));
+  assert.match(walletBranch, /refreshWalletOnlyConnectAction\(\)/);
+  assert.match(walletBranch, /Address selected\. Choose Connect to continue/);
+  assert.doesNotMatch(walletBranch, /connectWalletOnlyFromCurrentSelection/);
+});
+
 test("wallet connection failures show a plain-language explanation and expandable original diagnostics", () => {
   assert.match(ui, /function walletConnectionFailurePresentation\(error\)/);
   assert.match(ui, /function showWalletConnectionFailureDialog\(error\)/);
