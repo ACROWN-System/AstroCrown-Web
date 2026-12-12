@@ -2753,7 +2753,7 @@
     var walletOnly = context === "wallet";
     var heading = walletOnly ? "Add a wallet" : "Choose your owner wallet";
     var help = walletOnly
-      ? "Select a detected compatible wallet to connect it for supported AstroCrown operations. Connecting a wallet does not create or access an AstroCrown account."
+      ? "Select a detected compatible wallet, then choose Connect. This creates only a browser-session connection and does not create or access an AstroCrown account."
       : "Select a detected wallet. If it offers multiple addresses, choose the exact address you intend to make the permanent owner wallet for your AstroCrown account.";
     return '<section class="account-wallet-picker" aria-label="' + (walletOnly ? "Add a compatible wallet" : "Choose your AstroCrown owner wallet") + '">' +
       '<div class="account-wallet-picker-header">' +
