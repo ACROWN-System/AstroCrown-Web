@@ -75,3 +75,19 @@ The GitHub Actions **Account Browser Wallet Qualification** completed successful
 - The same qualification continued through account creation, owner continuity, wallet linking and independent workspace checks.
 
 This qualification uses synthetic wallet providers in an isolated Chromium browser and a local Worker with disposable local D1 schemas. It is not a real Edge-extension test of MetaMask, Trust Wallet, TronLink or other installed wallets, and it is not a live-staging deployment. The exact scope of this evidence must remain explicit.
+
+
+## Qualification record — 12 December 2026
+
+The GitHub Actions **Account Browser Wallet Qualification** completed successfully on feature head `e97204fd624bfba1f35345991eab16dd361551cb`:
+
+- Workflow run: [48980285391](https://github.com/ACROWN-System/AstroCrown-Web/actions/runs/48980285391).
+- Browser artifact: `account-browser-wallet-qualification-48980285391` (artifact ID `16619561313`; SHA-256 `1107b5b780918f0541effaafabdbc7359f10658178de30f9bb2133ff4f4b4c4d`; expires 19 December 2026).
+- The Wallet-only test now verifies that a detected provider card only selects the provider, and that the explicit **Connect** action is required before provider access and consent recording.
+- A synthetic Rabby provider exposes two addresses. The test verifies that the first Connect action reveals the address selector, selecting an address does not trigger another provider request or consent write, and the user must press Connect again to continue.
+- The separate Account sign-in flow still requires the user to select the exact address; after that selection it continues through the existing off-chain owner authentication path.
+- The full qualification also passed the consent-failure/retry path, current-session re-verification, popup reopen, individual provider disconnection, reconnection, multiple independent workspaces, account creation, additional-wallet linking, owner immutability and sign-out isolation.
+
+All seven automated workflows on that head completed successfully: Account Browser Wallet Qualification, Account Staging Worker Qualification, Wallet-Only Account UI and Independent Case Module Tests, Cloudflare Pages Static Preview Build, External Review Pipeline CI, NOVA RSI Engine CI and NOVA RSI CodeQL Security Analysis.
+
+This remains isolated synthetic Chromium testing with a local Worker and ephemeral local D1 schemas. It is not a real Edge-extension test of installed MetaMask, Trust Wallet, TronLink, Rabby or other wallets, and it is not a live-staging deployment. No Cloudflare deployment was performed.
