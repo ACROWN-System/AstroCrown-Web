@@ -28,10 +28,14 @@ BASE_URL = "https://127.0.0.1:8787"
 EXPECTED_ACCOUNT_ID = re.compile(r"^AC-[A-F0-9]{10}$")
 
 
-def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
-    """Install two isolated EIP-1193 test providers before application scripts."""
+def build_wallet_provider_script(wallets: list[dict[str, object]]) -> str:
+    """Install isolated EIP-1193 test providers, including one multi-address wallet."""
     safe_wallets = json.dumps(
-        [{"address": wallet["address"], "brand": wallet["brand"]} for wallet in wallets]
+        [{
+            "address": wallet["address"],
+            "addresses": wallet.get("addresses") or [wallet["address"]],
+            "brand": wallet["brand"],
+        } for wallet in wallets]
     )
     return r"""
 (() => {
@@ -51,6 +55,9 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
   function makeProvider(definition) {
     const listeners = new Map();
     let siteConnected = true;
+    const providerAccounts = () => Array.isArray(definition.addresses)
+      ? definition.addresses.slice()
+      : [definition.address];
     function emit(eventName, value) {
       const group = listeners.get(eventName);
       if (group) group.forEach((listener) => listener(value));
@@ -71,7 +78,7 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
       },
       __setSiteConnected(value) {
         siteConnected = value === true;
-        emit("accountsChanged", siteConnected ? [definition.address] : []);
+        emit("accountsChanged", siteConnected ? providerAccounts() : []);
         if (!siteConnected) emit("disconnect", { code: 4900, message: "Synthetic site disconnection." });
         else emit("connect", { chainId: "0x1" });
       },
@@ -84,17 +91,17 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
             parentCapability: "eth_accounts",
             caveats: [{
               type: "restrictReturnedAccounts",
-              value: [definition.address]
+              value: providerAccounts()
             }]
           }];
         }
         if (method === "eth_accounts") {
-          return siteConnected ? [definition.address] : [];
+          return siteConnected ? providerAccounts() : [];
         }
         if (method === "eth_requestAccounts") {
           siteConnected = true;
-          emit("accountsChanged", [definition.address]);
-          return [definition.address];
+          emit("accountsChanged", providerAccounts());
+          return providerAccounts();
         }
         if (method === "eth_chainId") return "0x1";
         if (method === "net_version") return "1";
@@ -105,7 +112,7 @@ def build_wallet_provider_script(wallets: list[dict[str, str]]) -> str:
             throw Object.assign(new Error("The test wallet received a malformed personal_sign payload."), { code: -32602 });
           }
           if (typeof requestedAddress !== "string" ||
-              requestedAddress.toLowerCase() !== definition.address.toLowerCase()) {
+              !providerAccounts().some((address) => address.toLowerCase() === requestedAddress.toLowerCase())) {
             throw Object.assign(new Error("The test wallet was asked to sign for a different address."), { code: 4100 });
           }
           return window.__astroCrownTestSignMessage(requestedAddress, messageHex);
@@ -192,15 +199,22 @@ def main() -> int:
     # Fresh ephemeral EVM identities are created for each workflow run.
     owner = Account.create()
     secondary = Account.create()
+    secondary_alt = Account.create()
     workspace_owner = Account.create()
     wallets = [
         {"brand": "MetaMask", "address": owner.address, "private_key": owner.key.hex()},
-        {"brand": "Rabby", "address": secondary.address, "private_key": secondary.key.hex()},
+        {
+            "brand": "Rabby",
+            "address": secondary.address,
+            "addresses": [secondary.address, secondary_alt.address],
+            "private_key": secondary.key.hex(),
+        },
         {"brand": "Browser wallet", "address": workspace_owner.address, "private_key": workspace_owner.key.hex()},
     ]
     key_by_address = {
         wallet["address"].lower(): wallet["private_key"] for wallet in wallets
     }
+    key_by_address[secondary_alt.address.lower()] = secondary_alt.key.hex()
     signing_events: list[str] = []
     browser_errors: list[str] = []
 
@@ -462,15 +476,27 @@ def main() -> int:
                     }),
                 )
 
+            secondary_card.click()
+            assert page.locator("#wallet-only-connect-action").is_enabled(), (
+                "Selecting the second wallet must make the explicit Connect action available."
+            )
+            page.locator("#wallet-only-connect-action").click()
+            address_selector = page.locator("#account-wallet-account")
+            address_selector.wait_for(state="visible", timeout=10000)
+            assert address_selector.locator("option").count() == 3, (
+                "The multi-address wallet must expose both current addresses plus the placeholder."
+            )
+            rpc_before_address_selection = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            address_selector.select_option(value=secondary.address)
+            assert page.evaluate("window.__astroCrownTestRpcMethods || []") == rpc_before_address_selection, (
+                "Choosing an address must not start the wallet connection or contact the provider again."
+            )
+            assert page.locator("#wallet-only-connect-action").is_enabled()
             page.route("**/api/wallet/connection/consent", fail_wallet_consent_for_qualification)
             with page.expect_response(
                 lambda response: "/api/wallet/connection/consent" in response.url,
                 timeout=15000,
             ) as failed_wallet_consent_info:
-                secondary_card.click()
-                assert page.locator("#wallet-only-connect-action").is_enabled(), (
-                    "Selecting the second wallet must make the explicit Connect action available."
-                )
                 page.locator("#wallet-only-connect-action").click()
             failed_wallet_consent_response = failed_wallet_consent_info.value
             assert failed_wallet_consent_response.status == 503
@@ -503,7 +529,6 @@ def main() -> int:
                 lambda response: "/api/wallet/connection/consent" in response.url,
                 timeout=15000,
             ) as second_wallet_consent_info:
-                secondary_card.click()
                 page.locator("#wallet-only-connect-action").click()
             second_wallet_consent_response = second_wallet_consent_info.value
             second_wallet_consent = second_wallet_consent_response.json()
