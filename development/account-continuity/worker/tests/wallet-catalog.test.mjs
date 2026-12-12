@@ -394,8 +394,8 @@ test("non-detected wallet cards open concise official installation guidance with
 
 test("a catalogue card cannot silently choose a wallet that was not detected", () => {
   assert.match(ui, /button\.dataset\.walletCatalogId && !button\.dataset\.walletProviderId/);
-  assert.match(ui, /showWalletInstallationDialog\\(button\\.dataset\\.walletCatalogId, selectedName\\)/);
-  assert.match(ui, /if \\(button\\.dataset\\.walletCatalogId && !button\\.dataset\\.walletProviderId\\) \\{[\\s\\S]*?showWalletInstallationDialog\\(button\\.dataset\\.walletCatalogId, selectedName\\);\\s*return;\\s*\\}/);
+  assert.match(ui, /showWalletInstallationDialog\(button\.dataset\.walletCatalogId, selectedName\)/);
+  assert.match(ui, /if \(button\.dataset\.walletCatalogId && !button\.dataset\.walletProviderId\) \{[\s\S]*?showWalletInstallationDialog\(button\.dataset\.walletCatalogId, selectedName\);\s*return;\s*\}/);
   assert.match(ui, /selectedWalletProviderFromForm/);
   assert.match(ui, /Select a detected wallet card before continuing/);
 });
