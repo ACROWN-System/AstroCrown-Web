@@ -374,6 +374,8 @@ test("non-detected wallet cards open official installation guidance without conn
   assert.match(ui, /function showWalletInstallationDialog\(walletId, walletName\)/);
   assert.match(ui, /link\.target = "_blank"/);
   assert.match(ui, /link\.rel = "noopener noreferrer"/);
+  assert.match(ui, /close\.textContent = "Return to AstroCrown"/);
+  assert.match(ui, /close\.addEventListener\("click", function \(\) \{[\s\S]*?dialog\.close\(\)/);
   assert.match(ui, /Install or enable the extension in a supported browser profile/);
   assert.match(ui, /appears under Detected wallets, select it and press Connect/);
   assert.match(ui, /showWalletInstallationDialog\(button\.dataset\.walletCatalogId, selectedName\)/);
