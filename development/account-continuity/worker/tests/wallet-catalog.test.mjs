@@ -369,9 +369,33 @@ test("the chooser exposes only provider families with a server-qualified message
   assert.match(worker, /primaryWalletAuthentication: "EIP-191 personal_sign \(EVM\)/);
 });
 
+test("non-detected wallet cards open concise official installation guidance without connecting", () => {
+  assert.match(ui, /var WALLET_INSTALLATION_URLS = Object\.freeze\(/);
+  assert.match(ui, /function showWalletInstallationDialog\(walletId, walletName\)/);
+  assert.match(ui, /link\.target = "_blank"/);
+  assert.match(ui, /link\.rel = "noopener noreferrer"/);
+  assert.match(ui, /dismiss\.textContent = "×"/);
+  assert.match(ui, /dismiss\.setAttribute\("aria-label", "Close wallet installation dialog"\)/);
+  assert.match(ui, /dismiss\.addEventListener\("click", function \(\) \{[\s\S]*?dialog\.close\(\)/);
+  assert.match(ui, /refresh\.textContent = "Refresh"/);
+  assert.match(ui, /refresh\.addEventListener\("click", function \(\) \{[\s\S]*?window\.location\.reload\(\)/);
+  assert.match(ui, /Install the " \+ selectedName \+\s*" extension using the official link below\. When you return to AstroCrown, click Refresh to detect the wallet\."/);
+  assert.doesNotMatch(ui, /Return to AstroCrown|Install or enable the extension in a supported browser profile|appears under Detected wallets, select it and press Connect/);
+  assert.match(ui, /showWalletInstallationDialog\(button\.dataset\.walletCatalogId, selectedName\)/);
+  assert.doesNotMatch(ui, /catalogHelp\.textContent = guidance/);
+  for (const walletId of [
+    "xverse", "unisat", "leather", "tronlink", "metamask", "phantom", "rabby",
+    "core-wallet", "solflare", "backpack", "trust-wallet", "coinbase-wallet",
+    "okx-wallet", "bitget-wallet", "tokenpocket", "coin98",
+  ]) {
+    assert.match(ui, new RegExp('"' + walletId + '": "https://'));
+  }
+});
+
 test("a catalogue card cannot silently choose a wallet that was not detected", () => {
   assert.match(ui, /button\.dataset\.walletCatalogId && !button\.dataset\.walletProviderId/);
-  assert.match(ui, /was not detected in this browser/);
+  assert.match(ui, /showWalletInstallationDialog\(button\.dataset\.walletCatalogId, selectedName\)/);
+  assert.match(ui, /if \(button\.dataset\.walletCatalogId && !button\.dataset\.walletProviderId\) \{[\s\S]*?showWalletInstallationDialog\(button\.dataset\.walletCatalogId, selectedName\);\s*return;\s*\}/);
   assert.match(ui, /selectedWalletProviderFromForm/);
   assert.match(ui, /Select a detected wallet card before continuing/);
 });
