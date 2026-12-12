@@ -1087,7 +1087,7 @@
       var refresh = document.createElement("button");
       refresh.type = "button";
       refresh.className = "account-secondary";
-      refresh.textContent = "Refresh AstroCrown";
+      refresh.textContent = "Refresh";
       refresh.addEventListener("click", function () {
         window.location.reload();
       });
@@ -1125,7 +1125,7 @@
     if (dialogTitle) dialogTitle.textContent = "Add " + selectedName + " to this browser";
     if (dialogMessage) {
       dialogMessage.textContent = "Install the " + selectedName +
-        " extension using the official link below. When you return to AstroCrown, click Refresh AstroCrown to detect the wallet.";
+        " extension using the official link below. When you return to AstroCrown, click Refresh to detect the wallet.";
     }
     if (installLink) {
       installLink.href = officialUrl;
