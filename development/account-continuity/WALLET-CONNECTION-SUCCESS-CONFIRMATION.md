@@ -28,7 +28,11 @@ The separate Terms & Privacy acceptance endpoint remains an append-only consent 
 
 ## Add wallet scope
 
-The existing **Add wallet** chooser and its provider-selection and duplicate-blocking behaviour are intentionally unchanged by this step. Those behaviours will be reviewed separately so that this change addresses only the accuracy and presentation of the **Connected wallets** section.
+Detected wallet cards in the Wallet-only popup are selection controls, not implicit connection commands. Selecting a detected card only updates the selected provider and makes the explicit **Connect** action available. The Connect action enforces the current Wallet Terms/Privacy agreement gate before it contacts the provider. Account sign-in retains its separate existing card-to-authentication flow. Already-connected provider/network entries remain individually unavailable for duplicate connection; this must not disable an entire wallet family or unrelated adapters.
+
+The **More wallets** catalogue remains a discovery/guidance surface in this step. An undetected catalogue entry does not trigger a connection, install software, open an unverified destination or imply that a compatible adapter exists. Official application links, QR/deep-link transports and address-only wallet entries are intentionally future dashboard/onboarding work; they must use verified official destinations and separate address ownership proof. The current browser-session model is kept independent so those future transports can feed the same verified connection contract without becoming persistent account-link or permission records.
+
+The existing Account dashboard already renders the immutable primary identity wallet and persistent additional-wallet records from the authenticated account response. The primary owner wallet appears there after login. A different wallet connected through the Wallet popup appears as an additional dashboard wallet only after the separate account-linking flow verifies ownership and records its scoped authorization. Current additional-wallet linking is qualified only for accounts with an EVM primary owner; other owner-chain families need their own adapter and end-to-end qualification before this capability is enabled.
 
 ## Authorization boundary
 
