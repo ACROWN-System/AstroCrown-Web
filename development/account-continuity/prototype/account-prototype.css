@@ -171,6 +171,7 @@
 .account-primary:hover { filter:brightness(1.05); }
 .account-primary:active { transform:translateY(1px); }
 .account-create-submit { width:100%; margin-top:2px; }
+.wallet-only-connect-action { width:100%; margin-top:10px; }
 .account-secondary { border:1px solid rgba(153,178,213,.25); background:rgba(255,255,255,.035); color:#d9e3f2; }
 .account-secondary:hover { border-color:rgba(255,215,0,.35); background:rgba(255,215,0,.05); }
 .account-text-button { min-height:32px; border:0; background:transparent; color:#ffe48a; padding:6px 4px; font-weight:730; }
