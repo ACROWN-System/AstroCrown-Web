@@ -323,6 +323,16 @@ def main() -> int:
             )
             rpc_before_agreement = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
             owner_card.click()
+            assert page.locator("#account-wallet-provider").input_value() == "injected-0", (
+                "Selecting a detected wallet must select it without starting a connection."
+            )
+            assert page.locator("#wallet-only-connect-action").is_enabled(), (
+                "The explicit Connect action must become available after selecting a detected wallet."
+            )
+            assert page.evaluate("window.__astroCrownTestRpcMethods || []") == rpc_before_agreement, (
+                "Selecting a detected wallet must not contact the wallet provider."
+            )
+            page.locator("#wallet-only-connect-action").click()
             assert page.locator("#wallet-agreement-error").is_visible(), (
                 "Wallet connection proceeded without the Wallet Terms and Privacy acknowledgement."
             )
@@ -335,7 +345,7 @@ def main() -> int:
                     lambda response: "/api/wallet/connection/consent" in response.url,
                     timeout=15000,
                 ) as wallet_consent_info:
-                    owner_card.click()
+                    page.locator("#wallet-only-connect-action").click()
                 wallet_consent_response = wallet_consent_info.value
             except Exception:
                 diagnostics = page.evaluate(
@@ -591,6 +601,8 @@ def main() -> int:
             owner_card.wait_for(state="visible", timeout=10000)
             wallet_agreement.check()
             owner_card.click()
+            assert page.locator("#wallet-only-connect-action").is_enabled()
+            page.locator("#wallet-only-connect-action").click()
             reconnect_success_dialog = page.locator('dialog.account-result-dialog[data-kind="wallet-success"]')
             reconnect_success_dialog.wait_for(state="visible", timeout=10000)
             assert page.locator("#account-result-dialog-title").inner_text() == "Wallet connected successfully"
