@@ -1285,7 +1285,7 @@
         })
       ));
     } catch (_error) {
-      // A blocked sessionStorage must not prevent a live wallet connection.
+      // A blocked localStorage must not prevent a live wallet connection.
     }
   }
 
@@ -1419,7 +1419,7 @@
     }));
     if (refreshId !== walletSessionStatusRefreshId) return;
 
-    // Keep the tab-scoped identity record when a wallet is locked, disconnected
+    // Keep the browser-persistent identity record when a wallet is locked, disconnected
     // or temporarily unverifiable. Only currently readable exact matches appear
     // in Connected wallets; a later provider event or popup refresh can restore them.
     walletOnlyConnections = snapshots.filter(function (_wallet, index) {
