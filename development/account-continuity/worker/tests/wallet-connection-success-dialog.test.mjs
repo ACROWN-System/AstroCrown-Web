@@ -103,7 +103,7 @@ test("successful Wallet connection constructs only a temporary provider-address-
   assert.match(ui, /function createWalletSessionConnection\(entry, address, chainNamespace, chainReference\)/);
   assert.match(ui, /createWalletSessionConnection\(\s*entry, connected\.address, network\.chainNamespace, network\.chainReference\s*\)/);
   const start = ui.indexOf("function createWalletSessionConnection(entry, address, chainNamespace, chainReference)");
-  const end = ui.indexOf("\n  function walletProviderForSessionWallet(wallet)", start);
+  const end = ui.indexOf("\n  function loadWalletSessionRecords()", start);
   assert.ok(start >= 0 && end > start);
   const factory = ui.slice(start, end);
   assert.match(factory, /providerId: entry\.id/);
