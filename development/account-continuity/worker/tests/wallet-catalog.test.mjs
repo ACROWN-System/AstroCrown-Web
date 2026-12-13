@@ -431,7 +431,11 @@ test("detected wallet cards select first and the Wallet-only Connect action star
   assert.match(ui, /accountCreated: false/);
   assert.match(ui, /accountLinked: false/);
   assert.match(ui, /transactionAuthorized: false/);
-  assert.doesNotMatch(ui, /hydrateWalletSessionConnections|persistWalletSessionConnections|sessionStorage\.(?:getItem|setItem)\(["']astrocrown\.wallet-session\./);
+  assert.match(ui, /walletSessionRecordStorageKey = "astrocrown\.wallet-session\.v2"/);
+  assert.match(ui, /sessionStorage\.getItem\(walletSessionRecordStorageKey\)/);
+  assert.match(ui, /sessionStorage\.setItem\(walletSessionRecordStorageKey/);
+  assert.doesNotMatch(ui, /window\.localStorage/);
+  assert.doesNotMatch(ui, /sessionStorage\.setItem\([^,]*(?:signature|private|secret|seed)/i);
   assert.match(ui, /Bitcoin Core is a desktop\/full-node application/);
 });
 
