@@ -102,6 +102,22 @@ test("Connected wallets contains only positively reverified runtime connections"
   assert.doesNotMatch(ui, /Previously connected|selectWalletOnlyConnection|data-wallet-session-id/);
 });
 
+test("recording a connection merges the latest browser-persistent records from other tabs", () => {
+  const start = ui.indexOf("function rememberWalletSessionConnection(wallet)");
+  const end = ui.indexOf("\\n  walletSessionRecords = loadWalletSessionRecords()", start);
+  assert.ok(start >= 0 && end > start);
+  const remember = ui.slice(start, end);
+  assert.match(remember, /var latestRecords = loadWalletSessionRecords\\(\\)/);
+  assert.match(remember, /var mergedRecords = latestRecords\\.slice\\(\\)/);
+  assert.match(remember, /mergedRecords\\.some\\(function \\(candidate\\)/);
+  assert.match(remember, /candidate\\.family === existing\\.family && candidate\\.providerKey === existing\\.providerKey/);
+  assert.match(remember, /walletSessionRecords = mergedRecords\\.filter/);
+  assert.ok(
+    remember.indexOf("loadWalletSessionRecords()") < remember.indexOf("persistWalletSessionRecords()"),
+    "the latest records must be read and merged before writing",
+  );
+});
+
 test("successful Wallet connection constructs only a temporary provider-address-network record", () => {
   assert.match(ui, /function createWalletSessionConnection\(entry, address, chainNamespace, chainReference\)/);
   assert.match(ui, /createWalletSessionConnection\(\s*entry, connected\.address, network\.chainNamespace, network\.chainReference\s*\)/);
