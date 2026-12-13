@@ -29,7 +29,7 @@
   } catch (_error) {
     // Storage may be unavailable; the Wallet flow still works for this page.
   }
-  var walletSessionRecordStorageKey = "astrocrown.wallet-session.v2";
+  var walletSessionRecordStorageKey = "astrocrown.wallet-session.v3";
   var walletSessionRecords = [];
   var walletOnlyConnections = [];
   var activeWalletOnlyConnectionId = "";
@@ -1227,7 +1227,18 @@
 
   function loadWalletSessionRecords() {
     try {
-      var stored = JSON.parse(window.sessionStorage.getItem(walletSessionRecordStorageKey) || "[]");
+      var storedValue = window.localStorage.getItem(walletSessionRecordStorageKey);
+      if (!storedValue) {
+        // Migrate the previous tab-scoped public identity once.
+        try {
+          storedValue = window.sessionStorage.getItem("astrocrown.wallet-session.v2") || "";
+          if (storedValue) window.localStorage.setItem(walletSessionRecordStorageKey, storedValue);
+          window.sessionStorage.removeItem("astrocrown.wallet-session.v2");
+        } catch (_migrationError) {
+          // Continue with the available persistent store only.
+        }
+      }
+      var stored = JSON.parse(storedValue || "[]");
       if (!Array.isArray(stored)) return [];
       return stored.filter(function (wallet) {
         return wallet && typeof wallet === "object" &&
@@ -1259,7 +1270,7 @@
 
   function persistWalletSessionRecords() {
     try {
-      window.sessionStorage.setItem(walletSessionRecordStorageKey, JSON.stringify(
+      window.localStorage.setItem(walletSessionRecordStorageKey, JSON.stringify(
         walletSessionRecords.map(function (wallet) {
           return {
             providerId: wallet.providerId,
@@ -1333,6 +1344,19 @@
         if (!Array.isArray(standardAccounts)) return "unknown";
         return standardAccounts.some(function (account) {
           return account && account.address === wallet.address && solanaAccountIsMainnet(account);
+        }) ? "connected" : "disconnected";
+      }
+      if (entry.family === "bitcoin" && entry.kind === "sats-connect") {
+        if (!entry.provider || typeof entry.provider.request !== "function") return "unknown";
+        // Xverse documents wallet_getAccount as a read-only retrieval method.
+        var xverseResponse = await entry.provider.request("wallet_getAccount", null);
+        var xverseAccount = unwrapBitcoinProviderResult(xverseResponse, "Xverse");
+        var xverseRows = xverseAccount && Array.isArray(xverseAccount.addressses)
+          ? xverseAccount.addressses
+          : xverseAccount && Array.isArray(xverseAccount.addresses) ? xverseAccount.addresses : [];
+        return xverseRows.some(function (item) {
+          return item && item.address === wallet.address &&
+            bitcoinNetworkIsMainnet(item.network || xverseAccount.network);
         }) ? "connected" : "disconnected";
       }
       if (entry.family === "bitcoin" && entry.kind === "unisat") {
