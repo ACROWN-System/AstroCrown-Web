@@ -21,14 +21,16 @@
   var communicationsState = { items: [], unreadCounts: { alerts: 0, messages: 0 }, nextCursor: null };
   var activeCommunicationsSection = "alerts";
   var mode = "signin";
-  // Clear Wallet-button connection history left by earlier builds.
-  // Current Wallet state exists only in this page's runtime memory.
+  // Remove obsolete Wallet-button state formats. The current tab-scoped record
+  // stores only the public identity selected after the user completed Connect.
   try {
     window.sessionStorage.removeItem("astrocrown.wallet-session.v1");
     window.sessionStorage.removeItem("astrocrown.wallet-session.active");
   } catch (_error) {
-    // Storage may be unavailable; the Wallet flow does not depend on it.
+    // Storage may be unavailable; the Wallet flow still works for this page.
   }
+  var walletSessionRecordStorageKey = "astrocrown.wallet-session.v2";
+  var walletSessionRecords = [];
   var walletOnlyConnections = [];
   var activeWalletOnlyConnectionId = "";
   var walletSessionStatusRefreshId = 0;
@@ -1223,6 +1225,70 @@
     };
   }
 
+  function loadWalletSessionRecords() {
+    try {
+      var stored = JSON.parse(window.sessionStorage.getItem(walletSessionRecordStorageKey) || "[]");
+      if (!Array.isArray(stored)) return [];
+      return stored.filter(function (wallet) {
+        return wallet && typeof wallet === "object" &&
+          ["evm", "tron", "solana", "bitcoin"].indexOf(wallet.family) !== -1 &&
+          typeof wallet.providerId === "string" && wallet.providerId.length <= 256 &&
+          typeof wallet.providerKey === "string" && wallet.providerKey.length > 0 && wallet.providerKey.length <= 512 &&
+          typeof wallet.providerName === "string" && wallet.providerName.length > 0 && wallet.providerName.length <= 100 &&
+          typeof wallet.address === "string" && wallet.address.length > 0 && wallet.address.length <= 128 &&
+          typeof wallet.chainNamespace === "string" && wallet.chainNamespace.length <= 32 &&
+          typeof wallet.chainReference === "string" && wallet.chainReference.length > 0 && wallet.chainReference.length <= 128;
+      }).slice(0, 20).map(function (wallet) {
+        var addressKey = wallet.chainNamespace === "eip155" ? wallet.address.toLowerCase() : wallet.address;
+        return {
+          connectionId: [wallet.providerKey, wallet.chainNamespace, wallet.chainReference, addressKey].join(":"),
+          providerId: wallet.providerId,
+          providerKey: wallet.providerKey,
+          providerName: wallet.providerName,
+          family: wallet.family,
+          familyLabel: typeof wallet.familyLabel === "string" ? wallet.familyLabel.slice(0, 128) : walletFamilyLabel(wallet.family),
+          address: wallet.address,
+          chainNamespace: wallet.chainNamespace,
+          chainReference: wallet.chainReference
+        };
+      });
+    } catch (_error) {
+      return [];
+    }
+  }
+
+  function persistWalletSessionRecords() {
+    try {
+      window.sessionStorage.setItem(walletSessionRecordStorageKey, JSON.stringify(
+        walletSessionRecords.map(function (wallet) {
+          return {
+            providerId: wallet.providerId,
+            providerKey: wallet.providerKey,
+            providerName: wallet.providerName,
+            family: wallet.family,
+            familyLabel: wallet.familyLabel,
+            address: wallet.address,
+            chainNamespace: wallet.chainNamespace,
+            chainReference: wallet.chainReference
+          };
+        })
+      ));
+    } catch (_error) {
+      // A blocked sessionStorage must not prevent a live wallet connection.
+    }
+  }
+
+  function rememberWalletSessionConnection(wallet) {
+    walletSessionRecords = walletSessionRecords.filter(function (existing) {
+      return existing.family !== wallet.family || existing.providerKey !== wallet.providerKey;
+    });
+    walletSessionRecords.unshift(wallet);
+    walletSessionRecords = walletSessionRecords.slice(0, 20);
+    persistWalletSessionRecords();
+  }
+
+  walletSessionRecords = loadWalletSessionRecords();
+
   function walletProviderForSessionWallet(wallet) {
     if (!wallet) return null;
     return discoveredPrimaryWalletProviders.find(function (entry) {
@@ -1321,7 +1387,7 @@
 
   async function refreshWalletSessionConnectionStatuses() {
     var refreshId = ++walletSessionStatusRefreshId;
-    var snapshots = walletOnlyConnections.slice();
+    var snapshots = walletSessionRecords.slice();
     walletSessionStatusChecking = true;
     refreshWalletSessionList();
     var statuses = await Promise.all(snapshots.map(function (wallet) {
@@ -1329,6 +1395,9 @@
     }));
     if (refreshId !== walletSessionStatusRefreshId) return;
 
+    // Keep the tab-scoped identity record when a wallet is locked, disconnected
+    // or temporarily unverifiable. Only currently readable exact matches appear
+    // in Connected wallets; a later provider event or popup refresh can restore them.
     walletOnlyConnections = snapshots.filter(function (_wallet, index) {
       return statuses[index] === "connected";
     });
@@ -1338,6 +1407,9 @@
       return wallet.connectionId === activeWalletOnlyConnectionId;
     })) {
       dispatchWalletSessionSelection(null);
+    }
+    if (!activeWalletOnlyConnectionId && walletOnlyConnections.length === 1) {
+      dispatchWalletSessionSelection(walletOnlyConnections[0]);
     } else {
       refreshWalletSessionList();
       refreshWalletDuplicateChoiceStates();
@@ -3160,6 +3232,7 @@
         throw changedConnectionError;
       }
       resetAgreementGate("wallet");
+      rememberWalletSessionConnection(wallet);
       walletSessionStatusRefreshId += 1;
       walletSessionStatusChecking = false;
       var existingIndex = walletOnlyConnections.findIndex(function (candidate) {
