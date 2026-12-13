@@ -1290,7 +1290,17 @@
   }
 
   function rememberWalletSessionConnection(wallet) {
-    walletSessionRecords = walletSessionRecords.filter(function (existing) {
+    // Another tab may have added wallets since this tab loaded. Re-read the
+    // latest persisted set, then overlay this explicit connection before writing.
+    var latestRecords = loadWalletSessionRecords();
+    var mergedRecords = latestRecords.slice();
+    walletSessionRecords.forEach(function (existing) {
+      var alreadyPresent = mergedRecords.some(function (candidate) {
+        return candidate.family === existing.family && candidate.providerKey === existing.providerKey;
+      });
+      if (!alreadyPresent) mergedRecords.push(existing);
+    });
+    walletSessionRecords = mergedRecords.filter(function (existing) {
       return existing.family !== wallet.family || existing.providerKey !== wallet.providerKey;
     });
     walletSessionRecords.unshift(wallet);
