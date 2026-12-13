@@ -94,9 +94,28 @@ test("Connected wallets contains only positively reverified runtime connections"
   assert.match(ui, /No wallets currently connected/);
   assert.match(ui, /Checking current wallet connections/);
   assert.doesNotMatch(ui, /hydrateWalletSessionConnections|persistWalletSessionConnections|readCurrentWalletConnections/);
-  assert.doesNotMatch(ui, /sessionStorage\.(?:getItem|setItem)\(["']astrocrown\.wallet-session\./);
+  assert.doesNotMatch(ui, /sessionStorage\.setItem\(["']astrocrown\.wallet-session\./);
+  assert.match(ui, /sessionStorage\.getItem\(["']astrocrown\.wallet-session\.v2["']\)/);
+  assert.match(ui, /localStorage\.getItem\(walletSessionRecordStorageKey\)/);
+  assert.match(ui, /localStorage\.setItem\(walletSessionRecordStorageKey/);
   assert.doesNotMatch(ui, /connectionStatus|currentStatusVerified/);
   assert.doesNotMatch(ui, /Previously connected|selectWalletOnlyConnection|data-wallet-session-id/);
+});
+
+test("recording a connection merges the latest browser-persistent records from other tabs", () => {
+  const start = ui.indexOf("function rememberWalletSessionConnection(wallet)");
+  const end = ui.indexOf("  walletSessionRecords = loadWalletSessionRecords();", start);
+  assert.ok(start >= 0 && end > start);
+  const remember = ui.slice(start, end);
+  assert.ok(remember.includes("var latestRecords = loadWalletSessionRecords();"));
+  assert.ok(remember.includes("var mergedRecords = latestRecords.slice();"));
+  assert.ok(remember.includes("var alreadyPresent = mergedRecords.some(function (candidate)"));
+  assert.ok(remember.includes("candidate.family === existing.family && candidate.providerKey === existing.providerKey"));
+  assert.ok(remember.includes("walletSessionRecords = mergedRecords.filter"));
+  assert.ok(
+    remember.indexOf("loadWalletSessionRecords()") < remember.indexOf("persistWalletSessionRecords()"),
+    "the latest records must be read and merged before writing",
+  );
 });
 
 test("successful Wallet connection constructs only a temporary provider-address-network record", () => {
@@ -131,7 +150,7 @@ test("Wallet button rechecks the exact provider, address and network after conse
   assert.match(connect, /WALLET_CONNECTION_CHANGED/);
 });
 
-test("wallet connection refresh restores tab-recorded connections with passive provider reads", () => {
+test("wallet connection refresh restores browser-persistent connections with passive provider reads", () => {
   const start = ui.indexOf("async function refreshWalletSessionConnectionStatuses()");
   const end = ui.indexOf("\n  function detectedWalletCardMarkup(entry)", start);
   assert.ok(start >= 0 && end > start);
@@ -139,9 +158,9 @@ test("wallet connection refresh restores tab-recorded connections with passive p
   assert.match(refresh, /var snapshots = walletSessionRecords\.slice\(\)/);
   assert.match(refresh, /passiveWalletSessionConnectionStatus\(wallet\)/);
   assert.match(refresh, /walletOnlyConnections = snapshots\.filter/);
-  assert.match(refresh, /Keep the tab-scoped identity record/);
+  assert.match(refresh, /Keep the browser-persistent identity record/);
   assert.doesNotMatch(refresh, /eth_requestAccounts|requestAccounts|wallet_connect|personal_sign|signMessage/);
-  assert.match(ui, /walletSessionRecordStorageKey = "astrocrown\.wallet-session\.v2"/);
+  assert.match(ui, /walletSessionRecordStorageKey = "astrocrown\.wallet-session\.v3"/);
   assert.match(ui, /function loadWalletSessionRecords\(\)/);
   assert.match(ui, /function persistWalletSessionRecords\(\)/);
   assert.match(ui, /function rememberWalletSessionConnection\(wallet\)/);
@@ -157,7 +176,7 @@ test("wallet connection refresh restores tab-recorded connections with passive p
   assert.doesNotMatch(passive, /eth_requestAccounts|requestAccounts|wallet_connect|personal_sign|signMessage/);
 });
 
-test("the Wallet popup rechecks its tab-scoped connections and hides rows while checking", () => {
+test("the Wallet popup rechecks browser-persistent connections and hides rows while checking", () => {
   const renderStart = ui.indexOf("function renderWalletOnly()");
   const renderEnd = ui.indexOf("\n  async function refreshBrowserRecognition()", renderStart);
   assert.ok(renderStart >= 0 && renderEnd > renderStart);
