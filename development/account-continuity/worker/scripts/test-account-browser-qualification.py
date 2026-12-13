@@ -57,13 +57,13 @@ def build_wallet_provider_script(wallets: list[dict[str, object]]) -> str:
     const providerPermissionKey = "astroCrownTest.walletPermission." + String(index);
     let siteConnected = false;
     try {
-      siteConnected = sessionStorage.getItem(providerPermissionKey) === "true";
+      siteConnected = localStorage.getItem(providerPermissionKey) === "true";
     } catch (_error) {
       // The synthetic extension keeps its permission state in this test tab.
     }
     function persistPermissionState() {
       try {
-        sessionStorage.setItem(providerPermissionKey, siteConnected ? "true" : "false");
+        localStorage.setItem(providerPermissionKey, siteConnected ? "true" : "false");
       } catch (_error) {
         // The fixture still works for the current document.
       }
@@ -427,17 +427,17 @@ def main() -> int:
             )
             assert legacy_wallet_storage == [], "Obsolete wallet-session records were not removed."
             stored_wallet_sessions = page.evaluate(
-                """() => JSON.parse(sessionStorage.getItem("astrocrown.wallet-session.v2") || "[]")"""
+                """() => JSON.parse(localStorage.getItem("astrocrown.wallet-session.v3") || "[]")"""
             )
             assert len(stored_wallet_sessions) == 1, (
-                "A successful Wallet connection must retain one tab-scoped restoration record."
+                "A successful Wallet connection must retain one browser-persistent restoration record."
             )
             expected_wallet_fields = {
                 "providerId", "providerKey", "providerName", "family", "familyLabel",
                 "address", "chainNamespace", "chainReference"
             }
             assert set(stored_wallet_sessions[0]) == expected_wallet_fields, (
-                "The tab-scoped restoration record must contain only public connection metadata."
+                "The persistent restoration record must contain only public connection metadata."
             )
             assert not any(
                 re.search(r"private|secret|seed|mnemonic|signature|credential", key, re.I)
@@ -485,6 +485,24 @@ def main() -> int:
             )
             wallet_dialog.locator(".wallet-add-section > summary").click()
             record("A page refresh silently restores the exact previously connected wallet using passive reads only")
+
+            # A separate tab in the same browser profile must recover the same
+            # public identity record and revalidate the extension permission.
+            second_tab = context.new_page()
+            second_tab.on("pageerror", lambda error: browser_errors.append(str(error)))
+            second_tab_response = second_tab.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
+            assert second_tab_response is not None and second_tab_response.status == 200
+            acknowledge_workspace_notice(second_tab)
+            second_tab.locator("#wallet-connect-trigger").click()
+            second_tab_wallet_dialog = second_tab.locator("#account-dialog")
+            second_tab_wallet_dialog.wait_for(state="visible", timeout=10000)
+            second_tab.wait_for_function(
+                "() => document.querySelectorAll('.wallet-session-item').length === 1",
+                timeout=15000,
+            )
+            assert not second_tab.locator('dialog.account-result-dialog[data-kind="wallet-success"]').is_visible()
+            second_tab.close()
+            record("A new tab silently restores the exact previously connected wallet from browser-persistent metadata")
 
             # The just-connected provider must become visibly unavailable in Add wallet.
             # Other detected providers remain selectable, and a synthetic delegated
