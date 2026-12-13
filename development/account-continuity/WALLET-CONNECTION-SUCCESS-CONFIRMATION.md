@@ -18,13 +18,15 @@ The confirmation names the wallet provider, identifies the network and shows a s
 
 ## Connected-wallet list in the Wallet popup
 
-The **Connected wallets** section contains only connections the user explicitly completed through the Wallet button during the current page lifetime. A wallet enters this temporary list only after the provider returns its address, AstroCrown validates the network and the wallet-only Terms/Privacy consent receipt is confirmed. A permission already held by the wallet extension is not, by itself, enough to add a wallet to AstroCrown's list.
+The **Connected wallets** section contains only connections the user explicitly completed through the Wallet button. A wallet is first recorded only after the provider returns its selected address, AstroCrown validates the network and the wallet-only Terms/Privacy consent receipt is confirmed.
 
-The list exists only in page memory. AstroCrown does not write wallet addresses, provider identifiers, network identifiers, connection timestamps or the active Wallet selection to `sessionStorage` or `localStorage`. Legacy Wallet-button storage keys from earlier builds are removed at startup. Reopening the Wallet popup, returning to the tab, or receiving a provider account/network/disconnect event triggers a fresh passive check of each explicitly completed in-memory connection. Rows are hidden while the check is pending; only exact address/network matches remain. A disconnected, unavailable or unverifiable entry is removed from runtime memory, and its active selection is cleared. A page reload starts with an empty Wallet connection list; the user must deliberately connect again through **Add wallet**. If no current connection has been completed and positively rechecked, the section says **No wallets currently connected**.
+To restore that exact selection after a full page refresh without requesting permission again, AstroCrown keeps a small tab-scoped record in `sessionStorage` under `astrocrown.wallet-session.v2`. It contains only the provider identifier/key, provider name, family, selected public address and chain identity. It contains no private key, seed phrase, signature, credential or transaction authorization; it is not written to `localStorage` and is cleared when the tab session ends. Legacy Wallet-button storage formats are removed at startup.
 
-EVM checks use `eth_accounts` and `eth_chainId`; TRON and Solana use their existing read-only provider state; UniSat uses passive account and network getters. No status refresh calls `eth_requestAccounts`, signs a message or requests a transaction. Adapters without a qualified passive status API are not shown as currently connected after the initial connection flow.
+Reopening the Wallet popup, returning to the tab, a page refresh, or a provider account/network/connect/disconnect event triggers a fresh passive check of the remembered exact address and network. Rows are hidden while the check is pending. Only an exact address/network match appears under **Connected wallets**. When an account is locked, unavailable, disconnected or unverifiable, its row moves out of Connected and the wallet remains available under **Detected**; the tab-scoped identity record is retained so a later passive check can restore it when the same authorized account becomes readable again. A changed account or network is never silently substituted for the previously selected identity. The record does not itself grant wallet permission: if the provider no longer exposes the account, AstroCrown cannot read it or use it.
 
-The separate Terms & Privacy acceptance endpoint remains an append-only consent receipt. It stores a keyed wallet-identity digest together with the chain, provider and accepted policy versions to evidence agreement; it does not store a live connection, active selection, browser reconnection record or permission to transact.
+EVM checks use `eth_accounts` and `eth_chainId`; TRON and Solana use their existing read-only provider state; UniSat uses passive account and network getters. No status refresh calls `eth_requestAccounts`, `requestAccounts`, `wallet_connect`, signs a message or requests a transaction. Adapters without a qualified passive status API remain under Detected until a non-prompting status check is qualified for them. Automatic restoration never displays the explicit-Connect success popup.
+
+The separate Terms & Privacy acceptance endpoint remains an append-only consent receipt. It stores a keyed wallet-identity digest together with the chain, provider and accepted policy versions to evidence agreement. The tab-scoped browser record only remembers which already-consented address to recheck; it does not represent permission to transact or durable account authorization.
 
 ## Add wallet scope
 
@@ -38,7 +40,7 @@ The existing Account dashboard already renders the immutable primary identity wa
 
 The dialog explicitly states that this is a wallet-only browser-session connection. It does not mean the user is signed in to an AstroCrown account, that an account was created or linked, or that any transaction or spending permission was authorized.
 
-A provider permission display by itself is not sufficient to trigger the AstroCrown success confirmation. Failed provider checks, unknown networks, or a rejected/unconfirmed consent record must not produce a success state. A failed consent receipt never adds the wallet to the in-memory Connected wallets list.
+A provider permission display by itself is not sufficient to trigger the AstroCrown success confirmation. Failed provider checks, unknown networks, or a rejected/unconfirmed consent record must not produce a success state. A failed consent receipt never creates a tab-scoped restoration record or adds the wallet to the Connected wallets list.
 
 The animation respects the browser's reduced-motion preference. It uses local CSS only, with no external library, asset request, sound, or third-party service.
 
@@ -54,7 +56,7 @@ A multi-address wallet that simply needs the user to choose an address is treate
 
 ## Browser connection event contract
 
-The page emits `astrocrown:wallet-browser-connection-changed` when the temporary Wallet-button browser connection is selected or cleared. Its event detail declares `connectionScope: "browser-session"` and `durableAuthorizationsChanged: false`. A `wallet: null` value means that no explicitly completed wallet connection is currently verified in this page's runtime memory.
+The page emits `astrocrown:wallet-browser-connection-changed` when the Wallet-button browser connection is selected, restored or cleared. Its event detail declares `connectionScope: "browser-session"` and `durableAuthorizationsChanged: false`. A `wallet: null` value means that no remembered wallet connection is currently verified and available in this tab.
 
 This event is not an account-login event and must never be interpreted as a revocation, pause or deletion of persistent feature permissions, recurring-payment authorisations, chain permissions or smart-contract vault rules. Those authorities have their own authenticated account-management and chain-specific lifecycle. A browser disconnect or page reload changes only this browser connection state; it does not prove that any external/on-chain permission has been revoked.
 
@@ -62,7 +64,7 @@ Future consumers must subscribe to the browser-specific event only for browser-c
 
 ## Verification
 
-Source-level and browser regression tests check success ordering and authorization wording, failure explanations, technical-detail display and safe text insertion, the distinction between an incomplete address selection and a genuine failure, passive current-status verification, non-interactive Connected wallets rows, selection-before-Connect behaviour in the Wallet-only popup, and preservation of the Account sign-in flow. Reduced-motion behaviour is also checked. Automated browser and live staging verification remain required before deployment.
+Source-level and browser regression tests check success ordering and authorization wording, failure explanations, technical-detail display and safe text insertion, the distinction between an incomplete address selection and a genuine failure, passive current-status verification, tab-scoped restoration after refresh, silent restoration without a success popup, non-interactive Connected wallets rows, selection-before-Connect behaviour in the Wallet-only popup, and preservation of the Account sign-in flow. Reduced-motion behaviour is also checked. Automated browser and live staging verification remain required before deployment.
 
 ## Qualification record — 11 December 2026
 
