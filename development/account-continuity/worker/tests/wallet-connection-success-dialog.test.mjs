@@ -103,7 +103,7 @@ test("successful Wallet connection constructs only a temporary provider-address-
   assert.match(ui, /function createWalletSessionConnection\(entry, address, chainNamespace, chainReference\)/);
   assert.match(ui, /createWalletSessionConnection\(\s*entry, connected\.address, network\.chainNamespace, network\.chainReference\s*\)/);
   const start = ui.indexOf("function createWalletSessionConnection(entry, address, chainNamespace, chainReference)");
-  const end = ui.indexOf("\n  function walletProviderForSessionWallet(wallet)", start);
+  const end = ui.indexOf("\n  function loadWalletSessionRecords()", start);
   assert.ok(start >= 0 && end > start);
   const factory = ui.slice(start, end);
   assert.match(factory, /providerId: entry\.id/);
@@ -131,15 +131,21 @@ test("Wallet button rechecks the exact provider, address and network after conse
   assert.match(connect, /WALLET_CONNECTION_CHANGED/);
 });
 
-test("wallet connection refresh can only verify an existing successful in-memory connection", () => {
+test("wallet connection refresh restores tab-recorded connections with passive provider reads", () => {
   const start = ui.indexOf("async function refreshWalletSessionConnectionStatuses()");
   const end = ui.indexOf("\n  function detectedWalletCardMarkup(entry)", start);
   assert.ok(start >= 0 && end > start);
   const refresh = ui.slice(start, end);
-  assert.match(refresh, /var snapshots = walletOnlyConnections\.slice\(\)/);
+  assert.match(refresh, /var snapshots = walletSessionRecords\.slice\(\)/);
   assert.match(refresh, /passiveWalletSessionConnectionStatus\(wallet\)/);
   assert.match(refresh, /walletOnlyConnections = snapshots\.filter/);
-  assert.doesNotMatch(refresh, /discoveredPrimaryWalletProviders\.map|readCurrentWalletConnections/);
+  assert.match(refresh, /Keep the tab-scoped identity record/);
+  assert.doesNotMatch(refresh, /eth_requestAccounts|requestAccounts|wallet_connect|personal_sign|signMessage/);
+  assert.match(ui, /walletSessionRecordStorageKey = "astrocrown\.wallet-session\.v2"/);
+  assert.match(ui, /function loadWalletSessionRecords\(\)/);
+  assert.match(ui, /function persistWalletSessionRecords\(\)/);
+  assert.match(ui, /function rememberWalletSessionConnection\(wallet\)/);
+  assert.match(ui, /rememberWalletSessionConnection\(wallet\)/);
   const passiveStart = ui.indexOf("async function passiveWalletSessionConnectionStatus(wallet)");
   const passiveEnd = ui.indexOf("\n  function refreshWalletSessionStatusFromProviderEvent()", passiveStart);
   assert.ok(passiveStart >= 0 && passiveEnd > passiveStart);
@@ -151,7 +157,7 @@ test("wallet connection refresh can only verify an existing successful in-memory
   assert.doesNotMatch(passive, /eth_requestAccounts|requestAccounts|wallet_connect|personal_sign|signMessage/);
 });
 
-test("the Wallet popup rechecks its in-memory connections and hides rows while checking", () => {
+test("the Wallet popup rechecks its tab-scoped connections and hides rows while checking", () => {
   const renderStart = ui.indexOf("function renderWalletOnly()");
   const renderEnd = ui.indexOf("\n  async function refreshBrowserRecognition()", renderStart);
   assert.ok(renderStart >= 0 && renderEnd > renderStart);

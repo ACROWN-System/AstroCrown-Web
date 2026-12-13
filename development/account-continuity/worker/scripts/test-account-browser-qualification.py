@@ -52,9 +52,22 @@ def build_wallet_provider_script(wallets: list[dict[str, object]]) -> str:
     // Opaque or restricted documents may not expose sessionStorage.
   }
   window.__astroCrownTestRpcMethods = [];
-  function makeProvider(definition) {
+  function makeProvider(definition, index) {
     const listeners = new Map();
-    let siteConnected = true;
+    const providerPermissionKey = "astroCrownTest.walletPermission." + String(index);
+    let siteConnected = false;
+    try {
+      siteConnected = sessionStorage.getItem(providerPermissionKey) === "true";
+    } catch (_error) {
+      // The synthetic extension keeps its permission state in this test tab.
+    }
+    function persistPermissionState() {
+      try {
+        sessionStorage.setItem(providerPermissionKey, siteConnected ? "true" : "false");
+      } catch (_error) {
+        // The fixture still works for the current document.
+      }
+    }
     const providerAccounts = () => Array.isArray(definition.addresses)
       ? definition.addresses.slice()
       : [definition.address];
@@ -78,6 +91,7 @@ def build_wallet_provider_script(wallets: list[dict[str, object]]) -> str:
       },
       __setSiteConnected(value) {
         siteConnected = value === true;
+        persistPermissionState();
         emit("accountsChanged", siteConnected ? providerAccounts() : []);
         if (!siteConnected) emit("disconnect", { code: 4900, message: "Synthetic site disconnection." });
         else emit("connect", { chainId: "0x1" });
@@ -100,6 +114,7 @@ def build_wallet_provider_script(wallets: list[dict[str, object]]) -> str:
         }
         if (method === "eth_requestAccounts") {
           siteConnected = true;
+          persistPermissionState();
           emit("accountsChanged", providerAccounts());
           return providerAccounts();
         }
@@ -125,7 +140,7 @@ def build_wallet_provider_script(wallets: list[dict[str, object]]) -> str:
     };
     return provider;
   }
-  const providers = walletDefinitions.map(makeProvider);
+  const providers = walletDefinitions.map((definition, index) => makeProvider(definition, index));
   window.__astroCrownTestSetWalletConnected = (index, value) => {
     const provider = providers[index];
     if (!provider) throw new Error("Unknown synthetic wallet provider index.");
@@ -405,11 +420,29 @@ def main() -> int:
                 for event in connected_events
             ), "A successful browser wallet connection must emit an explicitly browser-scoped event without changing durable authorizations."
             legacy_wallet_storage = page.evaluate(
-                """() => Object.keys(sessionStorage).filter((key) => key.startsWith("astrocrown.wallet-session."))"""
+                """() => Object.keys(sessionStorage).filter((key) =>
+                  key === "astrocrown.wallet-session.v1" ||
+                  key === "astrocrown.wallet-session.active"
+                )"""
             )
-            assert legacy_wallet_storage == [], (
-                "A successful Wallet connection must not persist its address or provider metadata."
+            assert legacy_wallet_storage == [], "Obsolete wallet-session records were not removed."
+            stored_wallet_sessions = page.evaluate(
+                """() => JSON.parse(sessionStorage.getItem("astrocrown.wallet-session.v2") || "[]")"""
             )
+            assert len(stored_wallet_sessions) == 1, (
+                "A successful Wallet connection must retain one tab-scoped restoration record."
+            )
+            expected_wallet_fields = {
+                "providerId", "providerKey", "providerName", "family", "familyLabel",
+                "address", "chainNamespace", "chainReference"
+            }
+            assert set(stored_wallet_sessions[0]) == expected_wallet_fields, (
+                "The tab-scoped restoration record must contain only public connection metadata."
+            )
+            assert not any(
+                re.search(r"private|secret|seed|mnemonic|signature|credential", key, re.I)
+                for key in stored_wallet_sessions[0]
+            ), "The wallet restoration record must never contain credentials or signatures."
             assert wallet_dialog.locator("#wallet-session-list button.wallet-session-item").count() == 0, (
                 "Connected wallet status rows must not be interactive reconnect buttons."
             )
@@ -430,6 +463,29 @@ def main() -> int:
             success_dialog.wait_for(state="hidden", timeout=10000)
             assert wallet_dialog.is_visible(), "Dismissing the result popup must leave the Wallet dialog open."
 
+            # A full page refresh must passively restore the same consented address
+            # from this tab's session record. It must not repeat the permission request
+            # or display the explicit-connect success dialog.
+            page.reload(wait_until="domcontentloaded")
+            page.locator("#wallet-connect-trigger").click()
+            wallet_dialog.wait_for(state="visible", timeout=10000)
+            page.wait_for_function(
+                """() => document.querySelectorAll(".wallet-session-item").length === 1""",
+                timeout=15000,
+            )
+            reload_rpc_methods = page.evaluate("window.__astroCrownTestRpcMethods || []")
+            assert reload_rpc_methods and set(reload_rpc_methods).issubset({"eth_accounts", "eth_chainId"}), (
+                "Restoration after reload must use only passive account/network reads."
+            )
+            assert "eth_requestAccounts" not in reload_rpc_methods, (
+                "Page refresh unexpectedly requested wallet permission again."
+            )
+            assert not page.locator('dialog.account-result-dialog[data-kind="wallet-success"]').is_visible(), (
+                "Automatic restoration must not interrupt the user with a connection success popup."
+            )
+            wallet_dialog.locator(".wallet-add-section > summary").click()
+            record("A page refresh silently restores the exact previously connected wallet using passive reads only")
+
             # The just-connected provider must become visibly unavailable in Add wallet.
             # Other detected providers remain selectable, and a synthetic delegated
             # click cannot bypass the disabled state.
@@ -438,9 +494,6 @@ def main() -> int:
             assert "is-already-connected" in (owner_card.get_attribute("class") or "")
             assert owner_card.get_attribute("data-wallet-already-connected") == "true"
             assert owner_card.locator(".account-wallet-detected-status").inner_text() == "Already connected"
-            assert owner_card.get_attribute("aria-pressed") == "true", (
-                "Refreshing the already-connected state must preserve which detected wallet was selected."
-            )
             disabled_cursor = owner_card.evaluate("(element) => getComputedStyle(element).cursor")
             assert "data:image/svg+xml" in disabled_cursor and "not-allowed" in disabled_cursor, (
                 "The already-connected choice did not display the red prohibition cursor."
@@ -594,6 +647,36 @@ def main() -> int:
             )
             record("Disconnecting one extension removes it from Connected wallets while retaining only the still-verified connection")
 
+            # When the same previously authorized address becomes readable again,
+            # the provider event silently restores it without requesting permission.
+            rpc_before_wallet_unlock = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            page.evaluate("window.__astroCrownTestSetWalletConnected(0, true)")
+            page.wait_for_function(
+                """() => {
+                  const rows = Array.from(document.querySelectorAll(".wallet-session-item"));
+                  return rows.length === 2 && rows.some((row) => row.textContent.includes("MetaMask"));
+                }""",
+                timeout=10000,
+            )
+            unlock_rpc_methods = page.evaluate("window.__astroCrownTestRpcMethods || []")
+            newly_used_unlock_methods = unlock_rpc_methods[len(rpc_before_wallet_unlock):]
+            assert newly_used_unlock_methods and set(newly_used_unlock_methods).issubset({"eth_accounts", "eth_chainId"}), (
+                "Restoring an existing wallet authorization must use passive reads only."
+            )
+            assert "eth_requestAccounts" not in newly_used_unlock_methods, (
+                "Unlock restoration unexpectedly requested wallet permission again."
+            )
+            assert not page.locator('dialog.account-result-dialog[data-kind="wallet-success"]').is_visible(), (
+                "Restoring an existing authorization must not show the explicit-Connect success popup."
+            )
+            record("Unlocking or restoring the same wallet permission silently returns it to Connected")
+
+            # Return the first provider to Detected before testing the second provider's revocation.
+            page.evaluate("window.__astroCrownTestSetWalletConnected(0, false)")
+            page.wait_for_function(
+                """() => document.querySelectorAll(".wallet-session-item").length === 1""",
+                timeout=10000,
+            )
             page.evaluate("window.__astroCrownTestSetWalletConnected(1, false)")
             page.wait_for_function(
                 """() => {
