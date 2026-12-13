@@ -650,6 +650,36 @@ def main() -> int:
             )
             record("Disconnecting one extension removes it from Connected wallets while retaining only the still-verified connection")
 
+            # When the same previously authorized address becomes readable again,
+            # the provider event silently restores it without requesting permission.
+            rpc_before_wallet_unlock = list(page.evaluate("window.__astroCrownTestRpcMethods || []"))
+            page.evaluate("window.__astroCrownTestSetWalletConnected(0, true)")
+            page.wait_for_function(
+                """() => {
+                  const rows = Array.from(document.querySelectorAll(".wallet-session-item"));
+                  return rows.length === 2 && rows.some((row) => row.textContent.includes("MetaMask"));
+                }""",
+                timeout=10000,
+            )
+            unlock_rpc_methods = page.evaluate("window.__astroCrownTestRpcMethods || []")
+            newly_used_unlock_methods = unlock_rpc_methods[len(rpc_before_wallet_unlock):]
+            assert newly_used_unlock_methods and set(newly_used_unlock_methods).issubset({"eth_accounts", "eth_chainId"}), (
+                "Restoring an existing wallet authorization must use passive reads only."
+            )
+            assert "eth_requestAccounts" not in newly_used_unlock_methods, (
+                "Unlock restoration unexpectedly requested wallet permission again."
+            )
+            assert not page.locator('dialog.account-result-dialog[data-kind="wallet-success"]').is_visible(), (
+                "Restoring an existing authorization must not show the explicit-Connect success popup."
+            )
+            record("Unlocking or restoring the same wallet permission silently returns it to Connected")
+
+            # Return the first provider to Detected before testing the second provider's revocation.
+            page.evaluate("window.__astroCrownTestSetWalletConnected(0, false)")
+            page.wait_for_function(
+                """() => document.querySelectorAll(".wallet-session-item").length === 1""",
+                timeout=10000,
+            )
             page.evaluate("window.__astroCrownTestSetWalletConnected(1, false)")
             page.wait_for_function(
                 """() => {
