@@ -104,14 +104,14 @@ test("Connected wallets contains only positively reverified runtime connections"
 
 test("recording a connection merges the latest browser-persistent records from other tabs", () => {
   const start = ui.indexOf("function rememberWalletSessionConnection(wallet)");
-  const end = ui.indexOf("\\n  walletSessionRecords = loadWalletSessionRecords()", start);
+  const end = ui.indexOf("  walletSessionRecords = loadWalletSessionRecords();", start);
   assert.ok(start >= 0 && end > start);
   const remember = ui.slice(start, end);
-  assert.match(remember, /var latestRecords = loadWalletSessionRecords\\(\\)/);
-  assert.match(remember, /var mergedRecords = latestRecords\\.slice\\(\\)/);
-  assert.match(remember, /mergedRecords\\.some\\(function \\(candidate\\)/);
-  assert.match(remember, /candidate\\.family === existing\\.family && candidate\\.providerKey === existing\\.providerKey/);
-  assert.match(remember, /walletSessionRecords = mergedRecords\\.filter/);
+  assert.ok(remember.includes("var latestRecords = loadWalletSessionRecords();"));
+  assert.ok(remember.includes("var mergedRecords = latestRecords.slice();"));
+  assert.ok(remember.includes("var alreadyPresent = mergedRecords.some(function (candidate)"));
+  assert.ok(remember.includes("candidate.family === existing.family && candidate.providerKey === existing.providerKey"));
+  assert.ok(remember.includes("walletSessionRecords = mergedRecords.filter"));
   assert.ok(
     remember.indexOf("loadWalletSessionRecords()") < remember.indexOf("persistWalletSessionRecords()"),
     "the latest records must be read and merged before writing",
