@@ -44,27 +44,42 @@ The owner should not need to maintain one handle, display name and avatar for th
 
 The handle, display name and avatar do not become public merely because they are stored in Profile Settings. Saving a value is distinct from publishing it.
 
-## 2. Persistent global header and central Settings access
+## 2. Two public homepages, one shared header and Account navigation
 
-The AstroCrown site header is the persistent global navigation shell. Keep it visible and usable across the homepage, private User Dashboard, Administrator Dashboard, central Settings, public profile pages, community pages and financial-interaction pages such as P2P. Do not replace it with a separate page-specific header or hide it when the main content changes.
+AstroCrown has two direct public entry points:
 
-The header must remain accessible while the user scrolls. Use an appropriate sticky/persistent positioning approach that does not obscure page content, dialogs, keyboard focus, mobile safe areas or transaction information. Keep the same established AstroCrown brand and navigation structure rather than creating different versions for different sections.
+- **AstroCrown — Market Discovery:** the existing Market Discovery homepage.
+- **AstroCrown — Network:** the dedicated multimedia and community homepage.
 
-The existing Account control remains the entry point to the authenticated account menu; the separate Wallet control retains its independent wallet-connection purpose. When signed in, arrange the Account menu in this order:
+Visitors may arrive directly at either homepage. Neither homepage is a login prerequisite for the other, and the Network must not be hidden behind Market Discovery. Both are first-party parts of the same AstroCrown website and ecosystem.
 
-1. **Public profile** — the first/top destination, shown only when the owner has explicitly published a public profile. Omit this entry entirely while no public profile is published.
-2. **Dashboard** — the private User Dashboard.
-3. **Settings** — the central account Settings area, opened directly from the current page without requiring the user to return to the Dashboard.
+Both homepages must use the same shared AstroCrown header, including the same Account control and separate Wallet control. Keep the header consistent and usable across both homepages, the private User Dashboard, Administrator Dashboard, central Settings, Network/profile/community pages and financial-interaction pages such as P2P. It must remain available while scrolling without obscuring content, dialogs, keyboard focus or mobile safe areas. Page-specific active navigation state may differ, but the shared header and Account behavior must not.
 
-Place **Sign out** at the bottom of the menu in its own visually separated section, apart from the three navigation destinations. It ends the ordinary account session.
+### Shared Account control and product destinations
 
-The **Settings** destination is a central, global settings area, not a panel that belongs exclusively to the Dashboard or to a Public Profile page. Profile & identity, privacy and contextual disclosure preferences, and other account-level settings should be organized there. The exact grouping can evolve as real settings are implemented. A page-specific feature may still show controls needed to complete that feature, but it must not create a duplicate source of truth for account-wide settings.
+- Signed out: show the existing compact rectangular **Account** button on both homepages. Clicking it opens the same unified Account dialog and existing wallet-based onboarding flow. Do not introduce a Network-only account, social-only registration, or different authentication system.
+- Signed in: the same control becomes the compact account-avatar/menu control on both homepages and throughout first-party AstroCrown routes.
+- The authenticated Account menu begins with these two product destinations, in this exact order:
+  1. **AstroCrown Network** — opens the Network homepage.
+  2. **AstroCrown Market Discovery** — opens the existing Market Discovery homepage.
+- These two destinations are product navigation, not profile-publication links. They are always available to an authenticated member and remain in the first and second positions regardless of which homepage is currently open.
+- After the two product destinations, keep personal account controls in a distinct group:
+  1. **My Profile** — opens the member's own profile and identity presence within AstroCrown Network. The owner's ability to access and manage their own profile must not depend on whether its public presentation is published. Public visibility remains governed separately by the publication lifecycle in Section 4.
+  2. **Dashboard** — opens the authenticated private User Dashboard.
+  3. **Settings** — opens central account Settings directly from the current page. Users must not have to return to the Dashboard or a profile page to reach account settings.
+- Place **Sign out** at the bottom of the menu in its own visually separated section, apart from product navigation and personal account destinations.
+- Profile & identity settings, privacy and contextual disclosure preferences remain in central **Settings**. My Profile is a member-facing Network destination, not a duplicate settings store.
+- The separate **Wallet** header button retains its independent wallet-connection purpose. It must not be conflated with Account registration or sign-in.
+
+### Context-preserving account authentication
+
+The same Account dialog and wallet-owner authentication flow must operate from both public homepages. After a successful login or account creation, return the member to the internal AstroCrown page from which they opened Account, preserving whether they arrived through Network or Market Discovery. Do not always force Network users to Market Discovery or force Market Discovery users into the private Dashboard. Dashboard remains directly accessible from the authenticated Account menu.
+
+Preserve only validated internal first-party return destinations. Do not accept arbitrary external redirect URLs or allow a client-supplied return target to bypass route authorization. If the initiating route is no longer valid, use the established safe homepage fallback.
 
 The current authenticated route `#account` renders the private User Dashboard. Its existing **Profile & avatar** card is a private account-interface setting, not a public profile. The existing primary-wallet details are private account information and must remain protected. Move canonical owner-managed profile attributes into central Settings rather than expanding the Dashboard into a large settings catalogue.
 
-When no public profile is published, do not show a public-profile menu link that leads to an empty or misleading page. The owner may still set a handle, display name and avatar in Settings for private Dashboard and eligible contextual interactions without publishing a public page.
-
-The public page is a presentation of selected Profile Settings values, not a second profile database with independently diverging copies of those values. It can later display public posts, contributions and other separately approved information. It is a presentation surface, not a settings destination; profile editing and disclosure choices remain accessible through the persistent global header's Account menu → Settings.
+The public page is a presentation of selected Profile Settings values, not a second profile database with independently diverging copies of those values. It can later display public posts, contributions and other separately approved information. It is a presentation surface; profile editing and disclosure choices remain accessible through the persistent global header's Account menu → Settings.
 
 The separate Administrator Dashboard and its server-enforced role and wallet step-up remain unchanged.
 
