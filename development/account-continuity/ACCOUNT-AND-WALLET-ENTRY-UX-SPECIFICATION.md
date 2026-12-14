@@ -23,7 +23,16 @@ The controls have different purposes and must not be merged.
 - The menu provides **Dashboard** (the private User Dashboard) and **Sign out**.
 - A **Public profile** menu entry appears only when the owner has explicitly published a public profile. It opens the separate public-facing profile page; it must never replace or expose the private Dashboard.
 - Profile creation, editing, preview and publication controls remain in the authenticated Dashboard. An unpublished profile does not receive a misleading public-profile menu link.
+- The Dashboard's **Settings** area contains **Profile & identity** settings. The owner edits shared profile attributes there; values are not duplicated into a separate public-profile settings store.
 - The Account control must not be labelled Log In or Sign Up.
+
+### Shared Profile & identity settings
+
+Inside **Dashboard → Settings → Profile & identity**, provide one canonical set of owner-managed presentation attributes, including the public handle (for example, `@name`), display name and avatar, with optional biography and self-described profile representation. The same selected values may be reused in the private Dashboard, published public profile, community interactions and eligible transaction-counterparty views. They are not separate copies and are not automatically public.
+
+The owner should be able to choose a built-in avatar and, once a storage and validation approach is qualified, upload and customize an image. The implementation must not introduce a paid dependency or unsafe external-image workaround. Until safe storage is qualified within the existing free-tier constraints, built-in avatar choices remain available.
+
+Visibility is context-specific. A field may be owner-only, public-profile, authenticated-community, transaction-counterparty or restricted-service data. Saving a profile value does not publish it or authorize every context to display it. A P2P or other two-party financial flow must separately identify the exact information it will show to the counterparty, why it is needed and when it becomes visible. Transaction-specific disclosure is not transaction authorization.
 
 ### Wallet button
 
@@ -118,6 +127,8 @@ The user-facing document date must come from the current document revision, not 
 - Account creation does not automatically create membership, entitlements or payment obligations under any separate programme.
 - The immutable primary owner wallet remains the only ordinary account sign-in and recovery authority.
 - Additional wallets linked through the private Dashboard remain explicitly linked, purpose-scoped and separately authorized. They cannot sign in as, replace or recover the primary owner wallet.
+- Shared Profile Settings are presentation attributes, not account identifiers or authenticators. They must not change the immutable primary-wallet ownership/sign-in model.
+- A display name, handle or avatar may be reused in a P2P or other two-party interaction only under that interaction's explicit counterparty-disclosure rules; generic account assent or public-profile publication is not blanket disclosure consent.
 - Wallet-only connections are not linked wallets and must not be presented as account-linked wallets.
 - Wallet connection is address access only. It does not itself require a signature.
 - Account sign-in and creation use the existing qualified chain-specific, short-lived off-chain proof adapters.
