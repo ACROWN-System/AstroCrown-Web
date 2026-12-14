@@ -44,7 +44,7 @@ The owner should not need to maintain one handle, display name and avatar for th
 
 The handle, display name and avatar do not become public merely because they are stored in Profile Settings. Saving a value is distinct from publishing it.
 
-## 2. Two public homepages, one shared header and Account navigation
+## 2. Two public homepages, distinct headers and one shared Account control
 
 AstroCrown has two direct public entry points:
 
@@ -53,7 +53,7 @@ AstroCrown has two direct public entry points:
 
 Visitors may arrive directly at either homepage. Neither homepage is a login prerequisite for the other, and the Network must not be hidden behind Market Discovery. Both are first-party parts of the same AstroCrown website and ecosystem.
 
-Both homepages must use the same shared AstroCrown header, including the same Account control and separate Wallet control. Keep the header consistent and usable across both homepages, the private User Dashboard, Administrator Dashboard, central Settings, Network/profile/community pages and financial-interaction pages such as P2P. It must remain available while scrolling without obscuring content, dialogs, keyboard focus or mobile safe areas. Page-specific active navigation state may differ, but the shared header and Account behavior must not.
+Each product area retains its own header design, navigation, composition and visual identity. Do not force AstroCrown Network and AstroCrown Market Discovery into one identical header or make them look like the same product surface. The unifying element is the **same reusable Account control**: both homepage headers show the identical signed-out Account button and, after authentication, the identical avatar-based Account menu with the same behavior and destinations. Its placement may fit each area's header layout, but its identity, visual treatment, state and interaction remain consistent. The separate Wallet control retains its own independent purpose wherever that control is presented; sharing the Account control does not require every product header to have an identical Wallet control or identical header layout. Each area's own header should remain consistent across its pages and usable while scrolling without obscuring content, dialogs, keyboard focus or mobile safe areas.
 
 ### Shared Account control and product destinations
 
@@ -79,7 +79,7 @@ Preserve only validated internal first-party return destinations. Do not accept 
 
 The current authenticated route `#account` renders the private User Dashboard. Its existing **Profile & avatar** card is a private account-interface setting, not a public profile. The existing primary-wallet details are private account information and must remain protected. Move canonical owner-managed profile attributes into central Settings rather than expanding the Dashboard into a large settings catalogue.
 
-The public page is a presentation of selected Profile Settings values, not a second profile database with independently diverging copies of those values. It can later display public posts, contributions and other separately approved information. It is a presentation surface; profile editing and disclosure choices remain accessible through the persistent global header's Account menu → Settings.
+The public page is a presentation of selected Profile Settings values, not a second profile database with independently diverging copies of those values. It can later display public posts, contributions and other separately approved information. It is a presentation surface; profile editing and disclosure choices remain accessible through the Account menu available in the current product area's header → Settings.
 
 The separate Administrator Dashboard and its server-enforced role and wallet step-up remain unchanged.
 
