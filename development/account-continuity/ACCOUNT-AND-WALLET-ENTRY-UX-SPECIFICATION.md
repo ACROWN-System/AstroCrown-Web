@@ -22,14 +22,18 @@ The controls have different purposes and must not be merged.
 - The authenticated account control opens an accessible account menu. Hover may reveal it on desktop, but click, keyboard and touch must also work.
 - Keep the shared AstroCrown site header visible and usable across the homepage, User Dashboard, Administrator Dashboard, central Settings, public profile pages, community pages and financial-interaction pages such as P2P. It must not disappear when the page content or route changes.
 - Keep the same header available while the user scrolls, using a sticky/persistent layout that does not obscure content, dialogs, keyboard focus or mobile safe areas.
-- Arrange the authenticated Account menu destinations in this order:
-  1. **Public profile** — first/top, and shown only when the owner has explicitly published a public profile. Omit the entry entirely while the profile is unpublished.
-  2. **Dashboard** — second; opens the private User Dashboard.
-  3. **Settings** — third; opens the central account Settings area directly from the current page. Users must not have to return to the Dashboard or a public profile page to reach account settings.
-- Place **Sign out** at the bottom of the menu in its own visually separated section, apart from the navigation destinations.
-- The Public profile destination opens the separate public-facing profile page; it must never replace or expose the private Dashboard.
-- Public-profile editing, preview and publication controls are not placed in a dedicated public-profile settings section. The canonical Profile & identity settings and contextual disclosure preferences are in central **Settings**.
-- An unpublished profile does not receive a misleading public-profile menu link.
+- Provide two direct public homepages: **AstroCrown — Market Discovery** (the existing homepage) and **AstroCrown — Network** (the multimedia and community homepage). Visitors may arrive directly at either; neither is a gated subsection of the other.
+- Both homepages use the same shared header and the same Account and Wallet controls. The signed-out **Account** button opens the same unified Account dialog and wallet onboarding flow from either homepage. After successful authentication, return the member to the validated internal page from which they opened Account.
+- When signed in, the Account control becomes the same avatar-based menu throughout AstroCrown. Its first two product destinations, always shown in this order, are:
+  1. **AstroCrown Network** — opens the Network homepage.
+  2. **AstroCrown Market Discovery** — opens the existing Market Discovery homepage.
+- After those product destinations, keep personal account controls in a separate group:
+  1. **My Profile** — opens the member's own profile and identity presence within AstroCrown Network. Owner access does not depend on whether the public presentation has been published.
+  2. **Dashboard** — opens the private User Dashboard.
+  3. **Settings** — opens the central account Settings area directly from the current page.
+- Place **Sign out** at the bottom of the menu in its own visually separated section.
+- Public-profile publication remains a separate visibility decision. Saving profile settings or accessing My Profile does not publish a public profile.
+- Public-profile editing, preview and publication controls remain in central **Settings**; My Profile is a member-facing Network destination, not a duplicate settings store.
 - The Account control must not be labelled Log In or Sign Up.
 
 ### Shared Profile & identity settings
@@ -74,8 +78,8 @@ The Account dialog's Terms & Conditions link opens the account-specific Terms do
 
 ### Account outcomes
 
-- Existing owner wallet: after successful fresh off-chain authentication, show a confirmation dialog reading **Welcome back!** or **Welcome back, [available account display name]**, with an **OK** button. OK returns the user to the homepage while retaining the valid account session.
-- New owner wallet: after the owner warning has been acknowledged and the explicit creation step succeeds, show **Account created successfully** with an **OK** button. OK opens the private User Dashboard.
+- Existing owner wallet: after successful fresh off-chain authentication, show a confirmation dialog reading **Welcome back!** or **Welcome back, [available account display name]**, with an **OK** button. OK returns the user to the validated internal page that initiated Account access (for example, the Network or Market Discovery homepage) while retaining the valid account session.
+- New owner wallet: after the owner warning has been acknowledged and the explicit creation step succeeds, show **Account created successfully** with an **OK** button. OK returns the user to the validated internal page that initiated Account access (for example, the Network or Market Discovery homepage). The private User Dashboard remains available from the authenticated Account menu.
 - Do not invent a display name. If no approved user-facing name is available, use **Welcome back!** without a placeholder.
 - A successful account creation or login must be confirmed by the Worker before the success dialog is shown.
 
