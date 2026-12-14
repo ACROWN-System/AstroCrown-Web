@@ -60,7 +60,7 @@ The Account dialog's Terms & Conditions link opens the account-specific Terms do
 ### Account outcomes
 
 - Existing owner wallet: after successful fresh off-chain authentication, show a confirmation dialog reading **Welcome back!** or **Welcome back, [available account display name]**, with an **OK** button. OK returns the user to the homepage while retaining the valid account session.
-- New owner wallet: after the owner warning has been acknowledged and the explicit creation step succeeds, show **Account created successfully** with an **OK** button. OK opens the Account Profile.
+- New owner wallet: after the owner warning has been acknowledged and the explicit creation step succeeds, show **Account created successfully** with an **OK** button. OK opens the private User Dashboard.
 - Do not invent a display name. If no approved user-facing name is available, use **Welcome back!** without a placeholder.
 - A successful account creation or login must be confirmed by the Worker before the success dialog is shown.
 
@@ -117,7 +117,7 @@ The user-facing document date must come from the current document revision, not 
 - Account registration creates only an AstroCrown account and does not automatically enrol the owner in any separate programme.
 - Account creation does not automatically create membership, entitlements or payment obligations under any separate programme.
 - The immutable primary owner wallet remains the only ordinary account sign-in and recovery authority.
-- Additional wallets linked through the Account Profile remain explicitly linked, purpose-scoped and separately authorized. They cannot sign in as, replace or recover the primary owner wallet.
+- Additional wallets linked through the private Dashboard remain explicitly linked, purpose-scoped and separately authorized. They cannot sign in as, replace or recover the primary owner wallet.
 - Wallet-only connections are not linked wallets and must not be presented as account-linked wallets.
 - Wallet connection is address access only. It does not itself require a signature.
 - Account sign-in and creation use the existing qualified chain-specific, short-lived off-chain proof adapters.
