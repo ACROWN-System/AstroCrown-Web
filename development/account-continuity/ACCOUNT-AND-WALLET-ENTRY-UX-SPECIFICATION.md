@@ -6,9 +6,9 @@
 
 This document is the consolidated source of truth for the agreed Account and Wallet entry experience. Where older prototype text, open pull requests or historical audit records conflict with this specification, preserve the security requirements and use this current specification for the new UX. Historical audit records remain historical and must not be silently rewritten.
 
-## 1. Two independent header entry points
+## 1. Reusable Account control and independent Wallet entry
 
-Keep two distinct controls at the right side of the homepage header:
+Each major product area may retain its own header design, navigation, composition and visual identity. AstroCrown Network and AstroCrown Market Discovery must not be forced into one identical header. Reuse the exact same Account control in both product headers so the two areas feel connected without losing their distinct identities. Where both controls are shown, keep Account immediately to the left of Wallet:
 
 - **Account** is immediately to the left of **Wallet**.
 - **Wallet** stays closest to the right edge of the header.
@@ -20,11 +20,10 @@ The controls have different purposes and must not be merged.
 - Signed out: compact rectangular **Account** button. The label must fit; it must not be forced into a 44 × 44 square.
 - Signed in: a round/compact account-avatar control with a visible menu/burger affordance.
 - The authenticated account control opens an accessible account menu. Hover may reveal it on desktop, but click, keyboard and touch must also work.
-- Keep the shared AstroCrown site header visible and usable across the homepage, User Dashboard, Administrator Dashboard, central Settings, public profile pages, community pages and financial-interaction pages such as P2P. It must not disappear when the page content or route changes.
-- Keep the same header available while the user scrolls, using a sticky/persistent layout that does not obscure content, dialogs, keyboard focus or mobile safe areas.
+- Keep each product area's own header consistent and usable across its pages, while allowing its navigation and visual presentation to differ from the other product area's header. Each header may use an appropriate sticky/persistent layout that does not obscure content, dialogs, keyboard focus or mobile safe areas. Do not impose one shared full-header design across Network and Market Discovery.
 - Provide two direct public homepages: **AstroCrown — Market Discovery** (the existing homepage) and **AstroCrown — Network** (the multimedia and community homepage). Visitors may arrive directly at either; neither is a gated subsection of the other.
-- Both homepages use the same shared header and the same Account and Wallet controls. The signed-out **Account** button opens the same unified Account dialog and wallet onboarding flow from either homepage. After successful authentication, return the member to the validated internal page from which they opened Account.
-- When signed in, the Account control becomes the same avatar-based menu throughout AstroCrown. Its first two product destinations, always shown in this order, are:
+- Both homepages reuse the exact same **Account** control, including its signed-out button, signed-in avatar state, unified Account dialog, wallet onboarding flow and authenticated menu. The rest of each header remains product-specific. The Wallet control remains independent; its presence or styling need not make the two headers identical. After successful authentication, return the member to the validated internal page from which they opened Account.
+- When signed in, the Account control becomes the same avatar-based menu wherever it is used throughout AstroCrown. Its first two product destinations, always shown in this order, are:
   1. **AstroCrown Network** — opens the Network homepage.
   2. **AstroCrown Market Discovery** — opens the existing Market Discovery homepage.
 - After those product destinations, keep personal account controls in a separate group:
@@ -153,7 +152,7 @@ The user-facing document date must come from the current document revision, not 
 - Inspect open pull requests that overlap the target files before implementing. PR #244 is a stale, still-open single-screen signup proposal; reuse only compatible ideas and do not merge it blindly.
 - Keep all code changes on a new branch and submit a pull request. Do not edit `main` directly.
 - Keep the staging build allowlist in sync when adding new static assets or legal documents.
-- Keep the global header persistent across first-party AstroCrown routes and surfaces, with the Account menu's Settings destination available while signed in. Make the header, Account dialog and Wallet dialog part of one coherent visual system with responsive desktop/mobile layouts, keyboard access, focus management and reduced-motion support.
+- Keep the same reusable Account control and Account menu available in each relevant first-party product header, with the Settings destination reachable while signed in. Each product area may retain its own header design. Make the Account control/dialog and independent Wallet dialog accessible, responsive and coherent with the header in which each appears, with keyboard access, focus management and reduced-motion support.
 - Update browser and Worker tests for agreement gates, version validation, per-connection consent records, new/existing owner paths, independent wallet-only connections, session selection and no transaction authorization.
 - Preserve historical audit records. Append new findings and qualification evidence rather than rewriting history.
 - A local render, local Worker with remote D1, deployed staging Worker, live browser extension, hardware wallet and production test are different qualification levels. Report each accurately.
