@@ -50,12 +50,13 @@ The AstroCrown site header is the persistent global navigation shell. Keep it vi
 
 The header must remain accessible while the user scrolls. Use an appropriate sticky/persistent positioning approach that does not obscure page content, dialogs, keyboard focus, mobile safe areas or transaction information. Keep the same established AstroCrown brand and navigation structure rather than creating different versions for different sections.
 
-The existing Account control remains the entry point to the authenticated account menu; the separate Wallet control retains its independent wallet-connection purpose. While signed in, the Account menu should provide:
+The existing Account control remains the entry point to the authenticated account menu; the separate Wallet control retains its independent wallet-connection purpose. When signed in, arrange the Account menu in this order:
 
-- **Dashboard** — opens the private User Dashboard.
-- **Settings** — opens the central account Settings area from the current page, without requiring the user to return to the Dashboard.
-- **Public profile** — opens the separate public-facing page only when the owner has explicitly published one.
-- **Sign out** — ends the ordinary account session.
+1. **Public profile** — the first/top destination, shown only when the owner has explicitly published a public profile. Omit this entry entirely while no public profile is published.
+2. **Dashboard** — the private User Dashboard.
+3. **Settings** — the central account Settings area, opened directly from the current page without requiring the user to return to the Dashboard.
+
+Place **Sign out** at the bottom of the menu in its own visually separated section, apart from the three navigation destinations. It ends the ordinary account session.
 
 The **Settings** destination is a central, global settings area, not a panel that belongs exclusively to the Dashboard or to a Public Profile page. Profile & identity, privacy and contextual disclosure preferences, and other account-level settings should be organized there. The exact grouping can evolve as real settings are implemented. A page-specific feature may still show controls needed to complete that feature, but it must not create a duplicate source of truth for account-wide settings.
 
@@ -217,7 +218,7 @@ Account structuring and the shared Profile Settings/disclosure boundary should b
 
 - Add shared Profile Settings associated with the authenticated account.
 - Support a public handle, display name, profile representation, avatar selection and short biography.
-- Keep Profile Settings under Dashboard > Settings.
+- Keep Profile Settings in central Account Settings, directly reachable from the Account menu from any first-party page; the Dashboard may provide a convenient link but is not its exclusive parent.
 - Support draft, preview, explicit publish, edit and unpublish for the public page.
 - Add a public read-only route that returns only explicitly published fields.
 - Keep the P2P/counterparty API separate; do not expose it until an actual transaction type and its disclosure list are approved.
@@ -237,7 +238,7 @@ At minimum, test:
 7. A counterparty cannot retrieve information about a different account by changing an account ID or transaction reference.
 8. A transaction cannot disclose a field before the defined stage, to an unverified recipient, or for a purpose outside its approved transaction type.
 9. An owner can edit and unpublish their public page without losing account, Dashboard or eligible transaction access.
-10. Account menu navigation distinguishes Dashboard from Public profile, and the latter appears only while published.
+10. The authenticated Account menu orders Public profile first (only while published), Dashboard second and Settings third; Sign out remains in a separate section at the bottom.
 11. The existing owner-wallet sign-in, linked-wallet scope, administrator separation and wallet-session restoration tests continue to pass.
 12. Profile creation or publication does not create Genesis records, accept payments, request blockchain transactions or enable token approvals.
 
