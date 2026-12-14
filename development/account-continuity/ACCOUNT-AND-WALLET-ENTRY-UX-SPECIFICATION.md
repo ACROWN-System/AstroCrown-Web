@@ -20,15 +20,18 @@ The controls have different purposes and must not be merged.
 - Signed out: compact rectangular **Account** button. The label must fit; it must not be forced into a 44 × 44 square.
 - Signed in: a round/compact account-avatar control with a visible menu/burger affordance.
 - The authenticated account control opens an accessible account menu. Hover may reveal it on desktop, but click, keyboard and touch must also work.
-- The menu provides **Dashboard** (the private User Dashboard) and **Sign out**.
+- Keep the shared AstroCrown site header visible and usable across the homepage, User Dashboard, Administrator Dashboard, central Settings, public profile pages, community pages and financial-interaction pages such as P2P. It must not disappear when the page content or route changes.
+- Keep the same header available while the user scrolls, using a sticky/persistent layout that does not obscure content, dialogs, keyboard focus or mobile safe areas.
+- The menu provides **Dashboard** (the private User Dashboard), **Settings**, and **Sign out**.
+- **Settings** opens the central account Settings area directly from the current page. Users must not have to return to the Dashboard or a public profile page to reach account settings.
 - A **Public profile** menu entry appears only when the owner has explicitly published a public profile. It opens the separate public-facing profile page; it must never replace or expose the private Dashboard.
-- Profile creation, editing, preview and publication controls remain in the authenticated Dashboard. An unpublished profile does not receive a misleading public-profile menu link.
-- The Dashboard's **Settings** area contains **Profile & identity** settings. The owner edits shared profile attributes there; values are not duplicated into a separate public-profile settings store.
+- Public-profile editing, preview and publication controls are not placed in a dedicated public-profile settings section. The canonical Profile & identity settings and contextual disclosure preferences are in central **Settings**.
+- An unpublished profile does not receive a misleading public-profile menu link.
 - The Account control must not be labelled Log In or Sign Up.
 
 ### Shared Profile & identity settings
 
-Inside **Dashboard → Settings → Profile & identity**, provide one canonical set of owner-managed presentation attributes, including the public handle (for example, `@name`), display name and avatar, with optional biography and self-described profile representation. The same selected values may be reused in the private Dashboard, published public profile, community interactions and eligible transaction-counterparty views. They are not separate copies and are not automatically public.
+Inside the central **Account menu → Settings → Profile & identity** area, provide one canonical set of owner-managed presentation attributes, including the public handle (for example, `@name`), display name and avatar, with optional biography and self-described profile representation. The same selected values may be reused in the private Dashboard, published public profile, community interactions and eligible transaction-counterparty views. They are not separate copies and are not automatically public.
 
 The owner should be able to choose a built-in avatar and, once a storage and validation approach is qualified, upload and customize an image. The implementation must not introduce a paid dependency or unsafe external-image workaround. Until safe storage is qualified within the existing free-tier constraints, built-in avatar choices remain available.
 
@@ -143,7 +146,7 @@ The user-facing document date must come from the current document revision, not 
 - Inspect open pull requests that overlap the target files before implementing. PR #244 is a stale, still-open single-screen signup proposal; reuse only compatible ideas and do not merge it blindly.
 - Keep all code changes on a new branch and submit a pull request. Do not edit `main` directly.
 - Keep the staging build allowlist in sync when adding new static assets or legal documents.
-- Make the header, Account dialog and Wallet dialog part of one coherent visual system with responsive desktop/mobile layouts, keyboard access, focus management and reduced-motion support.
+- Keep the global header persistent across first-party AstroCrown routes and surfaces, with the Account menu's Settings destination available while signed in. Make the header, Account dialog and Wallet dialog part of one coherent visual system with responsive desktop/mobile layouts, keyboard access, focus management and reduced-motion support.
 - Update browser and Worker tests for agreement gates, version validation, per-connection consent records, new/existing owner paths, independent wallet-only connections, session selection and no transaction authorization.
 - Preserve historical audit records. Append new findings and qualification evidence rather than rewriting history.
 - A local render, local Worker with remote D1, deployed staging Worker, live browser extension, hardware wallet and production test are different qualification levels. Report each accurately.
