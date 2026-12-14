@@ -20,7 +20,9 @@ The controls have different purposes and must not be merged.
 - Signed out: compact rectangular **Account** button. The label must fit; it must not be forced into a 44 × 44 square.
 - Signed in: a round/compact account-avatar control with a visible menu/burger affordance.
 - The authenticated account control opens an accessible account menu. Hover may reveal it on desktop, but click, keyboard and touch must also work.
-- The menu provides at least **Account Profile** and **Sign out**.
+- The menu provides **Dashboard** (the private User Dashboard) and **Sign out**.
+- A **Public profile** menu entry appears only when the owner has explicitly published a public profile. It opens the separate public-facing profile page; it must never replace or expose the private Dashboard.
+- Profile creation, editing, preview and publication controls remain in the authenticated Dashboard. An unpublished profile does not receive a misleading public-profile menu link.
 - The Account control must not be labelled Log In or Sign Up.
 
 ### Wallet button
