@@ -253,7 +253,7 @@ At minimum, test:
 7. A counterparty cannot retrieve information about a different account by changing an account ID or transaction reference.
 8. A transaction cannot disclose a field before the defined stage, to an unverified recipient, or for a purpose outside its approved transaction type.
 9. An owner can edit and unpublish their public page without losing account, Dashboard or eligible transaction access.
-10. The authenticated Account menu orders Public profile first (only while published), Dashboard second and Settings third; Sign out remains in a separate section at the bottom.
+10. The authenticated Account menu always places AstroCrown Network first and AstroCrown Market Discovery second, followed by My Profile, Dashboard and Settings; Sign out remains in a separate section at the bottom.
 11. The existing owner-wallet sign-in, linked-wallet scope, administrator separation and wallet-session restoration tests continue to pass.
 12. Profile creation or publication does not create Genesis records, accept payments, request blockchain transactions or enable token approvals.
 
