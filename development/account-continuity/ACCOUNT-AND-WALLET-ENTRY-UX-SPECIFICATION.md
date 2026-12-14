@@ -22,9 +22,12 @@ The controls have different purposes and must not be merged.
 - The authenticated account control opens an accessible account menu. Hover may reveal it on desktop, but click, keyboard and touch must also work.
 - Keep the shared AstroCrown site header visible and usable across the homepage, User Dashboard, Administrator Dashboard, central Settings, public profile pages, community pages and financial-interaction pages such as P2P. It must not disappear when the page content or route changes.
 - Keep the same header available while the user scrolls, using a sticky/persistent layout that does not obscure content, dialogs, keyboard focus or mobile safe areas.
-- The menu provides **Dashboard** (the private User Dashboard), **Settings**, and **Sign out**.
-- **Settings** opens the central account Settings area directly from the current page. Users must not have to return to the Dashboard or a public profile page to reach account settings.
-- A **Public profile** menu entry appears only when the owner has explicitly published a public profile. It opens the separate public-facing profile page; it must never replace or expose the private Dashboard.
+- Arrange the authenticated Account menu destinations in this order:
+  1. **Public profile** — first/top, and shown only when the owner has explicitly published a public profile. Omit the entry entirely while the profile is unpublished.
+  2. **Dashboard** — second; opens the private User Dashboard.
+  3. **Settings** — third; opens the central account Settings area directly from the current page. Users must not have to return to the Dashboard or a public profile page to reach account settings.
+- Place **Sign out** at the bottom of the menu in its own visually separated section, apart from the navigation destinations.
+- The Public profile destination opens the separate public-facing profile page; it must never replace or expose the private Dashboard.
 - Public-profile editing, preview and publication controls are not placed in a dedicated public-profile settings section. The canonical Profile & identity settings and contextual disclosure preferences are in central **Settings**.
 - An unpublished profile does not receive a misleading public-profile menu link.
 - The Account control must not be labelled Log In or Sign Up.
