@@ -44,20 +44,26 @@ The owner should not need to maintain one handle, display name and avatar for th
 
 The handle, display name and avatar do not become public merely because they are stored in Profile Settings. Saving a value is distinct from publishing it.
 
-## 2. Settings placement and separate public page
+## 2. Persistent global header and central Settings access
 
-The current authenticated route `#account` renders the private User Dashboard. Its current **Profile & avatar** card is a private dashboard setting, not a public profile. The existing primary-wallet details are private account information and must remain protected.
+The AstroCrown site header is the persistent global navigation shell. Keep it visible and usable across the homepage, private User Dashboard, Administrator Dashboard, central Settings, public profile pages, community pages and financial-interaction pages such as P2P. Do not replace it with a separate page-specific header or hide it when the main content changes.
 
-The intended navigation is:
+The header must remain accessible while the user scrolls. Use an appropriate sticky/persistent positioning approach that does not obscure page content, dialogs, keyboard focus, mobile safe areas or transaction information. Keep the same established AstroCrown brand and navigation structure rather than creating different versions for different sections.
 
-- **Dashboard** opens the private User Dashboard.
-- **Settings** contains **Profile & identity**, where the owner edits the shared handle, display name, avatar, biography and related disclosure choices.
-- **Public profile** opens the separate public-facing page only when the owner has explicitly published one.
-- **Sign out** ends the ordinary account session.
+The existing Account control remains the entry point to the authenticated account menu; the separate Wallet control retains its independent wallet-connection purpose. While signed in, the Account menu should provide:
 
-When no public profile is published, do not show a public-profile menu link that leads to an empty or misleading page. The owner may still set a handle, display name and avatar for private Dashboard and eligible contextual interactions without publishing a public page.
+- **Dashboard** — opens the private User Dashboard.
+- **Settings** — opens the central account Settings area from the current page, without requiring the user to return to the Dashboard.
+- **Public profile** — opens the separate public-facing page only when the owner has explicitly published one.
+- **Sign out** — ends the ordinary account session.
 
-The public page is a presentation of selected Profile Settings values, not a second profile database with independently diverging copies of those values. It can later display public posts, contributions and other separately approved information.
+The **Settings** destination is a central, global settings area, not a panel that belongs exclusively to the Dashboard or to a Public Profile page. Profile & identity, privacy and contextual disclosure preferences, and other account-level settings should be organized there. The exact grouping can evolve as real settings are implemented. A page-specific feature may still show controls needed to complete that feature, but it must not create a duplicate source of truth for account-wide settings.
+
+The current authenticated route `#account` renders the private User Dashboard. Its existing **Profile & avatar** card is a private account-interface setting, not a public profile. The existing primary-wallet details are private account information and must remain protected. Move canonical owner-managed profile attributes into central Settings rather than expanding the Dashboard into a large settings catalogue.
+
+When no public profile is published, do not show a public-profile menu link that leads to an empty or misleading page. The owner may still set a handle, display name and avatar in Settings for private Dashboard and eligible contextual interactions without publishing a public page.
+
+The public page is a presentation of selected Profile Settings values, not a second profile database with independently diverging copies of those values. It can later display public posts, contributions and other separately approved information. It is a presentation surface, not a settings destination; profile editing and disclosure choices remain accessible through the persistent global header's Account menu → Settings.
 
 The separate Administrator Dashboard and its server-enforced role and wallet step-up remain unchanged.
 
