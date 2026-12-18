@@ -110,13 +110,16 @@ Before implementation, produce a threat model and a minimal program specificatio
 
 ### 5.1 Mandatory network and asset compatibility gate
 
+**Practical protection target:** prevent two common, detectable mistakes before funds are sent: (1) a recipient address that clearly belongs to a different network/address family than the selected sending network, and (2) an incomplete or malformed address. These checks reduce avoidable loss; they do not prove that a valid destination belongs to the intended person.
+
 **AstroCrown must never sign, submit or broadcast a transaction when it has positively identified any network, chain, asset or destination-compatibility mismatch. This rule applies universally across every network and asset AstroCrown supports—not only Solana-to-TRON or USDT.** It is a non-bypassable safety invariant, not a warning that the user can dismiss.
 
 Before authorization/signing and again immediately before submission, validate the complete transfer intent against the actual transaction:
 
 - The selected sending network/chain and the recipient's intended receiving network/chain.
 - The exact asset identity on that network, such as a verified token contract address or mint, not merely a ticker/name such as USDT, USDC or POL.
-- The recipient address against the selected network's actual address format and the intended asset destination. Validate the complete address, including its required length/decoded byte length, permitted alphabet/encoding, checksum or network/version prefix where applicable, and any required structure. Reject truncated, incomplete, malformed or impossible addresses—including an address that is too short or is missing required characters/sections for that address type.
+- The recipient address against the selected network's actual address format. Where the format defines a recognizable leading character sequence, prefix or version byte, use it as an early network/address-family check (for example, to detect an address that plainly has a different network family's format). Then validate the complete address using that format's required length/decoded byte length, permitted alphabet/encoding, checksum and structural rules. Reject truncated, incomplete, malformed or impossible addresses—including an address that is too short or is missing required characters/sections.
+- Treat a recognizable prefix as a screening signal, not universal proof of the exact blockchain: some networks share address formats, and an address may be syntactically valid on more than one network. Where the format cannot distinguish networks, use the user's explicit network selection or trusted recipient/payment-request metadata; never guess.
 - Any chain-specific destination requirements, including memo/tag/payment identifiers, token standard, network-specific asset representation and destination account requirements.
 - The actual transaction instructions and destination encoded in the transaction, so the transaction cannot differ from what the user reviewed.
 
@@ -130,6 +133,8 @@ Required behaviour:
 - **Compatible and verified:** continue to the normal final review and explicit user confirmation.
 - Never silently bridge, swap, wrap, convert, reroute or change the asset/network to make an incompatible transfer appear compatible.
 - Perform the compatibility checks on trusted application/backend or on-chain validation boundaries as appropriate, not solely in the extension UI. Revalidate the exact transaction immediately before submission to prevent stale data or transaction substitution.
+
+**Limit of recipient verification:** even when an address is complete, passes the selected network's format/checksum rules and is compatible with the selected asset/network, AstroCrown generally cannot infer whether it is the intended recipient's address. A valid address may still belong to the wrong person or wallet. Proving recipient identity/ownership requires trusted recipient information, such as a payment request or verified profile, or confirmation through another trusted channel. Do not claim that syntax, length, checksum or network-prefix checks prove ownership.
 
 The first Send release remains Solana-only as stated in section 2.2. This universal rule nevertheless governs that release and every future network/asset integration; adding a network or asset must include its mismatch tests before it can be enabled.
 
@@ -249,6 +254,7 @@ Do not call AstroCrown Send ready until all applicable criteria pass:
 14. Network/chain/asset compatibility is checked against the exact reviewed transaction; every positively identified mismatch across all supported networks and assets is blocked before signing or broadcasting, with no user override. Ambiguous or unverifiable recipient intent is resolved before sending.
 15. Automated tests cover wrong-network, wrong-chain, wrong-token-contract/mint, same-format cross-chain addresses, required memo/tag errors, and transaction substitution; each must be rejected before signing or submission.
 16. Automated address-validation tests cover too-short and truncated addresses, missing required characters/sections, invalid characters/encoding, checksum failures and malformed network prefixes for every supported address type. Invalid/incomplete addresses must be blocked before signing or submission, without autocorrection or a user override.
+17. Tests demonstrate that recognizable wrong address-family prefixes are blocked when they conflict with the selected network, while shared/ambiguous address formats are not falsely claimed to identify a unique network. Documentation and UI must distinguish format/network checks from recipient-identity verification.
 
 ## 10. Related repository context
 
