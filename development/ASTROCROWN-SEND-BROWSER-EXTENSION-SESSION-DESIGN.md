@@ -1,0 +1,229 @@
+# AstroCrown Send — Browser Extension and Low-Friction Session Design
+
+**Status:** Product/technical direction approved for future planning; not implemented.  
+**Priority:** After ACROWN and the existing ACROWN Paymaster are ready for public operation.  
+**Initial network:** Solana Mainnet, with Solana Devnet used for development and qualification.  
+**Scope:** Design record only. This document does not authorize deployment, paid services, mainnet transactions, a new smart contract, or a wallet-spending authorization.
+
+## 1. Product objective
+
+AstroCrown Send should provide a very low-friction way to view and transfer supported stablecoins from a browser sidebar/extension, using the user's existing wallet as the asset owner and initial authorization authority.
+
+The intended user experience is:
+
+1. Install the AstroCrown Send browser extension (initially target Chromium-based browsers, including Chrome and Microsoft Edge).
+2. Open AstroCrown Send from the browser toolbar or sidebar.
+3. Press one clear **Activate Send** button.
+4. AstroCrown invokes the selected wallet's normal connection/unlock flow. If the wallet is locked, the wallet itself—not AstroCrown—asks the user for its password or unlock method.
+5. The user grants one clearly explained initial authorization for the AstroCrown Send session and its narrowly scoped capabilities.
+6. The external wallet popup can close. The user continues using AstroCrown Send in its sidebar without opening the wallet and approving every ordinary transfer individually.
+7. The user chooses USDT or USDC, enters the recipient and amount, reviews the exact transfer and AstroCrown fee, then confirms inside AstroCrown Send.
+8. The AstroCrown-authorized session mechanism signs only the permitted operation; the ACROWN Paymaster sponsors the Solana network fee.
+9. When the session is locked, expires, is revoked, or cannot be verified safely, sending stops. The user activates it again through the wallet.
+
+The goal is **one initial wallet authorization per active Send session, not a recurring external-wallet approval for every transfer**.
+
+## 2. Core product decisions
+
+### 2.1 Browser extension and sidebar first
+
+- Prefer a small browser extension with a sidebar/side-panel experience over a separate desktop application.
+- Keep the extension primarily as a user interface and secure session client; reuse AstroCrown's existing backend and wallet-adapter conventions wherever practical.
+- Start with Chromium-based desktop browsers. Qualify Chrome and Edge separately; do not assume every browser has identical side-panel APIs or wallet-provider behaviour.
+- Do not build a second full wallet, custody layer, or independent blockchain stack inside the extension.
+- A lightweight hosted Send interface may be used where it materially reduces extension complexity, but session credentials and privileged operations must remain within a carefully designed extension security boundary.
+
+### 2.2 Supported transfer experience
+
+Initial public scope should be deliberately narrow:
+
+- Solana Mainnet only.
+- Genuine, explicitly allowlisted Solana USDT and USDC mint addresses only.
+- USDT transfer: recipient receives the requested USDT amount; the disclosed AstroCrown service fee is collected in USDT.
+- USDC transfer: recipient receives the requested USDC amount; the disclosed AstroCrown service fee is collected in USDC.
+- The existing ACROWN Paymaster pays the underlying SOL network fee.
+- The sender does not need to hold SOL or ACROWN for an eligible sponsored transfer.
+- The recipient does not need an AstroCrown account or the AstroCrown Send extension.
+- The recipient's token account may need to be created. Any rent-exempt account funding/deposit is distinct from a network transaction fee and must be identified and disclosed before confirmation. It must not be silently represented as an ordinary Paymaster fee.
+- No cross-chain transfer, bridge, swap, arbitrary token, token deployment, or general-purpose transaction signing in the first Send release.
+
+### 2.3 No arbitrary cumulative allowance as the default UX
+
+The user should not repeatedly return to the external wallet merely because a fixed cumulative spending allowance has been exhausted.
+
+The intended policy is:
+
+- No mandatory fixed daily/monthly cumulative spending cap solely to force reauthorization.
+- No fixed transaction-count quota.
+- The authorization is scoped to the permitted stablecoin transfer operation and remains usable during the valid AstroCrown Send session.
+- The user sees and confirms each recipient, transfer amount, and fee in AstroCrown Send.
+- AstroCrown may apply transparent anti-abuse, service-availability, compliance, operational or risk controls where necessary, but they must not be disguised as wallet allowance resets. Any exceptional hold or limit must be explained.
+- The session has a defined maximum lifetime and can be locked or revoked. A time/session boundary is not a promise that a browser extension can always observe the external wallet's exact lock state.
+
+## 3. Wallet unlock, popup closure and session lifecycle
+
+These are separate states and must not be conflated:
+
+| State/event | Required AstroCrown behaviour |
+|---|---|
+| User opens AstroCrown Send | Passively inspect the previously selected provider/session; do not trigger an unsolicited permission request. |
+| User presses **Activate Send** | Invoke the selected wallet's documented connection/unlock flow. |
+| Wallet is locked | Let the wallet itself display its password/unlock UI. AstroCrown must never request, receive, store or relay the wallet password, seed phrase or private key. |
+| Wallet unlocks and user grants initial authorization | Establish the scoped Send session after verifying the exact wallet address, network and authorization. |
+| Wallet popup closes while the wallet remains unlocked | Keep AstroCrown Send active. Closing a wallet popup is not equivalent to locking the wallet. |
+| Wallet reports a reliable lock/disconnect/revocation event | Immediately stop new Send operations and lock/destroy the local session credentials. |
+| Wallet does not expose a reliable lock signal | Do not claim that AstroCrown can detect every external lock. Apply an independent AstroCrown session lock, explicit user lock, inactivity timeout and absolute expiry; revalidate the provider before session activation or renewal. |
+| Browser/extension restarts | Default to locked unless the session can be securely resumed and revalidated under the approved threat model. Never infer active authorization from a remembered public address alone. |
+| User presses **Lock Send** | Immediately disable signing and erase/lock session secrets in the extension. |
+| User revokes on-chain authorization | Stop immediately when detected; invalidate local session. Explain that an on-chain revocation is distinct from merely disconnecting the website or closing the extension popup. |
+| Session expires or authorization becomes unverifiable | Fail closed; require explicit reactivation through the wallet. |
+
+**Important platform limitation:** many browser wallets distinguish closing their popup from locking the wallet, and provider APIs do not universally expose a reliable lock-state event. Therefore, the product must not promise perfect, instantaneous detection of every external wallet lock across every provider. The design should combine provider events where available with an AstroCrown-controlled session lock and expiry. This limitation must be tested and explained accurately for each supported wallet.
+
+## 4. Authorization and signing architecture to investigate
+
+The preferred direction is a narrowly scoped session-signing design, not collection or storage of the user's primary wallet key.
+
+A candidate architecture for security research:
+
+1. The user's primary wallet performs the initial connection and signs the initial authorization/on-chain setup.
+2. The user authorizes an AstroCrown-controlled Solana program/PDA arrangement for the exact supported token accounts and permitted transfer behaviour.
+3. A temporary session key is created and protected within the extension's security boundary.
+4. The session key can request only the approved AstroCrown Send operation. It cannot sign arbitrary transactions or change the user's primary owner identity.
+5. The on-chain program validates the session, approved token mint, source token account, destination, amount, fee calculation, session expiry and replay protection.
+6. The program performs the permitted token movements atomically through the Token Program; the ACROWN Paymaster is the transaction fee payer.
+7. The session can be locked, expired or revoked, and the owner has an understandable path to revoke any persistent on-chain authority.
+
+This is a **design candidate, not an implementation specification**. In particular:
+
+- Standard SPL Token delegation has a fixed token allowance and one active delegate per token account. It does not, by itself, provide a recurring time-based allowance, recipient policy, per-transfer policy, or session lock.
+- A program-controlled PDA may be able to enforce policy around delegated token movement, but the exact authority model, token-program compatibility, revoke semantics, session-key security and account ownership constraints must be proven before code is written.
+- A non-extractable browser key or extension-stored secret is not automatically safe from a compromised extension, malicious local software, browser-profile compromise or XSS. Threat-model and storage design are mandatory.
+- Do not store the user's wallet password, seed phrase, private key or primary wallet signing key.
+- Do not silently replace an existing token delegate. Detect existing authority and explain conflicts; preserve other wallet/application permissions.
+- The user's primary wallet connection permission is not the same thing as permission to spend tokens. The initial spending authorization must be separately explained and explicitly approved.
+- No unlimited general-purpose delegate or arbitrary transaction-signing capability.
+
+Before implementation, produce a threat model and a minimal program specification, then obtain independent security review. If the desired low-friction model cannot be achieved without unsafe authority, prefer a clear session reactivation over weakening custody or authorization boundaries.
+
+## 5. Transfer confirmation and transaction integrity
+
+Every transfer must be reviewed inside AstroCrown Send before it is submitted:
+
+- Exact recipient address and Solana network.
+- Exact token identity (verified mint), amount and decimals.
+- Exact AstroCrown fee and fee asset.
+- Any token-account creation/rent deposit, separately itemized.
+- Total sender debit and recipient net receipt.
+- Clear status: prepared, signed/submitted, confirmed, failed or unknown/pending verification.
+
+For USDT transfers, the service fee is charged in USDT. For USDC transfers, the service fee is charged in USDC. The user should not need a second stablecoin balance for the fee.
+
+The recipient transfer and AstroCrown fee collection should be atomic where technically possible. A failed transaction may still cost the Paymaster SOL if it reaches the network and fails; simulation, validation, sponsor budgets, replay protection, rate/abuse controls and reconciliation are required. Never promise that every failed transaction is cost-free to AstroCrown.
+
+The extension must track transaction signatures and independently verify chain status. Closing a wallet or extension after submission must not be interpreted as proof of failure and must never cause an automatic duplicate transfer.
+
+## 6. User interface requirements
+
+The sidebar should include:
+
+- Wallet/provider name, exact shortened address and verified connection/session state.
+- Solana network clearly identified.
+- USDT and USDC balances from verified on-chain reads.
+- **Activate Send**, **Lock Send**, **Send**, and **Receive** actions.
+- Send form with recipient address/QR, token, amount and fee preview.
+- Transaction history with incoming/outgoing direction, asset, amount, timestamp, status and independent Solana explorer link.
+- Session state and authorization details: active/locked, expiry, supported token accounts, and revocation guidance.
+- Clear unavailable/locked/revoked states. Never show a stale wallet as connected or show stale balances as current.
+- Privacy-preserving balance hiding and safe address copying.
+- Unknown/spam tokens hidden from the default supported-asset view.
+
+Transaction history should remain readable when the wallet is closed or disconnected. New transfers must be disabled until the session is safely active.
+
+## 7. Security, abuse and cost controls
+
+Low user friction must not become an unlimited public subsidy or an unrestricted spending authority.
+
+Required controls include:
+
+- Strict token mint allowlist and exact network verification.
+- Server/program-side validation; never trust extension-only checks.
+- Simulation and transaction-shape validation before sponsor approval.
+- Sponsor budget monitoring, per-wallet and aggregate abuse detection, rate controls and emergency pause.
+- Protection against replay, duplicate submission, address substitution, stale blockhashes and malicious transaction modification.
+- No arbitrary transaction instructions passed through the session signer.
+- Clear fee quote and explicit user confirmation for every transfer.
+- Monitoring of token fees collected versus SOL sponsorship costs, including failed transaction costs.
+- No paid infrastructure, API, RPC, hosting or provider dependency until its crypto-payment compatibility and economic viability are established and separately authorized.
+- Preserve the project's $0/no-card, free-tier-first constraints during development. Do not enable paid Cloudflare services, paid RPC plans, production infrastructure or mainnet sponsorship without separate approval.
+
+## 8. Development and release sequence
+
+This is intentionally a later-stage feature. Do not let it delay completion of the core AstroCrown website, ACROWN readiness or the existing wallet/account work.
+
+### Phase 0 — Preserve the design
+
+- Keep this document as the discoverable product/technical decision.
+- No Send extension, session program, token delegation or Paymaster changes are required now.
+
+### Phase 1 — ACROWN and Paymaster readiness
+
+- Complete ACROWN's launch requirements and the existing Paymaster/Oracle architecture.
+- Establish public fee disclosure, settlement accounting, sponsor controls, monitoring, emergency pause and independently auditable records.
+- Verify that the Paymaster can support the required Solana fee-payer flow without exposing private keys or requiring the user to hold SOL.
+- Do not assume the Send feature is ready merely because the existing Paymaster works for AstroCrown's own platform operations.
+
+### Phase 2 — Technical proof on Devnet
+
+- Prove the transaction fee-payer flow with test USDT/USDC equivalents and qualified wallets.
+- Prove the proposed session-key/program authority model, revocation, expiry, wallet-lock handling and extension restart behaviour.
+- Test the exact wallet provider APIs; distinguish popup closure, provider disconnect, account change and wallet lock.
+- Demonstrate that unauthorized instructions, token mints, recipients, amounts, replay attempts and expired sessions are rejected.
+- Test account creation/rent funding and failed-transaction sponsor costs.
+- Use synthetic balances and test tokens only; no real-value Mainnet transfers.
+
+### Phase 3 — Minimal browser extension
+
+- Build the smallest Chromium Manifest V3 extension and sidebar interface.
+- Reuse existing qualified wallet adapters where appropriate; do not destabilize Account wallet connection.
+- Keep session signing and secrets in the reviewed extension security boundary.
+- Qualify Chrome and Edge, then each wallet individually. Do not infer provider support from another wallet brand or another browser.
+
+### Phase 4 — Security and economic qualification
+
+- Independent review/audit of the Solana program, session authorization, extension storage, Paymaster validation and revocation.
+- Abuse/load testing, sponsor cost stress tests, failure/replay tests and operational runbooks.
+- Confirm expected USDT/USDC fee revenue covers SOL sponsorship, provider/RPC costs, failed transactions, security operations and a sustainable margin.
+- Publicly document fee policy and audit trail.
+
+### Phase 5 — Mainnet release decision
+
+- Only after ACROWN and Paymaster are publicly ready, all required audits and qualifications pass, and the user separately authorizes Mainnet activation.
+- Start with a deliberately narrow Solana USDT/USDC transfer scope.
+- No automatic expansion to other networks or arbitrary tokens.
+
+## 9. Acceptance criteria
+
+Do not call AstroCrown Send ready until all applicable criteria pass:
+
+1. User connects and authorizes once through the external wallet; wallet password is entered only in that wallet.
+2. Closing the wallet popup does not unnecessarily interrupt an otherwise valid Send session.
+3. The supported session can execute repeated eligible transfers without an external-wallet approval popup for each transfer.
+4. Every transfer still requires a clear user action and confirmation inside AstroCrown Send.
+5. The session cannot sign arbitrary transactions or move unsupported assets.
+6. Wallet lock/disconnect/revoke behaviour is accurately detected where exposed; otherwise AstroCrown's own lock/expiry safeguards fail closed.
+7. Session credentials are protected, scoped, revocable and independently reviewed.
+8. USDT transfer fees are collected in USDT; USDC transfer fees are collected in USDC.
+9. The recipient receives the requested amount, with any sender-paid fees itemized separately.
+10. The ACROWN Paymaster pays eligible Solana network fees; the sender does not need SOL or ACROWN.
+11. Closing/reopening the browser or wallet cannot create duplicate transfers or falsely report a transaction result.
+12. Balances and transaction history remain accurate and independently verifiable.
+13. Cost, abuse, security and operational controls are qualified before public Mainnet use.
+
+## 10. Related repository context
+
+- [Wallet integration readiness](../account-continuity/WALLET-INTEGRATION-READINESS.md) — current account wallet adapter and qualification boundaries.
+- [Wallet connection success confirmation](../account-continuity/WALLET-CONNECTION-SUCCESS-CONFIRMATION.md) — distinction between browser connection state and durable spending authorization.
+- [AstroCrown Web README](../../README.md) — top-level entry point to this future Send design.
+
+**Decision summary:** Build AstroCrown Send later as a lightweight browser extension/sidebar. Aim for one initial wallet unlock and scoped session authorization, followed by repeated in-extension USDT/USDC transfers without a wallet approval popup for each transaction. Do not impose an arbitrary cumulative allowance as the default user experience. Use an independently reviewed, narrowly scoped session/program architecture; do not claim perfect external-wallet lock detection where providers do not expose it. Keep the feature behind ACROWN and Paymaster public-launch readiness.
