@@ -116,7 +116,7 @@ Before authorization/signing and again immediately before submission, validate t
 
 - The selected sending network/chain and the recipient's intended receiving network/chain.
 - The exact asset identity on that network, such as a verified token contract address or mint, not merely a ticker/name such as USDT, USDC or POL.
-- The recipient address against the intended network and asset destination. Address-format validation alone is not proof that the address belongs to the intended network or can receive the asset.
+- The recipient address against the selected network's actual address format and the intended asset destination. Validate the complete address, including its required length/decoded byte length, permitted alphabet/encoding, checksum or network/version prefix where applicable, and any required structure. Reject truncated, incomplete, malformed or impossible addresses—including an address that is too short or is missing required characters/sections for that address type.
 - Any chain-specific destination requirements, including memo/tag/payment identifiers, token standard, network-specific asset representation and destination account requirements.
 - The actual transaction instructions and destination encoded in the transaction, so the transaction cannot differ from what the user reviewed.
 
@@ -124,8 +124,9 @@ Examples include (but are not limited to) sending an asset on Solana to a recipi
 
 Required behaviour:
 
-- **Definite mismatch:** hard-block the transfer before signing or broadcasting. Show a clear explanation identifying the conflicting network and/or asset, and tell the user what needs correcting. The user must correct the network, asset or recipient details and generate a new review; there is no “proceed anyway” override for a positively identified mismatch.
+- **Definite network/asset mismatch or invalid/incomplete address:** hard-block the transfer before signing or broadcasting. This includes addresses that are too short, truncated, missing required characters/sections, malformed, have an invalid checksum/encoding, or cannot be decoded/parsed for the selected network and address type. Show a clear, specific message explaining what failed and ask the user to obtain or enter the complete, valid destination. There is no “proceed anyway” override for a positively identified mismatch or invalid address.
 - **Cannot reliably verify:** do not label the transfer safe. Request the missing recipient/network/asset information or require the user to verify it. Do not infer intended network solely from an address format where that format is shared or ambiguous.
+- Do not silently pad, truncate, autocorrect, normalize into a different destination, or otherwise guess missing address characters. A user must re-enter or paste the complete address and review it again.
 - **Compatible and verified:** continue to the normal final review and explicit user confirmation.
 - Never silently bridge, swap, wrap, convert, reroute or change the asset/network to make an incompatible transfer appear compatible.
 - Perform the compatibility checks on trusted application/backend or on-chain validation boundaries as appropriate, not solely in the extension UI. Revalidate the exact transaction immediately before submission to prevent stale data or transaction substitution.
@@ -172,6 +173,7 @@ Required controls include:
 
 - Strict allowlist of verified asset identities (network/chain plus contract or mint) and exact network/asset compatibility enforcement; never rely on ticker/name or address shape alone.
 - Non-bypassable pre-signing and pre-submission mismatch gate: any positively identified network, chain, asset or destination incompatibility blocks the transaction across all supported networks and assets. Unverifiable intent must be resolved before sending.
+- Network/address-type-specific full-address validation: reject incomplete, truncated, too-short, malformed, invalid-checksum or otherwise impossible destination addresses before signing or submission. Never guess or silently repair missing characters.
 - Server/program-side validation; never trust extension-only checks.
 - Simulation and transaction-shape validation before sponsor approval.
 - Sponsor budget monitoring, per-wallet and aggregate abuse detection, rate controls and emergency pause.
@@ -246,6 +248,7 @@ Do not call AstroCrown Send ready until all applicable criteria pass:
 13. Cost, abuse, security and operational controls are qualified before public Mainnet use.
 14. Network/chain/asset compatibility is checked against the exact reviewed transaction; every positively identified mismatch across all supported networks and assets is blocked before signing or broadcasting, with no user override. Ambiguous or unverifiable recipient intent is resolved before sending.
 15. Automated tests cover wrong-network, wrong-chain, wrong-token-contract/mint, same-format cross-chain addresses, required memo/tag errors, and transaction substitution; each must be rejected before signing or submission.
+16. Automated address-validation tests cover too-short and truncated addresses, missing required characters/sections, invalid characters/encoding, checksum failures and malformed network prefixes for every supported address type. Invalid/incomplete addresses must be blocked before signing or submission, without autocorrection or a user override.
 
 ## 10. Related repository context
 
