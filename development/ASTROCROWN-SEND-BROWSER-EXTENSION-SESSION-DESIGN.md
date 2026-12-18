@@ -108,6 +108,30 @@ Before implementation, produce a threat model and a minimal program specificatio
 
 ## 5. Transfer confirmation and transaction integrity
 
+### 5.1 Mandatory network and asset compatibility gate
+
+**AstroCrown must never sign, submit or broadcast a transaction when it has positively identified any network, chain, asset or destination-compatibility mismatch. This rule applies universally across every network and asset AstroCrown supports—not only Solana-to-TRON or USDT.** It is a non-bypassable safety invariant, not a warning that the user can dismiss.
+
+Before authorization/signing and again immediately before submission, validate the complete transfer intent against the actual transaction:
+
+- The selected sending network/chain and the recipient's intended receiving network/chain.
+- The exact asset identity on that network, such as a verified token contract address or mint, not merely a ticker/name such as USDT, USDC or POL.
+- The recipient address against the intended network and asset destination. Address-format validation alone is not proof that the address belongs to the intended network or can receive the asset.
+- Any chain-specific destination requirements, including memo/tag/payment identifiers, token standard, network-specific asset representation and destination account requirements.
+- The actual transaction instructions and destination encoded in the transaction, so the transaction cannot differ from what the user reviewed.
+
+Examples include (but are not limited to) sending an asset on Solana to a recipient address/request intended for TRON; selecting the wrong EVM chain even where the same hexadecimal address is syntactically valid on both chains; choosing a different token contract or mint that shares the same ticker; or omitting/misplacing a required memo or destination tag.
+
+Required behaviour:
+
+- **Definite mismatch:** hard-block the transfer before signing or broadcasting. Show a clear explanation identifying the conflicting network and/or asset, and tell the user what needs correcting. The user must correct the network, asset or recipient details and generate a new review; there is no “proceed anyway” override for a positively identified mismatch.
+- **Cannot reliably verify:** do not label the transfer safe. Request the missing recipient/network/asset information or require the user to verify it. Do not infer intended network solely from an address format where that format is shared or ambiguous.
+- **Compatible and verified:** continue to the normal final review and explicit user confirmation.
+- Never silently bridge, swap, wrap, convert, reroute or change the asset/network to make an incompatible transfer appear compatible.
+- Perform the compatibility checks on trusted application/backend or on-chain validation boundaries as appropriate, not solely in the extension UI. Revalidate the exact transaction immediately before submission to prevent stale data or transaction substitution.
+
+The first Send release remains Solana-only as stated in section 2.2. This universal rule nevertheless governs that release and every future network/asset integration; adding a network or asset must include its mismatch tests before it can be enabled.
+
 Every transfer must be reviewed inside AstroCrown Send before it is submitted:
 
 - Exact recipient address and Solana network.
@@ -146,7 +170,8 @@ Low user friction must not become an unlimited public subsidy or an unrestricted
 
 Required controls include:
 
-- Strict token mint allowlist and exact network verification.
+- Strict allowlist of verified asset identities (network/chain plus contract or mint) and exact network/asset compatibility enforcement; never rely on ticker/name or address shape alone.
+- Non-bypassable pre-signing and pre-submission mismatch gate: any positively identified network, chain, asset or destination incompatibility blocks the transaction across all supported networks and assets. Unverifiable intent must be resolved before sending.
 - Server/program-side validation; never trust extension-only checks.
 - Simulation and transaction-shape validation before sponsor approval.
 - Sponsor budget monitoring, per-wallet and aggregate abuse detection, rate controls and emergency pause.
@@ -219,6 +244,8 @@ Do not call AstroCrown Send ready until all applicable criteria pass:
 11. Closing/reopening the browser or wallet cannot create duplicate transfers or falsely report a transaction result.
 12. Balances and transaction history remain accurate and independently verifiable.
 13. Cost, abuse, security and operational controls are qualified before public Mainnet use.
+14. Network/chain/asset compatibility is checked against the exact reviewed transaction; every positively identified mismatch across all supported networks and assets is blocked before signing or broadcasting, with no user override. Ambiguous or unverifiable recipient intent is resolved before sending.
+15. Automated tests cover wrong-network, wrong-chain, wrong-token-contract/mint, same-format cross-chain addresses, required memo/tag errors, and transaction substitution; each must be rejected before signing or submission.
 
 ## 10. Related repository context
 
