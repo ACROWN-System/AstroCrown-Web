@@ -686,7 +686,7 @@ For any rule that makes a decision about user input or activity, classify the ev
 
 Do not use a heuristic as if it were authoritative proof. Do not make the system more restrictive simply to make negative-test counts look better. A security control that repeatedly prevents legitimate actions can itself create security, trust, retention and business risk.
 
-For irreversible or high-impact operations, maintain strong protection against confirmed invalid actions while being conservative about claiming that an action is invalid. Hard-block thresholds must be supported by evidence appropriate to the impact. A warning is not a substitute for a block when incompatibility is proven; a hard block is not justified merely because evidence is incomplete.
+For irreversible or high-impact operations, maintain strong protection against technically impossible actions and non-overridable security/platform boundaries while being conservative about claiming that a user's choice is invalid. A mismatch with the user's apparent goal, recipient request or likely best interest is not automatically a security violation. When the action is technically valid, permitted and concerns the user's own decision, prefer a clear warning with an informed override over an automatic block. Hard-block thresholds must be supported by evidence appropriate to the impact.
 
 ### Proportionate warnings and user verification
 
@@ -701,7 +701,16 @@ A useful warning should:
 
 Do not make a warning sound like a confirmed error. Do not make the user accept generic, unexplained warnings. Avoid showing repeated or low-value warnings for unchanged conditions; unnecessary warnings create alarm fatigue and make important warnings easier to ignore. Normal, supported actions without a meaningful risk signal should proceed through the ordinary user experience.
 
-Use blocking for a proven invalid/incompatible condition where proceeding is unsafe. Use warnings and verification for uncertain or unusual but still potentially valid conditions. The response must be proportionate to the evidence and the potential harm, not merely to how unusual an input looks.
+Use the following decision boundary:
+
+- **Block without override:** the action cannot be validly constructed or executed under the authoritative technical contract; required input is malformed/incomplete for the selected protocol; the action is unauthorized; it attempts an exploit, bypass, abuse or other prohibited security-sensitive behaviour; or it violates a clearly documented non-overridable platform rule designed to protect other users or system integrity.
+- **Warn with informed override:** the action is technically valid and permitted, but a concrete signal suggests it may be contrary to the user's own intended outcome, may result in a loss, or differs from information supplied by a recipient/payment request. Explain the actual discrepancy and plausible consequence, offer a clear way to review/change it, and allow the user to continue after a separate explicit acknowledgement.
+- **Proceed normally:** the action is supported and no meaningful risk signal exists. Do not add warnings merely because the user's valid choice is unusual.
+- **Uncertain:** explain what cannot be verified. Do not turn a guess, heuristic or missing external data into a definite error. Where the action remains technically valid and permitted, allow the user to decide after an appropriate warning.
+
+An informed override is not permission to bypass authentication, authorization, protocol validity, safety controls protecting other people, or platform security requirements. It is also not a liability waiver. Record warning/override evidence only where proportionate and necessary for transaction/support traceability; do not use it to shift AstroCrown's own responsibilities to the user or refuse legitimate support.
+
+The response must be proportionate to the evidence and the potential harm, not merely to how unusual an input looks.
 
 ### 25.3 Broad and scalable test coverage
 
