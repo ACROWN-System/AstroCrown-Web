@@ -710,6 +710,12 @@ Use the following decision boundary:
 
 An informed override is not permission to bypass authentication, authorization, protocol validity, safety controls protecting other people, or platform security requirements. It is also not a liability waiver. Record warning/override evidence only where proportionate and necessary for transaction/support traceability; do not use it to shift AstroCrown's own responsibilities to the user or refuse legitimate support.
 
+For every feature offering an override, test both sides of the control:
+- a valid, permitted user choice with a warning can continue after an explicit, informed user action;
+- the same control cannot be used to bypass an invalid protocol state, authentication, authorization, abuse prevention, prohibited security-sensitive action or a control protecting another user;
+- cancelling or editing remains straightforward, and the warning does not misrepresent uncertainty as certainty;
+- any acknowledgement record is limited to what is necessary to explain the user's choice and support the transaction; it is not treated as a waiver of rights or a substitute for AstroCrown's own obligations.
+
 The response must be proportionate to the evidence and the potential harm, not merely to how unusual an input looks.
 
 ### 25.3 Broad and scalable test coverage
