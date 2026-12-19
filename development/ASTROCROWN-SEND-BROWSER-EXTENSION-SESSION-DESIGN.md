@@ -135,6 +135,21 @@ Required behaviour:
 - **Unusual but not proven wrong — warn, do not block:** where a concrete signal deserves attention but the address remains valid and no definite technical/security prohibition applies, show a calm, specific warning and ask the user to double-check. Explain what was observed, what mistake it could indicate, what the possible loss/consequence could be, and what the user should verify (for example, confirm the selected network with the recipient or compare the full address through a trusted channel). Let the user edit or continue after an explicit acknowledgement.
 - A user's decision to continue after a warning may be recorded with the transaction review details and warning version for support/audit traceability, using data minimization. This record is not a liability waiver, does not transfer AstroCrown's own responsibilities to the user, and must not be used to refuse legitimate support.
 
+### Post-override outcome verification and learning
+
+When a user chooses **Continue anyway**, AstroCrown must not stop evaluating its own warning. Where technically and privacy-appropriately possible, verify the outcome using trustworthy evidence:
+
+- Re-check the actual submitted transaction and its network, asset/mint or contract, destination, amount and final chain status.
+- Distinguish **transaction execution** (for example, confirmed on-chain) from **goal achievement** (for example, the intended recipient actually received the intended asset and the user confirms this was the intended destination). A successful chain confirmation alone does not prove that the recipient was the person the user intended.
+- Where the result cannot establish whether the user's intended outcome was achieved, mark it **INCONCLUSIVE** rather than assuming the warning was right or the user was wrong.
+- Where appropriate, offer a small, optional, non-blocking question after the operation, such as **“Did this work as you intended?”** Do not repeatedly prompt, interrupt subsequent tasks or make feedback a condition of using the service.
+- Classify the warning outcome separately from the transaction outcome: **signal accurate / warning useful**, **false positive / warning unnecessary or based on inaccurate evidence**, **user outcome successful but warning signal was still factually accurate**, or **inconclusive**. An override alone does not prove the warning was false; a successful transaction alone does not prove recipient identity.
+- Keep the evidence minimal: warning rule/version, concrete trigger, selected action, relevant transaction reference/status and optional user feedback. Do not retain seed phrases, private keys, wallet passwords or unnecessary personal/recipient data.
+- When reliable evidence shows the user was right and AstroCrown's warning was wrong or unnecessarily restrictive, record a quality finding, correct the rule or threshold, and add a reproducible positive-path regression test. Review whether similarly affected legitimate users may have encountered the same problem.
+- Do not penalize, silently lower account trust, repeatedly warn, or restrict a user merely for overriding a warning. The purpose of post-action verification is to improve AstroCrown's judgement, not to punish users for choosing a permitted action.
+
+The purpose is mutual correction: AstroCrown informs the user before a risky action, then remains willing to learn from what actually happened. The system must be as accountable for mistaken warnings as it is for missed risks.
+
 Example warning for a technically valid but conflicting payment request:
 
 > **One detail does not match — please double-check**
@@ -279,6 +294,7 @@ Do not call AstroCrown Send ready until all applicable criteria pass:
 20. Use property-based and fuzz testing to generate large numbers of valid and invalid inputs, including edge cases and common user actions. Run a bounded deterministic corpus on each change and larger seeded runs (including million-case runs where useful and practical) in scheduled or release qualification. Preserve seeds and convert every discovered defect into a reproducible regression test.
 21. Test legitimate journeys from rare/edge cases through common/high-frequency flows, including typing, paste, QR/import and recipient/payment-request flows where supported. Report tested scope and observed false-positive results; never present a finite test corpus as proof that false positives are impossible in every untested case.
 22. Warning tests distinguish a meaningful but inconclusive signal from a proven error. A warning must state the observed signal, the possible consequence and what the user should verify; it must offer a clear edit/cancel path and, where the action remains valid, explicit confirmation before continuing. Known-good ordinary cases without a meaningful risk signal must not receive unnecessary warnings, and the same unchanged condition must not repeatedly trigger avoidable warning fatigue.
+24. After a user overrides a warning, verify the resulting operation wherever trustworthy evidence is available. Tests and audit records must distinguish chain/technical execution from whether the user's intended outcome was achieved, classify warning accuracy separately from transaction success, preserve inconclusive cases as inconclusive, and convert confirmed false warnings into positive-path regression tests. User feedback is optional and must not be required to complete a task.
 23. Automated tests verify that an informed override allows a technically valid, permitted user-choice transaction to continue, while the same override cannot bypass invalid protocol data, authentication/authorization, unsupported transaction instructions, spending limits that are genuine security controls, or protections for other users. Warning acknowledgement is not treated as a liability waiver.
 
 ## 10. Related repository context
