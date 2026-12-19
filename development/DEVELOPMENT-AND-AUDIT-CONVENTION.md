@@ -656,3 +656,91 @@ The governing principles are:
 
 Do not implement a generic notice that labels the whole website TEST NETWORKS ONLY when individual pages have different approved readiness and action states. If a required page notice is missing, stale, contradictory, or cannot be resolved to an approved source of truth, do not silently show a reassuring status or enable the affected restricted functionality.
 
+## 25. Legitimate-Path Coverage and False-Positive Prevention
+
+This section applies to feature design, implementation, integration, testing and qualification across AstroCrown development. It is especially important for any mechanism that can reject, block, deny, flag, hide, rate-limit, restrict, classify or otherwise interrupt a user's legitimate action. It also applies to ordinary positive user journeys: a feature is not well-tested merely because its error cases are covered.
+
+### 25.1 Positive-path testing is a first-class requirement
+
+For every feature or material change, identify and test:
+
+- the ordinary, expected user journey;
+- every supported legitimate input and interaction class;
+- legitimate edge cases, uncommon formats and less frequent but valid workflows;
+- common/high-frequency workflows and important end-to-end journeys;
+- recovery paths for interruptions, provider errors, refreshes, retries, account/network changes and other relevant conditions;
+- invalid, hostile, malformed or unsupported inputs, separately from valid-but-unusual inputs.
+
+Test from rare and boundary legitimate cases through to the most common user journeys. Do not assume that a path is invalid merely because it is unusual, unfamiliar, infrequently used, or different from the developer's preferred workflow.
+
+Where practical, build a known-good corpus from authoritative specifications, official SDK/parser test vectors, controlled synthetic fixtures and verified examples. Keep invalid/negative cases in a separate corpus. Do not mix the two or let an invalid-input generator accidentally define what counts as valid.
+
+### 25.2 False positives are defects, not proof of stronger security
+
+For any rule that makes a decision about user input or activity, classify the evidence and consequence:
+
+- **Confirmed invalid/incompatible:** an authoritative contract or deterministic rule proves the action cannot be valid or is incompatible. A hard block may be appropriate, particularly where proceeding could cause asset loss, security compromise or irreversible harm.
+- **Valid or supported:** the input or action satisfies the applicable contract. It must pass; an unnecessary block is a defect.
+- **Ambiguous or inconclusive:** available evidence does not prove the action is invalid. Do not convert uncertainty, heuristic suspicion, missing optional metadata, a provider outage, stale lookup or an unfamiliar but supported case into a definite error. Prefer a proportionate explanation, verification request or reversible step where suitable.
+- **Confirmed false positive:** a legitimate action was incorrectly blocked, denied, hidden, flagged or materially degraded. Record the exact conditions safely, remediate the rule, and add a regression case before closing the finding.
+
+Do not use a heuristic as if it were authoritative proof. Do not make the system more restrictive simply to make negative-test counts look better. A security control that repeatedly prevents legitimate actions can itself create security, trust, retention and business risk.
+
+For irreversible or high-impact operations, maintain strong protection against confirmed invalid actions while being conservative about claiming that an action is invalid. Hard-block thresholds must be supported by evidence appropriate to the impact. A warning is not a substitute for a block when incompatibility is proven; a hard block is not justified merely because evidence is incomplete.
+
+### 25.3 Broad and scalable test coverage
+
+Use test techniques appropriate to the input space and risk:
+
+- deterministic unit, integration and end-to-end examples for known cases;
+- property-based testing with generators for valid and invalid inputs;
+- fuzzing and mutation testing for boundary conditions and unexpected combinations;
+- differential testing against authoritative specifications or maintained reference implementations where appropriate;
+- combinatorial testing across supported networks, assets, wallets, browsers, account states, locales, input methods and feature settings;
+- replay of sanitized, consented, real-world defect cases where lawful and privacy-safe.
+
+For large input spaces, use seeded, reproducible runs. A practical test strategy may use a bounded, fast corpus on every change and much larger scheduled or release-qualification runs—including millions of generated cases where useful and computationally proportionate. Millions of random invalid strings alone are not meaningful coverage: generators must deliberately produce valid cases as well as invalid, ambiguous, boundary and adversarial cases.
+
+Store the random seed, generator/version, tested configuration, result summary and minimized reproduction for any discovered defect. Every confirmed failure becomes a permanent regression case. Avoid sending real-value transactions or exposing user secrets to test a hypothesis; use synthetic fixtures, local environments and test networks unless a separately approved qualification requires otherwise.
+
+### 25.4 Measure and report both sides of correctness
+
+For decision-making controls, report at least:
+
+- valid/known-good cases tested and how many passed;
+- false positives observed (legitimate cases incorrectly rejected or flagged);
+- invalid/negative cases tested and how many were correctly detected;
+- false negatives or unsafe acceptance cases observed;
+- coverage boundaries, unknowns, blocked tests and external dependencies.
+
+The target for the qualified known-good corpus is zero false blocks. Any observed false positive must be investigated and must not be dismissed as an acceptable side effect without a documented, evidence-based risk decision and appropriate authorization. Report the actual tested corpus and conditions; do not imply that a finite run proves zero false positives across every possible future input.
+
+For ordinary features that do not classify or block user actions, apply the same principle by testing supported positive user journeys and measuring whether the feature actually completes the intended task without unnecessary friction.
+
+### 25.5 Release and change gate
+
+Before a material feature or decision rule is promoted:
+
+1. Define authoritative validity rules and supported user behaviours before implementing the restriction.
+2. Review the known-good corpus with product, engineering and security perspectives; include legitimate rare cases, not only the expected happy path.
+3. Run positive, negative, boundary, regression and relevant cross-product tests on the exact candidate revision.
+4. Inspect every hard-block condition and every user-visible error for evidence, accuracy, clarity and a workable recovery path.
+5. Record false positives, false negatives, untested combinations and unresolved uncertainty honestly.
+6. Do not promote an unresolved high-impact false-positive defect or an unsafe false negative merely because the majority of tests pass.
+
+A test count, benchmark score or green CI result cannot replace inspection of whether the test cases represent legitimate user behaviour. Test quality matters as much as test volume.
+
+## 26. Durable User Value and Retained Trust
+
+AstroCrown should distinguish between attracting users and remaining valuable to them.
+
+Marketing, incentives, novelty and feature launches may help a platform attract attention or first-time use. Long-term adoption depends on users continuing to receive genuine value and having sound reasons to trust the platform. Product decisions should therefore assess both:
+
+- **Acquisition:** why would a person discover, try and choose this feature or service?
+- **Retention and non-regret:** after using it, why would the person continue choosing it, and what avoidable frustration, unfairness, uncertainty, unreliability or loss of control could make the person leave?
+
+Prioritize durable reasons to stay: consistent usefulness, dependable operation, fair and understandable rules, accurate information, privacy and security, accessible design, transparent costs, user control, interoperability where intended, and legitimate tasks that work without arbitrary obstruction.
+
+Do not rely on attention, temporary rewards, lock-in, manufactured urgency or friction that makes leaving difficult as substitutes for lasting value. Do not treat every user departure as user error; investigate whether product behaviour created a preventable reason to leave.
+
+No process can honestly guarantee that a platform will become or remain the world's most popular, or that it will never lose popularity. The practical ambition is to maximize the conditions for enduring adoption and systematically remove avoidable reasons for users to distrust, regret or abandon the platform. For every substantial product decision, ask both **“What gives people a reason to come?”** and **“What ensures we do not give them an unnecessary reason to leave?”**
