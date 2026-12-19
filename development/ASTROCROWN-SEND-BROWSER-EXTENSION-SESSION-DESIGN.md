@@ -266,6 +266,7 @@ Do not call AstroCrown Send ready until all applicable criteria pass:
 
 - [Wallet integration readiness](../account-continuity/WALLET-INTEGRATION-READINESS.md) — current account wallet adapter and qualification boundaries.
 - [Wallet connection success confirmation](../account-continuity/WALLET-CONNECTION-SUCCESS-CONFIRMATION.md) — distinction between browser connection state and durable spending authorization.
+- [Development and Audit Convention](DEVELOPMENT-AND-AUDIT-CONVENTION.md) — shared positive-path coverage, false-positive prevention, scalable testing and retained-trust principles.
 - [AstroCrown Web README](../../README.md) — top-level entry point to this future Send design.
 
 **Decision summary:** Build AstroCrown Send later as a lightweight browser extension/sidebar. Aim for one initial wallet unlock and scoped session authorization, followed by repeated in-extension USDT/USDC transfers without a wallet approval popup for each transaction. Do not impose an arbitrary cumulative allowance as the default user experience. Use an independently reviewed, narrowly scoped session/program architecture; do not claim perfect external-wallet lock detection where providers do not expose it. Keep the feature behind ACROWN and Paymaster public-launch readiness.
