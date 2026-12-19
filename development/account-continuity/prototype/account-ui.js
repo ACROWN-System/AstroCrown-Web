@@ -11,6 +11,8 @@
   var dialogContextLabel = document.getElementById("account-dialog-context");
   var dashboard = document.getElementById("account-dashboard");
   var dashboardContent = document.getElementById("account-dashboard-content");
+  var settingsPage = document.getElementById("account-settings-page");
+  var settingsContent = document.getElementById("account-settings-content");
   var adminDashboard = document.getElementById("admin-dashboard");
   var adminDashboardContent = document.getElementById("admin-dashboard-content");
   var mainContent = document.getElementById("main-content");
@@ -498,7 +500,7 @@
 
   function setBusy(value) {
     busy = value;
-    [content, dashboardContent, adminDashboardContent, communicationsContent].filter(Boolean).forEach(function (container) {
+    [content, dashboardContent, settingsContent, adminDashboardContent, communicationsContent].filter(Boolean).forEach(function (container) {
       Array.prototype.forEach.call(container.querySelectorAll("button, input, select"), function (element) {
         if (element.dataset.keepEnabled === "true") return;
         element.disabled = value ||
@@ -3486,7 +3488,7 @@
       '<div class="account-dashboard-grid">' +
         '<section class="account-dashboard-card account-communications-card"><h2>Alerts &amp; Messages</h2><p class="account-dashboard-status">Not enabled in this staging release</p><p>Private account communications are not part of this qualification. No email or SMS delivery is configured and no messages are sent.</p></section>' +
         '<section class="account-dashboard-card account-user-services-card"><h2>AstroCrown services</h2><p class="account-dashboard-value">Shared member workspace</p><p>Regular users and administrators use the same user-facing AstroCrown services here. Personal activity is associated with this account.</p><p>Payments and other asset-moving workflows are not enabled in this staging environment.</p></section>' +
-        '<section class="account-dashboard-card account-profile-card"><h2>Profile &amp; avatar</h2><p class="account-dashboard-value">Account created: ' + escapeHtml(accountState.createdAt || "Recorded in test state") + '</p><p>Choose from built-in AstroCrown avatars. No image upload or external image service is used.</p><div id="account-avatar-picker" class="account-avatar-picker" role="group" aria-label="Choose account avatar">' + renderAvatarChoices(accountState.avatarId) + '</div><p id="account-avatar-feedback" class="account-avatar-feedback" role="status">Your selected avatar appears here and in the circular header control.</p></section>' +
+        '<section class="account-dashboard-card account-profile-card"><h2>Profile &amp; identity</h2><p class="account-dashboard-value">' + escapeHtml(accountState.displayName || accountState.publicHandle && ("@" + accountState.publicHandle) || "Profile not configured") + '</p><p>Manage your display name, optional public handle, biography and avatar in private Settings. Saving these details does not publish a public profile.</p><button class="account-secondary" type="button" id="open-account-settings">Manage Profile &amp; identity</button></section>' +
         '<section class="account-dashboard-card account-primary-wallet-card"><h2>Primary identity wallet</h2><span class="account-dashboard-status">Immutable · Sole account owner</span>' +
           '<p class="account-dashboard-value">' + (primaryAddress ? escapeHtml(primaryAddress) : "Wallet address unavailable") + '</p>' +
           '<p>Network: ' + (primaryWallet.chainNamespace === "eip155" && chainId > 0
@@ -3525,8 +3527,93 @@
     }
   }
 
+  function renderAccountSettings() {
+    if (!settingsContent || !accountState || accountState.authenticated !== true) return;
+    var representation = typeof accountState.profileRepresentation === "string"
+      ? accountState.profileRepresentation : "unspecified";
+    var options = [
+      ["unspecified", "Not specified"],
+      ["person", "Person"],
+      ["organization", "Organization"],
+      ["bot", "Bot"],
+      ["ai_agent", "AI agent"]
+    ];
+    var representationOptions = options.map(function (option) {
+      return '<option value="' + option[0] + '"' + (representation === option[0] ? " selected" : "") + '>' +
+        escapeHtml(option[1]) + '</option>';
+    }).join("");
+
+    settingsContent.innerHTML =
+      '<div class="account-settings-layout">' +
+        '<section class="account-dashboard-card account-settings-card">' +
+          '<div class="account-settings-heading"><div><h2>Profile &amp; identity</h2><p>One private set of profile details for your AstroCrown account.</p></div><span class="account-settings-private-label">PRIVATE SETTINGS</span></div>' +
+          '<div class="account-settings-avatar-row">' +
+            '<div class="account-settings-avatar-preview">' + avatarSvg(accountState.avatarId, "account-settings-avatar-svg") + '</div>' +
+            '<div><strong>Profile avatar</strong><p>Choose a built-in avatar. Image uploads are not enabled in this release.</p></div>' +
+          '</div>' +
+          '<div id="account-settings-avatar-picker" class="account-avatar-picker account-settings-avatar-picker" role="group" aria-label="Choose account avatar">' +
+            renderAvatarChoices(accountState.avatarId) +
+          '</div>' +
+          '<p id="account-settings-avatar-feedback" class="account-avatar-feedback" role="status" aria-live="polite"></p>' +
+          '<form id="account-profile-settings-form" class="account-settings-form">' +
+            '<div class="account-settings-field">' +
+              '<label for="profile-public-handle">Public handle <span>(optional)</span></label>' +
+              '<div class="account-settings-handle-wrap"><span aria-hidden="true">@</span><input id="profile-public-handle" name="publicHandle" type="text" maxlength="25" autocomplete="nickname" autocapitalize="none" spellcheck="false" placeholder="yourhandle" value="' + escapeHtml(accountState.publicHandle || "") + '"></div>' +
+              '<p class="account-settings-help">3–24 letters, numbers or underscores. It is reserved for your identity, but saving it does not publish your profile.</p>' +
+            '</div>' +
+            '<div class="account-settings-field">' +
+              '<label for="profile-display-name">Display name</label>' +
+              '<input id="profile-display-name" name="displayName" type="text" maxlength="50" autocomplete="name" value="' + escapeHtml(accountState.displayName || "") + '">' +
+              '<p class="account-settings-help">You may use a pseudonym. This is a presentation name, not an account authenticator.</p>' +
+            '</div>' +
+            '<div class="account-settings-field">' +
+              '<label for="profile-biography">Short biography <span>(optional)</span></label>' +
+              '<textarea id="profile-biography" name="biography" rows="4" maxlength="280" placeholder="A short introduction…">' + escapeHtml(accountState.biography || "") + '</textarea>' +
+              '<p class="account-settings-help">Up to 280 characters. This information remains private until you separately choose to publish it.</p>' +
+            '</div>' +
+            '<div class="account-settings-field">' +
+              '<label for="profile-representation">Profile representation <span>(self-described)</span></label>' +
+              '<select id="profile-representation" name="profileRepresentation">' + representationOptions + '</select>' +
+              '<p class="account-settings-help">This is your own description, not independent verification of a person, organization, bot or AI agent.</p>' +
+            '</div>' +
+            '<div class="account-settings-save-row"><button class="account-primary" type="submit" id="save-account-profile-settings">Save Profile &amp; identity</button><span id="account-profile-settings-feedback" class="account-avatar-feedback" role="status" aria-live="polite"></span></div>' +
+          '</form>' +
+        '</section>' +
+        '<aside class="account-dashboard-card account-settings-privacy-card">' +
+          '<h2>Your profile stays private</h2>' +
+          '<p>Saving these details does not create or publish a public profile.</p>' +
+          '<p>AstroCrown will require a separate, explicit publication choice before these fields can appear publicly. You can edit them here without publishing them.</p>' +
+          '<p>Your primary owner wallet, wallet list, account identifier, sessions and balances are not profile fields and will not be exposed through this settings form.</p>' +
+          '<span class="account-dashboard-status">Public profile · Not published</span>' +
+        '</aside>' +
+      '</div>';
+  }
+
+  async function showAccountSettingsPage() {
+    var status = await refreshStatus();
+    if (!status.authenticated) {
+      clearAccountRoute();
+      mode = "signin";
+      render();
+      if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
+      else dialog.setAttribute("open", "open");
+      var first = content.querySelector("input, button");
+      if (first) first.focus();
+      return;
+    }
+    mainContent.hidden = true;
+    dashboard.hidden = true;
+    if (adminDashboard) adminDashboard.hidden = true;
+    if (communicationsPage) communicationsPage.hidden = true;
+    if (settingsPage) settingsPage.hidden = false;
+    renderAccountSettings();
+    var settingsTitle = document.getElementById("account-settings-title");
+    if (settingsTitle) settingsTitle.focus();
+  }
+
   function showHomepage() {
     dashboard.hidden = true;
+    if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
     mainContent.hidden = false;
@@ -3557,6 +3644,7 @@
       accountState.browserRecognizedForAccount = false;
     }
     mainContent.hidden = true;
+    if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
     dashboard.hidden = false;
@@ -3643,6 +3731,7 @@
     }
     mainContent.hidden = true;
     dashboard.hidden = true;
+    if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = false;
     activeCommunicationsSection = "alerts";
@@ -3792,6 +3881,7 @@
       syncAccountButton();
       mainContent.hidden = true;
       dashboard.hidden = true;
+      if (settingsPage) settingsPage.hidden = true;
       if (communicationsPage) communicationsPage.hidden = true;
       adminDashboard.hidden = false;
       renderAdminDashboard(verified, walletOptions);
@@ -3808,6 +3898,8 @@
   async function handleRouteChange() {
     if (window.location.hash === "#account") {
       await showAccountDashboard();
+    } else if (window.location.hash === "#settings") {
+      await showAccountSettingsPage();
     } else if (window.location.hash === "#communications") {
       await showCommunicationsPage();
     } else if (window.location.hash === "#admin") {
@@ -4032,6 +4124,10 @@
   dashboardContent.addEventListener("click", async function (event) {
     var button = event.target.closest("button");
     if (!button || busy) return;
+    if (button.id === "open-account-settings") {
+      window.location.hash = "settings";
+      return;
+    }
     if (button.id === "account-browser-recognition-enable" || button.id === "account-browser-recognition-revoke") {
       var enablingBrowserRecognition = button.id === "account-browser-recognition-enable";
       setBusy(true);
@@ -4185,6 +4281,61 @@
       setBusy(false);
     }
   });
+
+
+  if (settingsContent) {
+    settingsContent.addEventListener("click", async function (event) {
+      var button = event.target.closest("button[data-avatar-id]");
+      if (!button || busy) return;
+      var requestedAvatar = button.getAttribute("data-avatar-id");
+      if (!Object.prototype.hasOwnProperty.call(avatarOptions, requestedAvatar)) return;
+      setBusy(true);
+      try {
+        accountState = await requestJson("/api/account/avatar", { avatarId: requestedAvatar });
+        syncAccountButton();
+        renderAccountSettings();
+        var avatarFeedback = document.getElementById("account-settings-avatar-feedback");
+        if (avatarFeedback) avatarFeedback.textContent = "Avatar updated for this AstroCrown account.";
+        var selectedAvatar = settingsContent.querySelector('#account-settings-avatar-picker [data-avatar-id="' + requestedAvatar + '"]');
+        if (selectedAvatar) selectedAvatar.focus();
+      } catch (error) {
+        var avatarFeedbackOnError = document.getElementById("account-settings-avatar-feedback");
+        if (avatarFeedbackOnError) avatarFeedbackOnError.textContent = error.message || "The avatar could not be updated.";
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    settingsContent.addEventListener("submit", async function (event) {
+      var form = event.target.closest("#account-profile-settings-form");
+      if (!form || busy) return;
+      event.preventDefault();
+      var handle = document.getElementById("profile-public-handle");
+      var displayName = document.getElementById("profile-display-name");
+      var biography = document.getElementById("profile-biography");
+      var representation = document.getElementById("profile-representation");
+      var feedback = document.getElementById("account-profile-settings-feedback");
+      var payload = {
+        publicHandle: handle ? handle.value : "",
+        displayName: displayName ? displayName.value : "",
+        biography: biography ? biography.value : "",
+        profileRepresentation: representation ? representation.value : "unspecified"
+      };
+      setBusy(true);
+      if (feedback) feedback.textContent = "Saving your private Profile & identity settings…";
+      try {
+        accountState = await requestJson("/api/account/profile-settings", payload);
+        syncAccountButton();
+        renderAccountSettings();
+        var savedFeedback = document.getElementById("account-profile-settings-feedback");
+        if (savedFeedback) savedFeedback.textContent = "Saved. Your profile has not been published.";
+      } catch (error) {
+        if (feedback) feedback.textContent = error.message || "Your profile settings could not be saved.";
+      } finally {
+        setBusy(false);
+      }
+    });
+  }
 
   adminDashboardContent.addEventListener("click", async function (event) {
     var button = event.target.closest("button");
@@ -4407,14 +4558,11 @@
       if (action.dataset.accountMenuAction === "profile") {
         closeAccountMenu(false);
         navigateToAccount();
+      } else if (action.dataset.accountMenuAction === "settings") {
+        closeAccountMenu(false);
+        window.location.hash = "settings";
       } else if (action.dataset.accountMenuAction === "signout") {
         signOutAccount();
-      } else if (action.dataset.accountMenuAction === "new-workspace") {
-        var newWorkspaceUrl = new URL(window.location.href);
-        newWorkspaceUrl.hash = "";
-        newWorkspaceUrl.searchParams.set("astrocrown_new_workspace", "1");
-        action.href = newWorkspaceUrl.toString();
-        closeAccountMenu(false);
       }
     });
     accountMenu.addEventListener("keydown", function (event) {
@@ -4457,6 +4605,9 @@
   refreshStatus().then(function (status) {
     if (window.location.hash === "#account") {
       if (status.authenticated) showAccountDashboard();
+      else clearAccountRoute();
+    } else if (window.location.hash === "#settings") {
+      if (status.authenticated) showAccountSettingsPage();
       else clearAccountRoute();
     } else if (window.location.hash === "#communications") {
       if (status.authenticated) showCommunicationsPage();
