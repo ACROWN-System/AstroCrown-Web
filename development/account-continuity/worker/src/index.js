@@ -2279,7 +2279,7 @@ function hasDisallowedControlCharacters(value, allowLineBreaks) {
   });
 }
 
-export function validateProfileSettings(payload) {
+function validateProfileSettings(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw fail(400, "Profile settings must be supplied as a single object.");
   }
