@@ -11,6 +11,10 @@ AstroCrown-Web is establishing a controlled brand-language and terminology proce
 
 These documents are internal governance guidance in draft. The project does not claim ISO 704:2022 certification or completed clause-level conformity; the current aim is evidence-based internal alignment and audit readiness.
 
+## Future product design
+
+- [AstroCrown Send — Browser Extension and Low-Friction Session Design](development/ASTROCROWN-SEND-BROWSER-EXTENSION-SESSION-DESIGN.md) — future browser extension/sidebar for wallet-connected USDT/USDC transfers, persistent but scoped session authorization, Paymaster sponsorship, security boundaries and launch sequencing. This is a design record only; development is deferred until ACROWN and the existing Paymaster are ready for public operation.
+
 ## License
 
 The original software, source code, scripts, workflows, and accompanying technical documentation are available under the MIT License; see [LICENSE](LICENSE). Separate file-specific licenses or notices continue to apply. The MIT License does not relicense third-party assets or materials that the maintainers are not authorized to license.
