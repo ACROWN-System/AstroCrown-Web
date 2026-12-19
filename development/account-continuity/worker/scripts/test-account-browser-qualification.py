@@ -1212,7 +1212,7 @@ def main() -> int:
             )
             returning_dialog = page.locator("dialog.account-result-dialog")
             returning_dialog.wait_for(state="visible", timeout=10000)
-            assert page.locator("#account-result-dialog-title").inner_text() == "Welcome back!"
+            assert page.locator("#account-result-dialog-title").inner_text() == "Welcome back, Browser Qualification Owner"
             returning_dialog.get_by_role("button", name="OK", exact=True).click()
             page.wait_for_function(
                 "() => !document.querySelector('#account-dialog').open",
