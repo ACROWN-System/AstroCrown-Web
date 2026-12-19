@@ -861,6 +861,77 @@ def main() -> int:
             account_trigger.click()
             account_menu.wait_for(state="visible", timeout=10000)
 
+            # Exercise the real private Profile & identity Settings path with the
+            # authenticated owner. Saving profile presentation fields must not
+            # publish them, alter the owner wallet or create a public profile.
+            account_menu.locator('[data-account-menu-action="settings"]').click()
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#account-settings-page'); return node && !node.hidden; }",
+                timeout=15000,
+            )
+            assert page.locator("#account-settings-title").inner_text() == "Settings"
+            assert page.locator("#profile-public-handle").input_value() == ""
+            page.locator("#profile-public-handle").fill("browser_test_owner")
+            page.locator("#profile-display-name").fill("Browser Qualification Owner")
+            page.locator("#profile-biography").fill("A private profile created by an isolated browser test.\nNothing is published.")
+            page.locator("#profile-representation").select_option("person")
+            with page.expect_response(
+                lambda response: "/api/account/profile-settings" in response.url and response.request.method == "POST",
+                timeout=20000,
+            ) as profile_save_info:
+                page.locator("#save-account-profile-settings").click()
+            profile_save_response = profile_save_info.value
+            assert profile_save_response.status == 200, (
+                "Saving private Profile & identity settings did not return HTTP 200."
+            )
+            profile_save_body = profile_save_response.json()
+            assert profile_save_body.get("publicHandle") == "browser_test_owner"
+            assert profile_save_body.get("displayName") == "Browser Qualification Owner"
+            assert profile_save_body.get("biography") == "A private profile created by an isolated browser test.\nNothing is published."
+            assert profile_save_body.get("profileRepresentation") == "person"
+            assert profile_save_body.get("publicProfilePublished") is False, (
+                "Saving profile details unexpectedly marked the public profile as published."
+            )
+            persisted_profile = page.evaluate(
+                """async () => {
+                  const workspaceId = sessionStorage.getItem("astrocrown.account.workspace.v1");
+                  const response = await fetch("/w/" + workspaceId + "/api/account/status", {
+                    credentials: "same-origin",
+                    cache: "no-store"
+                  });
+                  return { status: response.status, body: await response.json() };
+                }"""
+            )
+            assert persisted_profile["status"] == 200
+            assert persisted_profile["body"].get("publicHandle") == "browser_test_owner"
+            assert persisted_profile["body"].get("displayName") == "Browser Qualification Owner"
+            assert persisted_profile["body"].get("publicProfilePublished") is False
+            assert not page.locator("#account-settings-page").get_attribute("data-public-profile-url"), (
+                "Private Settings unexpectedly exposed a public-profile URL."
+            )
+            # Reload while remaining on #settings to prove persisted values are
+            # restored only inside the authenticated owner workspace.
+            page.reload(wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#account-settings-page'); return node && !node.hidden; }",
+                timeout=20000,
+            )
+            assert page.locator("#profile-public-handle").input_value() == "browser_test_owner"
+            assert page.locator("#profile-display-name").input_value() == "Browser Qualification Owner"
+            assert page.locator("#profile-representation").input_value() == "person"
+            page.locator("#account-settings-return-dashboard").click()
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+                timeout=15000,
+            )
+            record(
+                "Private Profile & identity settings saved through the authenticated Worker and persisted across reload without public publication",
+                public_profile_published=False,
+                profile_fields=["publicHandle", "displayName", "biography", "profileRepresentation"],
+            )
+            account_trigger.click()
+            account_menu.wait_for(state="visible", timeout=10000)
+
             # Three top-level pages in the same Chromium browser context share the
             # browser cookie jar but must keep independent workspace sessions.
             with context.expect_page() as workspace_b_page_info:
