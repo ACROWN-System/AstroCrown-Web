@@ -1,0 +1,125 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { validateProfileSettings } from "../src/index.js";
+
+const validProfile = {
+  publicHandle: "@Sylvain_2026",
+  displayName: "  Sylvain Bradford  ",
+  biography: "  Building useful things.\r\nInterested in technology.  ",
+  profileRepresentation: "person",
+};
+
+test("private profile settings normalize a valid handle and display fields", () => {
+  assert.deepEqual(validateProfileSettings(validProfile), {
+    publicHandle: "sylvain_2026",
+    displayName: "Sylvain Bradford",
+    biography: "Building useful things.\nInterested in technology.",
+    profileRepresentation: "person",
+  });
+});
+
+test("public handle is optional and blank values are stored as null", () => {
+  const result = validateProfileSettings({
+    ...validProfile,
+    publicHandle: "   ",
+  });
+  assert.equal(result.publicHandle, null);
+});
+
+test("handle validation rejects short, long, malformed and reserved handles", () => {
+  for (const handle of ["ab", "a".repeat(25), "not a handle", "two.dots", "admin", "AstroCrown"]) {
+    assert.throws(
+      () => validateProfileSettings({ ...validProfile, publicHandle: handle }),
+      error => error.status === 400,
+      "expected invalid handle to be rejected: " + handle,
+    );
+  }
+});
+
+test("profile validation rejects unexpected fields and non-object payloads", () => {
+  assert.throws(() => validateProfileSettings(null), error => error.status === 400);
+  assert.throws(() => validateProfileSettings([]), error => error.status === 400);
+  assert.throws(
+    () => validateProfileSettings({ ...validProfile, publicProfilePublished: true }),
+    error => error.status === 400,
+  );
+});
+
+test("display name enforces length and rejects control characters", () => {
+  assert.throws(
+    () => validateProfileSettings({ ...validProfile, displayName: "x".repeat(51) }),
+    error => error.status === 400,
+  );
+  assert.throws(
+    () => validateProfileSettings({ ...validProfile, displayName: "Hello" + String.fromCharCode(1) }),
+    error => error.status === 400,
+  );
+  assert.equal(
+    validateProfileSettings({ ...validProfile, displayName: "  " }).displayName,
+    "",
+  );
+});
+
+test("biography permits line breaks but rejects overlong text and unsupported control characters", () => {
+  assert.throws(
+    () => validateProfileSettings({ ...validProfile, biography: "x".repeat(281) }),
+    error => error.status === 400,
+  );
+  assert.throws(
+    () => validateProfileSettings({ ...validProfile, biography: "Hello" + String.fromCharCode(2) }),
+    error => error.status === 400,
+  );
+  assert.equal(
+    validateProfileSettings({ ...validProfile, biography: "First\rSecond" }).biography,
+    "First\nSecond",
+  );
+});
+
+test("profile representation accepts only the supported self-description values", () => {
+  for (const value of ["unspecified", "person", "organization", "bot", "ai_agent"]) {
+    assert.equal(
+      validateProfileSettings({ ...validProfile, profileRepresentation: value }).profileRepresentation,
+      value,
+    );
+  }
+  assert.throws(
+    () => validateProfileSettings({ ...validProfile, profileRepresentation: "verified_human" }),
+    error => error.status === 400,
+  );
+});
+
+test("the migration stores profile presentation fields separately from account ownership", async () => {
+  const migration = await readFile(
+    new URL("../migrations/0013_private-profile-identity-settings.sql", import.meta.url),
+    "utf8",
+  );
+  assert.match(migration, /public_handle TEXT/);
+  assert.match(migration, /display_name TEXT/);
+  assert.match(migration, /biography TEXT/);
+  assert.match(migration, /profile_representation TEXT/);
+  assert.match(migration, /auth_accounts_public_handle_unique_idx/);
+  assert.match(migration, /WHERE public_handle IS NOT NULL/);
+  assert.doesNotMatch(migration, /primary_wallet|private_key|seed_phrase|session/i);
+});
+
+test("the authenticated Worker exposes profile settings only through the owner-account route", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /url\.pathname === "\/api\/account\/profile-settings"/);
+  assert.match(worker, /async function profileSettings\(db, request, payload\)/);
+  assert.match(worker, /const account = await activeAccount\(db, request\);[\s\S]{0,160}Profile & identity settings/);
+  assert.match(worker, /UPDATE auth_accounts SET public_handle = \?, display_name = \?, biography = \?, profile_representation = \? WHERE account_id = \?/);
+  assert.match(worker, /publicProfilePublished: false/);
+});
+
+test("Profile & identity is a private settings route and saving does not publish it", async () => {
+  const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
+  const homepage = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(homepage, /id="account-settings-page"[^>]*hidden/);
+  assert.match(homepage, /data-account-menu-action="settings">Settings/);
+  assert.match(ui, /window\.location\.hash = "settings"/);
+  assert.match(ui, /requestJson\("\/api\/account\/profile-settings", payload\)/);
+  assert.match(ui, /Saving these details does not publish a public profile/);
+  assert.match(ui, /Saved\. Your profile has not been published\./);
+  assert.doesNotMatch(homepage, /data-account-menu-action="publish"/);
+});
