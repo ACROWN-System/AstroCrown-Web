@@ -690,8 +690,10 @@
           <span>Account</span>
         </button>
         <div class="account-menu-panel" id="account-menu" role="menu" aria-label="AstroCrown account" hidden>
-          <button type="button" role="menuitem" data-account-menu-action="profile">Account Profile</button>
+          <button type="button" role="menuitem" data-account-menu-action="profile">Dashboard</button>
+          <button type="button" role="menuitem" data-account-menu-action="settings">Settings</button>
           <a href="#" role="menuitem" data-account-menu-action="new-workspace" target="_blank" rel="noopener noreferrer">Open another workspace</a>
+          <div class="account-menu-separator" role="separator"></div>
           <button type="button" role="menuitem" data-account-menu-action="signout">Sign out</button>
         </div>
       </div>
@@ -983,6 +985,20 @@
         <a class="account-dashboard-home" href="#top" id="account-dashboard-home">Return to homepage</a>
       </div>
       <div id="account-dashboard-content" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="account-settings-page" class="account-dashboard-page" hidden aria-labelledby="account-settings-title">
+    <div class="account-dashboard-shell">
+      <div class="account-dashboard-header">
+        <div>
+          <p class="account-dashboard-kicker">ASTROCROWN · PRIVATE ACCOUNT SETTINGS</p>
+          <h1 id="account-settings-title" tabindex="-1">Settings</h1>
+          <p class="account-dashboard-intro">Manage your Profile &amp; identity details. These settings are private to your account. Saving a public handle or other profile details does not publish a public profile; publication will require a separate choice.</p>
+        </div>
+        <a class="account-dashboard-home" href="#account" id="account-settings-return-dashboard">Return to Dashboard</a>
+      </div>
+      <div id="account-settings-content" aria-live="polite"></div>
     </div>
   </section>
 
