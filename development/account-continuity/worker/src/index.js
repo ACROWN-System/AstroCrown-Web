@@ -2272,6 +2272,13 @@ async function logout(db, request, config) {
   if (token) await db.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(await sessionTokenHash(request, token)).run();
   return json(200, { authenticated: false, message: "You are signed out." }, { "Set-Cookie": clearCookie(new URL(config.origin), workspaceIdForRequest(request)) });
 }
+function hasDisallowedControlCharacters(value, allowLineBreaks) {
+  return Array.from(value).some((character) => {
+    const code = character.codePointAt(0);
+    return (code < 32 && !(allowLineBreaks && (code === 10 || code === 13))) || code === 127;
+  });
+}
+
 export function validateProfileSettings(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw fail(400, "Profile settings must be supplied as a single object.");
@@ -2305,16 +2312,21 @@ export function validateProfileSettings(payload) {
   }
   const displayName = payload.displayName.normalize("NFC").trim();
   if (Array.from(displayName).length > 50 ||
-      /[\\u0000-\\u001F\\u007F]/.test(displayName)) {
+      hasDisallowedControlCharacters(displayName, false)) {
     throw fail(400, "The display name must be 50 characters or fewer and cannot contain control characters.");
   }
 
   if (typeof payload.biography !== "string") {
     throw fail(400, "The biography must be text.");
   }
-  const biography = payload.biography.normalize("NFC").replace(/\\r\\n?/g, "\\n").trim();
+  const lineFeed = String.fromCharCode(10);
+  const carriageReturn = String.fromCharCode(13);
+  const biography = payload.biography.normalize("NFC")
+    .split(carriageReturn + lineFeed).join(lineFeed)
+    .split(carriageReturn).join(lineFeed)
+    .trim();
   if (Array.from(biography).length > 280 ||
-      /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/.test(biography)) {
+      hasDisallowedControlCharacters(biography, true)) {
     throw fail(400, "The biography must be 280 characters or fewer and cannot contain unsupported control characters.");
   }
 
@@ -2342,7 +2354,8 @@ async function profileSettings(db, request, payload) {
     ).run();
   } catch (error) {
     const message = String(error && error.message || "");
-    if (/UNIQUE constraint failed: auth_accounts\\.public_handle|auth_accounts_public_handle_unique_idx/i.test(message)) {
+    if (message.includes("UNIQUE constraint failed: auth_accounts.public_handle") ||
+        message.includes("auth_accounts_public_handle_unique_idx")) {
       throw fail(409, "That public handle is already in use. Choose another.");
     }
     throw error;
