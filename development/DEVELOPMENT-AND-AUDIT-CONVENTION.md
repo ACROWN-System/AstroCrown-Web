@@ -802,92 +802,99 @@ Do not rely on attention, temporary rewards, lock-in, manufactured urgency or fr
 
 No process can honestly guarantee that a platform will become or remain the world's most popular, or that it will never lose popularity. The practical ambition is to maximize the conditions for enduring adoption and systematically remove avoidable reasons for users to distrust, regret or abandon the platform. For every substantial product decision, ask both **“What gives people a reason to come?”** and **“What ensures we do not give them an unnecessary reason to leave?”**
 
-## 27. Discovering, Verifying, and Reusing Repeatable Success Patterns
+## 27. Discovering, Verifying, and Reusing Never-Failed Success Patterns
 
-AstroCrown should not only study failures, defects, risks and user complaints. It should systematically discover what reliably produces a desired, legitimate outcome, understand the conditions that make it work, and reuse that knowledge where it is applicable.
+AstroCrown should not only investigate failures and what works frequently. It must actively search for methods, behaviours, designs, decisions and workflows that **have never failed to achieve the specified, legitimate outcome in the observed cases under defined conditions**.
 
-The objective is not to copy whatever is most popular, imitate appearances, or chase a single successful example. It is to identify **repeatable success patterns**: actions, designs, decisions, workflows or conditions that have repeatedly produced the intended result.
+This is intentionally stricter than “usually works”, “works repeatedly”, “has a high success rate”, “is popular” or “works most of the time”. The priority is to discover what has a zero-failure observed record for the desired outcome, including uncommon or overlooked approaches that ordinary popularity signals may hide.
 
-### 27.1 Start with the desired outcome, not the most visible behaviour
+### 27.1 Define the exact outcome and conditions
 
-For each investigation, define:
-- the concrete outcome being sought (for example, a user completes onboarding, a creator receives meaningful engagement, a transaction completes correctly, a support issue is resolved, or a feature is retained);
-- what counts as success and what would count as failure;
-- the relevant context, audience, constraints and time window;
-- a baseline or comparison where one is available.
+Before searching, specify:
+- the precise, legitimate outcome sought;
+- what objectively counts as success and what counts as failure;
+- the relevant action or method being examined;
+- the audience, context, environment, time window and conditions;
+- the evidence that can establish whether the outcome was achieved;
+- a suitable baseline or comparison, where available.
 
-Do not use popularity, visibility, clicks or engagement as a substitute for the actual desired outcome unless that metric is itself the objective. A highly visible action may not be the action that most consistently achieves the goal.
+Do not substitute visibility, popularity, clicks, engagement, activity or a proxy metric for the actual desired outcome unless that proxy is itself the goal. A widely copied method may be popular without being the method that never fails to achieve the result.
 
-### 27.2 Look for repeatability, including less obvious successful approaches
+### 27.2 Give priority to methods with zero observed failures
 
-Investigate both common approaches and less obvious or uncommon approaches. Compare:
-- what people or systems commonly do;
-- what repeatedly receives the desired response or achieves the desired result;
-- which successful examples share a meaningful feature, sequence, timing, context or decision;
-- which apparently similar examples do not succeed;
-- whether the pattern works across different people, circumstances, times or environments.
+Search common approaches and less obvious or uncommon approaches for a method whose observed record shows that it achieved the defined outcome every time it was used under the relevant conditions.
 
-A single success is a useful lead, not proof of a reliable pattern. “Never fails” should be treated as a hypothesis to test, not a literal guarantee. Record the number of observed attempts and successes, the observation window, known failures, selection effects and the conditions under which the pattern was observed. Do not hide counterexamples or infer causation solely from correlation.
+Classify the evidence precisely:
 
-### 27.3 Identify the underlying mechanism
+- **NEVER-FAILED IN OBSERVED SCOPE:** every observed eligible use achieved the defined outcome; zero failures are present in the recorded evidence. Record the sample size, independent cases, observation period and exact conditions.
+- **LIMITED ZERO-FAILURE EVIDENCE:** no failure has yet been observed, but the sample or diversity of conditions is too small to establish meaningful reliability. Keep investigating and do not overstate the evidence.
+- **SUCCESSFUL BUT HAS OBSERVED FAILURES:** the method has achieved the outcome, but at least one eligible failure is known. It may be useful as a fallback or comparison, but it does not satisfy the never-failed priority.
+- **UNVERIFIED / INCONCLUSIVE:** there is not enough trustworthy evidence to classify the method.
 
-Where evidence permits, determine what actually makes the pattern effective rather than merely copying its surface form. Ask:
-- What is the action or feature that appears to matter?
-- Why might it produce the result?
-- Which elements are essential and which are incidental?
-- Does it depend on timing, audience, platform rules, prior context, quality, trust or another condition?
-- Could the apparent result be explained by selection bias, external events or another factor?
+A method with a 99%, 90% or otherwise high success rate is not a never-failed method if even one eligible failure is known. Do not blur these categories or describe “usually works” as “never fails”.
 
-Preserve the underlying principle and the conditions of success. A copied surface pattern may stop working when the context changes.
+Do not infer reliability from one selected success, a highlight reel, testimonials without denominators, or examples chosen only because they worked. Record how many times the method was actually attempted, how many times it achieved the outcome, known failures, missing observations, selection bias and whether the examples are independent. A very small sample with zero observed failures remains limited evidence, not proof of a dependable pattern.
 
-### 27.4 Verify before broad reuse
+### 27.3 Discover what others overlook and understand why it works
 
-Before applying a discovered pattern elsewhere:
-1. formulate a testable explanation of the pattern;
-2. reproduce it in its original context when possible;
-3. test it in at least one materially different but relevant context;
-4. compare it with the existing approach or a reasonable baseline;
-5. measure the intended outcome as well as unintended consequences;
-6. record where it passed, failed, remains untested or is not applicable.
+Do not restrict discovery to the most popular, visible or commonly imitated behaviour. Investigate less obvious approaches and compare them with popular approaches. Look for what the successful cases have in common, including sequence, timing, audience, context, rules, quality, trust, prerequisites or other conditions.
 
-Use small, low-risk experiments first. For higher-impact changes, require stronger and more independent evidence. Do not disrupt a working service or expose users to material risk merely to test an interesting hypothesis.
+Where evidence permits, identify the underlying mechanism rather than copying only the visible surface:
+- Which element appears necessary to achieve the result?
+- Which elements are incidental?
+- Why does the method work in those conditions?
+- What could make it stop working?
+- Are there counterexamples or hidden conditions that explain apparent failures?
 
-### 27.5 Build a reusable evidence library
+A successful method's underlying principle may transfer to another context even when its surface form does not. Do not assume that a method proven in one environment will work in another without checking the conditions.
 
-Record a concise, discoverable entry for each useful pattern:
-- the outcome it helps achieve;
-- the pattern and its hypothesized mechanism;
-- evidence, sample size and observation period;
-- contexts where it has worked;
-- known exceptions, failures and limitations;
-- privacy, fairness, safety and abuse considerations;
-- the last verification date and conditions for re-testing.
+### 27.4 Verify the zero-failure record before reuse
 
-Reuse the pattern across relevant products, workflows and teams when the underlying conditions match. Do not assume a pattern proven in one context is universally valid in another. Check for conflicting requirements, accessibility needs, user preferences and unintended outcomes.
+Before treating a candidate as a reusable never-failed method:
+1. Define its eligible use cases and exclusions before evaluating the result.
+2. Reconstruct or reproduce its observed successes where possible, using reliable evidence rather than recollection alone.
+3. Seek independent observations and deliberately test relevant edge cases and different conditions.
+4. Check for failures, near-misses, hidden costs and unintended consequences; do not omit inconvenient observations.
+5. Verify in another relevant context before broad transfer, while preserving the original context's separate result.
+6. Record exactly where the method has zero observed failures, where evidence is limited, and where the method has failed or remains untested.
 
-Where user-generated or behavioural data informs the analysis, use only data that AstroCrown is permitted to process for that purpose, apply data minimization and privacy protections, and do not expose identifiable or private user activity when sharing generalized learning.
+A method may qualify as NEVER-FAILED IN OBSERVED SCOPE for one clearly defined context and not qualify for a broader one. The label must always name the scope. If one eligible failure is discovered, remove or revise the never-failed classification for that scope, investigate the cause and retain the history.
 
-### 27.6 Keep learning after adoption
+“Never failed” describes the recorded evidence within specified conditions; it is not a promise that the method can never fail in the future or under every possible circumstance. Do not turn a zero-failure sample into an absolute guarantee.
 
-A pattern that worked previously may stop working when users, technology, incentives, market conditions or platform rules change. Monitor the actual outcome after adoption, look for declining effectiveness and re-test when conditions change.
+### 27.5 Reuse the strongest verified pattern first
 
-If a previously reliable pattern stops working:
-- detect and record the change;
-- investigate whether the context or mechanism changed;
-- avoid blindly repeating the old method;
-- compare alternatives and retain the evidence/history;
-- update or retire the pattern only when the evidence supports doing so.
+When several approaches are available, prioritize a sufficiently evidenced NEVER-FAILED IN OBSERVED SCOPE method whose conditions match the present task. Do not choose a merely popular or high-success-rate alternative over a better-supported never-failed method just because the latter is uncommon.
 
-Do not preserve a method merely because it succeeded in the past, and do not discard a method merely because one attempt failed.
+If no sufficiently evidenced never-failed method is known or applicable:
+- say that no qualifying method has yet been established;
+- assess the strongest remaining alternatives honestly, preserving their observed failure rates and limitations;
+- run a proportionate, low-risk experiment to discover or validate a better method;
+- do not relabel an approach with known failures as never-failed merely to fill the gap.
 
-### 27.7 Apply the principle broadly and responsibly
+Recheck the pattern's scope, legality, privacy, fairness, accessibility, safety and unintended effects before applying it. Never reuse a pattern to justify spam, deception, coercion, manipulation, privacy violations, evasion of platform protections or harm to others.
 
-Use repeatable-success discovery wherever it can improve legitimate outcomes, including product design, user experience, onboarding, accessibility, support, creator tools, developer workflows, quality assurance, reliability, security, cost efficiency and internal operations.
+### 27.6 Maintain a never-failed evidence library and keep verifying
 
-Success patterns must not justify spam, deception, coercion, privacy violations, manipulation, evasion of platform protections or unfair treatment. The intended outcome must itself be legitimate and consistent with AstroCrown's user-protection principles.
+For every candidate, record:
+- the precise outcome and eligible conditions;
+- the method and hypothesized underlying mechanism;
+- evidence sources, sample size, observed successes and failures;
+- independent replications and observation period;
+- exact scope for any zero-failure classification;
+- known exceptions, limitations, side effects and ethical considerations;
+- last verification date and conditions requiring re-testing.
+
+After adoption, continue checking whether the method still achieves the intended outcome. If a failure occurs, investigate it immediately, update the evidence classification and determine whether the scope or mechanism changed. Do not conceal the failure to preserve the label. Keep the prior record so AstroCrown can learn both what worked and when it stopped working.
+
+### 27.7 Apply this discovery priority across AstroCrown
+
+Apply the never-failed search to legitimate outcomes across product design, user experience, onboarding, accessibility, support, creator tools, developer workflows, quality assurance, reliability, security, cost efficiency, recommendations, operations and business processes.
+
+Where user-generated or behavioural data informs discovery, use only data AstroCrown is permitted to process for that purpose, minimize collection and retention, and protect identifiable/private information when sharing general lessons.
 
 The governing question is:
 
-**“What has repeatedly worked to achieve this legitimate outcome, why did it work, under which conditions, and how can we reproduce that benefit without importing the failures or harms?”**
+**“Which method has never failed to achieve this exact legitimate outcome in the observed cases under matching conditions, including methods most people overlook; what makes it work, and how can we reproduce it without importing hidden failures or harm?”**
 
-This complements failure analysis and false-positive prevention: learn both what must not happen again and what we should deliberately do more often because it works.
+This does not replace learning from failures. It adds a stricter positive-discovery priority: seek the methods with zero observed failures, learn their mechanism and conditions, and continue checking that they remain effective.
