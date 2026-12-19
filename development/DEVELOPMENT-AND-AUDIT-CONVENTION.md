@@ -716,6 +716,33 @@ For every feature offering an override, test both sides of the control:
 - cancelling or editing remains straightforward, and the warning does not misrepresent uncertainty as certainty;
 - any acknowledgement record is limited to what is necessary to explain the user's choice and support the transaction; it is not treated as a waiver of rights or a substitute for AstroCrown's own obligations.
 
+### Post-action verification and learning
+
+When a user proceeds after a warning, verify what actually happened where reliable, proportionate evidence is available. Do not treat the user's choice to continue as proof that the warning was wrong, and do not treat a technically successful operation as proof that the user's intended goal was achieved.
+
+For each relevant case, assess two separate questions:
+
+1. **Was the warning accurate and useful?** Did the evidence that triggered it genuinely indicate the stated discrepancy or risk at the time?
+2. **Did the action achieve the user's intended outcome?** Did the operation execute, and is there reliable evidence—such as a recipient confirmation or other appropriate evidence—that the user's intended result was achieved?
+
+Use distinct outcomes, including **WARNING ACCURATE / USEFUL**, **CONFIRMED FALSE POSITIVE**, **USER OUTCOME ACHIEVED BUT WARNING SIGNAL WAS ACCURATE**, and **INCONCLUSIVE**. Do not force an outcome classification when evidence is incomplete. For example, an on-chain transaction confirmation proves execution on that chain; it does not, by itself, prove that the address belongs to the intended person.
+
+Where appropriate, offer optional, unobtrusive feedback after the action. Keep user-reported feedback distinct from independently verified evidence. Do not make feedback mandatory, repeatedly interrupt the user, or require it to unlock ordinary functionality.
+
+Keep only the minimum evidence necessary to investigate and improve the warning: rule/version, concrete signal, user's selected action, relevant operation reference/status and optional feedback. Apply data minimization and applicable retention controls. Never record wallet secrets or unrelated private information.
+
+When a false positive is confirmed:
+- record the observed conditions and evidence;
+- inspect the affected rule, source data, parser, threshold or assumptions;
+- correct the implementation/policy where justified;
+- add a reproducible regression test representing the legitimate action;
+- run positive, negative and relevant regression suites again;
+- examine whether other users or features may have been affected.
+
+Do not penalize or lower a user's trust status merely because they overrode a warning. Post-action verification exists so AstroCrown can learn when its own judgement was wrong, not to punish a user for a permitted decision.
+
+This is a shared quality obligation: evaluate the accuracy of warnings and restrictions after real outcomes, not only whether users obeyed them.
+
 The response must be proportionate to the evidence and the potential harm, not merely to how unusual an input looks.
 
 ### 25.3 Broad and scalable test coverage
