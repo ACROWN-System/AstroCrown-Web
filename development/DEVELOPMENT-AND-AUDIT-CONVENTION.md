@@ -688,6 +688,21 @@ Do not use a heuristic as if it were authoritative proof. Do not make the system
 
 For irreversible or high-impact operations, maintain strong protection against confirmed invalid actions while being conservative about claiming that an action is invalid. Hard-block thresholds must be supported by evidence appropriate to the impact. A warning is not a substitute for a block when incompatibility is proven; a hard block is not justified merely because evidence is incomplete.
 
+### Proportionate warnings and user verification
+
+When evidence identifies a meaningful concern but does not establish that the user's action is invalid, use a proportionate warning rather than a false error or automatic block.
+
+A useful warning should:
+- identify the actual signal that triggered it, without exaggerating what the system knows;
+- explain the specific mistake the signal could represent and the plausible consequence;
+- tell the user exactly what to double-check or how to verify it;
+- offer a clear path to edit/cancel, and where the action remains valid, an explicit user-confirmed path to continue after checking;
+- distinguish “we detected a definite problem” from “we could not verify this” and “this is unusual but may be valid.”
+
+Do not make a warning sound like a confirmed error. Do not make the user accept generic, unexplained warnings. Avoid showing repeated or low-value warnings for unchanged conditions; unnecessary warnings create alarm fatigue and make important warnings easier to ignore. Normal, supported actions without a meaningful risk signal should proceed through the ordinary user experience.
+
+Use blocking for a proven invalid/incompatible condition where proceeding is unsafe. Use warnings and verification for uncertain or unusual but still potentially valid conditions. The response must be proportionate to the evidence and the potential harm, not merely to how unusual an input looks.
+
 ### 25.3 Broad and scalable test coverage
 
 Use test techniques appropriate to the input space and risk:
