@@ -134,6 +134,18 @@ Required behaviour:
 - If an address is valid under the selected network's rules, and the user explicitly chooses that network/asset, do not prevent the user from proceeding merely because AstroCrown cannot independently prove who owns the address or because recipient metadata indicates another preference. Present the discrepancy as a warning where there is a concrete signal, and let the user make the decision if the action is technically valid and permitted.
 - **Unusual but not proven wrong — warn, do not block:** where a concrete signal deserves attention but the address remains valid and no definite technical/security prohibition applies, show a calm, specific warning and ask the user to double-check. Explain what was observed, what mistake it could indicate, what the possible loss/consequence could be, and what the user should verify (for example, confirm the selected network with the recipient or compare the full address through a trusted channel). Let the user edit or continue after an explicit acknowledgement.
 - A user's decision to continue after a warning may be recorded with the transaction review details and warning version for support/audit traceability, using data minimization. This record is not a liability waiver, does not transfer AstroCrown's own responsibilities to the user, and must not be used to refuse legitimate support.
+
+Example warning for a technically valid but conflicting payment request:
+
+> **One detail does not match — please double-check**
+>
+> This payment request specifies **USDT on TRON**, but you selected **USDT on Solana**. The address is valid for the network you selected, but we cannot confirm that the recipient can receive this payment there. Using a different network may mean the recipient cannot access the funds.
+>
+> **Review or change details** · **Continue anyway**
+>
+> If you have independently confirmed the network and destination with the recipient, you can choose to continue.
+
+The wording must be adapted to the signal actually observed. Do not show the example as a definite mismatch if the system only has an ambiguous or weak signal.
 - **Normal verified use — do not add needless friction:** when the address and transfer satisfy the selected network's rules and there is no meaningful risk signal, continue through the ordinary review without an unnecessary warning or extra confirmation.
 - Warnings must be based on an identifiable signal and explain the relevant possible consequence in plain language. Avoid generic alarm messages, repeated warnings for the same unchanged condition, exaggerated language, or warning users merely because a valid case is uncommon. This prevents warning fatigue and preserves the importance of genuine warnings.
 - Do not silently pad, truncate, autocorrect, normalize into a different destination, or otherwise guess missing address characters. A user must re-enter or paste the complete address and review it again.
@@ -267,6 +279,7 @@ Do not call AstroCrown Send ready until all applicable criteria pass:
 20. Use property-based and fuzz testing to generate large numbers of valid and invalid inputs, including edge cases and common user actions. Run a bounded deterministic corpus on each change and larger seeded runs (including million-case runs where useful and practical) in scheduled or release qualification. Preserve seeds and convert every discovered defect into a reproducible regression test.
 21. Test legitimate journeys from rare/edge cases through common/high-frequency flows, including typing, paste, QR/import and recipient/payment-request flows where supported. Report tested scope and observed false-positive results; never present a finite test corpus as proof that false positives are impossible in every untested case.
 22. Warning tests distinguish a meaningful but inconclusive signal from a proven error. A warning must state the observed signal, the possible consequence and what the user should verify; it must offer a clear edit/cancel path and, where the action remains valid, explicit confirmation before continuing. Known-good ordinary cases without a meaningful risk signal must not receive unnecessary warnings, and the same unchanged condition must not repeatedly trigger avoidable warning fatigue.
+23. Automated tests verify that an informed override allows a technically valid, permitted user-choice transaction to continue, while the same override cannot bypass invalid protocol data, authentication/authorization, unsupported transaction instructions, spending limits that are genuine security controls, or protections for other users. Warning acknowledgement is not treated as a liability waiver.
 
 ## 10. Related repository context
 
