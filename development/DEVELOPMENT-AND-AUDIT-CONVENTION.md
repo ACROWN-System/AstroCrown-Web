@@ -820,7 +820,33 @@ Before searching, specify:
 
 Do not substitute visibility, popularity, clicks, engagement, activity or a proxy metric for the actual desired outcome unless that proxy is itself the goal. A widely copied method may be popular without being the method that never fails to achieve the result.
 
-### 27.2 Give priority to methods with zero observed failures
+### 27.2 Distinguish what people like from what people do not dislike
+
+Positive attraction and negative rejection are separate dimensions. A product, feature, message or behaviour can be liked by many people and still be strongly disliked by others. High popularity, high engagement or a large number of positive reactions must never be used to conceal or cancel out negative reactions.
+
+Investigate both questions independently:
+- **What do people like or actively choose?** This helps explain attraction and preference.
+- **What do people not dislike, reject or find needlessly frustrating?** This helps identify broad acceptance and avoidable sources of dissatisfaction.
+
+Give special priority to discovering experiences, qualities and behaviours with **zero observed negative reactions in a sufficiently tested, clearly defined scope**, including uncommon approaches that are overlooked because they are not the most popular. Classify the evidence separately from the never-failed outcome categories:
+
+- **NO OBSERVED DISLIKE IN QUALIFIED SCOPE:** the relevant audience had meaningful exposure and a fair opportunity to respond; the defined negative-reaction measures recorded zero confirmed negative responses across the stated sample, time window and conditions.
+- **LIMITED NO-DISLIKE EVIDENCE:** no negative response has been observed, but exposure, sample diversity, feedback opportunity or observation period is too limited to support a meaningful conclusion.
+- **MIXED REACTION:** positive responses coexist with confirmed negative reactions. Report both; do not call the experience universally accepted or dislike-free.
+- **UNOBSERVED / INCONCLUSIVE:** there is insufficient evidence. Silence, lack of complaints, low usage or lack of awareness does not establish that people do not dislike something.
+
+Define the relevant audience and context before drawing conclusions. No finite test can prove that no person anywhere will ever dislike an experience. A zero-negative-response result must always be described as observed within a stated scope, not as a universal guarantee.
+
+Measure negative reactions directly where possible, for example explicit dislike, complaints, requests to disable/remove a feature, negative feedback, or clearly attributable frustration. Use behavioural signals such as abandonment, repeated dismissal, muting, avoidance or support contact carefully: these may have other causes and must not automatically be labelled dislike without supporting evidence. Give users accessible, low-friction ways to express preferences and negative feedback without pressuring them to respond.
+
+Do not let positive totals mathematically cancel negative experiences. Report positive attraction, negative reaction, neutral response and unknown/unobserved cases separately. Examine whether dislike is concentrated in a particular user group, context, accessibility need, device, locale or workflow instead of hiding it in an overall average.
+
+For a durable product foundation, prioritize choices that deliver genuine value while avoiding widely shared sources of frustration, distrust, unnecessary friction, loss of control, confusing behaviour, unfairness or surprise costs. Where preferences legitimately differ, make optional experiences configurable or personalized rather than forcing one preference on everyone. The goal is not to remove every distinctive feature because someone somewhere may dislike it; the goal is to avoid preventable rejection and make differences of preference easy to accommodate.
+
+A feature can be both popular and disliked. AstroCrown must never treat popularity alone as proof of broad acceptance, and must never mistake the absence of recorded complaints for proof that nobody dislikes it.
+
+
+### 27.3 Give priority to methods with zero observed failures
 
 Search common approaches and less obvious or uncommon approaches for a method whose observed record shows that it achieved the defined outcome every time it was used under the relevant conditions.
 
@@ -835,7 +861,7 @@ A method with a 99%, 90% or otherwise high success rate is not a never-failed me
 
 Do not infer reliability from one selected success, a highlight reel, testimonials without denominators, or examples chosen only because they worked. Record how many times the method was actually attempted, how many times it achieved the outcome, known failures, missing observations, selection bias and whether the examples are independent. A very small sample with zero observed failures remains limited evidence, not proof of a dependable pattern.
 
-### 27.3 Discover what others overlook and understand why it works
+### 27.4 Discover what others overlook and understand why it works
 
 Do not restrict discovery to the most popular, visible or commonly imitated behaviour. Investigate less obvious approaches and compare them with popular approaches. Look for what the successful cases have in common, including sequence, timing, audience, context, rules, quality, trust, prerequisites or other conditions.
 
@@ -848,7 +874,7 @@ Where evidence permits, identify the underlying mechanism rather than copying on
 
 A successful method's underlying principle may transfer to another context even when its surface form does not. Do not assume that a method proven in one environment will work in another without checking the conditions.
 
-### 27.4 Verify the zero-failure record before reuse
+### 27.5 Verify the zero-failure record before reuse
 
 Before treating a candidate as a reusable never-failed method:
 1. Define its eligible use cases and exclusions before evaluating the result.
@@ -862,7 +888,7 @@ A method may qualify as NEVER-FAILED IN OBSERVED SCOPE for one clearly defined c
 
 “Never failed” describes the recorded evidence within specified conditions; it is not a promise that the method can never fail in the future or under every possible circumstance. Do not turn a zero-failure sample into an absolute guarantee.
 
-### 27.5 Reuse the strongest verified pattern first
+### 27.6 Reuse the strongest verified pattern first
 
 When several approaches are available, prioritize a sufficiently evidenced NEVER-FAILED IN OBSERVED SCOPE method whose conditions match the present task. Do not choose a merely popular or high-success-rate alternative over a better-supported never-failed method just because the latter is uncommon.
 
@@ -874,7 +900,7 @@ If no sufficiently evidenced never-failed method is known or applicable:
 
 Recheck the pattern's scope, legality, privacy, fairness, accessibility, safety and unintended effects before applying it. Never reuse a pattern to justify spam, deception, coercion, manipulation, privacy violations, evasion of platform protections or harm to others.
 
-### 27.6 Maintain a never-failed evidence library and keep verifying
+### 27.7 Maintain a never-failed evidence library and keep verifying
 
 For every candidate, record:
 - the precise outcome and eligible conditions;
@@ -887,7 +913,7 @@ For every candidate, record:
 
 After adoption, continue checking whether the method still achieves the intended outcome. If a failure occurs, investigate it immediately, update the evidence classification and determine whether the scope or mechanism changed. Do not conceal the failure to preserve the label. Keep the prior record so AstroCrown can learn both what worked and when it stopped working.
 
-### 27.7 Apply this discovery priority across AstroCrown
+### 27.8 Apply this discovery priority across AstroCrown
 
 Apply the never-failed search to legitimate outcomes across product design, user experience, onboarding, accessibility, support, creator tools, developer workflows, quality assurance, reliability, security, cost efficiency, recommendations, operations and business processes.
 
