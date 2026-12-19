@@ -23,6 +23,12 @@ const WALLET_TERMS_VERSION = "wallet-connection-terms-draft-0.1-2026-12-02";
 const PRIVACY_POLICY_VERSION = "privacy-policy-draft-0.6-2026-12-03";
 const WALLET_LOSS_NOTICE_VERSION = "wallet-loss-warning-2026-11-28-v2";
 const AVATARS = ["person", "crown", "star", "moon", "orbit", "shield"];
+const PROFILE_REPRESENTATIONS = ["unspecified", "person", "organization", "bot", "ai_agent"];
+const RESERVED_PUBLIC_HANDLES = new Set([
+  "admin", "administrator", "api", "account", "accounts", "astrocrown",
+  "help", "market", "marketdiscovery", "network", "nova", "root",
+  "settings", "support", "system", "wallet",
+]);
 const ADMIN_PERMISSION_NAMES = ["admin.roles.grant", "admin.roles.revoke"];
 
 // Only proof adapters that have passed the full account-authentication gate belong
@@ -389,6 +395,11 @@ async function summary(db, account) {
     })),
     createdAt: account.created_at,
     avatarId: account.avatar_id || "person",
+    publicHandle: account.public_handle || "",
+    displayName: account.display_name || "",
+    biography: account.biography || "",
+    profileRepresentation: account.profile_representation || "unspecified",
+    publicProfilePublished: false,
     referralId: account.referral_id || "",
     newsletterOptIn: false,
     newsletterConsentAt: null,
@@ -2261,6 +2272,99 @@ async function logout(db, request, config) {
   if (token) await db.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(await sessionTokenHash(request, token)).run();
   return json(200, { authenticated: false, message: "You are signed out." }, { "Set-Cookie": clearCookie(new URL(config.origin), workspaceIdForRequest(request)) });
 }
+function hasDisallowedControlCharacters(value, allowLineBreaks) {
+  return Array.from(value).some((character) => {
+    const code = character.codePointAt(0);
+    return (code < 32 && !(allowLineBreaks && (code === 10 || code === 13))) || code === 127;
+  });
+}
+
+export function validateProfileSettings(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw fail(400, "Profile settings must be supplied as a single object.");
+  }
+  const expectedKeys = ["biography", "displayName", "profileRepresentation", "publicHandle"];
+  const actualKeys = Object.keys(payload).sort();
+  if (actualKeys.length !== expectedKeys.length ||
+      expectedKeys.some((key, index) => actualKeys[index] !== key)) {
+    throw fail(400, "Submit only the supported Profile & identity fields.");
+  }
+
+  if (typeof payload.publicHandle !== "string") {
+    throw fail(400, "The public handle must be text.");
+  }
+  let publicHandle = payload.publicHandle.trim();
+  if (publicHandle.startsWith("@")) publicHandle = publicHandle.slice(1);
+  if (publicHandle.length > 0) {
+    if (!/^[A-Za-z0-9_]{3,24}$/.test(publicHandle)) {
+      throw fail(400, "Choose a handle of 3–24 letters, numbers or underscores.");
+    }
+    publicHandle = publicHandle.toLowerCase();
+    if (RESERVED_PUBLIC_HANDLES.has(publicHandle)) {
+      throw fail(400, "That handle is reserved. Please choose another.");
+    }
+  } else {
+    publicHandle = null;
+  }
+
+  if (typeof payload.displayName !== "string") {
+    throw fail(400, "The display name must be text.");
+  }
+  const displayName = payload.displayName.normalize("NFC").trim();
+  if (Array.from(displayName).length > 50 ||
+      hasDisallowedControlCharacters(displayName, false)) {
+    throw fail(400, "The display name must be 50 characters or fewer and cannot contain control characters.");
+  }
+
+  if (typeof payload.biography !== "string") {
+    throw fail(400, "The biography must be text.");
+  }
+  const lineFeed = String.fromCharCode(10);
+  const carriageReturn = String.fromCharCode(13);
+  const biography = payload.biography.normalize("NFC")
+    .split(carriageReturn + lineFeed).join(lineFeed)
+    .split(carriageReturn).join(lineFeed)
+    .trim();
+  if (Array.from(biography).length > 280 ||
+      hasDisallowedControlCharacters(biography, true)) {
+    throw fail(400, "The biography must be 280 characters or fewer and cannot contain unsupported control characters.");
+  }
+
+  if (typeof payload.profileRepresentation !== "string" ||
+      !PROFILE_REPRESENTATIONS.includes(payload.profileRepresentation)) {
+    throw fail(400, "Choose one of the available self-description options.");
+  }
+
+  return { publicHandle, displayName, biography, profileRepresentation: payload.profileRepresentation };
+}
+
+async function profileSettings(db, request, payload) {
+  const account = await activeAccount(db, request);
+  if (!account) throw fail(401, "Sign in before changing Profile & identity settings.");
+  const profile = validateProfileSettings(payload);
+  try {
+    await db.prepare(
+      "UPDATE auth_accounts SET public_handle = ?, display_name = ?, biography = ?, profile_representation = ? WHERE account_id = ?"
+    ).bind(
+      profile.publicHandle,
+      profile.displayName,
+      profile.biography,
+      profile.profileRepresentation,
+      account.account_id,
+    ).run();
+  } catch (error) {
+    const message = String(error && error.message || "");
+    if (message.includes("UNIQUE constraint failed: auth_accounts.public_handle") ||
+        message.includes("auth_accounts_public_handle_unique_idx")) {
+      throw fail(409, "That public handle is already in use. Choose another.");
+    }
+    throw error;
+  }
+  const updated = await activeAccount(db, request);
+  if (!updated) throw fail(401, "Your account session ended before the profile settings could be confirmed.");
+  return json(200, await summary(db, updated));
+}
+
 async function avatar(db, request, payload) {
   const account = await activeAccount(db, request);
   if (!account) throw fail(401, "Sign in before changing your avatar.");
@@ -2365,6 +2469,7 @@ async function api(request, env, config) {
   if (url.pathname === "/api/admin/roles/revoke") return revokeAdminRole(db, request, payload);
   if (url.pathname === "/api/account/administrator-notice/acknowledge") return acknowledgeAdminRevocationNotice(db, request, payload);
   if (url.pathname === "/api/account/logout") return logout(db, request, config);
+  if (url.pathname === "/api/account/profile-settings") return profileSettings(db, request, payload);
   if (url.pathname === "/api/account/avatar") return avatar(db, request, payload);
   if (url.pathname === "/api/account/communications/page" || url.pathname === "/api/account/communications/state") return communications(db, request);
   if (url.pathname.startsWith("/api/admin/")) throw fail(403, "Administrator services require a server-assigned role and a fresh authorized administrator wallet session.");
@@ -2485,6 +2590,7 @@ export {
   createAdditionalWalletLinkMessage,
   verifyEvmPersonalSignature,
   primaryWalletAuthAdapter,
+  validateProfileSettings,
   verifyEvmPersonalSignature as verifyAdminSiweSignature,
   diagnostics,
   staticAssets,
