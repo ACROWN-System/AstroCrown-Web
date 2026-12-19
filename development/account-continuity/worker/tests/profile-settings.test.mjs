@@ -107,7 +107,7 @@ test("the authenticated Worker exposes profile settings only through the owner-a
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(worker, /url\.pathname === "\/api\/account\/profile-settings"/);
   assert.match(worker, /async function profileSettings\(db, request, payload\)/);
-  assert.match(worker, /const account = await activeAccount\(db, request\);[\s\S]{0,160}Profile & identity settings/);
+  assert.match(worker, /const account = await activeAccount\(db, request\);[\s\S]{0,320}Account sessions expire after 30 minutes/);
   assert.match(worker, /UPDATE auth_accounts SET public_handle = \?, display_name = \?, biography = \?, profile_representation = \? WHERE account_id = \?/);
   assert.match(worker, /publicProfilePublished: false/);
 });
@@ -116,7 +116,8 @@ test("Profile & identity is a private settings route and saving does not publish
   const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
   const homepage = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   assert.match(homepage, /id="account-settings-page"[^>]*hidden/);
-  assert.match(homepage, /data-account-menu-action="settings">Settings/);
+  assert.match(homepage, /data-account-menu-action="settings">Personal Profile/);
+  assert.match(homepage, /id="account-settings-title"[^>]*>Personal Profile/);
   assert.match(ui, /window\.location\.hash = "settings"/);
   assert.match(ui, /requestJson\("\/api\/account\/profile-settings", payload\)/);
   assert.match(ui, /Saving these details does not publish a public profile/);
