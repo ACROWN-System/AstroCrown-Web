@@ -4561,6 +4561,12 @@
       } else if (action.dataset.accountMenuAction === "settings") {
         closeAccountMenu(false);
         window.location.hash = "settings";
+      } else if (action.dataset.accountMenuAction === "new-workspace") {
+        var newWorkspaceUrl = new URL(window.location.href);
+        newWorkspaceUrl.hash = "";
+        newWorkspaceUrl.searchParams.set("astrocrown_new_workspace", "1");
+        action.href = newWorkspaceUrl.toString();
+        closeAccountMenu(false);
       } else if (action.dataset.accountMenuAction === "signout") {
         signOutAccount();
       }
