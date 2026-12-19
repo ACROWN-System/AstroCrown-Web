@@ -2340,7 +2340,7 @@ function validateProfileSettings(payload) {
 
 async function profileSettings(db, request, payload) {
   const account = await activeAccount(db, request);
-  if (!account) throw fail(401, "Sign in before changing Profile & identity settings.");
+  if (!account) throw fail(401, "Sign in with your permanent owner wallet before saving your Personal Profile. Account sessions expire after 30 minutes, so you may need to sign in again.");
   const profile = validateProfileSettings(payload);
   try {
     await db.prepare(
