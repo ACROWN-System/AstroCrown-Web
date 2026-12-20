@@ -39,6 +39,8 @@
   var walletSessionStatusChecking = false;
   var walletSessionStatusListenerSources = new WeakSet();
   var accountState = { authenticated: false };
+  var profileSessionCountdownInterval = null;
+  var accountProfileSettingsDraft = null;
   var focusBeforeOpen = null;
   var busy = false;
   var pendingAdminWalletMessage = null;
@@ -3529,8 +3531,9 @@
 
   function renderAccountSettings() {
     if (!settingsContent || !accountState || accountState.authenticated !== true) return;
-    var representation = typeof accountState.profileRepresentation === "string"
-      ? accountState.profileRepresentation : "unspecified";
+    var profileValues = accountProfileSettingsDraft || accountState;
+    var representation = typeof profileValues.profileRepresentation === "string"
+      ? profileValues.profileRepresentation : "unspecified";
     var options = [
       ["unspecified", "Not specified"],
       ["person", "Person"],
@@ -3555,20 +3558,21 @@
             renderAvatarChoices(accountState.avatarId) +
           '</div>' +
           '<p id="account-settings-avatar-feedback" class="account-avatar-feedback" role="status" aria-live="polite"></p>' +
+          '<div id="account-profile-session-status" class="account-settings-session-notice" role="status" aria-live="off"></div>' +
           '<form id="account-profile-settings-form" class="account-settings-form">' +
             '<div class="account-settings-field">' +
               '<label for="profile-public-handle">Public handle <span>(optional)</span></label>' +
-              '<div class="account-settings-handle-wrap"><span aria-hidden="true">@</span><input id="profile-public-handle" name="publicHandle" type="text" maxlength="25" autocomplete="nickname" autocapitalize="none" spellcheck="false" placeholder="yourhandle" value="' + escapeHtml(accountState.publicHandle || "") + '"></div>' +
+              '<div class="account-settings-handle-wrap"><span aria-hidden="true">@</span><input id="profile-public-handle" name="publicHandle" type="text" maxlength="25" autocomplete="nickname" autocapitalize="none" spellcheck="false" placeholder="yourhandle" value="' + escapeHtml(profileValues.publicHandle || "") + '"></div>' +
               '<p class="account-settings-help">3–24 letters, numbers or underscores. It is reserved for your identity, but saving it does not publish your profile.</p>' +
             '</div>' +
             '<div class="account-settings-field">' +
               '<label for="profile-display-name">Display name</label>' +
-              '<input id="profile-display-name" name="displayName" type="text" maxlength="50" autocomplete="name" value="' + escapeHtml(accountState.displayName || "") + '">' +
+              '<input id="profile-display-name" name="displayName" type="text" maxlength="50" autocomplete="name" value="' + escapeHtml(profileValues.displayName || "") + '">' +
               '<p class="account-settings-help">You may use a pseudonym. This is a presentation name, not an account authenticator.</p>' +
             '</div>' +
             '<div class="account-settings-field">' +
               '<label for="profile-biography">Short biography <span>(optional)</span></label>' +
-              '<textarea id="profile-biography" name="biography" rows="4" maxlength="280" placeholder="A short introduction…">' + escapeHtml(accountState.biography || "") + '</textarea>' +
+              '<textarea id="profile-biography" name="biography" rows="4" maxlength="280" placeholder="A short introduction…">' + escapeHtml(profileValues.biography || "") + '</textarea>' +
               '<p class="account-settings-help">Up to 280 characters. This information remains private until you separately choose to publish it.</p>' +
             '</div>' +
             '<div class="account-settings-field">' +
@@ -3587,6 +3591,56 @@
           '<span class="account-dashboard-status">Public profile · Not published</span>' +
         '</aside>' +
       '</div>';
+    startProfileSessionCountdown();
+  }
+
+  function stopProfileSessionCountdown() {
+    if (profileSessionCountdownInterval !== null) {
+      window.clearInterval(profileSessionCountdownInterval);
+      profileSessionCountdownInterval = null;
+    }
+  }
+
+  function startProfileSessionCountdown() {
+    stopProfileSessionCountdown();
+    var status = document.getElementById("account-profile-session-status");
+    if (!status) return;
+    var expiry = Date.parse(accountState && accountState.sessionExpiresAt || "");
+    if (!Number.isFinite(expiry)) {
+      status.textContent = "Your session expiry time is unavailable. Save your changes and wait for AstroCrown to confirm that they were saved.";
+      status.dataset.state = "unknown";
+      return;
+    }
+    var expiryLabel = new Date(expiry).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    function updateSessionNotice() {
+      var remaining = Math.max(0, Math.ceil((expiry - Date.now()) / 1000));
+      if (remaining === 0) {
+        status.textContent = "The displayed 30-minute sign-in window has elapsed. The server decides whether your session is still active. If saving is rejected, sign in again; your text remains on this page until you leave or refresh.";
+        status.dataset.state = "warning";
+        return;
+      }
+      var minutes = Math.floor(remaining / 60);
+      var seconds = remaining % 60;
+      var countdown = String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+      status.textContent = "Your account session expires at " + expiryLabel + " (estimated time remaining: " + countdown + "). This is a security-session limit, not a limit on how long you may edit. Save before expiry; after it ends, you may need to sign in again.";
+      status.dataset.state = remaining <= 300 ? "warning" : "active";
+    }
+    updateSessionNotice();
+    profileSessionCountdownInterval = window.setInterval(updateSessionNotice, 15000);
+  }
+
+  function captureProfileSettingsDraft() {
+    var handle = document.getElementById("profile-public-handle");
+    var displayName = document.getElementById("profile-display-name");
+    var biography = document.getElementById("profile-biography");
+    var representation = document.getElementById("profile-representation");
+    if (!handle || !displayName || !biography || !representation) return;
+    accountProfileSettingsDraft = {
+      publicHandle: handle.value,
+      displayName: displayName.value,
+      biography: biography.value,
+      profileRepresentation: representation.value
+    };
   }
 
   async function showAccountSettingsPage() {
@@ -3612,6 +3666,7 @@
   }
 
   function showHomepage() {
+    stopProfileSessionCountdown();
     dashboard.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
@@ -3637,6 +3692,7 @@
       if (first) first.focus();
       return;
     }
+    stopProfileSessionCountdown();
     try {
       var browserRecognition = await requestJson("/api/account/browser-recognition");
       accountState.browserRecognizedForAccount = browserRecognition.recognizedForAccount === true;
@@ -4306,6 +4362,13 @@
       }
     });
 
+    settingsContent.addEventListener("input", function (event) {
+      if (event.target && event.target.closest("#account-profile-settings-form")) captureProfileSettingsDraft();
+    });
+    settingsContent.addEventListener("change", function (event) {
+      if (event.target && event.target.closest("#account-profile-settings-form")) captureProfileSettingsDraft();
+    });
+
     settingsContent.addEventListener("submit", async function (event) {
       var form = event.target.closest("#account-profile-settings-form");
       if (!form || busy) return;
@@ -4325,6 +4388,7 @@
       if (feedback) feedback.textContent = "Saving your private Profile & identity settings…";
       try {
         accountState = await requestJson("/api/account/profile-settings", payload);
+        accountProfileSettingsDraft = null;
         syncAccountButton();
         renderAccountSettings();
         var savedFeedback = document.getElementById("account-profile-settings-feedback");
@@ -4568,6 +4632,7 @@
         action.href = newWorkspaceUrl.toString();
         closeAccountMenu(false);
       } else if (action.dataset.accountMenuAction === "signout") {
+        accountProfileSettingsDraft = null;
         signOutAccount();
       }
     });
