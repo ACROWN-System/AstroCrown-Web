@@ -2339,8 +2339,14 @@ function validateProfileSettings(payload) {
 }
 
 async function profileSettings(db, request, payload) {
+  const hadSessionCookie = Boolean(sessionCookieToken(request));
   const account = await activeAccount(db, request);
-  if (!account) throw fail(401, "Sign in with your permanent owner wallet before saving your Personal Profile.");
+  if (!account) {
+    if (hadSessionCookie) {
+      throw fail(401, "Your account session has expired or is no longer active. Sign in again with your permanent owner wallet before saving. Your changes were not saved.");
+    }
+    throw fail(401, "Sign in with your permanent owner wallet before saving your Personal Profile. Your changes were not saved.");
+  }
   const profile = validateProfileSettings(payload);
   try {
     await db.prepare(
