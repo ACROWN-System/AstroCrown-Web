@@ -3615,6 +3615,7 @@
     function updateSessionNotice() {
       var remaining = Math.max(0, Math.ceil((expiry - Date.now()) / 1000));
       if (remaining === 0) {
+        stopProfileSessionCountdown();
         status.textContent = "The displayed 30-minute sign-in window has elapsed. The server decides whether your session is still active. If saving is rejected, sign in again; your text remains on this page until you leave or refresh.";
         status.dataset.state = "warning";
         return;
