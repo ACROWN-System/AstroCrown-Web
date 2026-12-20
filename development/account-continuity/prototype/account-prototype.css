@@ -1821,6 +1821,24 @@
 .account-settings-avatar-picker {
   margin:5px 0 4px;
 }
+.account-settings-session-notice {
+  margin:12px 0 0;
+  padding:10px 12px;
+  border:1px solid rgba(125,164,202,.24);
+  border-radius:8px;
+  background:rgba(67,112,160,.09);
+  color:#aebed2;
+  font-size:10px;
+  line-height:1.55;
+}
+.account-settings-session-notice[data-state="warning"] {
+  border-color:rgba(222,171,74,.42);
+  background:rgba(160,112,30,.10);
+  color:#f0d79d;
+}
+.account-settings-session-notice[data-state="unknown"] {
+  border-color:rgba(153,178,213,.24);
+}
 .account-settings-form {
   display:grid;
   gap:13px;
