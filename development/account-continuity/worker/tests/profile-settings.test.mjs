@@ -107,7 +107,9 @@ test("the authenticated Worker exposes profile settings only through the owner-a
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(worker, /url\.pathname === "\/api\/account\/profile-settings"/);
   assert.match(worker, /async function profileSettings\(db, request, payload\)/);
-  assert.match(worker, /const account = await activeAccount\(db, request\);[\s\S]{0,240}Sign in with your permanent owner wallet before saving your Personal Profile/);
+  assert.match(worker, /const hadSessionCookie = Boolean\\(sessionCookieToken\\(request\\)\\)/);
+  assert.match(worker, /Your account session has expired or is no longer active/);
+  assert.match(worker, /Your changes were not saved/);
   assert.match(worker, /UPDATE auth_accounts SET public_handle = \?, display_name = \?, biography = \?, profile_representation = \? WHERE account_id = \?/);
   assert.match(worker, /publicProfilePublished: false/);
 });
@@ -120,6 +122,10 @@ test("Profile & identity is a private settings route and saving does not publish
   assert.match(homepage, /id="account-settings-title"[^>]*>Personal Profile/);
   assert.match(ui, /window\.location\.hash = "settings"/);
   assert.match(ui, /requestJson\("\/api\/account\/profile-settings", payload\)/);
+  assert.match(ui, /Your account session expires at/);
+  assert.match(ui, /This is a security-session limit, not a limit on how long you may edit/);
+  assert.match(ui, /captureProfileSettingsDraft/);
+  assert.match(ui, /accountProfileSettingsDraft = null/);
   assert.match(ui, /Saving these details does not publish a public profile/);
   assert.match(ui, /Saved\. Your profile has not been published\./);
   assert.doesNotMatch(homepage, /data-account-menu-action="publish"/);
