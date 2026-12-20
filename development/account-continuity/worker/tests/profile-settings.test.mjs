@@ -107,7 +107,7 @@ test("the authenticated Worker exposes profile settings only through the owner-a
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(worker, /url\.pathname === "\/api\/account\/profile-settings"/);
   assert.match(worker, /async function profileSettings\(db, request, payload\)/);
-  assert.match(worker, /const account = await activeAccount\(db, request\);[\s\S]{0,320}Account sessions expire after 30 minutes/);
+  assert.match(worker, /const account = await activeAccount\(db, request\);[\s\S]{0,240}Sign in with your permanent owner wallet before saving your Personal Profile/);
   assert.match(worker, /UPDATE auth_accounts SET public_handle = \?, display_name = \?, biography = \?, profile_representation = \? WHERE account_id = \?/);
   assert.match(worker, /publicProfilePublished: false/);
 });
