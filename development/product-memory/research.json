@@ -113,6 +113,111 @@
       "supports_decisions": [],
       "independent_verification": false,
       "license_note": "No data access, redistribution or commercial rights are inferred."
+    },
+    {
+      "id": "SRC-0005",
+      "title": "cTrader Windows multiple profiles",
+      "status": "observed",
+      "created_at": "2026-12-05",
+      "updated_at": "2026-12-05",
+      "publisher": "Spotware / cTrader",
+      "source_type": "official_product_documentation",
+      "source_url": "https://help.ctrader.com/ctrader/interface/settings/",
+      "accessed_on": "2026-12-05",
+      "claim_supported": "cTrader's official Windows settings documentation describes a Multiple profiles mode that permits several simultaneous application instances, each with its own settings profile and authorisation token, allowing different cTrader IDs and trading accounts to operate without profile conflicts.",
+      "observations": [
+        "Independent desktop application instances with distinct authentication profiles are an established professional trading-platform pattern.",
+        "The documented profile flow can create a desktop shortcut or Start menu entry for each profile."
+      ],
+      "limitations": [
+        "This is vendor documentation, not an independent security assessment.",
+        "It documents cTrader's Windows desktop implementation and does not establish that a browser PWA or AstroCrown website will inherit equivalent session isolation.",
+        "Current product behavior and platform requirements should be rechecked during candidate evaluation."
+      ],
+      "supports_capabilities": [
+        "CAP-0016"
+      ],
+      "supports_decisions": [],
+      "independent_verification": false,
+      "license_note": "No cTrader software, branding, code or data licence permission is inferred; this source is used only as a product-pattern reference."
+    },
+    {
+      "id": "SRC-0006",
+      "title": "Interactive Brokers Advisor Portal",
+      "status": "observed",
+      "created_at": "2026-12-05",
+      "updated_at": "2026-12-05",
+      "publisher": "Interactive Brokers",
+      "source_type": "official_product_documentation",
+      "source_url": "https://www.interactivebrokers.com/en/accounts/advisor-on-boarding.php",
+      "accessed_on": "2026-12-05",
+      "claim_supported": "Interactive Brokers describes Advisor Portal as a free web-based CRM and client-management destination for advisors, including client onboarding and management, account balances, trading, funding and reporting tools.",
+      "observations": [
+        "A central professional portal for managing multiple client relationships is an established brokerage product pattern.",
+        "The documented product packages client management and operational tools into a user-facing advisor experience rather than requiring unrelated manual windows for every task."
+      ],
+      "limitations": [
+        "This is vendor-published product information and is not independent verification of all functions, eligibility conditions or pricing.",
+        "An advisor portal's master/client account model is not identical to AstroCrown's immutable wallet-owned client accounts and delegated-permission model."
+      ],
+      "supports_capabilities": [
+        "CAP-0016"
+      ],
+      "supports_decisions": [],
+      "independent_verification": false,
+      "license_note": "No Interactive Brokers software, data, service or brand-use rights are inferred."
+    },
+    {
+      "id": "SRC-0007",
+      "title": "Interactive Brokers advisor control of client trading access",
+      "status": "observed",
+      "created_at": "2026-12-05",
+      "updated_at": "2026-12-05",
+      "publisher": "Interactive Brokers",
+      "source_type": "official_product_documentation",
+      "source_url": "https://www.interactivebrokers.com/support/faq/content/enable-trading-permissions-specific-advisor-51682363",
+      "accessed_on": "2026-12-05",
+      "claim_supported": "Interactive Brokers documents an advisor-controlled setting that can enable or disable trading access for an individual client sub-account, while the advisor's authority and the client's own trading access remain distinct.",
+      "observations": [
+        "Per-client permission configuration is an established professional brokerage pattern.",
+        "Access to one client's account can be configured separately from access to another client's account."
+      ],
+      "limitations": [
+        "This is vendor documentation and does not independently establish security or suitability.",
+        "AstroCrown must use its own explicit, scoped, revocable delegation rules and must not copy a brokerage's legal or custody model."
+      ],
+      "supports_capabilities": [
+        "CAP-0016"
+      ],
+      "supports_decisions": [],
+      "independent_verification": false,
+      "license_note": "No Interactive Brokers software, data, service or brand-use rights are inferred."
+    },
+    {
+      "id": "SRC-0008",
+      "title": "Microsoft Edge websites as installed applications",
+      "status": "observed",
+      "created_at": "2026-12-05",
+      "updated_at": "2026-12-05",
+      "publisher": "Microsoft Support",
+      "source_type": "official_product_documentation",
+      "source_url": "https://support.microsoft.com/en-us/edge/install-manage-or-uninstall-apps-in-microsoft-edge",
+      "accessed_on": "2026-12-05",
+      "claim_supported": "Microsoft documents installing a website as an app in Edge, opening it in a separate app window and creating taskbar, Start menu or desktop shortcuts; Microsoft's separate PWA guidance explains that installed sites and PWAs do not have identical capabilities.",
+      "observations": [
+        "A dedicated application window and desktop shortcut can be provided for a website without first creating a native desktop codebase.",
+        "The distinction between a site installed as an app and a full PWA should be preserved during architecture evaluation."
+      ],
+      "limitations": [
+        "A dedicated window does not by itself isolate same-origin cookies, authentication sessions or injected wallet-provider state.",
+        "Microsoft's documentation does not establish wallet-extension compatibility or independent AstroCrown account sessions in installed-app windows."
+      ],
+      "supports_capabilities": [
+        "CAP-0016"
+      ],
+      "supports_decisions": [],
+      "independent_verification": false,
+      "license_note": "No Microsoft software or branding licence is required or inferred beyond using the documented browser feature as a reference."
     }
   ]
 }

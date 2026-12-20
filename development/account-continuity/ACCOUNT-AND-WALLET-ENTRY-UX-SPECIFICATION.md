@@ -135,3 +135,44 @@ The user-facing document date must come from the current document revision, not 
 - Preserve historical audit records. Append new findings and qualification evidence rather than rewriting history.
 - A local render, local Worker with remote D1, deployed staging Worker, live browser extension, hardware wallet and production test are different qualification levels. Report each accurately.
 - Do not deploy or migrate shared D1/Cloudflare resources as part of an ordinary pull request. Use the existing explicitly authorized manual staging workflow and isolated qualification databases; do not change billing or request broader permissions.
+
+
+## 7. Owner-confirmed follow-up requirements — concurrent wallets and independent workspaces
+
+**Recorded:** 5 December 2026  
+**Status:** Product requirements confirmed; detailed technical design and qualification remain outstanding.
+
+These requirements extend the current Wallet and Account entry UX. They do not authorize a change to the account ownership model or select a particular desktop technology.
+
+### 7.1 Multiple connected wallets and visible assignment
+
+- A user must be able to retain more than one wallet connection at the same time rather than having each new connection silently replace the previous one.
+- The connected-wallet list must visibly identify each wallet's provider, public address, network and assignment.
+- Keep these assignments distinct: **Primary owner** (immutable account identity), **Additional linked** (purpose-scoped account link, never an alternate owner/login), **Wallet-only** (independent connection, not an account link), and **Selected for operation** (temporary operation-specific selection).
+- Selecting a wallet for one operation must not silently alter its permanent assignment or disconnect another wallet.
+- A provider's actual account/network state must be rechecked before signing or transacting. If another window or the wallet extension changes the exposed account or network, abort the affected operation rather than silently substituting a different address.
+- Do not claim simultaneous provider-level access where a wallet extension exposes only one selected account or otherwise cannot support the requested behavior; detect and explain that limitation.
+
+### 7.2 Reuse an already-connected wallet for account sign-in
+
+- The Account dialog must be able to present an already-connected and still-authorized wallet as a sign-in choice.
+- If the provider still exposes the exact selected address and expected network, do not request the same connection permission again unnecessarily.
+- Reusing a connection does **not** authenticate the account. Account sign-in and account creation still require a fresh, short-lived, origin- and chain-bound off-chain proof.
+- The server determines whether the selected wallet is the immutable primary owner of an existing account. An existing owner signs in to that account; a wallet that does not own an account may enter the separately consented new-account flow.
+- A wallet already linked as an additional account wallet cannot become an alternative login or replace the primary owner. A wallet-only connection does not automatically create or access an account.
+
+### 7.3 Independent account workspaces in separate desktop windows
+
+- Separate desktop windows are the primary multi-account workflow; multiple tabs may also be supported, but tabs alone do not satisfy the professional use case.
+- Each window must be able to hold a distinct AstroCrown account/workspace context, including its own authenticated account, displayed owner wallet, wallet assignments, operation selection and relevant UI state.
+- Opening a new workspace/window must not copy or inherit the source window's authenticated account context. It must permit the user to sign in to another existing account or create a new account with a different, unassigned primary owner wallet.
+- Signing in, signing out, refreshing, changing account or selecting an operation wallet in one window must not silently change or terminate another window's account session.
+- The same wallet owner must not be registered as multiple independent primary accounts merely because several windows are open; the server's wallet-to-account identity mapping remains authoritative.
+- Browser windows under the same profile share origin cookies and may share wallet-extension state. A per-window identifier or client-side storage value alone is not sufficient session isolation. The server-side workspace/session design must be explicitly evaluated, and every request must be bound to the correct authenticated workspace.
+- A dedicated installable/app-like workspace experience is a product candidate. PWA, browser site-as-app and native desktop options must be compared before selecting an implementation; no paid hosting or desktop framework is pre-approved.
+
+### 7.4 Independent wallet and account workspace qualification
+
+A future browser qualification must use at least three separate desktop windows with three distinct synthetic primary-owner accounts. It must verify independent sign-in, account display, wallet assignment, refresh, account switching, logout and cross-window isolation. It must also test reuse of an already-authorized wallet without a duplicate permission prompt, fresh authentication signatures, extension account/network changes, and rejection of an additional linked wallet as an account login.
+
+The current implementation and browser qualification must be inspected against these requirements before any new session mechanism is added. This section records required behavior; it is not evidence that concurrent multi-window authentication or simultaneous wallet-provider operation is already implemented or qualified.
