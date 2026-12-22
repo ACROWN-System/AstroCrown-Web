@@ -3612,18 +3612,26 @@
       return;
     }
     var expiryLabel = new Date(expiry).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    var idleTimeoutSeconds = Number(accountState && accountState.sessionIdleTimeoutSeconds);
+    if (!Number.isFinite(idleTimeoutSeconds) || idleTimeoutSeconds < 60) idleTimeoutSeconds = 60 * 60;
+    var idleTimeoutMinutes = Math.round(idleTimeoutSeconds / 60);
+    var absoluteLifetimeSeconds = Number(accountState && accountState.sessionAbsoluteLifetimeSeconds);
+    if (!Number.isFinite(absoluteLifetimeSeconds) || absoluteLifetimeSeconds < 60) absoluteLifetimeSeconds = 4 * 60 * 60 + 30 * 60;
+    var absoluteHours = Math.floor(absoluteLifetimeSeconds / 3600);
+    var absoluteMinutes = Math.round((absoluteLifetimeSeconds % 3600) / 60);
+    var absoluteLifetimeLabel = absoluteHours + " hours" + (absoluteMinutes ? " and " + absoluteMinutes + " minutes" : "");
     function updateSessionNotice() {
       var remaining = Math.max(0, Math.ceil((expiry - Date.now()) / 1000));
       if (remaining === 0) {
         stopProfileSessionCountdown();
-        status.textContent = "The displayed 30-minute sign-in window has elapsed. The server decides whether your session is still active. If saving is rejected, sign in again; your text remains on this page until you leave or refresh.";
+        status.textContent = "Your account's absolute " + absoluteLifetimeLabel + " sign-in limit has elapsed. Sign in again to continue; text currently on this page remains until you leave or refresh.";
         status.dataset.state = "warning";
         return;
       }
       var minutes = Math.floor(remaining / 60);
       var seconds = remaining % 60;
       var countdown = String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
-      status.textContent = "Your account session expires at " + expiryLabel + " (estimated time remaining: " + countdown + "). This is a security-session limit, not a limit on how long you may edit. Save before expiry; after it ends, you may need to sign in again.";
+      status.textContent = "Your account session has an absolute expiry at " + expiryLabel + " (estimated time remaining: " + countdown + "). The absolute limit is " + absoluteLifetimeLabel + "; the session may expire sooner after " + idleTimeoutMinutes + " minutes without an authenticated account request. Successful account requests refresh that inactivity window but never extend the absolute limit. Save your changes; after either limit, you may need to sign in again.";
       status.dataset.state = remaining <= 300 ? "warning" : "active";
     }
     updateSessionNotice();
