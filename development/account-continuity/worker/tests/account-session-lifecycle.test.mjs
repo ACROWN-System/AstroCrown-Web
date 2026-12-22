@@ -47,7 +47,9 @@ test("Personal Profile explains the absolute session ceiling and earlier inactiv
   assert.match(ui, /Your account session has an absolute expiry/);
   assert.match(ui, /absoluteHours = Math.floor\(absoluteLifetimeSeconds \/ 3600\)/);
   assert.match(ui, /absoluteMinutes = Math.round\(\(absoluteLifetimeSeconds % 3600\) \/ 60\)/);
-  assert.match(ui, /idleTimeoutMinutes \+ " minutes without an authenticated account request"/);
+  assert.match(ui, /idleTimeoutMinutes/);
+  assert.match(ui, /minutes without an authenticated account request/);
+  assert.match(ui, /Successful account requests refresh that inactivity window but never extend the absolute limit/);
   assert.match(ui, /sign in again/);
   assert.doesNotMatch(ui, /displayed 30-minute sign-in window/);
 });
