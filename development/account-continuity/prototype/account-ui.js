@@ -5,6 +5,12 @@
   var content = document.getElementById("account-content");
   var feedback = document.getElementById("account-feedback");
   var openButton = document.getElementById("open-account-dialog");
+  var sessionIndicator = document.getElementById("account-session-indicator");
+  var sessionOverlay = document.getElementById("account-session-overlay");
+  var sessionBorder = document.getElementById("account-session-border");
+  var sessionCountdown = document.getElementById("account-session-countdown");
+  var sessionContinueButton = document.getElementById("account-session-continue");
+  var sessionAnnouncement = document.getElementById("account-session-announcement");
   var walletConnectButton = document.getElementById("wallet-connect-trigger");
   var accountMenu = document.getElementById("account-menu");
   var closeButton = document.getElementById("account-dialog-close");
@@ -40,6 +46,8 @@
   var walletSessionStatusListenerSources = new WeakSet();
   var accountState = { authenticated: false };
   var profileSessionCountdownInterval = null;
+  var accountSessionIndicatorInterval = null;
+  var accountSessionIndicatorLastState = null;
   var accountProfileSettingsDraft = null;
   var focusBeforeOpen = null;
   var busy = false;
@@ -533,6 +541,7 @@
       accountMenu.hidden = true;
       openButton.setAttribute("aria-expanded", "false");
     }
+    syncAccountSessionIndicator();
     if (authenticated) {
       var avatarId = normalizeAvatarId(accountState.avatarId);
       openButton.classList.add("is-authenticated");
@@ -3646,6 +3655,181 @@
     profileSessionCountdownInterval = window.setInterval(updateSessionNotice, 15000);
   }
 
+
+  function formatAccountSessionRemaining(remainingSeconds) {
+    var safeSeconds = Math.max(0, Math.floor(remainingSeconds));
+    var hours = Math.floor(safeSeconds / 3600);
+    var minutes = Math.floor((safeSeconds % 3600) / 60);
+    var seconds = safeSeconds % 60;
+    function twoDigits(value) { return String(value).padStart(2, "0"); }
+    return hours > 0
+      ? String(hours) + ":" + twoDigits(minutes) + ":" + twoDigits(seconds)
+      : twoDigits(minutes) + ":" + twoDigits(seconds);
+  }
+
+  function positionAccountSessionIndicator() {
+    if (!sessionIndicator || sessionIndicator.hidden) return;
+    var header = document.querySelector(".site-header");
+    if (!header || !openButton) return;
+    var headerRect = header.getBoundingClientRect();
+    var accountRect = openButton.getBoundingClientRect();
+    sessionIndicator.style.top = Math.max(8, Math.round(headerRect.bottom + 6)) + "px";
+    sessionIndicator.style.right = Math.max(8, Math.round(window.innerWidth - accountRect.right)) + "px";
+  }
+
+  function stopAccountSessionIndicator() {
+    if (accountSessionIndicatorInterval !== null) {
+      window.clearInterval(accountSessionIndicatorInterval);
+      accountSessionIndicatorInterval = null;
+    }
+    accountSessionIndicatorLastState = null;
+    if (sessionIndicator) {
+      sessionIndicator.hidden = true;
+      sessionIndicator.removeAttribute("data-state");
+      sessionIndicator.style.removeProperty("top");
+      sessionIndicator.style.removeProperty("right");
+    }
+    if (sessionOverlay) {
+      sessionOverlay.hidden = true;
+      sessionOverlay.style.removeProperty("--account-session-tint-opacity");
+    }
+    if (sessionBorder) {
+      sessionBorder.hidden = true;
+      sessionBorder.removeAttribute("data-state");
+    }
+    if (sessionContinueButton) {
+      sessionContinueButton.hidden = true;
+      sessionContinueButton.disabled = false;
+      sessionContinueButton.textContent = "Continue session";
+      sessionContinueButton.removeAttribute("data-session-action");
+    }
+  }
+
+  function updateAccountSessionIndicator() {
+    if (!sessionIndicator || !sessionCountdown || !accountState || accountState.authenticated !== true) {
+      stopAccountSessionIndicator();
+      return;
+    }
+
+    var idleExpiry = Date.parse(accountState.sessionIdleExpiresAt || "");
+    var absoluteExpiry = Date.parse(accountState.sessionExpiresAt || "");
+    if (!Number.isFinite(idleExpiry) || !Number.isFinite(absoluteExpiry)) {
+      sessionIndicator.hidden = false;
+      sessionIndicator.dataset.state = "unknown";
+      sessionCountdown.textContent = "--:--";
+      sessionCountdown.setAttribute("aria-label", "Session expiration time unavailable");
+      if (sessionOverlay) sessionOverlay.hidden = true;
+      if (sessionBorder) sessionBorder.hidden = true;
+      if (sessionContinueButton) sessionContinueButton.hidden = true;
+      if (sessionAnnouncement && accountSessionIndicatorLastState !== "unknown") {
+        sessionAnnouncement.textContent = "The account session expiry time is unavailable. Reauthentication may be required.";
+      }
+      accountSessionIndicatorLastState = "unknown";
+      positionAccountSessionIndicator();
+      return;
+    }
+
+    var nextExpiry = Math.min(idleExpiry, absoluteExpiry);
+    var remaining = Math.max(0, Math.ceil((nextExpiry - Date.now()) / 1000));
+    var idleDeadlineIsFirst = idleExpiry <= absoluteExpiry;
+    var state = remaining === 0 ? "expired"
+      : remaining <= 300 ? "critical"
+        : remaining <= 900 ? "warning" : "normal";
+
+    sessionIndicator.hidden = false;
+    sessionIndicator.dataset.state = state;
+    sessionCountdown.textContent = remaining === 0 ? "00:00" : formatAccountSessionRemaining(remaining);
+    sessionCountdown.setAttribute(
+      "aria-label",
+      remaining === 0 ? "Account session expired" : "Time remaining until account session expiration: " + sessionCountdown.textContent
+    );
+
+    var warningActive = state !== "normal";
+    if (sessionOverlay) {
+      sessionOverlay.hidden = !warningActive;
+      if (warningActive) {
+        var progress = Math.max(0, Math.min(1, (900 - Math.min(900, remaining)) / 900));
+        /* Maximum tint is deliberately very low: 1.8% opacity at expiry. */
+        var tintOpacity = 0.001 + (0.018 - 0.001) * progress;
+        sessionOverlay.style.setProperty("--account-session-tint-opacity", tintOpacity.toFixed(4));
+      } else {
+        sessionOverlay.style.removeProperty("--account-session-tint-opacity");
+      }
+    }
+    if (sessionBorder) {
+      sessionBorder.hidden = !warningActive;
+      if (warningActive) sessionBorder.dataset.state = state;
+      else sessionBorder.removeAttribute("data-state");
+    }
+
+    if (sessionContinueButton) {
+      sessionContinueButton.hidden = !warningActive;
+      if (warningActive) {
+        var canExtendInactivityOnly = remaining > 0 && idleDeadlineIsFirst;
+        sessionContinueButton.dataset.sessionAction = canExtendInactivityOnly ? "continue" : "reauthenticate";
+        sessionContinueButton.textContent = canExtendInactivityOnly ? "Continue session" : "Sign in again";
+      } else {
+        sessionContinueButton.removeAttribute("data-session-action");
+      }
+    }
+
+    if (sessionAnnouncement && state !== accountSessionIndicatorLastState) {
+      if (state === "warning") {
+        sessionAnnouncement.textContent = "Your account session is approaching expiration. Continue the session if the inactivity deadline is approaching.";
+      } else if (state === "critical") {
+        sessionAnnouncement.textContent = "Your account session will expire in five minutes or less.";
+      } else if (state === "expired") {
+        sessionAnnouncement.textContent = "Your account session has expired. Sign in again to continue.";
+      } else if (state === "normal" && accountSessionIndicatorLastState) {
+        sessionAnnouncement.textContent = "Your account session is no longer in the expiration warning period.";
+      }
+    }
+    accountSessionIndicatorLastState = state;
+    positionAccountSessionIndicator();
+  }
+
+  function syncAccountSessionIndicator() {
+    if (!accountState || accountState.authenticated !== true) {
+      stopAccountSessionIndicator();
+      return;
+    }
+    updateAccountSessionIndicator();
+    if (accountSessionIndicatorInterval === null) {
+      accountSessionIndicatorInterval = window.setInterval(updateAccountSessionIndicator, 1000);
+    }
+  }
+
+  async function continueAccountSession() {
+    if (!sessionContinueButton || sessionContinueButton.disabled) return;
+    var action = sessionContinueButton.dataset.sessionAction || "";
+    if (action !== "continue") {
+      await openAccountDialog();
+      return;
+    }
+
+    sessionContinueButton.disabled = true;
+    sessionContinueButton.textContent = "Checking…";
+    try {
+      /* GET /status records authenticated activity, refreshing inactivity where due.
+         The Worker never changes the absolute expiry or grants transaction authority. */
+      var refreshedStatus = await requestJson("/api/account/status");
+      accountState = refreshedStatus;
+      syncAccountButton();
+      if (!refreshedStatus.authenticated) await openAccountDialog();
+    } catch (_error) {
+      sessionContinueButton.disabled = false;
+      updateAccountSessionIndicator();
+      if (sessionAnnouncement) {
+        sessionAnnouncement.textContent = "AstroCrown could not confirm the session extension. Check your connection and try again.";
+      }
+    }
+  }
+
+  /* TODO(protected-operation-continuity):
+     This warning protects awareness of account-session expiry only. Future trade,
+     checkout, Token Generator and deployment screens must recover durable operation
+     IDs and server-side states independently; this overlay does not protect jobs. */
+
   function captureProfileSettingsDraft() {
     var handle = document.getElementById("profile-public-handle");
     var displayName = document.getElementById("profile-display-name");
@@ -4679,6 +4863,14 @@
       window.location.hash = "communications";
     });
   }
+  if (sessionContinueButton) {
+    sessionContinueButton.addEventListener("click", continueAccountSession);
+  }
+  window.addEventListener("scroll", positionAccountSessionIndicator, { passive: true });
+  window.addEventListener("resize", positionAccountSessionIndicator);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") updateAccountSessionIndicator();
+  });
   closeButton.addEventListener("click", closeDialog);
   dialog.addEventListener("close", function () {
     showFeedback("", "");
