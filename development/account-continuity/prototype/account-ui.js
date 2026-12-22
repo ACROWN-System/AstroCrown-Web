@@ -2956,6 +2956,10 @@
     if (!result || result.authenticated !== true) {
       throw new Error("The server did not confirm an authenticated AstroCrown account session.");
     }
+    if (accountProfileSettingsDraft &&
+        accountProfileSettingsDraft.accountIdentifier !== result.accountIdentifier) {
+      accountProfileSettingsDraft = null;
+    }
     accountState = result;
     mode = "signin";
     syncAccountButton();
@@ -3531,6 +3535,10 @@
 
   function renderAccountSettings() {
     if (!settingsContent || !accountState || accountState.authenticated !== true) return;
+    if (accountProfileSettingsDraft &&
+        accountProfileSettingsDraft.accountIdentifier !== accountState.accountIdentifier) {
+      accountProfileSettingsDraft = null;
+    }
     var profileValues = accountProfileSettingsDraft || accountState;
     var representation = typeof profileValues.profileRepresentation === "string"
       ? profileValues.profileRepresentation : "unspecified";
@@ -3645,6 +3653,7 @@
     var representation = document.getElementById("profile-representation");
     if (!handle || !displayName || !biography || !representation) return;
     accountProfileSettingsDraft = {
+      accountIdentifier: accountState && accountState.accountIdentifier || "",
       publicHandle: handle.value,
       displayName: displayName.value,
       biography: biography.value,
@@ -4065,6 +4074,7 @@
     setBusy(true);
     try {
       await requestJson("/api/account/logout", {});
+      accountProfileSettingsDraft = null;
       accountState = { authenticated: false };
       syncAccountButton();
       closeAccountMenu(false);
@@ -4328,6 +4338,7 @@
     setBusy(true);
     try {
       await requestJson("/api/account/logout", {});
+      accountProfileSettingsDraft = null;
       accountState = { authenticated: false };
       await refreshStatus();
       mode = "signin";
@@ -4641,7 +4652,6 @@
         action.href = newWorkspaceUrl.toString();
         closeAccountMenu(false);
       } else if (action.dataset.accountMenuAction === "signout") {
-        accountProfileSettingsDraft = null;
         signOutAccount();
       }
     });
