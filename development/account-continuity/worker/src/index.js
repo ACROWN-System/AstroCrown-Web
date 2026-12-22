@@ -10,7 +10,11 @@ const SESSION_COOKIE_PREFIX = "acrown_account_session_";
 const LEGACY_WORKSPACE_ID = "legacy";
 const WORKSPACE_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const REQUEST_WORKSPACES = new WeakMap();
-const SESSION_SECONDS = 1800;
+// Account sessions have a 4h30 absolute ceiling and a 60m server-observed inactivity limit.
+// Activity timestamps are written at most once per five minutes to conserve D1 writes.
+const SESSION_SECONDS = 4 * 60 * 60 + 30 * 60;
+const SESSION_IDLE_SECONDS = 60 * 60;
+const SESSION_ACTIVITY_WRITE_INTERVAL_SECONDS = 5 * 60;
 const CHALLENGE_SECONDS = 300;
 const MAX_BODY_BYTES = 65536;
 const STAGING_NOTICE_VERSION = "2026-12-01-public-staging-v4";
@@ -317,18 +321,34 @@ async function activeAccount(db, request) {
   if (!token) return null;
   const tokenHash = await sessionTokenHash(request, token);
   const now = Math.floor(Date.now() / 1000);
+  const idleCutoff = now - SESSION_IDLE_SECONDS;
   const row = await db.prepare(
-    "SELECT a.*, s.expires_at, s.admin_wallet_address, s.admin_authenticated_at, s.admin_expires_at " +
-    "FROM auth_sessions s JOIN auth_accounts a ON a.account_id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ?"
-  ).bind(tokenHash, now).first();
-  if (!row) await db.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(tokenHash).run();
-  return row || null;
+    "SELECT a.*, s.expires_at, s.last_activity_at, s.admin_wallet_address, s.admin_authenticated_at, s.admin_expires_at " +
+    "FROM auth_sessions s JOIN auth_accounts a ON a.account_id = s.account_id " +
+    "WHERE s.token_hash = ? AND s.expires_at > ? AND s.last_activity_at > ?"
+  ).bind(tokenHash, now, idleCutoff).first();
+  if (!row) {
+    await db.prepare(
+      "DELETE FROM auth_sessions WHERE token_hash = ? AND (expires_at <= ? OR last_activity_at <= ?)"
+    ).bind(tokenHash, now, idleCutoff).run();
+    return null;
+  }
+  // Refresh server-observed activity with a bounded write rate. This never moves
+  // expires_at, so an active browser cannot extend the absolute session ceiling.
+  if (Number(row.last_activity_at || 0) <= now - SESSION_ACTIVITY_WRITE_INTERVAL_SECONDS) {
+    const activity = await db.prepare(
+      "UPDATE auth_sessions SET last_activity_at = ? " +
+      "WHERE token_hash = ? AND last_activity_at <= ? AND expires_at > ? AND last_activity_at > ?"
+    ).bind(now, tokenHash, now - SESSION_ACTIVITY_WRITE_INTERVAL_SECONDS, now, idleCutoff).run();
+    if (Number(activity.meta?.changes || 0) > 0) row.last_activity_at = now;
+  }
+  return row;
 }
 async function summary(db, account) {
   const now = Math.floor(Date.now() / 1000);
   const [counts, role, permissions, wallets, walletHistory, notice, primaryWallet, linkedWalletRows] = await Promise.all([
-    db.prepare("SELECT COUNT(*) AS session_count FROM auth_sessions WHERE account_id = ? AND expires_at > ?")
-      .bind(account.account_id, now).first(),
+    db.prepare("SELECT COUNT(*) AS session_count FROM auth_sessions WHERE account_id = ? AND expires_at > ? AND last_activity_at > ?")
+      .bind(account.account_id, now, now - SESSION_IDLE_SECONDS).first(),
     db.prepare("SELECT granted_by_account_id,reason,created_at FROM auth_admin_roles WHERE account_id = ?")
       .bind(account.account_id).first(),
     db.prepare("SELECT permission,can_delegate FROM auth_admin_permissions WHERE account_id = ? ORDER BY permission")
@@ -413,6 +433,8 @@ async function summary(db, account) {
     emailVerificationDeliveryAvailable: false,
     passwordResetAvailable: false,
     sessionExpiresAt: new Date(Number(account.expires_at) * 1000).toISOString(),
+    sessionIdleTimeoutSeconds: SESSION_IDLE_SECONDS,
+    sessionAbsoluteLifetimeSeconds: SESSION_SECONDS,
     activeSessionCount: Number(counts?.session_count || 0),
     walletSignInAvailable: true,
     scope: "staging-test-account-only",
@@ -1568,8 +1590,8 @@ async function completePrimaryWalletAuthentication(db, env, payload, config, ide
           "INSERT INTO auth_agreement_acceptances(acceptance_id,account_id,consent_scope,wallet_identity_hash,chain_namespace,chain_reference,provider_id,account_terms_version,wallet_terms_version,privacy_policy_version,accepted_at) VALUES(?,?,'account',?,?,?,?,?,?,?,?)"
         ).bind(b64u(bytes(16)), accountPrimaryId, identityDigest, identityData.chainNamespace, identityData.chainReference, providerId, ACCOUNT_TERMS_VERSION, WALLET_TERMS_VERSION, PRIVACY_POLICY_VERSION, acceptedAt),
         db.prepare(
-          "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
-        ).bind(tokenHash, accountPrimaryId, sessionRef, now, expires),
+          "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at,last_activity_at) VALUES(?,?,?,?,?,?)"
+        ).bind(tokenHash, accountPrimaryId, sessionRef, now, expires, now),
         db.prepare(
           "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'account_created_with_primary_wallet',?,?)"
         ).bind(b64u(bytes(16)), accountPrimaryId, acceptedAt, auditDetail),
@@ -1605,8 +1627,8 @@ async function completePrimaryWalletAuthentication(db, env, payload, config, ide
       "UPDATE auth_accounts SET terms_version = ?, terms_accepted_at = ? WHERE account_id = ?"
     ).bind(ACCOUNT_TERMS_VERSION, timestamp, identity.account_id),
     db.prepare(
-      "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at) VALUES(?,?,?,?,?)"
-    ).bind(tokenHash, identity.account_id, sessionRef, now, expires),
+      "INSERT INTO auth_sessions(token_hash,account_id,session_ref,created_at,expires_at,last_activity_at) VALUES(?,?,?,?,?,?)"
+    ).bind(tokenHash, identity.account_id, sessionRef, now, expires, now),
     db.prepare(
       "INSERT INTO auth_agreement_acceptances(acceptance_id,account_id,consent_scope,wallet_identity_hash,chain_namespace,chain_reference,provider_id,account_terms_version,wallet_terms_version,privacy_policy_version,accepted_at) VALUES(?,?,'account',?,?,?,?,?,?,?,?)"
     ).bind(b64u(bytes(16)), identity.account_id, identityDigest, identityData.chainNamespace, identityData.chainReference, providerId, ACCOUNT_TERMS_VERSION, WALLET_TERMS_VERSION, PRIVACY_POLICY_VERSION, timestamp),
