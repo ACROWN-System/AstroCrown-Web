@@ -45,7 +45,8 @@ test("account sessions enforce a 60-minute idle limit and 4h30 absolute ceiling"
 test("Personal Profile explains the absolute session ceiling and earlier inactivity expiry", async () => {
   const ui = await readFile(uiUrl, "utf8");
   assert.match(ui, /Your account session has an absolute expiry/);
-  assert.match(ui, /4 hours and 30 minutes/);
+  assert.match(ui, /absoluteHours = Math.floor\(absoluteLifetimeSeconds \/ 3600\)/);
+  assert.match(ui, /absoluteMinutes = Math.round\(\(absoluteLifetimeSeconds % 3600\) \/ 60\)/);
   assert.match(ui, /60 minutes without an authenticated account request/);
   assert.match(ui, /sign in again/);
   assert.doesNotMatch(ui, /displayed 30-minute sign-in window/);
