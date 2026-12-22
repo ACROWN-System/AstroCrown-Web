@@ -25,7 +25,10 @@ test("account sessions enforce a 60-minute idle limit and 4h30 absolute ceiling"
   const activeEnd = worker.indexOf("\nasync function summary", activeStart);
   assert.ok(activeStart >= 0 && activeEnd > activeStart, "activeAccount function must exist");
   const active = worker.slice(activeStart, activeEnd);
-  assert.match(active, /s\.expires_at > \? AND s\.last_activity_at > \?/);
+  assert.match(active, /s\.expires_at > \? AND COALESCE\(NULLIF\(s\.last_activity_at, 0\), s\.created_at\) > \?/);
+  assert.match(active, /UPDATE auth_sessions SET last_activity_at = created_at/);
+  assert.match(active, /WHERE token_hash = \? AND last_activity_at = 0 AND expires_at > \? AND created_at > \?/);
+  assert.match(active, /COALESCE\(NULLIF\(s\.last_activity_at, 0\), s\.created_at\)/);
   assert.match(active, /UPDATE auth_sessions SET last_activity_at = \?/);
   assert.match(active, /last_activity_at <= \?/);
   assert.doesNotMatch(active, /UPDATE auth_sessions SET expires_at/);
@@ -39,7 +42,7 @@ test("account sessions enforce a 60-minute idle limit and 4h30 absolute ceiling"
   const summary = worker.slice(summaryStart, summaryEnd);
   assert.match(summary, /sessionIdleTimeoutSeconds: SESSION_IDLE_SECONDS/);
   assert.match(summary, /sessionAbsoluteLifetimeSeconds: SESSION_SECONDS/);
-  assert.match(summary, /last_activity_at > \?/);
+  assert.match(summary, /COALESCE\(NULLIF\(last_activity_at, 0\), created_at\) > \?/);
 });
 
 test("Personal Profile explains the absolute session ceiling and earlier inactivity expiry", async () => {
