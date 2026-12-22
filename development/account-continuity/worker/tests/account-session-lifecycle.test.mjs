@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 const workerUrl = new URL("../src/index.js", import.meta.url);
 const migrationUrl = new URL("../migrations/0014_account-session-lifecycle.sql", import.meta.url);
 const uiUrl = new URL("../../prototype/account-ui.js", import.meta.url);
+const homepageUrl = new URL("../../../index.html", import.meta.url);
+const cssUrl = new URL("../../prototype/account-prototype.css", import.meta.url);
 
 test("session lifecycle migration backfills server-observed activity without extending existing sessions", async () => {
   const migration = await readFile(migrationUrl, "utf8");
@@ -40,6 +42,7 @@ test("account sessions enforce a 60-minute idle limit and 4h30 absolute ceiling"
   const summaryStart = worker.indexOf("async function summary(db, account)");
   const summaryEnd = worker.indexOf("\nfunction validateAdminReason", summaryStart);
   const summary = worker.slice(summaryStart, summaryEnd);
+  assert.match(summary, /sessionIdleExpiresAt: new Date\(\(Number\(account\.last_activity_at \|\| account\.created_at \|\| now\) \+ SESSION_IDLE_SECONDS\)/);
   assert.match(summary, /sessionIdleTimeoutSeconds: SESSION_IDLE_SECONDS/);
   assert.match(summary, /sessionAbsoluteLifetimeSeconds: SESSION_SECONDS/);
   assert.match(summary, /COALESCE\(NULLIF\(last_activity_at, 0\), created_at\) > \?/);
@@ -55,4 +58,31 @@ test("Personal Profile explains the absolute session ceiling and earlier inactiv
   assert.match(ui, /Successful account requests refresh that inactivity window but never extend the absolute limit/);
   assert.match(ui, /sign in again/);
   assert.doesNotMatch(ui, /displayed 30-minute sign-in window/);
+});
+
+
+test("global session warning uses server deadlines and the approved low-opacity visual treatment", async () => {
+  const [ui, homepage, css] = await Promise.all([
+    readFile(uiUrl, "utf8"),
+    readFile(homepageUrl, "utf8"),
+    readFile(cssUrl, "utf8"),
+  ]);
+
+  assert.match(homepage, /id="account-session-indicator"/);
+  assert.match(homepage, /id="account-session-countdown"/);
+  assert.match(homepage, /id="account-session-continue"/);
+  assert.match(homepage, /id="account-session-overlay"/);
+  assert.match(homepage, /id="account-session-border"/);
+
+  assert.match(ui, /Date\.parse\(accountState\.sessionIdleExpiresAt/);
+  assert.match(ui, /Math\.min\(idleExpiry, absoluteExpiry\)/);
+  assert.match(ui, /remaining <= 900/);
+  assert.match(ui, /remaining <= 300/);
+  assert.match(ui, /0\.018/);
+  assert.match(ui, /GET \/status records authenticated activity/);
+  assert.match(ui, /TODO\(protected-operation-continuity\)/);
+
+  assert.match(css, /pointer-events:none/);
+  assert.match(css, /account-session-border-pulse/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
 });
