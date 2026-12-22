@@ -27,6 +27,8 @@ Ordinary wallet-authenticated sessions have two server-enforced limits: a **60-m
 
 The Personal Profile page displays the absolute expiry and explains that inactivity may require an earlier sign-in. A rejected save does not publish or partially apply profile values; the page retains the in-memory draft while the user remains on that page. Users must prove control of the permanent primary wallet again to establish a new session. Wallet connection, account sign-in and transaction authorization remain separate.
 
+The shared site header also displays a live countdown to the earlier of the server-reported inactivity and absolute deadlines. From 15 minutes remaining, a very low-opacity reddish viewport tint, a softly pulsing perimeter border and a Continue session control appear. The tint is capped at 1.8% opacity and does not intercept interaction. Continue session performs an authenticated status request that can refresh inactivity only; it never extends absolute expiry or authorizes a transaction. This visual indicator does not yet provide durable continuity for orders, payments, Token Generator jobs or deployment workflows. Those feature-specific requirements and current implementation gaps are tracked in [Protected Operation Continuity](./PROTECTED-OPERATION-CONTINUITY.md).
+
 This is the staging policy and local implementation evidence. Production behavior still requires qualification with the eventual production storage, deployment and monitoring configuration.
 
 ## Genesis Programme relationship
