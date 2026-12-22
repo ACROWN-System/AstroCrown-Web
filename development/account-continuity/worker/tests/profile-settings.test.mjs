@@ -137,30 +137,30 @@ test("unsaved profile drafts remain bound to their owner and clear after either 
   const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
 
   const captureStart = ui.indexOf("function captureProfileSettingsDraft()");
-  const captureEnd = ui.indexOf("\\n  async function showAccountSettingsPage()", captureStart);
+  const captureEnd = ui.indexOf("\n  async function showAccountSettingsPage()", captureStart);
   assert.ok(captureStart >= 0 && captureEnd > captureStart);
   const capture = ui.slice(captureStart, captureEnd);
   assert.match(capture, /accountIdentifier: accountState && accountState\.accountIdentifier/);
 
   const renderStart = ui.indexOf("function renderAccountSettings()");
-  const renderEnd = ui.indexOf("\\n  function stopProfileSessionCountdown()", renderStart);
+  const renderEnd = ui.indexOf("\n  function stopProfileSessionCountdown()", renderStart);
   assert.ok(renderStart >= 0 && renderEnd > renderStart);
   const render = ui.slice(renderStart, renderEnd);
   assert.match(render, /accountProfileSettingsDraft\.accountIdentifier !== accountState\.accountIdentifier/);
 
   const signOutStart = ui.indexOf("async function signOutAccount()");
-  const signOutEnd = ui.indexOf("\\n  function closeDialog()", signOutStart);
+  const signOutEnd = ui.indexOf("\n  function closeDialog()", signOutStart);
   assert.ok(signOutStart >= 0 && signOutEnd > signOutStart);
-  assert.match(ui.slice(signOutStart, signOutEnd), /await requestJson\("\/api\/account\/logout", \{\}\);\\s*accountProfileSettingsDraft = null;/);
+  assert.match(ui.slice(signOutStart, signOutEnd), /await requestJson\("\/api\/account\/logout", \{\}\);\s*accountProfileSettingsDraft = null;/);
 
   const dashboardSignOutStart = ui.indexOf('if (button.id !== "account-signout") return;');
-  const dashboardSignOutEnd = ui.indexOf("\\n    } finally {", dashboardSignOutStart);
+  const dashboardSignOutEnd = ui.indexOf("\n    } finally {", dashboardSignOutStart);
   assert.ok(dashboardSignOutStart >= 0 && dashboardSignOutEnd > dashboardSignOutStart);
   const dashboardSignOut = ui.slice(dashboardSignOutStart, dashboardSignOutEnd);
-  assert.match(dashboardSignOut, /await requestJson\("\/api\/account\/logout", \{\}\);\\s*accountProfileSettingsDraft = null;/);
+  assert.match(dashboardSignOut, /await requestJson\("\/api\/account\/logout", \{\}\);\s*accountProfileSettingsDraft = null;/);
 
   const authStart = ui.indexOf("async function finishPrimaryWalletAuthentication(result, created)");
-  const authEnd = ui.indexOf("\\n  function renderDevelopmentNotice()", authStart);
+  const authEnd = ui.indexOf("\n  function renderDevelopmentNotice()", authStart);
   assert.ok(authStart >= 0 && authEnd > authStart);
   assert.match(ui.slice(authStart, authEnd), /accountProfileSettingsDraft\.accountIdentifier !== result\.accountIdentifier/);
 });
