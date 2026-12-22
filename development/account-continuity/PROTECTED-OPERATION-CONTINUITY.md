@@ -21,7 +21,7 @@ This document records the shared contract for future operation-owning services. 
 - If the absolute deadline is the earlier limit, the control offers sign-in again rather than falsely promising an extension.
 - Reduced-motion preferences disable the animated transition and border pulse.
 
-These are code-level changes awaiting CI qualification and review. They are not evidence of a production deployment.
+The session-indicator and Worker code on commit `c1f17927a2c35ecaa7b1d62027fe2da72a3ced39` passed the eight PR CI workflows. Review and merge remain separate gates. No production deployment has occurred.
 
 ## 3. Operation continuity contract
 
