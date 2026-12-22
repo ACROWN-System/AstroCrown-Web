@@ -1983,7 +1983,7 @@
 .account-session-overlay {
   position:fixed;
   inset:0;
-  z-index:10000;
+  z-index:20000;
   pointer-events:none;
   background-color:rgba(176,38,45,var(--account-session-tint-opacity,0));
   transition:background-color 900ms linear;
@@ -1996,7 +1996,7 @@
 .account-session-border {
   position:fixed;
   inset:3px;
-  z-index:10002;
+  z-index:20002;
   border:1px solid rgba(190,57,61,.42);
   border-radius:2px;
   pointer-events:none;
@@ -2005,7 +2005,7 @@
 }
 .account-session-indicator {
   position:fixed;
-  z-index:10001;
+  z-index:20001;
   display:flex;
   align-items:center;
   justify-content:flex-end;
