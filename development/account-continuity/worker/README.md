@@ -20,6 +20,15 @@ Additional linked EVM wallets can be unlinked at any time. Unlinking sets the wa
 
 The wallet-only schema migration adds versioned wallet-loss acknowledgement fields, expires sessions for obsolete non-wallet accounts, deletes disposable passkey-only test accounts that are not tied to immutable governance audit records, and removes the obsolete passkey/recovery-key authentication tables and routes. Immutable governance audit references are retained rather than silently deleted.
 
+
+## Account session lifecycle
+
+Ordinary wallet-authenticated sessions have two server-enforced limits: a **60-minute inactivity timeout** and a **4-hour-30-minute absolute maximum lifetime**, whichever occurs first. An authenticated account request refreshes the server-observed inactivity timestamp, but never changes the original absolute expiry. Activity timestamps are written no more often than once every five minutes to limit staging D1 writes. The session cookie uses the absolute lifetime; expired or idle sessions are rejected by the Worker and removed from the session table when next presented.
+
+The Personal Profile page displays the absolute expiry and explains that inactivity may require an earlier sign-in. A rejected save does not publish or partially apply profile values; the page retains the in-memory draft while the user remains on that page. Users must prove control of the permanent primary wallet again to establish a new session. Wallet connection, account sign-in and transaction authorization remain separate.
+
+This is the staging policy and local implementation evidence. Production behavior still requires qualification with the eventual production storage, deployment and monitoring configuration.
+
 ## Genesis Programme relationship
 
 Genesis is a programme profile and entitlement set attached to the signed-in AstroCrown account. It is not a second user account and does not have its own login, recovery key, session cookie or authentication route.
