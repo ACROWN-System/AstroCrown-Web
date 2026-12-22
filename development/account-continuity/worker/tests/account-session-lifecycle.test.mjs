@@ -32,7 +32,7 @@ test("account sessions enforce a 60-minute idle limit and 4h30 absolute ceiling"
   assert.match(active, /UPDATE auth_sessions SET last_activity_at = \?/);
   assert.match(active, /last_activity_at <= \?/);
   assert.doesNotMatch(active, /UPDATE auth_sessions SET expires_at/);
-  assert.match(active, /DELETE FROM auth_sessions WHERE token_hash = \? AND \(expires_at <= \? OR last_activity_at <= \?\)/);
+  assert.match(active, /DELETE FROM auth_sessions WHERE token_hash = \? AND \(expires_at <= \? OR COALESCE\(NULLIF\(last_activity_at, 0\), created_at\) <= \?\)/);
 
   const inserts = worker.match(/INSERT INTO auth_sessions\(token_hash,account_id,session_ref,created_at,expires_at,last_activity_at\) VALUES\(\?,\?,\?,\?,\?,\?\)/g) || [];
   assert.equal(inserts.length, 2, "new account creation and sign-in must initialize activity time");
