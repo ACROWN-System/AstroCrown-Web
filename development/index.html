@@ -711,6 +711,16 @@
     </div>
   </header>
 
+  <!-- Visual account-session warning only; protected business operations have independent lifecycles. -->
+  <div id="account-session-overlay" class="account-session-overlay" aria-hidden="true" hidden></div>
+  <div id="account-session-border" class="account-session-border" aria-hidden="true" hidden></div>
+  <div id="account-session-indicator" class="account-session-indicator" role="group" aria-label="Account session status" data-state="normal" hidden>
+    <span class="account-session-label" aria-hidden="true">SESSION</span>
+    <time id="account-session-countdown" class="account-session-countdown" aria-live="off">--:--</time>
+    <button id="account-session-continue" class="account-session-continue" type="button" hidden>Continue session</button>
+    <span id="account-session-announcement" class="account-session-sr-only" aria-live="polite" aria-atomic="true"></span>
+  </div>
+
   <main class="page-shell" id="main-content">
     <div id="top"></div>
     <section class="info-bar-wrap" aria-label="Homepage information">
