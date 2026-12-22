@@ -3674,7 +3674,11 @@
     if (!header || !openButton) return;
     var headerRect = header.getBoundingClientRect();
     var accountRect = openButton.getBoundingClientRect();
-    sessionIndicator.style.top = Math.max(8, Math.round(headerRect.bottom + 6)) + "px";
+    var top = headerRect.bottom + 6;
+    if (accountMenu && !accountMenu.hidden) {
+      top = Math.max(top, accountMenu.getBoundingClientRect().bottom + 6);
+    }
+    sessionIndicator.style.top = Math.max(8, Math.round(top)) + "px";
     sessionIndicator.style.right = Math.max(8, Math.round(window.innerWidth - accountRect.right)) + "px";
   }
 
@@ -4197,6 +4201,7 @@
     if (!accountMenu || !accountState || accountState.authenticated !== true) return;
     accountMenu.hidden = false;
     if (openButton) openButton.setAttribute("aria-expanded", "true");
+    positionAccountSessionIndicator();
     if (focusFirst !== false) {
       var first = accountMenu.querySelector('[data-account-menu-action="profile"]');
       if (first) first.focus();
@@ -4207,6 +4212,7 @@
     if (!accountMenu) return;
     accountMenu.hidden = true;
     if (openButton) openButton.setAttribute("aria-expanded", "false");
+    positionAccountSessionIndicator();
     if (restoreFocus && openButton) openButton.focus();
   }
 
