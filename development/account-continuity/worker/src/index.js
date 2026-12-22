@@ -2440,6 +2440,11 @@ async function api(request, env, config) {
   }
   if (url.pathname.startsWith("/api/supporters/")) return json(410, { error: "Legacy member registration endpoints are retired. Genesis identity is established and recovered through the primary wallet only." });
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());
+  // TODO(protected-operation-continuity): order/offer reservations, plan payments,
+  // Token Generator jobs and deployment-operation records are not implemented by
+  // this account Worker. Their owning services must persist account-bound operation
+  // IDs, idempotent state transitions and payment/transaction references. Do not tie
+  // accepted work to this browser session or add placeholder routes here.
   if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request);
   if (url.pathname === "/api/account/browser-recognition" && request.method === "GET") return browserRecognitionStatus(db, request);
   if (url.pathname === "/api/account/primary-wallet/options" && request.method === "POST") {
