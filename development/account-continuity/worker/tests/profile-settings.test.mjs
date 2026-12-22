@@ -122,8 +122,10 @@ test("Profile & identity is a private settings route and saving does not publish
   assert.match(homepage, /id="account-settings-title"[^>]*>Personal Profile/);
   assert.match(ui, /window\.location\.hash = "settings"/);
   assert.match(ui, /requestJson\("\/api\/account\/profile-settings", payload\)/);
-  assert.match(ui, /Your account session expires at/);
-  assert.match(ui, /This is a security-session limit, not a limit on how long you may edit/);
+  assert.match(ui, /Your account session has an absolute expiry at/);
+  assert.match(ui, /Successful account requests refresh that inactivity window but never extend the absolute limit/);
+  assert.match(ui, /sessionIdleTimeoutSeconds/);
+  assert.match(ui, /sessionAbsoluteLifetimeSeconds/);
   assert.match(ui, /captureProfileSettingsDraft/);
   assert.match(ui, /accountProfileSettingsDraft = null/);
   assert.match(ui, /Saving these details does not publish a public profile/);
