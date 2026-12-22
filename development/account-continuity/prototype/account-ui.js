@@ -554,6 +554,7 @@
       openButton.setAttribute("aria-haspopup", "menu");
       openButton.setAttribute("aria-expanded", "false");
       openButton.setAttribute("aria-controls", "account-menu");
+      positionAccountSessionIndicator();
       return;
     }
     openButton.classList.remove("is-authenticated");
@@ -3814,6 +3815,7 @@
          The Worker never changes the absolute expiry or grants transaction authority. */
       var refreshedStatus = await requestJson("/api/account/status");
       accountState = refreshedStatus;
+      sessionContinueButton.disabled = false;
       syncAccountButton();
       if (!refreshedStatus.authenticated) await openAccountDialog();
     } catch (_error) {
