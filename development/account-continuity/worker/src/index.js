@@ -323,19 +323,29 @@ async function activeAccount(db, request) {
   const now = Math.floor(Date.now() / 1000);
   const idleCutoff = now - SESSION_IDLE_SECONDS;
   const row = await db.prepare(
-    "SELECT a.*, s.expires_at, s.last_activity_at, s.admin_wallet_address, s.admin_authenticated_at, s.admin_expires_at " +
+    "SELECT a.*, s.expires_at, s.created_at, s.last_activity_at, s.admin_wallet_address, s.admin_authenticated_at, s.admin_expires_at " +
     "FROM auth_sessions s JOIN auth_accounts a ON a.account_id = s.account_id " +
-    "WHERE s.token_hash = ? AND s.expires_at > ? AND s.last_activity_at > ?"
+    "WHERE s.token_hash = ? AND s.expires_at > ? AND COALESCE(NULLIF(s.last_activity_at, 0), s.created_at) > ?"
   ).bind(tokenHash, now, idleCutoff).first();
   if (!row) {
     await db.prepare(
-      "DELETE FROM auth_sessions WHERE token_hash = ? AND (expires_at <= ? OR last_activity_at <= ?)"
+      "DELETE FROM auth_sessions WHERE token_hash = ? AND (expires_at <= ? OR COALESCE(NULLIF(last_activity_at, 0), created_at) <= ?)"
     ).bind(tokenHash, now, idleCutoff).run();
     return null;
   }
-  // Refresh server-observed activity with a bounded write rate. This never moves
-  // expires_at, so an active browser cannot extend the absolute session ceiling.
-  if (Number(row.last_activity_at || 0) <= now - SESSION_ACTIVITY_WRITE_INTERVAL_SECONDS) {
+  // During migration-before-deploy, the previous Worker may create a session
+  // without last_activity_at. Its zero sentinel uses the original created_at
+  // as the activity baseline; never grant a fresh idle window at first read.
+  if (Number(row.last_activity_at || 0) === 0) {
+    const createdAt = Number(row.created_at || 0);
+    await db.prepare(
+      "UPDATE auth_sessions SET last_activity_at = created_at " +
+      "WHERE token_hash = ? AND last_activity_at = 0 AND expires_at > ? AND created_at > ?"
+    ).bind(tokenHash, now, idleCutoff).run();
+    row.last_activity_at = createdAt;
+  } else if (Number(row.last_activity_at) <= now - SESSION_ACTIVITY_WRITE_INTERVAL_SECONDS) {
+    // Refresh server-observed activity with a bounded write rate. This never
+    // moves expires_at, so an active browser cannot extend the absolute ceiling.
     const activity = await db.prepare(
       "UPDATE auth_sessions SET last_activity_at = ? " +
       "WHERE token_hash = ? AND last_activity_at <= ? AND expires_at > ? AND last_activity_at > ?"
@@ -347,7 +357,7 @@ async function activeAccount(db, request) {
 async function summary(db, account) {
   const now = Math.floor(Date.now() / 1000);
   const [counts, role, permissions, wallets, walletHistory, notice, primaryWallet, linkedWalletRows] = await Promise.all([
-    db.prepare("SELECT COUNT(*) AS session_count FROM auth_sessions WHERE account_id = ? AND expires_at > ? AND last_activity_at > ?")
+    db.prepare("SELECT COUNT(*) AS session_count FROM auth_sessions WHERE account_id = ? AND expires_at > ? AND COALESCE(NULLIF(last_activity_at, 0), created_at) > ?")
       .bind(account.account_id, now, now - SESSION_IDLE_SECONDS).first(),
     db.prepare("SELECT granted_by_account_id,reason,created_at FROM auth_admin_roles WHERE account_id = ?")
       .bind(account.account_id).first(),
