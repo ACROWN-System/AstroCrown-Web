@@ -443,6 +443,7 @@ async function summary(db, account) {
     emailVerificationDeliveryAvailable: false,
     passwordResetAvailable: false,
     sessionExpiresAt: new Date(Number(account.expires_at) * 1000).toISOString(),
+    sessionIdleExpiresAt: new Date((Number(account.last_activity_at || account.created_at || now) + SESSION_IDLE_SECONDS) * 1000).toISOString(),
     sessionIdleTimeoutSeconds: SESSION_IDLE_SECONDS,
     sessionAbsoluteLifetimeSeconds: SESSION_SECONDS,
     activeSessionCount: Number(counts?.session_count || 0),
