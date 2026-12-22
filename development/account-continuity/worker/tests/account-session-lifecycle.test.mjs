@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const workerUrl = new URL("../src/index.js", import.meta.url);
+const migrationUrl = new URL("../migrations/0014_account-session-lifecycle.sql", import.meta.url);
+const uiUrl = new URL("../../prototype/account-ui.js", import.meta.url);
+
+test("session lifecycle migration backfills server-observed activity without extending existing sessions", async () => {
+  const migration = await readFile(migrationUrl, "utf8");
+  assert.match(migration, /ALTER TABLE auth_sessions[\s\S]*ADD COLUMN last_activity_at INTEGER NOT NULL DEFAULT 0/);
+  assert.match(migration, /SET last_activity_at = created_at[\s\S]*WHERE last_activity_at = 0/);
+  assert.match(migration, /CREATE INDEX IF NOT EXISTS auth_sessions_activity_expiry_idx/);
+  assert.doesNotMatch(migration, /UPDATE auth_sessions[\s\S]*SET expires_at/i);
+});
+
+test("account sessions enforce a 60-minute idle limit and 4h30 absolute ceiling", async () => {
+  const worker = await readFile(workerUrl, "utf8");
+  assert.match(worker, /const SESSION_SECONDS = 4 \* 60 \* 60 \+ 30 \* 60/);
+  assert.match(worker, /const SESSION_IDLE_SECONDS = 60 \* 60/);
+  assert.match(worker, /const SESSION_ACTIVITY_WRITE_INTERVAL_SECONDS = 5 \* 60/);
+  assert.match(worker, /Max-Age=\" \+ SESSION_SECONDS/);
+
+  const activeStart = worker.indexOf("async function activeAccount(db, request)");
+  const activeEnd = worker.indexOf("\nasync function summary", activeStart);
+  assert.ok(activeStart >= 0 && activeEnd > activeStart, "activeAccount function must exist");
+  const active = worker.slice(activeStart, activeEnd);
+  assert.match(active, /s\.expires_at > \? AND s\.last_activity_at > \?/);
+  assert.match(active, /UPDATE auth_sessions SET last_activity_at = \?/);
+  assert.match(active, /last_activity_at <= \?/);
+  assert.doesNotMatch(active, /UPDATE auth_sessions SET expires_at/);
+  assert.match(active, /DELETE FROM auth_sessions WHERE token_hash = \? AND \(expires_at <= \? OR last_activity_at <= \?\)/);
+
+  const inserts = worker.match(/INSERT INTO auth_sessions\(token_hash,account_id,session_ref,created_at,expires_at,last_activity_at\) VALUES\(\?,\?,\?,\?,\?,\?\)/g) || [];
+  assert.equal(inserts.length, 2, "new account creation and sign-in must initialize activity time");
+
+  const summaryStart = worker.indexOf("async function summary(db, account)");
+  const summaryEnd = worker.indexOf("\nfunction validateAdminReason", summaryStart);
+  const summary = worker.slice(summaryStart, summaryEnd);
+  assert.match(summary, /sessionIdleTimeoutSeconds: SESSION_IDLE_SECONDS/);
+  assert.match(summary, /sessionAbsoluteLifetimeSeconds: SESSION_SECONDS/);
+  assert.match(summary, /last_activity_at > \?/);
+});
+
+test("Personal Profile explains the absolute session ceiling and earlier inactivity expiry", async () => {
+  const ui = await readFile(uiUrl, "utf8");
+  assert.match(ui, /Your account session has an absolute expiry/);
+  assert.match(ui, /4 hours and 30 minutes/);
+  assert.match(ui, /60 minutes without an authenticated account request/);
+  assert.match(ui, /sign in again/);
+  assert.doesNotMatch(ui, /displayed 30-minute sign-in window/);
+});
