@@ -861,7 +861,7 @@ def main() -> int:
             account_trigger.click()
             account_menu.wait_for(state="visible", timeout=10000)
 
-            # Exercise the real private Profile & identity Settings path with the
+            # Exercise the real private Personal Profile page with the
             # authenticated owner. Saving profile presentation fields must not
             # publish them, alter the owner wallet or create a public profile.
             account_menu.locator('[data-account-menu-action="settings"]').click()
@@ -869,7 +869,7 @@ def main() -> int:
                 "() => { const node = document.querySelector('#account-settings-page'); return node && !node.hidden; }",
                 timeout=15000,
             )
-            assert page.locator("#account-settings-title").inner_text() == "Settings"
+            assert page.locator("#account-settings-title").inner_text() == "Personal Profile"
             assert page.locator("#profile-public-handle").input_value() == ""
             page.locator("#profile-public-handle").fill("browser_test_owner")
             page.locator("#profile-display-name").fill("Browser Qualification Owner")
@@ -907,7 +907,7 @@ def main() -> int:
             assert persisted_profile["body"].get("displayName") == "Browser Qualification Owner"
             assert persisted_profile["body"].get("publicProfilePublished") is False
             assert not page.locator("#account-settings-page").get_attribute("data-public-profile-url"), (
-                "Private Settings unexpectedly exposed a public-profile URL."
+                "Private Personal Profile unexpectedly exposed a public-profile URL."
             )
             # Reload while remaining on #settings to prove persisted values are
             # restored only inside the authenticated owner workspace.
