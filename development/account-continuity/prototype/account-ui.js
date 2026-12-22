@@ -5,6 +5,12 @@
   var content = document.getElementById("account-content");
   var feedback = document.getElementById("account-feedback");
   var openButton = document.getElementById("open-account-dialog");
+  var sessionIndicator = document.getElementById("account-session-indicator");
+  var sessionOverlay = document.getElementById("account-session-overlay");
+  var sessionBorder = document.getElementById("account-session-border");
+  var sessionCountdown = document.getElementById("account-session-countdown");
+  var sessionContinueButton = document.getElementById("account-session-continue");
+  var sessionAnnouncement = document.getElementById("account-session-announcement");
   var walletConnectButton = document.getElementById("wallet-connect-trigger");
   var accountMenu = document.getElementById("account-menu");
   var closeButton = document.getElementById("account-dialog-close");
@@ -39,6 +45,10 @@
   var walletSessionStatusChecking = false;
   var walletSessionStatusListenerSources = new WeakSet();
   var accountState = { authenticated: false };
+  var profileSessionCountdownInterval = null;
+  var accountSessionIndicatorInterval = null;
+  var accountSessionIndicatorLastState = null;
+  var accountProfileSettingsDraft = null;
   var focusBeforeOpen = null;
   var busy = false;
   var pendingAdminWalletMessage = null;
@@ -531,6 +541,7 @@
       accountMenu.hidden = true;
       openButton.setAttribute("aria-expanded", "false");
     }
+    syncAccountSessionIndicator();
     if (authenticated) {
       var avatarId = normalizeAvatarId(accountState.avatarId);
       openButton.classList.add("is-authenticated");
@@ -543,6 +554,7 @@
       openButton.setAttribute("aria-haspopup", "menu");
       openButton.setAttribute("aria-expanded", "false");
       openButton.setAttribute("aria-controls", "account-menu");
+      positionAccountSessionIndicator();
       return;
     }
     openButton.classList.remove("is-authenticated");
@@ -2954,6 +2966,10 @@
     if (!result || result.authenticated !== true) {
       throw new Error("The server did not confirm an authenticated AstroCrown account session.");
     }
+    if (accountProfileSettingsDraft &&
+        accountProfileSettingsDraft.accountIdentifier !== result.accountIdentifier) {
+      accountProfileSettingsDraft = null;
+    }
     accountState = result;
     mode = "signin";
     syncAccountButton();
@@ -3488,7 +3504,7 @@
       '<div class="account-dashboard-grid">' +
         '<section class="account-dashboard-card account-communications-card"><h2>Alerts &amp; Messages</h2><p class="account-dashboard-status">Not enabled in this staging release</p><p>Private account communications are not part of this qualification. No email or SMS delivery is configured and no messages are sent.</p></section>' +
         '<section class="account-dashboard-card account-user-services-card"><h2>AstroCrown services</h2><p class="account-dashboard-value">Shared member workspace</p><p>Regular users and administrators use the same user-facing AstroCrown services here. Personal activity is associated with this account.</p><p>Payments and other asset-moving workflows are not enabled in this staging environment.</p></section>' +
-        '<section class="account-dashboard-card account-profile-card"><h2>Profile &amp; identity</h2><p class="account-dashboard-value">' + escapeHtml(accountState.displayName || accountState.publicHandle && ("@" + accountState.publicHandle) || "Profile not configured") + '</p><p>Manage your display name, optional public handle, biography and avatar in private Settings. Saving these details does not publish a public profile.</p><button class="account-secondary" type="button" id="open-account-settings">Manage Profile &amp; identity</button></section>' +
+        '<section class="account-dashboard-card account-profile-card"><h2>Profile &amp; identity</h2><p class="account-dashboard-value">' + escapeHtml(accountState.displayName || accountState.publicHandle && ("@" + accountState.publicHandle) || "Profile not configured") + '</p><p>Manage your display name, optional public handle, biography and avatar on your Personal Profile page. Saving these details does not publish a public profile.</p><button class="account-secondary" type="button" id="open-account-settings">Manage Personal Profile</button></section>' +
         '<section class="account-dashboard-card account-primary-wallet-card"><h2>Primary identity wallet</h2><span class="account-dashboard-status">Immutable · Sole account owner</span>' +
           '<p class="account-dashboard-value">' + (primaryAddress ? escapeHtml(primaryAddress) : "Wallet address unavailable") + '</p>' +
           '<p>Network: ' + (primaryWallet.chainNamespace === "eip155" && chainId > 0
@@ -3529,8 +3545,13 @@
 
   function renderAccountSettings() {
     if (!settingsContent || !accountState || accountState.authenticated !== true) return;
-    var representation = typeof accountState.profileRepresentation === "string"
-      ? accountState.profileRepresentation : "unspecified";
+    if (accountProfileSettingsDraft &&
+        accountProfileSettingsDraft.accountIdentifier !== accountState.accountIdentifier) {
+      accountProfileSettingsDraft = null;
+    }
+    var profileValues = accountProfileSettingsDraft || accountState;
+    var representation = typeof profileValues.profileRepresentation === "string"
+      ? profileValues.profileRepresentation : "unspecified";
     var options = [
       ["unspecified", "Not specified"],
       ["person", "Person"],
@@ -3555,20 +3576,21 @@
             renderAvatarChoices(accountState.avatarId) +
           '</div>' +
           '<p id="account-settings-avatar-feedback" class="account-avatar-feedback" role="status" aria-live="polite"></p>' +
+          '<div id="account-profile-session-status" class="account-settings-session-notice" role="status" aria-live="off"></div>' +
           '<form id="account-profile-settings-form" class="account-settings-form">' +
             '<div class="account-settings-field">' +
               '<label for="profile-public-handle">Public handle <span>(optional)</span></label>' +
-              '<div class="account-settings-handle-wrap"><span aria-hidden="true">@</span><input id="profile-public-handle" name="publicHandle" type="text" maxlength="25" autocomplete="nickname" autocapitalize="none" spellcheck="false" placeholder="yourhandle" value="' + escapeHtml(accountState.publicHandle || "") + '"></div>' +
+              '<div class="account-settings-handle-wrap"><span aria-hidden="true">@</span><input id="profile-public-handle" name="publicHandle" type="text" maxlength="25" autocomplete="nickname" autocapitalize="none" spellcheck="false" placeholder="yourhandle" value="' + escapeHtml(profileValues.publicHandle || "") + '"></div>' +
               '<p class="account-settings-help">3–24 letters, numbers or underscores. It is reserved for your identity, but saving it does not publish your profile.</p>' +
             '</div>' +
             '<div class="account-settings-field">' +
               '<label for="profile-display-name">Display name</label>' +
-              '<input id="profile-display-name" name="displayName" type="text" maxlength="50" autocomplete="name" value="' + escapeHtml(accountState.displayName || "") + '">' +
+              '<input id="profile-display-name" name="displayName" type="text" maxlength="50" autocomplete="name" value="' + escapeHtml(profileValues.displayName || "") + '">' +
               '<p class="account-settings-help">You may use a pseudonym. This is a presentation name, not an account authenticator.</p>' +
             '</div>' +
             '<div class="account-settings-field">' +
               '<label for="profile-biography">Short biography <span>(optional)</span></label>' +
-              '<textarea id="profile-biography" name="biography" rows="4" maxlength="280" placeholder="A short introduction…">' + escapeHtml(accountState.biography || "") + '</textarea>' +
+              '<textarea id="profile-biography" name="biography" rows="4" maxlength="280" placeholder="A short introduction…">' + escapeHtml(profileValues.biography || "") + '</textarea>' +
               '<p class="account-settings-help">Up to 280 characters. This information remains private until you separately choose to publish it.</p>' +
             '</div>' +
             '<div class="account-settings-field">' +
@@ -3587,6 +3609,246 @@
           '<span class="account-dashboard-status">Public profile · Not published</span>' +
         '</aside>' +
       '</div>';
+    startProfileSessionCountdown();
+  }
+
+  function stopProfileSessionCountdown() {
+    if (profileSessionCountdownInterval !== null) {
+      window.clearInterval(profileSessionCountdownInterval);
+      profileSessionCountdownInterval = null;
+    }
+  }
+
+  function startProfileSessionCountdown() {
+    stopProfileSessionCountdown();
+    var status = document.getElementById("account-profile-session-status");
+    if (!status) return;
+    var expiry = Date.parse(accountState && accountState.sessionExpiresAt || "");
+    if (!Number.isFinite(expiry)) {
+      status.textContent = "Your session expiry time is unavailable. Save your changes and wait for AstroCrown to confirm that they were saved.";
+      status.dataset.state = "unknown";
+      return;
+    }
+    var expiryLabel = new Date(expiry).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    var idleTimeoutSeconds = Number(accountState && accountState.sessionIdleTimeoutSeconds);
+    if (!Number.isFinite(idleTimeoutSeconds) || idleTimeoutSeconds < 60) idleTimeoutSeconds = 60 * 60;
+    var idleTimeoutMinutes = Math.round(idleTimeoutSeconds / 60);
+    var absoluteLifetimeSeconds = Number(accountState && accountState.sessionAbsoluteLifetimeSeconds);
+    if (!Number.isFinite(absoluteLifetimeSeconds) || absoluteLifetimeSeconds < 60) absoluteLifetimeSeconds = 4 * 60 * 60 + 30 * 60;
+    var absoluteHours = Math.floor(absoluteLifetimeSeconds / 3600);
+    var absoluteMinutes = Math.round((absoluteLifetimeSeconds % 3600) / 60);
+    var absoluteLifetimeLabel = absoluteHours + " hours" + (absoluteMinutes ? " and " + absoluteMinutes + " minutes" : "");
+    function updateSessionNotice() {
+      var remaining = Math.max(0, Math.ceil((expiry - Date.now()) / 1000));
+      if (remaining === 0) {
+        stopProfileSessionCountdown();
+        status.textContent = "Your account's absolute " + absoluteLifetimeLabel + " sign-in limit has elapsed. Sign in again to continue; text currently on this page remains until you leave or refresh.";
+        status.dataset.state = "warning";
+        return;
+      }
+      var minutes = Math.floor(remaining / 60);
+      var seconds = remaining % 60;
+      var countdown = String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+      status.textContent = "Your account session has an absolute expiry at " + expiryLabel + " (estimated time remaining: " + countdown + "). The absolute limit is " + absoluteLifetimeLabel + "; the session may expire sooner after " + idleTimeoutMinutes + " minutes without an authenticated account request. Successful account requests refresh that inactivity window but never extend the absolute limit. Save your changes; after either limit, you may need to sign in again.";
+      status.dataset.state = remaining <= 300 ? "warning" : "active";
+    }
+    updateSessionNotice();
+    profileSessionCountdownInterval = window.setInterval(updateSessionNotice, 15000);
+  }
+
+
+  function formatAccountSessionRemaining(remainingSeconds) {
+    var safeSeconds = Math.max(0, Math.floor(remainingSeconds));
+    var hours = Math.floor(safeSeconds / 3600);
+    var minutes = Math.floor((safeSeconds % 3600) / 60);
+    var seconds = safeSeconds % 60;
+    function twoDigits(value) { return String(value).padStart(2, "0"); }
+    return hours > 0
+      ? String(hours) + ":" + twoDigits(minutes) + ":" + twoDigits(seconds)
+      : twoDigits(minutes) + ":" + twoDigits(seconds);
+  }
+
+  function positionAccountSessionIndicator() {
+    if (!sessionIndicator || sessionIndicator.hidden) return;
+    var header = document.querySelector(".site-header");
+    if (!header || !openButton) return;
+    var headerRect = header.getBoundingClientRect();
+    var accountRect = openButton.getBoundingClientRect();
+    var top = headerRect.bottom + 6;
+    if (accountMenu && !accountMenu.hidden) {
+      top = Math.max(top, accountMenu.getBoundingClientRect().bottom + 6);
+    }
+    sessionIndicator.style.top = Math.max(8, Math.round(top)) + "px";
+    sessionIndicator.style.right = Math.max(8, Math.round(window.innerWidth - accountRect.right)) + "px";
+  }
+
+  function stopAccountSessionIndicator() {
+    if (accountSessionIndicatorInterval !== null) {
+      window.clearInterval(accountSessionIndicatorInterval);
+      accountSessionIndicatorInterval = null;
+    }
+    accountSessionIndicatorLastState = null;
+    if (sessionIndicator) {
+      sessionIndicator.hidden = true;
+      sessionIndicator.removeAttribute("data-state");
+      sessionIndicator.style.removeProperty("top");
+      sessionIndicator.style.removeProperty("right");
+    }
+    if (sessionOverlay) {
+      sessionOverlay.hidden = true;
+      sessionOverlay.style.removeProperty("--account-session-tint-opacity");
+    }
+    if (sessionBorder) {
+      sessionBorder.hidden = true;
+      sessionBorder.removeAttribute("data-state");
+    }
+    if (sessionContinueButton) {
+      sessionContinueButton.hidden = true;
+      sessionContinueButton.disabled = false;
+      sessionContinueButton.textContent = "Continue session";
+      sessionContinueButton.removeAttribute("data-session-action");
+    }
+  }
+
+  function updateAccountSessionIndicator() {
+    if (!sessionIndicator || !sessionCountdown || !accountState || accountState.authenticated !== true) {
+      stopAccountSessionIndicator();
+      return;
+    }
+
+    var idleExpiry = Date.parse(accountState.sessionIdleExpiresAt || "");
+    var absoluteExpiry = Date.parse(accountState.sessionExpiresAt || "");
+    if (!Number.isFinite(idleExpiry) || !Number.isFinite(absoluteExpiry)) {
+      sessionIndicator.hidden = false;
+      sessionIndicator.dataset.state = "unknown";
+      sessionCountdown.textContent = "--:--";
+      sessionCountdown.setAttribute("aria-label", "Session expiration time unavailable");
+      if (sessionOverlay) sessionOverlay.hidden = true;
+      if (sessionBorder) sessionBorder.hidden = true;
+      if (sessionContinueButton) sessionContinueButton.hidden = true;
+      if (sessionAnnouncement && accountSessionIndicatorLastState !== "unknown") {
+        sessionAnnouncement.textContent = "The account session expiry time is unavailable. Reauthentication may be required.";
+      }
+      accountSessionIndicatorLastState = "unknown";
+      positionAccountSessionIndicator();
+      return;
+    }
+
+    var nextExpiry = Math.min(idleExpiry, absoluteExpiry);
+    var remaining = Math.max(0, Math.ceil((nextExpiry - Date.now()) / 1000));
+    var idleDeadlineIsFirst = idleExpiry <= absoluteExpiry;
+    var state = remaining === 0 ? "expired"
+      : remaining <= 300 ? "critical"
+        : remaining <= 900 ? "warning" : "normal";
+
+    sessionIndicator.hidden = false;
+    sessionIndicator.dataset.state = state;
+    sessionCountdown.textContent = remaining === 0 ? "00:00" : formatAccountSessionRemaining(remaining);
+    sessionCountdown.setAttribute(
+      "aria-label",
+      remaining === 0 ? "Account session expired" : "Time remaining until account session expiration: " + sessionCountdown.textContent
+    );
+
+    var warningActive = state !== "normal";
+    if (sessionOverlay) {
+      sessionOverlay.hidden = !warningActive;
+      if (warningActive) {
+        var progress = Math.max(0, Math.min(1, (900 - Math.min(900, remaining)) / 900));
+        /* Maximum tint is deliberately very low: 1.8% opacity at expiry. */
+        var tintOpacity = 0.001 + (0.018 - 0.001) * progress;
+        sessionOverlay.style.setProperty("--account-session-tint-opacity", tintOpacity.toFixed(4));
+      } else {
+        sessionOverlay.style.removeProperty("--account-session-tint-opacity");
+      }
+    }
+    if (sessionBorder) {
+      sessionBorder.hidden = !warningActive;
+      if (warningActive) sessionBorder.dataset.state = state;
+      else sessionBorder.removeAttribute("data-state");
+    }
+
+    if (sessionContinueButton) {
+      sessionContinueButton.hidden = !warningActive;
+      if (warningActive) {
+        var canExtendInactivityOnly = remaining > 0 && idleDeadlineIsFirst;
+        sessionContinueButton.dataset.sessionAction = canExtendInactivityOnly ? "continue" : "reauthenticate";
+        sessionContinueButton.textContent = canExtendInactivityOnly ? "Continue session" : "Sign in again";
+      } else {
+        sessionContinueButton.removeAttribute("data-session-action");
+      }
+    }
+
+    if (sessionAnnouncement && state !== accountSessionIndicatorLastState) {
+      if (state === "warning") {
+        sessionAnnouncement.textContent = "Your account session is approaching expiration. Continue the session if the inactivity deadline is approaching.";
+      } else if (state === "critical") {
+        sessionAnnouncement.textContent = "Your account session will expire in five minutes or less.";
+      } else if (state === "expired") {
+        sessionAnnouncement.textContent = "Your account session has expired. Sign in again to continue.";
+      } else if (state === "normal" && accountSessionIndicatorLastState) {
+        sessionAnnouncement.textContent = "Your account session is no longer in the expiration warning period.";
+      }
+    }
+    accountSessionIndicatorLastState = state;
+    positionAccountSessionIndicator();
+  }
+
+  function syncAccountSessionIndicator() {
+    if (!accountState || accountState.authenticated !== true) {
+      stopAccountSessionIndicator();
+      return;
+    }
+    updateAccountSessionIndicator();
+    if (accountSessionIndicatorInterval === null) {
+      accountSessionIndicatorInterval = window.setInterval(updateAccountSessionIndicator, 1000);
+    }
+  }
+
+  async function continueAccountSession() {
+    if (!sessionContinueButton || sessionContinueButton.disabled) return;
+    var action = sessionContinueButton.dataset.sessionAction || "";
+    if (action !== "continue") {
+      await openAccountDialog();
+      return;
+    }
+
+    sessionContinueButton.disabled = true;
+    sessionContinueButton.textContent = "Checking…";
+    try {
+      /* GET /status records authenticated activity, refreshing inactivity where due.
+         The Worker never changes the absolute expiry or grants transaction authority. */
+      var refreshedStatus = await requestJson("/api/account/status");
+      accountState = refreshedStatus;
+      sessionContinueButton.disabled = false;
+      syncAccountButton();
+      if (!refreshedStatus.authenticated) await openAccountDialog();
+    } catch (_error) {
+      sessionContinueButton.disabled = false;
+      updateAccountSessionIndicator();
+      if (sessionAnnouncement) {
+        sessionAnnouncement.textContent = "AstroCrown could not confirm the session extension. Check your connection and try again.";
+      }
+    }
+  }
+
+  /* TODO(protected-operation-continuity):
+     This warning protects awareness of account-session expiry only. Future trade,
+     checkout, Token Generator and deployment screens must recover durable operation
+     IDs and server-side states independently; this overlay does not protect jobs. */
+
+  function captureProfileSettingsDraft() {
+    var handle = document.getElementById("profile-public-handle");
+    var displayName = document.getElementById("profile-display-name");
+    var biography = document.getElementById("profile-biography");
+    var representation = document.getElementById("profile-representation");
+    if (!handle || !displayName || !biography || !representation) return;
+    accountProfileSettingsDraft = {
+      accountIdentifier: accountState && accountState.accountIdentifier || "",
+      publicHandle: handle.value,
+      displayName: displayName.value,
+      biography: biography.value,
+      profileRepresentation: representation.value
+    };
   }
 
   async function showAccountSettingsPage() {
@@ -3612,6 +3874,7 @@
   }
 
   function showHomepage() {
+    stopProfileSessionCountdown();
     dashboard.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
@@ -3637,6 +3900,7 @@
       if (first) first.focus();
       return;
     }
+    stopProfileSessionCountdown();
     try {
       var browserRecognition = await requestJson("/api/account/browser-recognition");
       accountState.browserRecognizedForAccount = browserRecognition.recognizedForAccount === true;
@@ -3937,6 +4201,7 @@
     if (!accountMenu || !accountState || accountState.authenticated !== true) return;
     accountMenu.hidden = false;
     if (openButton) openButton.setAttribute("aria-expanded", "true");
+    positionAccountSessionIndicator();
     if (focusFirst !== false) {
       var first = accountMenu.querySelector('[data-account-menu-action="profile"]');
       if (first) first.focus();
@@ -3947,6 +4212,7 @@
     if (!accountMenu) return;
     accountMenu.hidden = true;
     if (openButton) openButton.setAttribute("aria-expanded", "false");
+    positionAccountSessionIndicator();
     if (restoreFocus && openButton) openButton.focus();
   }
 
@@ -4000,6 +4266,7 @@
     setBusy(true);
     try {
       await requestJson("/api/account/logout", {});
+      accountProfileSettingsDraft = null;
       accountState = { authenticated: false };
       syncAccountButton();
       closeAccountMenu(false);
@@ -4263,6 +4530,7 @@
     setBusy(true);
     try {
       await requestJson("/api/account/logout", {});
+      accountProfileSettingsDraft = null;
       accountState = { authenticated: false };
       await refreshStatus();
       mode = "signin";
@@ -4306,6 +4574,13 @@
       }
     });
 
+    settingsContent.addEventListener("input", function (event) {
+      if (event.target && event.target.closest("#account-profile-settings-form")) captureProfileSettingsDraft();
+    });
+    settingsContent.addEventListener("change", function (event) {
+      if (event.target && event.target.closest("#account-profile-settings-form")) captureProfileSettingsDraft();
+    });
+
     settingsContent.addEventListener("submit", async function (event) {
       var form = event.target.closest("#account-profile-settings-form");
       if (!form || busy) return;
@@ -4325,6 +4600,7 @@
       if (feedback) feedback.textContent = "Saving your private Profile & identity settings…";
       try {
         accountState = await requestJson("/api/account/profile-settings", payload);
+        accountProfileSettingsDraft = null;
         syncAccountButton();
         renderAccountSettings();
         var savedFeedback = document.getElementById("account-profile-settings-feedback");
@@ -4595,6 +4871,14 @@
       window.location.hash = "communications";
     });
   }
+  if (sessionContinueButton) {
+    sessionContinueButton.addEventListener("click", continueAccountSession);
+  }
+  window.addEventListener("scroll", positionAccountSessionIndicator, { passive: true });
+  window.addEventListener("resize", positionAccountSessionIndicator);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") updateAccountSessionIndicator();
+  });
   closeButton.addEventListener("click", closeDialog);
   dialog.addEventListener("close", function () {
     showFeedback("", "");

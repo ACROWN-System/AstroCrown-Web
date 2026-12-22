@@ -691,7 +691,7 @@
         </button>
         <div class="account-menu-panel" id="account-menu" role="menu" aria-label="AstroCrown account" hidden>
           <button type="button" role="menuitem" data-account-menu-action="profile">Dashboard</button>
-          <button type="button" role="menuitem" data-account-menu-action="settings">Settings</button>
+          <button type="button" role="menuitem" data-account-menu-action="settings">Personal Profile</button>
           <a href="#" role="menuitem" data-account-menu-action="new-workspace" target="_blank" rel="noopener noreferrer">Open another workspace</a>
           <div class="account-menu-separator" role="separator"></div>
           <button type="button" role="menuitem" data-account-menu-action="signout">Sign out</button>
@@ -710,6 +710,16 @@
       </div>
     </div>
   </header>
+
+  <!-- Visual account-session warning only; protected business operations have independent lifecycles. -->
+  <div id="account-session-overlay" class="account-session-overlay" aria-hidden="true" hidden></div>
+  <div id="account-session-border" class="account-session-border" aria-hidden="true" hidden></div>
+  <div id="account-session-indicator" class="account-session-indicator" role="group" aria-label="Account session status" data-state="normal" hidden>
+    <span class="account-session-label" aria-hidden="true">SESSION</span>
+    <time id="account-session-countdown" class="account-session-countdown" aria-live="off">--:--</time>
+    <button id="account-session-continue" class="account-session-continue" type="button" hidden>Continue session</button>
+    <span id="account-session-announcement" class="account-session-sr-only" aria-live="polite" aria-atomic="true"></span>
+  </div>
 
   <main class="page-shell" id="main-content">
     <div id="top"></div>
@@ -992,9 +1002,9 @@
     <div class="account-dashboard-shell">
       <div class="account-dashboard-header">
         <div>
-          <p class="account-dashboard-kicker">ASTROCROWN · PRIVATE ACCOUNT SETTINGS</p>
-          <h1 id="account-settings-title" tabindex="-1">Settings</h1>
-          <p class="account-dashboard-intro">Manage your Profile &amp; identity details. These settings are private to your account. Saving a public handle or other profile details does not publish a public profile; publication will require a separate choice.</p>
+          <p class="account-dashboard-kicker">ASTROCROWN · PERSONAL PROFILE</p>
+          <h1 id="account-settings-title" tabindex="-1">Personal Profile</h1>
+          <p class="account-dashboard-intro">Manage the identity details for your AstroCrown profile. Your profile remains private until you separately choose to publish it.</p>
         </div>
         <a class="account-dashboard-home" href="#account" id="account-settings-return-dashboard">Return to Dashboard</a>
       </div>

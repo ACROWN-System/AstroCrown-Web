@@ -107,7 +107,9 @@ test("the authenticated Worker exposes profile settings only through the owner-a
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(worker, /url\.pathname === "\/api\/account\/profile-settings"/);
   assert.match(worker, /async function profileSettings\(db, request, payload\)/);
-  assert.match(worker, /const account = await activeAccount\(db, request\);[\s\S]{0,160}Profile & identity settings/);
+  assert.match(worker, /const hadSessionCookie = Boolean\(sessionCookieToken\(request\)\)/);
+  assert.match(worker, /Your account session has expired or is no longer active/);
+  assert.match(worker, /Your changes were not saved/);
   assert.match(worker, /UPDATE auth_accounts SET public_handle = \?, display_name = \?, biography = \?, profile_representation = \? WHERE account_id = \?/);
   assert.match(worker, /publicProfilePublished: false/);
 });
@@ -116,10 +118,49 @@ test("Profile & identity is a private settings route and saving does not publish
   const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
   const homepage = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   assert.match(homepage, /id="account-settings-page"[^>]*hidden/);
-  assert.match(homepage, /data-account-menu-action="settings">Settings/);
+  assert.match(homepage, /data-account-menu-action="settings">Personal Profile/);
+  assert.match(homepage, /id="account-settings-title"[^>]*>Personal Profile/);
   assert.match(ui, /window\.location\.hash = "settings"/);
   assert.match(ui, /requestJson\("\/api\/account\/profile-settings", payload\)/);
+  assert.match(ui, /Your account session has an absolute expiry at/);
+  assert.match(ui, /Successful account requests refresh that inactivity window but never extend the absolute limit/);
+  assert.match(ui, /sessionIdleTimeoutSeconds/);
+  assert.match(ui, /sessionAbsoluteLifetimeSeconds/);
+  assert.match(ui, /captureProfileSettingsDraft/);
+  assert.match(ui, /accountProfileSettingsDraft = null/);
   assert.match(ui, /Saving these details does not publish a public profile/);
   assert.match(ui, /Saved\. Your profile has not been published\./);
   assert.doesNotMatch(homepage, /data-account-menu-action="publish"/);
+});
+
+test("unsaved profile drafts remain bound to their owner and clear after either sign-out path", async () => {
+  const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
+
+  const captureStart = ui.indexOf("function captureProfileSettingsDraft()");
+  const captureEnd = ui.indexOf("\n  async function showAccountSettingsPage()", captureStart);
+  assert.ok(captureStart >= 0 && captureEnd > captureStart);
+  const capture = ui.slice(captureStart, captureEnd);
+  assert.match(capture, /accountIdentifier: accountState && accountState\.accountIdentifier/);
+
+  const renderStart = ui.indexOf("function renderAccountSettings()");
+  const renderEnd = ui.indexOf("\n  function stopProfileSessionCountdown()", renderStart);
+  assert.ok(renderStart >= 0 && renderEnd > renderStart);
+  const render = ui.slice(renderStart, renderEnd);
+  assert.match(render, /accountProfileSettingsDraft\.accountIdentifier !== accountState\.accountIdentifier/);
+
+  const signOutStart = ui.indexOf("async function signOutAccount()");
+  const signOutEnd = ui.indexOf("\n  function closeDialog()", signOutStart);
+  assert.ok(signOutStart >= 0 && signOutEnd > signOutStart);
+  assert.match(ui.slice(signOutStart, signOutEnd), /await requestJson\("\/api\/account\/logout", \{\}\);\s*accountProfileSettingsDraft = null;/);
+
+  const dashboardSignOutStart = ui.indexOf('if (button.id !== "account-signout") return;');
+  const dashboardSignOutEnd = ui.indexOf("\n    } finally {", dashboardSignOutStart);
+  assert.ok(dashboardSignOutStart >= 0 && dashboardSignOutEnd > dashboardSignOutStart);
+  const dashboardSignOut = ui.slice(dashboardSignOutStart, dashboardSignOutEnd);
+  assert.match(dashboardSignOut, /await requestJson\("\/api\/account\/logout", \{\}\);\s*accountProfileSettingsDraft = null;/);
+
+  const authStart = ui.indexOf("async function finishPrimaryWalletAuthentication(result, created)");
+  const authEnd = ui.indexOf("\n  function renderDevelopmentNotice()", authStart);
+  assert.ok(authStart >= 0 && authEnd > authStart);
+  assert.match(ui.slice(authStart, authEnd), /accountProfileSettingsDraft\.accountIdentifier !== result\.accountIdentifier/);
 });
