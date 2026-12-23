@@ -583,6 +583,11 @@
       sessionWarningClockOffsetMs = 0;
       if (sessionWarningExpired) {
         warning.hidden = false;
+        warning.dataset.state = "critical";
+        countdown.dataset.state = "critical";
+        continueButton.dataset.state = "critical";
+        warning.style.setProperty("--session-warning-border-alpha", "0.72");
+        warning.style.setProperty("--session-warning-panel-alpha", "0.055");
         if (label) label.textContent = "Session ended";
         countdown.textContent = "00:00";
         continueButton.hidden = false;
@@ -592,14 +597,23 @@
         return;
       }
       warning.hidden = true;
+      warning.dataset.state = "normal";
+      countdown.dataset.state = "normal";
+      continueButton.dataset.state = "normal";
+      warning.style.removeProperty("--session-warning-border-alpha");
+      warning.style.removeProperty("--session-warning-panel-alpha");
       if (feedback) feedback.textContent = "";
-      continueButton.hidden = false;
+      continueButton.hidden = true;
       continueButton.disabled = false;
       continueButton.textContent = "Continue session";
       return;
     }
 
     sessionWarningExpired = false;
+    sessionWarningExpiredRefreshPending = false;
+    if (feedback && feedback.textContent === "Sign in to restore your account session.") {
+      feedback.textContent = "";
+    }
     continueButton.textContent = "Continue session";
     if (sessionWarningInterval === null) {
       sessionWarningInterval = window.setInterval(syncSessionWarning, 1000);
@@ -626,9 +640,15 @@
     if (remainingMs <= 0) {
       sessionWarningExpired = true;
       warning.hidden = false;
+      warning.dataset.state = "critical";
+      countdown.dataset.state = "critical";
+      continueButton.dataset.state = "critical";
+      warning.style.setProperty("--session-warning-border-alpha", "0.72");
+      warning.style.setProperty("--session-warning-panel-alpha", "0.055");
       if (label) label.textContent = "Session ended";
       countdown.textContent = "00:00";
       continueButton.hidden = false;
+      continueButton.disabled = false;
       continueButton.textContent = "Sign in again";
       if (feedback) feedback.textContent = "Sign in to restore your account session.";
       overlay.classList.remove("is-active");
@@ -643,8 +663,13 @@
     }
 
     var warningWindowMs = 15 * 60 * 1000;
+    var criticalWindowMs = 5 * 60 * 1000;
     var isInWarningWindow = remainingMs <= warningWindowMs;
+    var isCritical = remainingMs <= criticalWindowMs;
     warning.hidden = false;
+    warning.dataset.state = isCritical ? "critical" : isInWarningWindow ? "warning" : "normal";
+    countdown.dataset.state = warning.dataset.state;
+    continueButton.dataset.state = isCritical ? "critical" : "warning";
     continueButton.hidden = !isInWarningWindow;
     continueButton.disabled = sessionWarningRenewing;
     if (label) {
@@ -658,12 +683,31 @@
     if (!isInWarningWindow) {
       overlay.classList.remove("is-active");
       overlay.style.removeProperty("--session-warning-alpha");
+      warning.style.removeProperty("--session-warning-border-alpha");
+      warning.style.removeProperty("--session-warning-panel-alpha");
       return;
     }
 
-    var urgency = 1 - Math.min(remainingMs / warningWindowMs, 1);
-    var alpha = 0.018 + (0.097 * Math.pow(urgency, 1.3));
-    overlay.style.setProperty("--session-warning-alpha", alpha.toFixed(3));
+    // Begin with a barely visible red outline at 15:00. Both the outline and
+    // red wash strengthen continuously, with a clearer escalation at 05:00.
+    var warningProgress = Math.max(0, Math.min(1,
+      (warningWindowMs - remainingMs) / (warningWindowMs - criticalWindowMs)
+    ));
+    var criticalProgress = Math.max(0, Math.min(1,
+      (criticalWindowMs - remainingMs) / criticalWindowMs
+    ));
+    var borderAlpha = isCritical
+      ? 0.34 + (0.38 * Math.pow(criticalProgress, 1.25))
+      : 0.14 + (0.20 * Math.pow(warningProgress, 1.25));
+    var panelAlpha = isCritical
+      ? 0.020 + (0.035 * Math.pow(criticalProgress, 1.25))
+      : 0.005 + (0.015 * Math.pow(warningProgress, 1.25));
+    var overlayAlpha = isCritical
+      ? 0.035 + (0.075 * Math.pow(criticalProgress, 1.25))
+      : 0.008 + (0.027 * Math.pow(warningProgress, 1.25));
+    warning.style.setProperty("--session-warning-border-alpha", borderAlpha.toFixed(3));
+    warning.style.setProperty("--session-warning-panel-alpha", panelAlpha.toFixed(3));
+    overlay.style.setProperty("--session-warning-alpha", overlayAlpha.toFixed(3));
     overlay.classList.add("is-active");
   }
 
