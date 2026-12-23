@@ -11,6 +11,7 @@ const LEGACY_WORKSPACE_ID = "legacy";
 const WORKSPACE_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const REQUEST_WORKSPACES = new WeakMap();
 const SESSION_SECONDS = 1800;
+const SESSION_WARNING_SECONDS = 15 * 60;
 const CHALLENGE_SECONDS = 300;
 const MAX_BODY_BYTES = 65536;
 const STAGING_NOTICE_VERSION = "2026-12-01-public-staging-v4";
@@ -413,6 +414,7 @@ async function summary(db, account) {
     emailVerificationDeliveryAvailable: false,
     passwordResetAvailable: false,
     sessionExpiresAt: new Date(Number(account.expires_at) * 1000).toISOString(),
+    serverTime: new Date(now * 1000).toISOString(),
     activeSessionCount: Number(counts?.session_count || 0),
     walletSignInAvailable: true,
     scope: "staging-test-account-only",
@@ -2267,6 +2269,60 @@ async function status(db, request) {
     scope: "staging-test-account-only",
   });
 }
+
+async function continueAccountSession(db, env, request, payload, config) {
+  if (Object.keys(payload).length !== 0) {
+    throw fail(400, "The session-continuation request does not accept additional fields.");
+  }
+  const account = await activeAccount(db, request);
+  if (!account) throw fail(401, "Your account session has ended. Sign in again to continue.");
+  const token = sessionCookieToken(request);
+  if (!token) throw fail(401, "Your account session has ended. Sign in again to continue.");
+  await rateLimit(db, env, request, "account-session-continue", account.account_id, 4, 300);
+
+  const now = Math.floor(Date.now() / 1000);
+  const remainingSeconds = Number(account.expires_at || 0) - now;
+  if (remainingSeconds > SESSION_WARNING_SECONDS + 5) {
+    throw fail(409, "Session continuation is available during the final 15 minutes before expiry.");
+  }
+
+  const tokenHash = await sessionTokenHash(request, token);
+  const expires = now + SESSION_SECONDS;
+  const timestamp = new Date(now * 1000).toISOString();
+  const auditId = b64u(bytes(16));
+  const [updatedSession, auditEvent] = await db.batch([
+    db.prepare(
+      "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ? AND account_id = ? AND expires_at > ?"
+    ).bind(expires, tokenHash, account.account_id, now),
+    db.prepare(
+      "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) " +
+      "SELECT ?,?, 'account_session_continued',?,? WHERE EXISTS(" +
+      "SELECT 1 FROM auth_sessions WHERE token_hash = ? AND account_id = ? AND expires_at = ? AND expires_at > ?)"
+    ).bind(
+      auditId,
+      account.account_id,
+      timestamp,
+      "user_initiated=true;extension_seconds=" + SESSION_SECONDS,
+      tokenHash,
+      account.account_id,
+      expires,
+      now
+    )
+  ]);
+  if (Number(updatedSession?.meta?.changes || 0) !== 1 ||
+      Number(auditEvent?.meta?.changes || 0) !== 1) {
+    throw fail(401, "Your account session has ended. Sign in again to continue.");
+  }
+
+  const refreshedAccount = await activeAccount(db, request);
+  if (!refreshedAccount) throw fail(401, "Your account session has ended. Sign in again to continue.");
+  const state = await summary(db, refreshedAccount);
+  state.sessionContinued = true;
+  return json(200, state, {
+    "Set-Cookie": sessionCookie(token, new URL(config.origin), workspaceIdForRequest(request)),
+  });
+}
+
 async function logout(db, request, config) {
   const token = sessionCookieToken(request);
   if (token) await db.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(await sessionTokenHash(request, token)).run();
@@ -2468,6 +2524,7 @@ async function api(request, env, config) {
   if (url.pathname === "/api/admin/roles/grant") return grantAdminRole(db, request, payload);
   if (url.pathname === "/api/admin/roles/revoke") return revokeAdminRole(db, request, payload);
   if (url.pathname === "/api/account/administrator-notice/acknowledge") return acknowledgeAdminRevocationNotice(db, request, payload);
+  if (url.pathname === "/api/account/session/continue") return continueAccountSession(db, env, request, payload, config);
   if (url.pathname === "/api/account/logout") return logout(db, request, config);
   if (url.pathname === "/api/account/profile-settings") return profileSettings(db, request, payload);
   if (url.pathname === "/api/account/avatar") return avatar(db, request, payload);

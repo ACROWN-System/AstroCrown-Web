@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
+const css = await readFile(new URL("../../prototype/account-prototype.css", import.meta.url), "utf8");
+const html = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+
+test("ordinary account-session continuation extends only a live server session", () => {
+  assert.match(worker, /const SESSION_SECONDS = 1800/);
+  assert.match(worker, /const SESSION_WARNING_SECONDS = 15 \* 60/);
+  assert.match(worker, /remainingSeconds > SESSION_WARNING_SECONDS \+ 5/);
+  assert.match(worker, /await db\.batch\(\[/);
+  assert.match(worker, /async function continueAccountSession\(db, env, request, payload, config\)/);
+  assert.match(worker, /if \(!account\) throw fail\(401, "Your account session has ended/);
+  assert.match(worker, /rateLimit\(db, env, request, "account-session-continue", account\.account_id, 4, 300\)/);
+  assert.match(worker, /UPDATE auth_sessions SET expires_at = \? WHERE token_hash = \? AND account_id = \? AND expires_at > \?/);
+  assert.match(worker, /account_session_continued/);
+  assert.match(worker, /INSERT INTO auth_security_audit[\s\S]*?WHERE EXISTS/);
+  assert.match(worker, /"Set-Cookie": sessionCookie\(token, new URL\(config\.origin\), workspaceIdForRequest\(request\)\)/);
+  assert.match(worker, /url\.pathname === "\/api\/account\/session\/continue"/);
+  assert.match(worker, /sessionExpiresAt: new Date\(Number\(account\.expires_at\) \* 1000\)\.toISOString\(\)/);
+  assert.match(worker, /serverTime: new Date\(now \* 1000\)\.toISOString\(\)/);
+});
+
+test("the visible session warning is driven by server expiry, not the administrator step-up expiry", () => {
+  assert.match(ui, /requestJson\("\/api\/account\/session\/continue", \{\}\)/);
+  assert.match(ui, /accountState\.sessionExpiresAt/);
+  assert.match(ui, /accountState\.serverTime/);
+  assert.match(ui, /15 \* 60 \* 1000/);
+  assert.match(ui, /sessionWarningRenewing/);
+  assert.match(ui, /sessionWarningExpired/);
+  assert.match(ui, /Sign in again/);
+  const warningStart = ui.indexOf("function syncSessionWarning()");
+  const warningEnd = ui.indexOf("\n  function ", warningStart + 1);
+  const warningFunction = ui.slice(warningStart, warningEnd);
+  assert.ok(warningStart >= 0 && warningEnd > warningStart);
+  assert.match(warningFunction, /accountState\.sessionExpiresAt/);
+  assert.doesNotMatch(warningFunction, /adminSessionExpiresAt/);
+  assert.match(warningFunction, /continueButton\.textContent = "Sign in again"/);
+});
+
+test("session warning is an overlaying child of the one sticky header and remains non-blocking", () => {
+  const headerStart = html.indexOf('<header class="site-header">');
+  const headerEnd = html.indexOf("</header>", headerStart);
+  assert.ok(headerStart >= 0 && headerEnd > headerStart, "sticky header markup exists");
+  const headerMarkup = html.slice(headerStart, headerEnd);
+  assert.match(headerMarkup, /<section id="account-session-warning"/);
+  assert.match(headerMarkup, /id="account-session-continue"/);
+  assert.match(html, /id="account-session-warning-overlay"/);
+  assert.match(css, /\.account-session-warning-overlay[\s\S]*?position:fixed/);
+  assert.match(css, /\.account-session-warning-overlay[\s\S]*?pointer-events:none/);
+  assert.match(css, /\.site-header \.account-session-warning[\s\S]*?position:absolute/);
+  assert.match(css, /top:calc\(100% \+ 4px\)/);
+  assert.match(css, /\.account-session-warning\[hidden\][\s\S]*?display:none!important/);
+  assert.match(css, /@media \(max-width:560px\)/);
+});

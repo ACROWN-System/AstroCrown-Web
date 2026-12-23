@@ -39,6 +39,12 @@
   var walletSessionStatusChecking = false;
   var walletSessionStatusListenerSources = new WeakSet();
   var accountState = { authenticated: false };
+  var sessionWarningInterval = null;
+  var sessionWarningServerTime = "";
+  var sessionWarningClockOffsetMs = 0;
+  var sessionWarningExpiredRefreshPending = false;
+  var sessionWarningRenewing = false;
+  var sessionWarningExpired = false;
   var focusBeforeOpen = null;
   var busy = false;
   var pendingAdminWalletMessage = null;
@@ -543,6 +549,7 @@
       openButton.setAttribute("aria-haspopup", "menu");
       openButton.setAttribute("aria-expanded", "false");
       openButton.setAttribute("aria-controls", "account-menu");
+      syncSessionWarning();
       return;
     }
     openButton.classList.remove("is-authenticated");
@@ -553,7 +560,151 @@
     openButton.setAttribute("aria-expanded", "false");
     openButton.setAttribute("aria-controls", "account-dialog");
     openButton.innerHTML = '<span>Account</span>';
+    syncSessionWarning();
   }
+
+  function syncSessionWarning() {
+    var warning = document.getElementById("account-session-warning");
+    var overlay = document.getElementById("account-session-warning-overlay");
+    var label = document.getElementById("account-session-warning-label");
+    var countdown = document.getElementById("account-session-countdown");
+    var continueButton = document.getElementById("account-session-continue");
+    var feedback = document.getElementById("account-session-warning-feedback");
+    if (!warning || !overlay || !countdown || !continueButton) return;
+
+    if (!accountState || accountState.authenticated !== true) {
+      overlay.classList.remove("is-active");
+      overlay.style.removeProperty("--session-warning-alpha");
+      if (sessionWarningInterval !== null) {
+        window.clearInterval(sessionWarningInterval);
+        sessionWarningInterval = null;
+      }
+      sessionWarningServerTime = "";
+      sessionWarningClockOffsetMs = 0;
+      if (sessionWarningExpired) {
+        warning.hidden = false;
+        if (label) label.textContent = "Session ended";
+        countdown.textContent = "00:00";
+        continueButton.hidden = false;
+        continueButton.disabled = false;
+        continueButton.textContent = "Sign in again";
+        if (feedback) feedback.textContent = "Sign in to restore your account session.";
+        return;
+      }
+      warning.hidden = true;
+      if (feedback) feedback.textContent = "";
+      continueButton.hidden = false;
+      continueButton.disabled = false;
+      continueButton.textContent = "Continue session";
+      return;
+    }
+
+    sessionWarningExpired = false;
+    continueButton.textContent = "Continue session";
+    if (sessionWarningInterval === null) {
+      sessionWarningInterval = window.setInterval(syncSessionWarning, 1000);
+    }
+
+    var serverTime = typeof accountState.serverTime === "string" ? accountState.serverTime : "";
+    if (serverTime && serverTime !== sessionWarningServerTime) {
+      var serverTimeMs = Date.parse(serverTime);
+      if (Number.isFinite(serverTimeMs)) {
+        sessionWarningClockOffsetMs = serverTimeMs - Date.now();
+        sessionWarningServerTime = serverTime;
+      }
+    }
+
+    var expiresAtMs = Date.parse(accountState.sessionExpiresAt || "");
+    if (!Number.isFinite(expiresAtMs)) {
+      warning.hidden = true;
+      overlay.classList.remove("is-active");
+      overlay.style.removeProperty("--session-warning-alpha");
+      return;
+    }
+
+    var remainingMs = expiresAtMs - (Date.now() + sessionWarningClockOffsetMs);
+    if (remainingMs <= 0) {
+      sessionWarningExpired = true;
+      warning.hidden = false;
+      if (label) label.textContent = "Session ended";
+      countdown.textContent = "00:00";
+      continueButton.hidden = false;
+      continueButton.textContent = "Sign in again";
+      if (feedback) feedback.textContent = "Sign in to restore your account session.";
+      overlay.classList.remove("is-active");
+      overlay.style.removeProperty("--session-warning-alpha");
+      if (!sessionWarningExpiredRefreshPending) {
+        sessionWarningExpiredRefreshPending = true;
+        refreshStatus().finally(function () {
+          sessionWarningExpiredRefreshPending = false;
+        });
+      }
+      return;
+    }
+
+    var warningWindowMs = 15 * 60 * 1000;
+    if (remainingMs > warningWindowMs) {
+      warning.hidden = true;
+      continueButton.hidden = false;
+      continueButton.disabled = sessionWarningRenewing;
+      overlay.classList.remove("is-active");
+      overlay.style.removeProperty("--session-warning-alpha");
+      return;
+    }
+
+    warning.hidden = false;
+    continueButton.hidden = false;
+    continueButton.disabled = sessionWarningRenewing;
+    if (label) label.textContent = "Session ends in";
+    var remainingSeconds = Math.ceil(remainingMs / 1000);
+    var minutes = Math.floor(remainingSeconds / 60);
+    var seconds = remainingSeconds % 60;
+    countdown.textContent = String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+
+    var urgency = 1 - Math.min(remainingMs / warningWindowMs, 1);
+    var alpha = 0.018 + (0.097 * Math.pow(urgency, 1.3));
+    overlay.style.setProperty("--session-warning-alpha", alpha.toFixed(3));
+    overlay.classList.add("is-active");
+  }
+
+  document.addEventListener("visibilitychange", syncSessionWarning);
+
+  document.addEventListener("click", async function (event) {
+    var target = event.target;
+    var button = target && typeof target.closest === "function"
+      ? target.closest("#account-session-continue")
+      : null;
+    if (!button || sessionWarningRenewing || button.disabled) return;
+    if (sessionWarningExpired || !accountState || accountState.authenticated !== true) {
+      openAccountDialog();
+      return;
+    }
+
+    sessionWarningRenewing = true;
+    button.disabled = true;
+    var feedback = document.getElementById("account-session-warning-feedback");
+    if (feedback) feedback.textContent = "Continuing session…";
+
+    try {
+      accountState = await requestJson("/api/account/session/continue", {});
+      sessionWarningExpiredRefreshPending = false;
+      if (feedback) feedback.textContent = "";
+      syncAccountButton();
+    } catch (error) {
+      if (error && error.httpStatus === 401) {
+        sessionWarningExpired = true;
+        var currentStatus = await refreshStatus();
+        if (!currentStatus.authenticated) openAccountDialog();
+      } else if (feedback) {
+        feedback.textContent = error && error.httpStatus === 429
+          ? "Please wait a moment before trying again."
+          : "Could not continue the session. Check your connection and retry.";
+      }
+    } finally {
+      sessionWarningRenewing = false;
+      if (accountState && accountState.authenticated === true) syncSessionWarning();
+    }
+  });
 
   function walletProviderLabel(entry) {
     var name = entry && entry.info && typeof entry.info.name === "string" ? entry.info.name.trim() : "Browser wallet";
