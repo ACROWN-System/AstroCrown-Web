@@ -56,3 +56,18 @@ test("session warning is an overlaying child of the one sticky header and remain
   assert.match(css, /\.account-session-warning\[hidden\][\s\S]*?display:none!important/);
   assert.match(css, /@media \(max-width:560px\)/);
 });
+
+test("authenticated users see a green countdown for the full session and warning controls only in the final 15 minutes", () => {
+  const warningStart = ui.indexOf("function syncSessionWarning()");
+  const warningEnd = ui.indexOf("\n  function ", warningStart + 1);
+  const warningFunction = ui.slice(warningStart, warningEnd);
+  assert.ok(warningStart >= 0 && warningEnd > warningStart);
+  assert.match(warningFunction, /var warningWindowMs = 15 \* 60 \* 1000/);
+  assert.match(warningFunction, /var isInWarningWindow = remainingMs <= warningWindowMs/);
+  assert.match(warningFunction, /warning\.hidden = false/);
+  assert.match(warningFunction, /continueButton\.hidden = !isInWarningWindow/);
+  assert.match(warningFunction, /"Session expires in"/);
+  assert.match(warningFunction, /if \(!isInWarningWindow\)[\s\S]*?overlay\.classList\.remove\("is-active"\)/);
+  assert.match(css, /\.account-session-countdown \{[\s\S]*?color:#75f0a9/);
+  assert.match(html, /id="account-session-warning-label" class="account-session-warning-label">Session expires in/);
+});
