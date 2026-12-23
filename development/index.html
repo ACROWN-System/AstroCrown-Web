@@ -490,13 +490,12 @@
     html::after {
       content:"";
       position:fixed;
-      inset:0;
+      inset:2px;
       z-index:2147483647;
       box-sizing:border-box;
-      border:2px solid transparent;
-      box-shadow:inset 0 0 0 3px rgba(229,72,77,var(--session-warning-viewport-border-alpha,0));
+      border:3px solid rgba(229,72,77,var(--session-warning-viewport-border-alpha,0));
       pointer-events:none;
-      transition:box-shadow .45s ease;
+      transition:border-color .45s ease;
       animation:astro-session-viewport-breathe 6s ease-in-out infinite;
     }
     .account-session-warning-overlay.is-active {
