@@ -114,7 +114,7 @@ test("session warning is an overlaying child of the one sticky header and remain
   const homepageCss = html.slice(homepageStyleStart, homepageStyleEnd);
   assert.match(homepageCss, /\.account-session-warning-overlay[\s\S]*?background:rgba\(118,18,28,var\(--session-warning-alpha,0\)\)/);
   assert.match(homepageCss, /html::after\s*\{[\s\S]*?position:fixed[\s\S]*?inset:0;[\s\S]*?border:2px solid transparent[\s\S]*?box-shadow:inset 0 0 0 3px rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)[\s\S]*?pointer-events:none[\s\S]*?animation:astro-session-viewport-breathe 6s ease-in-out infinite/);
-  assert.match(html, /body:has\(#account-session-warning:not\(\[hidden\]\) #account-session-continue:not\(\[hidden\]\)\) \.site-header\s*\{\s*margin-bottom:10px/);
+  assert.match(html, /body:has\(#account-session-warning:not\(\[hidden\]\) #account-session-continue:not\(\[hidden\]\)\) \.site-header\s*\{\s*margin-bottom:18px/);
   assert.match(html, /max-width:820px[\s\S]*?margin-bottom:23px/);
   assert.match(html, /max-width:560px[\s\S]*?margin-bottom:26px/);
   assert.match(homepageCss, /\.site-header \.account-session-warning[\s\S]*?position:absolute/);
