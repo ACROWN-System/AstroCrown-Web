@@ -319,10 +319,11 @@ def main() -> int:
               const oldBehavior = root.style.scrollBehavior;
               const oldHidden = warning.hidden;
               const oldContinueHidden = continueButton.hidden;
-              const oldFrameAlpha = root.style.getPropertyValue("--session-warning-viewport-border-alpha");
+              const frameStyle = document.createElement("style");
+              frameStyle.textContent = ":root { --session-warning-viewport-border-alpha: .72 !important; }";
+              document.head.appendChild(frameStyle);
               warning.hidden = false;
               continueButton.hidden = false;
-              root.style.setProperty("--session-warning-viewport-border-alpha", "0.72");
               root.style.scrollBehavior = "auto";
               const sample = () => {
                 const headerRect = header.getBoundingClientRect();
@@ -370,8 +371,7 @@ def main() -> int:
               const after = sample();
               window.scrollTo({top:oldScroll, left:0, behavior:"instant"});
               root.style.scrollBehavior = oldBehavior;
-              if (oldFrameAlpha) root.style.setProperty("--session-warning-viewport-border-alpha", oldFrameAlpha);
-              else root.style.removeProperty("--session-warning-viewport-border-alpha");
+              frameStyle.remove();
               warning.hidden = oldHidden;
               continueButton.hidden = oldContinueHidden;
               return {found:true, scrollTarget, before, after};
@@ -385,7 +385,7 @@ def main() -> int:
                 )
                 and session_geometry["before"]["panelInfoBarGap"] >= 5
                 and session_geometry["before"]["panelCopyButtonCenterDelta"] <= 2
-                and session_geometry["before"]["headerMarginBottom"] == "10px"
+                and session_geometry["before"]["headerMarginBottom"] == "18px"
                 and all(
                     sample["headerPosition"] == "sticky"
                     and sample["warningPosition"] == "absolute"
