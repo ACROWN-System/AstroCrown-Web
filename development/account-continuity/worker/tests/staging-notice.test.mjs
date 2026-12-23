@@ -61,7 +61,7 @@ test("Coming Soon routes do not show a return-to-home control", async () => {
   assert.ok(statusStart >= 0 && statusEnd > statusStart, "Missing Coming Soon page-status source of truth.");
   const pageStatus = JSON.parse(comingSoon.slice(statusStart + statusMarker.length, statusEnd));
 
-  assert.doesNotMatch(comingSoon, /coming-soon-home|page-status-leave|Return to AstroCrown Market Discovery|Return to Market Discovery|href=["']\\.\\/index\\.html["']/i);
+  assert.doesNotMatch(comingSoon, /coming-soon-home|page-status-leave|Return to AstroCrown Market Discovery|Return to Market Discovery|href=["']\.\/index\.html["']/i);
   assert.ok(!pageStatus.availableActions.some((action) => /return.*market discovery|home page/i.test(action)));
   assert.ok(!pageStatus.actionCapabilities.some((action) => action.id === "return-home"));
 });
