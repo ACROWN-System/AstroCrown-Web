@@ -320,7 +320,7 @@ def main() -> int:
               const oldHidden = warning.hidden;
               const oldContinueHidden = continueButton.hidden;
               const frameStyle = document.createElement("style");
-              frameStyle.textContent = ":root { --session-warning-viewport-border-alpha: .72 !important; }";
+              frameStyle.textContent = "html::after { box-shadow: inset 0 0 0 3px rgba(229,72,77,.72) !important; }";
               document.head.appendChild(frameStyle);
               warning.hidden = false;
               continueButton.hidden = false;
@@ -336,7 +336,7 @@ def main() -> int:
                   headerPosition: getComputedStyle(header).position,
                   headerTop: headerRect.top,
                   headerBottom: headerRect.bottom,
-                  headerMarginBottom: getComputedStyle(header).marginBottom,
+                  contentPaddingTop: getComputedStyle(document.querySelector(".page-shell")).paddingTop,
                   warningPosition: getComputedStyle(warning).position,
                   warningTop: warningRect.top,
                   warningToHeaderGap: warningRect.top - headerRect.bottom,
@@ -385,7 +385,7 @@ def main() -> int:
                 )
                 and session_geometry["before"]["panelInfoBarGap"] >= 5
                 and session_geometry["before"]["panelCopyButtonCenterDelta"] <= 2
-                and session_geometry["before"]["headerMarginBottom"] == "18px"
+                and session_geometry["before"]["contentPaddingTop"] == "8px"
                 and all(
                     sample["headerPosition"] == "sticky"
                     and sample["warningPosition"] == "absolute"
@@ -442,7 +442,7 @@ def main() -> int:
                       (copyRect.top + copyRect.height / 2) - (buttonRect.top + buttonRect.height / 2)
                     ),
                     panelWithinViewport:panelRect.left >= 0 && panelRect.right <= window.innerWidth,
-                    headerMarginBottom:getComputedStyle(header).marginBottom
+                    contentPaddingTop:getComputedStyle(document.querySelector(".page-shell")).paddingTop
                   };
                   warning.hidden = oldHidden;
                   continueButton.hidden = oldContinueHidden;
@@ -455,7 +455,7 @@ def main() -> int:
                 and item.get("panelInfoBarGap", -1) >= 5
                 and item.get("copyButtonCenterDelta", 99) <= 2
                 and item.get("panelWithinViewport") is True
-                and item.get("headerMarginBottom") == ("23px" if item.get("width") == 768 else "26px")
+                and item.get("contentPaddingTop") == ("22px" if item.get("width") == 768 else "24px")
                 for item in responsive_session_geometry
             )
             assert responsive_ok, (
