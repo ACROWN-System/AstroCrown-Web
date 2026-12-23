@@ -85,6 +85,16 @@ test("session warning is an overlaying child of the one sticky header and remain
   assert.match(css, /top:calc\(100% \+ 4px\)/);
   assert.match(css, /\.account-session-warning\[hidden\][\s\S]*?display:none!important/);
   assert.match(css, /@media \(max-width:560px\)/);
+  const homepageStyleStart = html.indexOf("<style>");
+  const homepageStyleEnd = html.indexOf("</style>", homepageStyleStart);
+  assert.ok(homepageStyleStart >= 0 && homepageStyleEnd > homepageStyleStart, "homepage inline stylesheet exists");
+  const homepageCss = html.slice(homepageStyleStart, homepageStyleEnd);
+  assert.match(homepageCss, /\.account-session-warning-overlay[\s\S]*?background:rgba\(118,18,28,var\(--session-warning-alpha,0\)\)/);
+  assert.match(homepageCss, /html::after\s*\{[\s\S]*?border:1px solid rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)/);
+  assert.match(homepageCss, /\.site-header \.account-session-warning[\s\S]*?position:absolute/);
+  assert.match(homepageCss, /\.account-session-warning\[hidden\][\s\S]*?display:none!important/);
+  assert.match(homepageCss, /@media \(max-width:820px\)/);
+  assert.match(homepageCss, /@media \(max-width:560px\)/);
 });
 
 test("authenticated users see a green countdown for the full session and warning controls only in the final 15 minutes", () => {
