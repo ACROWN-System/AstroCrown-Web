@@ -319,9 +319,8 @@ def main() -> int:
               const oldHidden = warning.hidden;
               const oldContinueHidden = continueButton.hidden;
               const oldFeedback = feedback.textContent;
-              const frameStyle = document.createElement("style");
-              frameStyle.textContent = "html::after { outline-color: rgba(229,72,77,.72) !important; }";
-              document.head.appendChild(frameStyle);
+              const oldFrameAlpha = root.style.getPropertyValue("--session-warning-viewport-border-alpha");
+              root.style.setProperty("--session-warning-viewport-border-alpha", "0.72");
               warning.hidden = false;
               continueButton.hidden = false;
               feedback.textContent = "";
@@ -376,7 +375,8 @@ def main() -> int:
               warning.hidden = oldHidden;
               continueButton.hidden = oldContinueHidden;
               feedback.textContent = oldFeedback;
-              frameStyle.remove();
+              if (oldFrameAlpha) root.style.setProperty("--session-warning-viewport-border-alpha", oldFrameAlpha);
+              else root.style.removeProperty("--session-warning-viewport-border-alpha");
               return {found:true, scrollTarget, before, after};
             }""")
             check_scroll = (
