@@ -410,6 +410,10 @@ def main() -> int:
                     for sample in (session_geometry["before"], session_geometry["after"])
                 )
             )
+            assert check_scroll, (
+                "Session warning geometry did not clear the news bar or preserve the fixed viewport frame: "
+                + json.dumps(session_geometry, sort_keys=True)
+            )
             record("Session panel stays aligned below the sticky header, clears the news bar, and the independent viewport frame stays fixed during scroll")
 
             responsive_session_geometry = []
