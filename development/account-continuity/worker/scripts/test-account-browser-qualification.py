@@ -303,6 +303,89 @@ def main() -> int:
             assert response is not None and response.status == 200, (
                 "The local Worker homepage did not return HTTP 200."
             )
+
+            # The session timer belongs to the sticky header; the red viewport
+            # frame is a separate fixed root layer and must not move with the page.
+            session_geometry = page.evaluate("""() => {
+              const root = document.documentElement;
+              const header = document.querySelector(".site-header");
+              const warning = document.getElementById("account-session-warning");
+              if (!header || !warning) return {found:false};
+              const oldScroll = window.scrollY;
+              const oldBehavior = root.style.scrollBehavior;
+              const oldHidden = warning.hidden;
+              const frameStyle = document.createElement("style");
+              frameStyle.textContent = "html::after { border-color: rgba(229,72,77,.72) !important; }";
+              document.head.appendChild(frameStyle);
+              warning.hidden = false;
+              root.style.scrollBehavior = "auto";
+              const sample = () => {
+                const headerRect = header.getBoundingClientRect();
+                const warningRect = warning.getBoundingClientRect();
+                const frame = getComputedStyle(root, "::after");
+                return {
+                  headerPosition: getComputedStyle(header).position,
+                  headerTop: headerRect.top,
+                  headerBottom: headerRect.bottom,
+                  warningPosition: getComputedStyle(warning).position,
+                  warningTop: warningRect.top,
+                  warningToHeaderGap: warningRect.top - headerRect.bottom,
+                  panelBorderColor: getComputedStyle(warning).borderTopColor,
+                  panelBorderWidth: getComputedStyle(warning).borderTopWidth,
+                  framePosition: frame.position,
+                  frameTop: frame.top,
+                  frameRight: frame.right,
+                  frameBottom: frame.bottom,
+                  frameLeft: frame.left,
+                  framePointerEvents: frame.pointerEvents,
+                  frameBorderWidth: frame.borderTopWidth,
+                  frameBorderStyle: frame.borderTopStyle,
+                  frameBorderColor: frame.borderTopColor,
+                  frameAnimationName: frame.animationName,
+                  frameAnimationDuration: frame.animationDuration,
+                  frameAnimationTimingFunction: frame.animationTimingFunction,
+                  frameAnimationIterationCount: frame.animationIterationCount
+                };
+              };
+              const before = sample();
+              const scrollTarget = Math.min(360, Math.max(0, root.scrollHeight - window.innerHeight));
+              window.scrollTo({top:scrollTarget, left:0, behavior:"instant"});
+              const after = sample();
+              window.scrollTo({top:oldScroll, left:0, behavior:"instant"});
+              root.style.scrollBehavior = oldBehavior;
+              warning.hidden = oldHidden;
+              frameStyle.remove();
+              return {found:true, scrollTarget, before, after};
+            }""")
+            check_scroll = (
+                session_geometry.get("found") is True
+                and session_geometry.get("scrollTarget", 0) > 0
+                and (
+                    -1 <= session_geometry["before"]["headerTop"] <= 40
+                    and abs(session_geometry["after"]["headerTop"]) <= 1
+                )
+                and all(
+                    sample["headerPosition"] == "sticky"
+                    and sample["warningPosition"] == "absolute"
+                    and abs(sample["warningToHeaderGap"] - 3) <= 1
+                    and sample["panelBorderColor"] == "rgba(0, 0, 0, 0)"
+                    and sample["panelBorderWidth"] == "1px"
+                    and sample["framePosition"] == "fixed"
+                    and all(sample[key] == "0px" for key in ("frameTop", "frameRight", "frameBottom", "frameLeft"))
+                    and sample["framePointerEvents"] == "none"
+                    and sample["frameBorderWidth"] == "2px"
+                    and sample["frameBorderStyle"] == "solid"
+                    and "229" in sample["frameBorderColor"]
+                    and "72" in sample["frameBorderColor"]
+                    and sample["frameAnimationName"] == "astro-session-viewport-breathe"
+                    and sample["frameAnimationDuration"] == "6s"
+                    and sample["frameAnimationTimingFunction"] == "ease-in-out"
+                    and sample["frameAnimationIterationCount"] == "infinite"
+                    for sample in (session_geometry["before"], session_geometry["after"])
+                )
+            )
+            record("Session timer remains anchored below the sticky header while the independent viewport frame stays fixed during scroll")
+
             assert page.locator('meta[name="astro-account-runtime"]').get_attribute("content") == "worker-staging", (
                 "The restricted staging site build did not include the account Worker runtime marker."
             )

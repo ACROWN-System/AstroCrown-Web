@@ -586,7 +586,6 @@
         warning.dataset.state = "critical";
         countdown.dataset.state = "critical";
         continueButton.dataset.state = "critical";
-        warning.style.setProperty("--session-warning-border-alpha", "0.72");
         warning.style.setProperty("--session-warning-panel-alpha", "0.055");
         document.documentElement.style.setProperty("--session-warning-viewport-border-alpha", "0.72");
         if (label) label.textContent = "Session ended";
@@ -602,7 +601,6 @@
       countdown.dataset.state = "normal";
       continueButton.dataset.state = "normal";
       document.documentElement.style.removeProperty("--session-warning-viewport-border-alpha");
-      warning.style.removeProperty("--session-warning-border-alpha");
       warning.style.removeProperty("--session-warning-panel-alpha");
       if (feedback) feedback.textContent = "";
       continueButton.hidden = true;
@@ -646,7 +644,6 @@
       warning.dataset.state = "critical";
       countdown.dataset.state = "critical";
       continueButton.dataset.state = "critical";
-      warning.style.setProperty("--session-warning-border-alpha", "0.72");
       warning.style.setProperty("--session-warning-panel-alpha", "0.055");
       document.documentElement.style.setProperty("--session-warning-viewport-border-alpha", "0.72");
       if (label) label.textContent = "Session ended";
@@ -688,7 +685,6 @@
       overlay.classList.remove("is-active");
       overlay.style.removeProperty("--session-warning-alpha");
       document.documentElement.style.removeProperty("--session-warning-viewport-border-alpha");
-      warning.style.removeProperty("--session-warning-border-alpha");
       warning.style.removeProperty("--session-warning-panel-alpha");
       return;
     }
@@ -710,7 +706,6 @@
     var overlayAlpha = isCritical
       ? 0.035 + (0.075 * Math.pow(criticalProgress, 1.25))
       : 0.008 + (0.027 * Math.pow(warningProgress, 1.25));
-    warning.style.setProperty("--session-warning-border-alpha", borderAlpha.toFixed(3));
     warning.style.setProperty("--session-warning-panel-alpha", panelAlpha.toFixed(3));
     document.documentElement.style.setProperty("--session-warning-viewport-border-alpha", borderAlpha.toFixed(3));
     overlay.style.setProperty("--session-warning-alpha", overlayAlpha.toFixed(3));
