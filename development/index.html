@@ -490,10 +490,7 @@
     html::after {
       content:"";
       position:fixed;
-      top:0;
-      left:0;
-      width:100vw;
-      height:100vh;
+      inset:0;
       z-index:2147483647;
       box-sizing:border-box;
       border:1px solid rgba(229,72,77,var(--session-warning-viewport-border-alpha,0));
@@ -517,7 +514,7 @@
       width:min(320px,calc(100vw - 110px));
       min-height:34px;
       padding:4px 7px;
-      border:1px solid rgba(229,72,77,var(--session-warning-border-alpha,0));
+      border:1px solid rgba(153,178,213,.2);
       border-radius:7px;
       background:rgba(118,18,28,var(--session-warning-panel-alpha,0));
       color:var(--ink,#f2f5fb);

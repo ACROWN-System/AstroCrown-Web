@@ -303,6 +303,72 @@ def main() -> int:
             assert response is not None and response.status == 200, (
                 "The local Worker homepage did not return HTTP 200."
             )
+
+            # The session timer belongs to the sticky header; the red viewport
+            # frame is a separate fixed root layer and must not move with the page.
+            session_geometry = page.evaluate("""() => {
+              const root = document.documentElement;
+              const header = document.querySelector(".site-header");
+              const warning = document.getElementById("account-session-warning");
+              if (!header || !warning) return {found:false};
+              const oldScroll = window.scrollY;
+              const oldBehavior = root.style.scrollBehavior;
+              const oldAlpha = root.style.getPropertyValue("--session-warning-viewport-border-alpha");
+              const oldHidden = warning.hidden;
+              warning.hidden = false;
+              root.style.scrollBehavior = "auto";
+              root.style.setProperty("--session-warning-viewport-border-alpha", "0.72");
+              const sample = () => {
+                const headerRect = header.getBoundingClientRect();
+                const warningRect = warning.getBoundingClientRect();
+                const frame = getComputedStyle(root, "::after");
+                return {
+                  headerPosition: getComputedStyle(header).position,
+                  headerTop: headerRect.top,
+                  headerBottom: headerRect.bottom,
+                  warningPosition: getComputedStyle(warning).position,
+                  warningTop: warningRect.top,
+                  warningToHeaderGap: warningRect.top - headerRect.bottom,
+                  framePosition: frame.position,
+                  frameTop: frame.top,
+                  frameRight: frame.right,
+                  frameBottom: frame.bottom,
+                  frameLeft: frame.left,
+                  framePointerEvents: frame.pointerEvents,
+                  frameBorderColor: frame.borderTopColor
+                };
+              };
+              const before = sample();
+              const scrollTarget = Math.min(360, Math.max(0, root.scrollHeight - window.innerHeight));
+              window.scrollTo({top:scrollTarget, left:0, behavior:"instant"});
+              const after = sample();
+              window.scrollTo({top:oldScroll, left:0, behavior:"instant"});
+              root.style.scrollBehavior = oldBehavior;
+              if (oldAlpha) root.style.setProperty("--session-warning-viewport-border-alpha", oldAlpha);
+              else root.style.removeProperty("--session-warning-viewport-border-alpha");
+              warning.hidden = oldHidden;
+              return {found:true, scrollTarget, before, after};
+            }""")
+            check_scroll = (
+                session_geometry.get("found") is True
+                and session_geometry.get("scrollTarget", 0) > 0
+                and all(
+                    sample["headerPosition"] == "sticky"
+                    and abs(sample["headerTop"]) <= 1
+                    and sample["warningPosition"] == "absolute"
+                    and abs(sample["warningToHeaderGap"] - 4) <= 1
+                    and sample["framePosition"] == "fixed"
+                    and all(sample[key] == "0px" for key in ("frameTop", "frameRight", "frameBottom", "frameLeft"))
+                    and sample["framePointerEvents"] == "none"
+                    and "229" in sample["frameBorderColor"]
+                    and "72" in sample["frameBorderColor"]
+                    for sample in (session_geometry["before"], session_geometry["after"])
+                )
+                and abs(session_geometry["before"]["warningTop"] - session_geometry["after"]["warningTop"]) <= 1
+            )
+            assert check_scroll, f"Session timer/header and independent viewport frame did not retain their positions while scrolling: {session_geometry}"
+            record("Session timer remains anchored below the sticky header while the independent viewport frame stays fixed during scroll")
+
             assert page.locator('meta[name="astro-account-runtime"]').get_attribute("content") == "worker-staging", (
                 "The restricted staging site build did not include the account Worker runtime marker."
             )
