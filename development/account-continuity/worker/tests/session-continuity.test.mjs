@@ -7,6 +7,12 @@ const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.u
 const css = await readFile(new URL("../../prototype/account-prototype.css", import.meta.url), "utf8");
 const html = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 
+
+test("private Profile & identity settings omit the Return to Dashboard control", () => {
+  assert.match(html, /id="account-settings-title"/);
+  assert.doesNotMatch(html, /id="account-settings-return-dashboard"/);
+});
+
 test("ordinary account-session continuation extends only a live server session", () => {
   assert.match(worker, /const SESSION_SECONDS = 1800/);
   assert.match(worker, /const SESSION_WARNING_SECONDS = 15 \* 60/);
