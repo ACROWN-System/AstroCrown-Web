@@ -73,7 +73,15 @@ test("session warning is an overlaying child of the one sticky header and remain
   assert.match(html, /id="account-session-warning-overlay"/);
   assert.match(css, /\.account-session-warning-overlay[\s\S]*?position:fixed/);
   assert.match(css, /\.account-session-warning-overlay[\s\S]*?pointer-events:none/);
-  assert.match(css, /\.site-header \.account-session-warning[\s\S]*?position:absolute/);
+  assert.match(css, /html::after\s*\{[\s\S]*?position:fixed[\s\S]*?inset:0[\s\S]*?border:1px solid rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)/);
+  const warningStart = ui.indexOf("function syncSessionWarning()");
+  const warningEnd = ui.indexOf("\\n  function ", warningStart + 1);
+  const warningFunction = ui.slice(warningStart, warningEnd);
+  assert.match(warningFunction, /document\\.documentElement\\.style\\.setProperty\\("--session-warning-viewport-border-alpha", borderAlpha\\.toFixed\\(3\\)\\)/);
+  assert.match(warningFunction, /document\\.documentElement\\.style\\.setProperty\\("--session-warning-viewport-border-alpha", "0\\.72"\\)/);
+  assert.match(warningFunction, /document\\.documentElement\\.style\\.removeProperty\\("--session-warning-viewport-border-alpha"\\)/);
+  assert.match(css, /transition:border-color \\.45s ease/);
+  assert.match(css, /\\.site-header \\.account-session-warning[\\s\\S]*?position:absolute/);
   assert.match(css, /top:calc\(100% \+ 4px\)/);
   assert.match(css, /\.account-session-warning\[hidden\][\s\S]*?display:none!important/);
   assert.match(css, /@media \(max-width:560px\)/);
