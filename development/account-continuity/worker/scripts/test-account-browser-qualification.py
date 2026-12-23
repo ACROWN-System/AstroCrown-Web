@@ -929,7 +929,7 @@ def main() -> int:
                 "() => { const node = document.querySelector('#account-settings-page'); return node && !node.hidden; }",
                 timeout=20000,
             )
-            assert page.locator("#profile-public-handle").input_value() == "browser_test_owner"
+            assert page.locator("#profile-public-handle").input_value() == profile_handle
             assert page.locator("#profile-display-name").input_value() == "Browser Qualification Owner"
             assert page.locator("#profile-representation").input_value() == "person"
             page.locator("#account-settings-return-dashboard").click()
