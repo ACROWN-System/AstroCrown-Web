@@ -1972,6 +1972,18 @@
   visibility:hidden;
   transition:opacity .24s ease,visibility .24s ease,background-color .9s linear;
 }
+
+/* A separate viewport hairline stays at the visible page edge without covering controls. */
+html::after {
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:2147483647;
+  box-sizing:border-box;
+  border:1px solid rgba(229,72,77,var(--session-warning-viewport-border-alpha,0));
+  pointer-events:none;
+  transition:border-color .45s ease;
+}
 .account-session-warning-overlay.is-active {
   opacity:1;
   visibility:visible;
