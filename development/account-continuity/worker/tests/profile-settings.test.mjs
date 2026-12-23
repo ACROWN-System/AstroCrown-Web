@@ -123,3 +123,13 @@ test("Profile & identity is a private settings route and saving does not publish
   assert.match(ui, /Saved\. Your profile has not been published\./);
   assert.doesNotMatch(homepage, /data-account-menu-action="publish"/);
 });
+
+test("live staging browser qualification uses a unique retained-account handle and reports HTTP failures", async () => {
+  const browserTest = await readFile(
+    new URL("../scripts/test-account-browser-qualification.py", import.meta.url),
+    "utf8",
+  );
+  assert.match(browserTest, /profile_handle = "browser_test_" \+ account_id\[3:\]\.lower\(\)/);
+  assert.doesNotMatch(browserTest, /\.fill\("browser_test_owner"\)/);
+  assert.match(browserTest, /failure_detail/);
+});
