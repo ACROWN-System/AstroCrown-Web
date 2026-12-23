@@ -17,7 +17,7 @@ test("ordinary account-session continuation extends only a live server session",
   assert.match(worker, /rateLimit\(db, env, request, "account-session-continue", account\.account_id, 4, 300\)/);
   assert.match(worker, /UPDATE auth_sessions SET expires_at = \? WHERE token_hash = \? AND account_id = \? AND expires_at > \?/);
   assert.match(worker, /account_session_continued/);
-  assert.match(worker, /INSERT INTO auth_security_audit[\\s\\S]*?WHERE EXISTS/);
+  assert.match(worker, /INSERT INTO auth_security_audit[\s\S]*?WHERE EXISTS/);
   assert.match(worker, /"Set-Cookie": sessionCookie\(token, new URL\(config\.origin\), workspaceIdForRequest\(request\)\)/);
   assert.match(worker, /url\.pathname === "\/api\/account\/session\/continue"/);
   assert.match(worker, /sessionExpiresAt: new Date\(Number\(account\.expires_at\) \* 1000\)\.toISOString\(\)/);
@@ -31,6 +31,12 @@ test("the visible session warning is driven by server expiry, not the administra
   assert.match(ui, /15 \* 60 \* 1000/);
   assert.match(ui, /sessionWarningRenewing/);
   assert.match(ui, /Sign in again to continue\./);
+  const warningStart = ui.indexOf("function syncSessionWarning()");
+  const warningEnd = ui.indexOf("\n  function ", warningStart + 1);
+  const warningFunction = ui.slice(warningStart, warningEnd);
+  assert.ok(warningStart >= 0 && warningEnd > warningStart);
+  assert.match(warningFunction, /accountState\.sessionExpiresAt/);
+  assert.doesNotMatch(warningFunction, /adminSessionExpiresAt/);
 });
 
 test("session warning is an overlaying child of the one sticky header and remains non-blocking", () => {
