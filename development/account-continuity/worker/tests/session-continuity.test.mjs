@@ -77,7 +77,9 @@ test("session warning uses the site palette and escalates green, yellow, then re
   assert.match(css, /box-shadow:inset 0 0 0 3px rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)/);
   assert.match(css, /grid-template-columns:minmax\(0,1fr\) 118px/);
   assert.match(css, /grid-template-areas:"copy action" "feedback feedback"/);
-  assert.match(css, /:has\(#account-session-warning:not\(\[hidden\]\)\)[\s\S]*?margin-top:76px/);
+  assert.match(css, /@media \(max-width:820px\)[\s\S]*?:has\(#account-session-warning:not\(\[hidden\]\)\)[\s\S]*?margin-top:39px/);
+  assert.match(css, /:has\(#account-session-continue:not\(\[hidden\]\)\)[\s\S]*?margin-top:56px/);
+  assert.match(css, /:has\(#account-session-warning-feedback:not\(:empty\)\)[\s\S]*?margin-top:76px/);
   assert.match(css, /animation:astro-session-viewport-breathe 6s ease-in-out infinite/);
   assert.match(css, /@keyframes astro-session-viewport-breathe[\s\S]*?opacity: \.78[\s\S]*?opacity: 1/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?html::after \{ animation: none; \}/);
