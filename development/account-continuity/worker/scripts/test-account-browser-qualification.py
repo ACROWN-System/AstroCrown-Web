@@ -398,7 +398,6 @@ def main() -> int:
                     and sample["framePointerEvents"] == "none"
                     and sample["frameBorderWidth"] == "3px"
                     and sample["frameBorderStyle"] == "solid"
-                    and sample["frameBorderColor"] == "rgba(0, 0, 0, 0)"
                     and "229" in sample["frameBorderColor"]
                     and "0.72" in sample["frameBorderColor"]
                     and sample["frameAnimationName"] == "astro-session-viewport-breathe"
