@@ -310,18 +310,31 @@ def main() -> int:
               const root = document.documentElement;
               const header = document.querySelector(".site-header");
               const warning = document.getElementById("account-session-warning");
-              if (!header || !warning) return {found:false};
+              const continueButton = document.getElementById("account-session-continue");
+              const copy = document.querySelector(".account-session-warning-copy");
+              const feedback = document.getElementById("account-session-warning-feedback");
+              const infoBar = document.querySelector(".info-bar-wrap");
+              if (!header || !warning || !continueButton || !copy || !feedback || !infoBar) return {found:false};
               const oldScroll = window.scrollY;
               const oldBehavior = root.style.scrollBehavior;
               const oldHidden = warning.hidden;
+              const oldButtonHidden = continueButton.hidden;
+              const oldFeedback = feedback.textContent;
               const frameStyle = document.createElement("style");
-              frameStyle.textContent = "html::after { border-color: rgba(229,72,77,.72) !important; }";
+              frameStyle.textContent = "html::after { box-shadow: inset 0 0 0 3px rgba(229,72,77,.72) !important; }";
               document.head.appendChild(frameStyle);
               warning.hidden = false;
+              continueButton.hidden = true;
+              feedback.textContent = "";
               root.style.scrollBehavior = "auto";
+              const copyLeftWithoutButton = copy.getBoundingClientRect().left;
+              continueButton.hidden = false;
+              const copyLeftWithButton = copy.getBoundingClientRect().left;
+              feedback.textContent = "Sign in to restore your account session.";
               const sample = () => {
                 const headerRect = header.getBoundingClientRect();
                 const warningRect = warning.getBoundingClientRect();
+                const infoRect = infoBar.getBoundingClientRect();
                 const frame = getComputedStyle(root, "::after");
                 return {
                   headerPosition: getComputedStyle(header).position,
@@ -329,9 +342,13 @@ def main() -> int:
                   headerBottom: headerRect.bottom,
                   warningPosition: getComputedStyle(warning).position,
                   warningTop: warningRect.top,
+                  warningBottom: warningRect.bottom,
                   warningToHeaderGap: warningRect.top - headerRect.bottom,
                   panelBorderColor: getComputedStyle(warning).borderTopColor,
                   panelBorderWidth: getComputedStyle(warning).borderTopWidth,
+                  copyLeft: copy.getBoundingClientRect().left,
+                  infoBarTop: infoRect.top,
+                  infoBarGap: infoRect.top - warningRect.bottom,
                   framePosition: frame.position,
                   frameTop: frame.top,
                   frameRight: frame.right,
@@ -341,6 +358,7 @@ def main() -> int:
                   frameBorderWidth: frame.borderTopWidth,
                   frameBorderStyle: frame.borderTopStyle,
                   frameBorderColor: frame.borderTopColor,
+                  frameBoxShadow: frame.boxShadow,
                   frameAnimationName: frame.animationName,
                   frameAnimationDuration: frame.animationDuration,
                   frameAnimationTimingFunction: frame.animationTimingFunction,
@@ -354,8 +372,10 @@ def main() -> int:
               window.scrollTo({top:oldScroll, left:0, behavior:"instant"});
               root.style.scrollBehavior = oldBehavior;
               warning.hidden = oldHidden;
+              continueButton.hidden = oldButtonHidden;
+              feedback.textContent = oldFeedback;
               frameStyle.remove();
-              return {found:true, scrollTarget, before, after};
+              return {found:true,scrollTarget,copyLeftDelta:Math.abs(copyLeftWithButton-copyLeftWithoutButton),before,after};
             }""")
             check_scroll = (
                 session_geometry.get("found") is True
@@ -375,8 +395,10 @@ def main() -> int:
                     and sample["framePointerEvents"] == "none"
                     and sample["frameBorderWidth"] == "2px"
                     and sample["frameBorderStyle"] == "solid"
-                    and "229" in sample["frameBorderColor"]
-                    and "72" in sample["frameBorderColor"]
+                    and sample["frameBorderColor"] == "rgba(0, 0, 0, 0)"
+                    and "229" in sample["frameBoxShadow"]
+                    and "72" in sample["frameBoxShadow"]
+                    and "3px" in sample["frameBoxShadow"]
                     and sample["frameAnimationName"] == "astro-session-viewport-breathe"
                     and sample["frameAnimationDuration"] == "6s"
                     and sample["frameAnimationTimingFunction"] == "ease-in-out"
@@ -384,7 +406,13 @@ def main() -> int:
                     for sample in (session_geometry["before"], session_geometry["after"])
                 )
             )
-            record("Session timer remains anchored below the sticky header while the independent viewport frame stays fixed during scroll")
+            assert abs(session_geometry["copyLeftDelta"]) <= 1, (
+                "Showing the Continue session button shifted the timer label and countdown horizontally."
+            )
+            assert session_geometry["before"]["infoBarGap"] >= 12, (
+                "The expanded session warning overlaps the homepage information/news bar."
+            )
+            record("Session timer remains horizontally stable, clears the homepage information bar, and stays attached below the sticky header while the independent inset viewport frame stays fixed during scroll")
 
             assert page.locator('meta[name="astro-account-runtime"]').get_attribute("content") == "worker-staging", (
                 "The restricted staging site build did not include the account Worker runtime marker."
