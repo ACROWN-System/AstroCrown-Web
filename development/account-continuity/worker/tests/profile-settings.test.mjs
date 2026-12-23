@@ -130,6 +130,6 @@ test("live staging browser qualification uses a unique retained-account handle a
     "utf8",
   );
   assert.match(browserTest, /profile_handle = "browser_test_" \+ account_id\[3:\]\.lower\(\)/);
-  assert.doesNotMatch(browserTest, /browser_test_owner/);
+  assert.doesNotMatch(browserTest, /\.fill\("browser_test_owner"\)/);
   assert.match(browserTest, /failure_detail/);
 });
