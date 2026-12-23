@@ -320,7 +320,7 @@ def main() -> int:
               const oldHidden = warning.hidden;
               const oldContinueHidden = continueButton.hidden;
               const frameStyle = document.createElement("style");
-              frameStyle.textContent = "html::after { box-shadow: inset 0 0 0 3px rgba(229,72,77,.72) !important; }";
+              frameStyle.textContent = "html::after { border-color: rgba(229,72,77,.72) !important; }";
               document.head.appendChild(frameStyle);
               warning.hidden = false;
               continueButton.hidden = false;
@@ -358,7 +358,6 @@ def main() -> int:
                   frameBorderWidth: frame.borderTopWidth,
                   frameBorderStyle: frame.borderTopStyle,
                   frameBorderColor: frame.borderTopColor,
-                  frameBoxShadow: frame.boxShadow,
                   frameAnimationName: frame.animationName,
                   frameAnimationDuration: frame.animationDuration,
                   frameAnimationTimingFunction: frame.animationTimingFunction,
@@ -395,14 +394,13 @@ def main() -> int:
                     and sample["panelLeft"] >= 0
                     and sample["panelRight"] <= sample["viewportWidth"]
                     and sample["framePosition"] == "fixed"
-                    and all(sample[key] == "0px" for key in ("frameTop", "frameRight", "frameBottom", "frameLeft"))
+                    and all(sample[key] == "2px" for key in ("frameTop", "frameRight", "frameBottom", "frameLeft"))
                     and sample["framePointerEvents"] == "none"
-                    and sample["frameBorderWidth"] == "2px"
+                    and sample["frameBorderWidth"] == "3px"
                     and sample["frameBorderStyle"] == "solid"
                     and sample["frameBorderColor"] == "rgba(0, 0, 0, 0)"
-                    and "3px" in sample["frameBoxShadow"]
-                    and "229" in sample["frameBoxShadow"]
-                    and "0.72" in sample["frameBoxShadow"]
+                    and "229" in sample["frameBorderColor"]
+                    and "0.72" in sample["frameBorderColor"]
                     and sample["frameAnimationName"] == "astro-session-viewport-breathe"
                     and sample["frameAnimationDuration"] == "6s"
                     and sample["frameAnimationTimingFunction"] == "ease-in-out"
