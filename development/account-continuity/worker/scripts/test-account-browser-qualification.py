@@ -331,6 +331,7 @@ def main() -> int:
                   warningTop: warningRect.top,
                   warningToHeaderGap: warningRect.top - headerRect.bottom,
                   panelBorderColor: getComputedStyle(warning).borderTopColor,
+                  panelBorderWidth: getComputedStyle(warning).borderTopWidth,
                   framePosition: frame.position,
                   frameTop: frame.top,
                   frameRight: frame.right,
@@ -339,7 +340,11 @@ def main() -> int:
                   framePointerEvents: frame.pointerEvents,
                   frameBorderWidth: frame.borderTopWidth,
                   frameBorderStyle: frame.borderTopStyle,
-                  frameBorderColor: frame.borderTopColor
+                  frameBorderColor: frame.borderTopColor,
+                  frameAnimationName: frame.animationName,
+                  frameAnimationDuration: frame.animationDuration,
+                  frameAnimationTimingFunction: frame.animationTimingFunction,
+                  frameAnimationIterationCount: frame.animationIterationCount
                 };
               };
               const before = sample();
@@ -363,16 +368,19 @@ def main() -> int:
                     sample["headerPosition"] == "sticky"
                     and sample["warningPosition"] == "absolute"
                     and abs(sample["warningToHeaderGap"] - 3) <= 1
-                    and "153" in sample["panelBorderColor"]
-                    and "178" in sample["panelBorderColor"]
-                    and "213" in sample["panelBorderColor"]
+                    and sample["panelBorderColor"] == "rgba(0, 0, 0, 0)"
+                    and sample["panelBorderWidth"] == "1px"
                     and sample["framePosition"] == "fixed"
                     and all(sample[key] == "0px" for key in ("frameTop", "frameRight", "frameBottom", "frameLeft"))
                     and sample["framePointerEvents"] == "none"
-                    and sample["frameBorderWidth"] == "1px"
+                    and sample["frameBorderWidth"] == "2px"
                     and sample["frameBorderStyle"] == "solid"
                     and "229" in sample["frameBorderColor"]
                     and "72" in sample["frameBorderColor"]
+                    and sample["frameAnimationName"] == "astro-session-viewport-breathe"
+                    and sample["frameAnimationDuration"] == "6s"
+                    and sample["frameAnimationTimingFunction"] == "ease-in-out"
+                    and sample["frameAnimationIterationCount"] == "infinite"
                     for sample in (session_geometry["before"], session_geometry["after"])
                 )
             )

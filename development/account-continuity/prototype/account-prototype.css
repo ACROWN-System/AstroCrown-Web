@@ -1980,9 +1980,10 @@ html::after {
   inset:0;
   z-index:2147483647;
   box-sizing:border-box;
-  border:1px solid rgba(229,72,77,var(--session-warning-viewport-border-alpha,0));
+  border:2px solid rgba(229,72,77,var(--session-warning-viewport-border-alpha,0));
   pointer-events:none;
   transition:border-color .45s ease;
+  animation:astro-session-viewport-breathe 6s ease-in-out infinite;
 }
 .account-session-warning-overlay.is-active {
   opacity:1;
@@ -2001,7 +2002,7 @@ html::after {
   width:min(320px,calc(100vw - 110px));
   min-height:34px;
   padding:4px 7px;
-  border:1px solid rgba(153,178,213,.2);
+  border:1px solid transparent;
   border-radius:7px;
   background:rgba(118,18,28,var(--session-warning-panel-alpha,0));
   color:var(--ink,#f2f5fb);
@@ -2115,4 +2116,14 @@ html::after {
     padding:0 7px;
     font-size:9px;
   }
+}
+
+
+@keyframes astro-session-viewport-breathe {
+  0%, 100% { opacity: .78; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html::after { animation: none; }
 }
