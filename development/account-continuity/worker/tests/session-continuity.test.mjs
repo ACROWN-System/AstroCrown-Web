@@ -103,7 +103,7 @@ test("session warning is an overlaying child of the one sticky header and remain
   assert.match(warningFunction, /document\.documentElement\.style\.setProperty\("--session-warning-viewport-border-alpha", borderAlpha\.toFixed\(3\)\)/);
   assert.match(warningFunction, /document\.documentElement\.style\.setProperty\("--session-warning-viewport-border-alpha", "0\.72"\)/);
   assert.match(warningFunction, /document\.documentElement\.style\.removeProperty\("--session-warning-viewport-border-alpha"\)/);
-  assert.match(css, /transition:box-shadow \.45s ease/);
+  assert.match(css, /transition:border-color \.45s ease/);
   assert.match(css, /\.site-header \.account-session-warning[\s\S]*?position:absolute/);
   assert.match(css, /top:calc\(100% \+ 4px\)/);
   assert.match(css, /\.account-session-warning\[hidden\][\s\S]*?display:none!important/);
