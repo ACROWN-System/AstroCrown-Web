@@ -260,10 +260,14 @@ def main() -> int:
             page.wait_for_function("document.querySelector('#page-status-notice')?.open === false")
             check("Coming Soon status acknowledgement closes its dialog", not soon_dialog.evaluate("(d) => d.open"))
 
-            page.locator(".coming-soon-home").click()
-            page.wait_for_url("**/development/index.html")
+            check("Coming Soon page has no return-home control",
+                  page.locator(".coming-soon-home, .page-status-leave, a[href='./index.html']").count() == 0)
+            check("Coming Soon remains on the requested destination after acknowledgement",
+                  page.url.startswith(origin + "/development/coming-soon.html?"))
+            page.goto(origin + "/development/", wait_until="load")
             page.wait_for_load_state("load")
-            check("Return-home control returns to Market Discovery", page.locator(".brand-word").count() == 1)
+            check("Home remains independently reachable without a return-home button",
+                  page.locator(".brand-word").count() == 1)
             check("Acknowledged Home notice stays acknowledged in this browser session",
                   not page.locator("#page-status-notice").evaluate("(d) => d.open"))
 
