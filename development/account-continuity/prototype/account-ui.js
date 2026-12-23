@@ -643,23 +643,23 @@
     }
 
     var warningWindowMs = 15 * 60 * 1000;
-    if (remainingMs > warningWindowMs) {
-      warning.hidden = true;
-      continueButton.hidden = false;
-      continueButton.disabled = sessionWarningRenewing;
-      overlay.classList.remove("is-active");
-      overlay.style.removeProperty("--session-warning-alpha");
-      return;
-    }
-
+    var isInWarningWindow = remainingMs <= warningWindowMs;
     warning.hidden = false;
-    continueButton.hidden = false;
+    continueButton.hidden = !isInWarningWindow;
     continueButton.disabled = sessionWarningRenewing;
-    if (label) label.textContent = "Session ends in";
+    if (label) {
+      label.textContent = isInWarningWindow ? "Session ends in" : "Session expires in";
+    }
     var remainingSeconds = Math.ceil(remainingMs / 1000);
     var minutes = Math.floor(remainingSeconds / 60);
     var seconds = remainingSeconds % 60;
     countdown.textContent = String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+
+    if (!isInWarningWindow) {
+      overlay.classList.remove("is-active");
+      overlay.style.removeProperty("--session-warning-alpha");
+      return;
+    }
 
     var urgency = 1 - Math.min(remainingMs / warningWindowMs, 1);
     var alpha = 0.018 + (0.097 * Math.pow(urgency, 1.3));
