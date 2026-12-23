@@ -377,6 +377,51 @@ def main() -> int:
               frameStyle.remove();
               return {found:true,scrollTarget,copyLeftDelta:Math.abs(copyLeftWithButton-copyLeftWithoutButton),before,after};
             }""")
+            desktop_copy_shift = session_geometry["copyLeftDelta"]
+            original_viewport = page.viewport_size
+            page.set_viewport_size({"width": 390, "height": 844})
+            mobile_layout = page.evaluate("""() => {
+              const warning = document.getElementById("account-session-warning");
+              const button = document.getElementById("account-session-continue");
+              const copy = document.querySelector(".account-session-warning-copy");
+              const feedback = document.getElementById("account-session-warning-feedback");
+              const info = document.querySelector(".info-bar-wrap");
+              if (!warning || !button || !copy || !feedback || !info) return {found:false};
+              const oldHidden = warning.hidden;
+              const oldButtonHidden = button.hidden;
+              const oldFeedback = feedback.textContent;
+              warning.hidden = false;
+              button.hidden = true;
+              feedback.textContent = "";
+              const timerOnlyCopyLeft = copy.getBoundingClientRect().left;
+              const timerOnlyGap = info.getBoundingClientRect().top - warning.getBoundingClientRect().bottom;
+              button.hidden = false;
+              const actionCopyLeft = copy.getBoundingClientRect().left;
+              const actionGap = info.getBoundingClientRect().top - warning.getBoundingClientRect().bottom;
+              const copyRight = copy.getBoundingClientRect().right;
+              const buttonRect = button.getBoundingClientRect();
+              feedback.textContent = "Sign in to restore your account session.";
+              const feedbackGap = info.getBoundingClientRect().top - warning.getBoundingClientRect().bottom;
+              const panelRect = warning.getBoundingClientRect();
+              const result = {
+                found:true,
+                viewportWidth:window.innerWidth,
+                panelLeft:panelRect.left,
+                panelRight:panelRect.right,
+                copyRight,
+                buttonLeft:buttonRect.left,
+                buttonRight:buttonRect.right,
+                timerOnlyGap,
+                actionGap,
+                feedbackGap,
+                copyLeftDelta:Math.abs(actionCopyLeft-timerOnlyCopyLeft)
+              };
+              warning.hidden = oldHidden;
+              button.hidden = oldButtonHidden;
+              feedback.textContent = oldFeedback;
+              return result;
+            }""")
+            page.set_viewport_size(original_viewport)
             check_scroll = (
                 session_geometry.get("found") is True
                 and session_geometry.get("scrollTarget", 0) > 0
@@ -412,7 +457,32 @@ def main() -> int:
             assert session_geometry["before"]["infoBarGap"] >= 12, (
                 "The expanded session warning overlaps the homepage information/news bar."
             )
-            record("Session timer remains horizontally stable, clears the homepage information bar, and stays attached below the sticky header while the independent inset viewport frame stays fixed during scroll")
+            assert abs(desktop_copy_shift) <= 1, (
+                "Showing the Continue session button shifted the desktop countdown horizontally."
+            )
+            assert session_geometry["before"]["infoBarGap"] >= 12, (
+                "The expanded desktop session warning overlaps the homepage information/news bar."
+            )
+            assert mobile_layout.get("found") is True
+            assert mobile_layout["panelLeft"] >= 12 and mobile_layout["panelRight"] <= mobile_layout["viewportWidth"] - 12, (
+                "The mobile session warning extends beyond the viewport's safe horizontal inset."
+            )
+            assert abs(mobile_layout["copyLeftDelta"]) <= 1, (
+                "Showing the Continue session button shifted the mobile countdown horizontally."
+            )
+            assert mobile_layout["timerOnlyGap"] >= 1, (
+                "The mobile timer-only panel overlaps the homepage information/news bar."
+            )
+            assert mobile_layout["actionGap"] >= 8, (
+                "The mobile action-button panel overlaps the homepage information/news bar."
+            )
+            assert mobile_layout["feedbackGap"] >= 12, (
+                "The expanded mobile feedback panel overlaps the homepage information/news bar."
+            )
+            assert mobile_layout["buttonLeft"] >= mobile_layout["copyRight"], (
+                "The mobile action button overlaps the timer label or countdown."
+            )
+            record("Desktop and mobile session timer layouts remain stable, clear the homepage information bar in timer/action/feedback states, and keep the independent inset viewport frame fixed during scroll")
 
             assert page.locator('meta[name="astro-account-runtime"]').get_attribute("content") == "worker-staging", (
                 "The restricted staging site build did not include the account Worker runtime marker."
