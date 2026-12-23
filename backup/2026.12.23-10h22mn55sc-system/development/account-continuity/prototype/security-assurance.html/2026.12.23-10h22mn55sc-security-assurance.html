@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081426">
+  <title>AstroCrown | Wallet Identity &amp; Transaction Safety</title>
+  <style>
+    :root { color-scheme: dark; --bg:#071321; --panel:#0c1c2f; --line:#263b54; --text:#edf3fb; --muted:#a9b9cc; --gold:#f2d57b; --blue:#9bc8ef; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(ellipse at 50% 0%,#132b45 0,#071321 58%); color:var(--text); font:15px/1.7 system-ui,-apple-system,Segoe UI,sans-serif; }
+    main { width:min(920px,calc(100% - 32px)); margin:42px auto 64px; }
+    .eyebrow { color:var(--gold); text-transform:uppercase; letter-spacing:.16em; font-size:11px; font-weight:800; }
+    h1 { margin:8px 0 10px; font-size:clamp(30px,5vw,44px); line-height:1.12; }
+    h2 { margin:0 0 10px; color:var(--gold); font-size:19px; }
+    p { margin:8px 0 12px; color:var(--muted); }
+    strong { color:var(--text); }
+    a { color:var(--blue); text-decoration:underline; text-underline-offset:3px; }
+    section,.status { margin-top:18px; padding:20px 22px; border:1px solid var(--line); border-radius:14px; background:linear-gradient(145deg,rgba(15,34,55,.96),rgba(8,23,39,.96)); }
+    ul,ol { margin:8px 0 0; padding-left:22px; color:var(--muted); }
+    li { margin:7px 0; }
+    .status { border-color:rgba(242,213,123,.42); }
+    .status strong { color:var(--gold); }
+    .status p { margin-bottom:0; }
+    .actions { display:flex; flex-wrap:wrap; gap:14px; margin-top:24px; }
+    @media(max-width:620px) { main{margin:26px auto 42px} section,.status{padding:16px} }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="eyebrow">AstroCrown · Account access</div>
+    <h1>Wallet identity &amp; transaction safety</h1>
+    <p>AstroCrown uses one primary wallet as the identity and recovery anchor for each ordinary user account. This page explains what that means, what the wallet signature does, how account recovery works and the safeguards required before payment or automation features are enabled.</p>
+
+    <div class="status">
+      <strong>Current staging status: wallet sign-in only. Payments and automated spending are disabled.</strong>
+      <p>The staging environment is public and temporary. Use a disposable wallet with no valuable assets and invented account details. Do not use a production wallet or real funds.</p>
+    </div>
+
+    <section>
+      <h2>One AstroCrown account, one primary identity wallet</h2>
+      <ul>
+        <li>The primary wallet address is the account identity. It is not an email address, password or separate Genesis account.</li>
+        <li>AstroCrown offers wallet-provider selection and, where a provider exposes several addresses, asks you to choose the address for your account. The browser may ask you to approve access to that public address.</li>
+        <li>Genesis membership, public profile, badge and programme entitlements belong to this same AstroCrown account. Genesis does not create a second login or independent recovery system.</li>
+        <li>Additional Ethereum, TRON or Solana addresses may be linked later for a specific supported programme function. Each additional address must prove control with its own fresh, off-chain message signature. It does not become another account identity.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>What signing in asks your wallet to do</h2>
+      <ul>
+        <li>AstroCrown requests the public address and network identifier from the wallet provider, then issues a short-lived, single-use challenge bound to this website origin and the selected address.</li>
+        <li>The wallet signs a readable EIP-191 personal message. The server verifies that the signature belongs to the selected externally owned EVM account before creating a session.</li>
+        <li>This is an off-chain message signature. It is not broadcast to a blockchain, does not require gas, and does not authorize a transaction, token approval, transfer, payment or spending permission.</li>
+        <li>During account creation, AstroCrown separately records your acceptance of the Terms of Use and Privacy Policy and your acknowledgement of the wallet-loss warning. The server checks both acknowledgements; the browser checkbox alone is not treated as proof.</li>
+      </ul>
+      <p><strong>AstroCrown never receives or stores your wallet private key, seed phrase, mnemonic or recovery words.</strong> Never enter or send them to AstroCrown, its staff, support personnel, NOVA or anyone else.</p>
+    </section>
+
+    <section>
+      <h2>Wallet loss and account recovery</h2>
+      <p>Your primary wallet is your AstroCrown identity. To recover access, use the wallet provider’s own recovery process or an offline backup you created to restore the <strong>same wallet and address</strong>.</p>
+      <p>If you permanently lose access to that wallet and every way of restoring it, access to the associated AstroCrown account is permanently lost. AstroCrown staff and administrators cannot reset the wallet, recreate its secret words, bypass wallet proof or move the account to a different address.</p>
+    </section>
+
+    <section>
+      <h2>Payment confirmation: separate from sign-in</h2>
+      <p>Wallet sign-in is not permission to spend. When payment functionality is eventually enabled, each payment must be presented for a separate review and confirmation in the wallet. The confirmation must clearly identify:</p>
+      <ul>
+        <li>The asset or token and its contract or mint identity.</li>
+        <li>The exact amount and any network or service fees.</li>
+        <li>The blockchain network and the destination address or contract.</li>
+        <li>The action being authorized, including any token allowance or contract interaction.</li>
+      </ul>
+      <p>Normal sign-in and address linking must never grant unlimited token approval or standing payment authority. Where a payment requires an allowance, the default design is a separate, explicit approval limited to the amount and purpose that the user has reviewed.</p>
+    </section>
+
+    <section>
+      <h2>Future automated trading or payment tools</h2>
+      <p>An automated tool or trading bot must not inherit spending authority from ordinary account sign-in. Any future delegation must be a separate, optional authorization with clear controls, including:</p>
+      <ul>
+        <li>Explicit opt-in and a plain-language explanation of what the tool can do.</li>
+        <li>Allowed assets, networks, destinations and contract functions.</li>
+        <li>Per-transaction and cumulative spending limits, with no unlimited allowance.</li>
+        <li>A short, visible expiry, a simple revocation mechanism and an audit trail.</li>
+        <li>Clear notifications and a way to review or stop the authorization.</li>
+      </ul>
+      <p><strong>No automated spending authorization is active in AstroCrown staging.</strong></p>
+    </section>
+
+    <section>
+      <h2>Privacy and implementation limits</h2>
+      <ul>
+        <li>A public wallet address is pseudonymous, not anonymous. It may be linked to public blockchain activity by anyone.</li>
+        <li>The current primary-account sign-in path supports EVM externally owned accounts. Contract-wallet signature verification and non-EVM primary account sign-in are not qualified by this release.</li>
+        <li>Additional network addresses for Genesis purposes require their own ownership proof and remain subordinate to the same AstroCrown primary account.</li>
+        <li>Staging is not the production commercial service and is not a guarantee of continuous availability or permanent test-account retention.</li>
+      </ul>
+    </section>
+
+    <div class="actions">
+      <a href="/account-continuity/prototype/terms-of-use.html">Terms of Use</a>
+      <a href="/account-continuity/prototype/privacy-policy.html">Privacy Policy</a>
+      <a href="/">Return to AstroCrown</a>
+    </div>
+  </main>
+</body>
+</html>
