@@ -644,7 +644,6 @@
       warning.dataset.state = "critical";
       countdown.dataset.state = "critical";
       continueButton.dataset.state = "critical";
-      warning.style.setProperty("--session-warning-border-alpha", "0.72");
       warning.style.setProperty("--session-warning-panel-alpha", "0.055");
       document.documentElement.style.setProperty("--session-warning-viewport-border-alpha", "0.72");
       if (label) label.textContent = "Session ended";
