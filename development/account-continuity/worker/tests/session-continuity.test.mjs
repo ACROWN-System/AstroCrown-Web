@@ -73,7 +73,11 @@ test("session warning uses the site palette and escalates green, yellow, then re
   assert.match(css, /\.account-session-continue\[data-state="critical"\][\s\S]*?color:var\(--red,#e5484d\)/);
   assert.doesNotMatch(css, /--session-warning-border-alpha/);
   assert.match(css, /\.site-header \.account-session-warning[\s\S]*?border:1px solid transparent/);
-  assert.match(css, /html::after[\s\S]*?border:2px solid rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)/);
+  assert.match(css, /html::after[\s\S]*?border:2px solid transparent[\s\S]*?outline:3px solid rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)[\s\S]*?outline-offset:-2px/);
+  assert.match(css, /transition:outline-color \.45s ease/);
+  assert.match(css, /\.site-header \.account-session-warning[\s\S]*?right:clamp\(14px,1\.5vw,23px\)[\s\S]*?width:max-content[\s\S]*?max-width:min\(320px,calc\(100vw - 28px\)\)/);
+  assert.match(css, /body:has\(\.site-header \.account-session-continue:not\(\[hidden\]\)\) \.info-bar-wrap[\s\S]*?margin-top:50px/);
+  assert.match(css, /body:has\(\.site-header \.account-session-warning-feedback:not\(:empty\)\) \.info-bar-wrap[\s\S]*?margin-top:64px/);
   assert.match(css, /animation:astro-session-viewport-breathe 6s ease-in-out infinite/);
   assert.match(css, /@keyframes astro-session-viewport-breathe[\s\S]*?opacity: \.78[\s\S]*?opacity: 1/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?html::after \{ animation: none; \}/);
@@ -91,7 +95,7 @@ test("session warning is an overlaying child of the one sticky header and remain
   assert.match(html, /id="account-session-warning-overlay"/);
   assert.match(css, /\.account-session-warning-overlay[\s\S]*?position:fixed/);
   assert.match(css, /\.account-session-warning-overlay[\s\S]*?pointer-events:none/);
-  assert.match(css, /html::after\s*\{[\s\S]*?position:fixed[\s\S]*?inset:0;[\s\S]*?border:2px solid rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)[\s\S]*?pointer-events:none[\s\S]*?animation:astro-session-viewport-breathe 6s ease-in-out infinite/);
+  assert.match(css, /html::after\s*\{[\s\S]*?position:fixed[\s\S]*?inset:0;[\s\S]*?border:2px solid transparent[\s\S]*?outline:3px solid rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)[\s\S]*?outline-offset:-2px[\s\S]*?pointer-events:none[\s\S]*?animation:astro-session-viewport-breathe 6s ease-in-out infinite/);
   const warningStart = ui.indexOf("function syncSessionWarning()");
   const warningEnd = ui.indexOf("\n  function ", warningStart + 1);
   const warningFunction = ui.slice(warningStart, warningEnd);
@@ -108,8 +112,9 @@ test("session warning is an overlaying child of the one sticky header and remain
   assert.ok(homepageStyleStart >= 0 && homepageStyleEnd > homepageStyleStart, "homepage inline stylesheet exists");
   const homepageCss = html.slice(homepageStyleStart, homepageStyleEnd);
   assert.match(homepageCss, /\.account-session-warning-overlay[\s\S]*?background:rgba\(118,18,28,var\(--session-warning-alpha,0\)\)/);
-  assert.match(homepageCss, /html::after\s*\{[\s\S]*?position:fixed[\s\S]*?inset:0;[\s\S]*?border:2px solid rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)[\s\S]*?pointer-events:none[\s\S]*?animation:astro-session-viewport-breathe 6s ease-in-out infinite/);
-  assert.match(homepageCss, /\.site-header \.account-session-warning[\s\S]*?position:absolute/);
+  assert.match(homepageCss, /html::after\s*\{[\s\S]*?position:fixed[\s\S]*?inset:0;[\s\S]*?border:2px solid transparent[\s\S]*?outline:3px solid rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)[\s\S]*?outline-offset:-2px[\s\S]*?pointer-events:none[\s\S]*?animation:astro-session-viewport-breathe 6s ease-in-out infinite/);
+  assert.match(homepageCss, /\.site-header \.account-session-warning[\s\S]*?position:absolute[\s\S]*?right:clamp\(14px,1\.5vw,23px\)[\s\S]*?width:max-content/);
+  assert.match(homepageCss, /body:has\(\.site-header \.account-session-continue:not\(\[hidden\]\)\) \.info-bar-wrap[\s\S]*?margin-top:50px/);
   assert.match(homepageCss, /\.account-session-warning\[hidden\][\s\S]*?display:none!important/);
   assert.match(homepageCss, /@media \(max-width:820px\)/);
   assert.match(homepageCss, /@media \(max-width:560px\)/);

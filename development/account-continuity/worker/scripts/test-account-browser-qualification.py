@@ -310,19 +310,28 @@ def main() -> int:
               const root = document.documentElement;
               const header = document.querySelector(".site-header");
               const warning = document.getElementById("account-session-warning");
-              if (!header || !warning) return {found:false};
+              const continueButton = document.getElementById("account-session-continue");
+              const feedback = document.getElementById("account-session-warning-feedback");
+              const infoBar = document.querySelector(".info-bar");
+              if (!header || !warning || !continueButton || !feedback || !infoBar) return {found:false};
               const oldScroll = window.scrollY;
               const oldBehavior = root.style.scrollBehavior;
               const oldHidden = warning.hidden;
-              const frameStyle = document.createElement("style");
-              frameStyle.textContent = "html::after { border-color: rgba(229,72,77,.72) !important; }";
-              document.head.appendChild(frameStyle);
+              const oldContinueHidden = continueButton.hidden;
+              const oldFeedback = feedback.textContent;
+              const oldFrameAlpha = root.style.getPropertyValue("--session-warning-viewport-border-alpha");
+              root.style.setProperty("--session-warning-viewport-border-alpha", "0.72");
               warning.hidden = false;
+              continueButton.hidden = false;
+              feedback.textContent = "";
               root.style.scrollBehavior = "auto";
               const sample = () => {
                 const headerRect = header.getBoundingClientRect();
                 const warningRect = warning.getBoundingClientRect();
+                const infoRect = infoBar.getBoundingClientRect();
                 const frame = getComputedStyle(root, "::after");
+                const horizontalOverlap = warningRect.left < infoRect.right && warningRect.right > infoRect.left;
+                const verticalOverlap = warningRect.top < infoRect.bottom && warningRect.bottom > infoRect.top;
                 return {
                   headerPosition: getComputedStyle(header).position,
                   headerTop: headerRect.top,
@@ -330,6 +339,10 @@ def main() -> int:
                   warningPosition: getComputedStyle(warning).position,
                   warningTop: warningRect.top,
                   warningToHeaderGap: warningRect.top - headerRect.bottom,
+                  warningRightGap: window.innerWidth - warningRect.right,
+                  warningWidth: warningRect.width,
+                  warningInfoBarOverlaps: horizontalOverlap && verticalOverlap,
+                  continueButtonVisible: !continueButton.hidden,
                   panelBorderColor: getComputedStyle(warning).borderTopColor,
                   panelBorderWidth: getComputedStyle(warning).borderTopWidth,
                   framePosition: frame.position,
@@ -337,10 +350,16 @@ def main() -> int:
                   frameRight: frame.right,
                   frameBottom: frame.bottom,
                   frameLeft: frame.left,
+                  frameWidth: frame.width,
+                  frameHeight: frame.height,
                   framePointerEvents: frame.pointerEvents,
                   frameBorderWidth: frame.borderTopWidth,
                   frameBorderStyle: frame.borderTopStyle,
                   frameBorderColor: frame.borderTopColor,
+                  frameOutlineWidth: frame.outlineWidth,
+                  frameOutlineStyle: frame.outlineStyle,
+                  frameOutlineOffset: frame.outlineOffset,
+                  frameOutlineColor: frame.outlineColor,
                   frameAnimationName: frame.animationName,
                   frameAnimationDuration: frame.animationDuration,
                   frameAnimationTimingFunction: frame.animationTimingFunction,
@@ -354,7 +373,10 @@ def main() -> int:
               window.scrollTo({top:oldScroll, left:0, behavior:"instant"});
               root.style.scrollBehavior = oldBehavior;
               warning.hidden = oldHidden;
-              frameStyle.remove();
+              continueButton.hidden = oldContinueHidden;
+              feedback.textContent = oldFeedback;
+              if (oldFrameAlpha) root.style.setProperty("--session-warning-viewport-border-alpha", oldFrameAlpha);
+              else root.style.removeProperty("--session-warning-viewport-border-alpha");
               return {found:true, scrollTarget, before, after};
             }""")
             check_scroll = (
@@ -368,15 +390,25 @@ def main() -> int:
                     sample["headerPosition"] == "sticky"
                     and sample["warningPosition"] == "absolute"
                     and abs(sample["warningToHeaderGap"] - 3) <= 1
+                    and 14 <= sample["warningRightGap"] <= 23
+                    and sample["warningWidth"] <= 320
+                    and sample["warningInfoBarOverlaps"] is False
+                    and sample["continueButtonVisible"] is True
                     and sample["panelBorderColor"] == "rgba(0, 0, 0, 0)"
                     and sample["panelBorderWidth"] == "1px"
                     and sample["framePosition"] == "fixed"
                     and all(sample[key] == "0px" for key in ("frameTop", "frameRight", "frameBottom", "frameLeft"))
+                    and abs(float(sample["frameWidth"].replace("px", "")) - 1440) <= 1
+                    and abs(float(sample["frameHeight"].replace("px", "")) - 1000) <= 1
                     and sample["framePointerEvents"] == "none"
                     and sample["frameBorderWidth"] == "2px"
                     and sample["frameBorderStyle"] == "solid"
-                    and "229" in sample["frameBorderColor"]
-                    and "72" in sample["frameBorderColor"]
+                    and sample["frameBorderColor"] == "rgba(0, 0, 0, 0)"
+                    and sample["frameOutlineWidth"] == "3px"
+                    and sample["frameOutlineStyle"] == "solid"
+                    and sample["frameOutlineOffset"] == "-2px"
+                    and "229" in sample["frameOutlineColor"]
+                    and "72" in sample["frameOutlineColor"]
                     and sample["frameAnimationName"] == "astro-session-viewport-breathe"
                     and sample["frameAnimationDuration"] == "6s"
                     and sample["frameAnimationTimingFunction"] == "ease-in-out"
@@ -384,7 +416,62 @@ def main() -> int:
                     for sample in (session_geometry["before"], session_geometry["after"])
                 )
             )
-            record("Session timer remains anchored below the sticky header while the independent viewport frame stays fixed during scroll")
+            assert check_scroll, (
+                "The timer must remain below the sticky header without crossing the news strip, "
+                "and the independent 2px-transparent/3px-red viewport frame must stay fixed. "
+                f"Observed geometry: {json.dumps(session_geometry, sort_keys=True)}"
+            )
+            record("Session timer stays clear of the homepage news strip while the 2px transparent and 3px red viewport frame remains fixed during scroll")
+
+            responsive_session_geometry = []
+            for viewport, feedback_text in (
+                ({"width":1100,"height":900}, ""),
+                ({"width":390,"height":844}, "Sign in to restore your account session."),
+            ):
+                page.set_viewport_size(viewport)
+                measured = page.evaluate("""(feedbackText) => {
+                  const warning = document.getElementById("account-session-warning");
+                  const button = document.getElementById("account-session-continue");
+                  const feedback = document.getElementById("account-session-warning-feedback");
+                  const header = document.querySelector(".site-header");
+                  const infoBar = document.querySelector(".info-bar");
+                  const infoWrap = document.querySelector(".info-bar-wrap");
+                  const oldHidden = warning.hidden;
+                  const oldButtonHidden = button.hidden;
+                  const oldFeedback = feedback.textContent;
+                  warning.hidden = false;
+                  button.hidden = false;
+                  feedback.textContent = feedbackText;
+                  const warningRect = warning.getBoundingClientRect();
+                  const infoRect = infoBar.getBoundingClientRect();
+                  const overlaps = warningRect.left < infoRect.right &&
+                    warningRect.right > infoRect.left &&
+                    warningRect.top < infoRect.bottom &&
+                    warningRect.bottom > infoRect.top;
+                  const result = {
+                    viewportWidth: window.innerWidth,
+                    panelBottom: warningRect.bottom,
+                    infoBarTop: infoRect.top,
+                    gapToInfoBar: infoRect.top - warningRect.bottom,
+                    overlapsNewsBar: overlaps,
+                    infoBarMarginTop: getComputedStyle(infoWrap).marginTop,
+                    headerBottom: header.getBoundingClientRect().bottom
+                  };
+                  warning.hidden = oldHidden;
+                  button.hidden = oldButtonHidden;
+                  feedback.textContent = oldFeedback;
+                  return result;
+                }""", feedback_text)
+                responsive_session_geometry.append(measured)
+            page.set_viewport_size({"width":1440,"height":1000})
+            assert all(
+                sample["overlapsNewsBar"] is False and sample["gapToInfoBar"] >= 0
+                for sample in responsive_session_geometry
+            ), (
+                "The visible session action and expiry feedback must not cover the homepage news strip "
+                f"at tablet/mobile widths: {json.dumps(responsive_session_geometry, sort_keys=True)}"
+            )
+            record("Session warning remains separated from the homepage news strip at tablet and mobile widths")
 
             assert page.locator('meta[name="astro-account-runtime"]').get_attribute("content") == "worker-staging", (
                 "The restricted staging site build did not include the account Worker runtime marker."
