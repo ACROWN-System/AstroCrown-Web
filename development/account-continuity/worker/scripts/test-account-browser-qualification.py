@@ -871,7 +871,12 @@ def main() -> int:
             )
             assert page.locator("#account-settings-title").inner_text() == "Settings"
             assert page.locator("#profile-public-handle").input_value() == ""
-            page.locator("#profile-public-handle").fill("browser_test_owner")
+            # Public handles are globally unique in the retained staging D1.
+            # Derive this synthetic handle from the newly created unique account ID
+            # so later qualification runs cannot collide with earlier retained data.
+            profile_handle = "browser_test_" + account_id[3:].lower()
+            assert re.fullmatch(r"browser_test_[a-f0-9]{10}", profile_handle)
+            page.locator("#profile-public-handle").fill(profile_handle)
             page.locator("#profile-display-name").fill("Browser Qualification Owner")
             page.locator("#profile-biography").fill("A private profile created by an isolated browser test.\nNothing is published.")
             page.locator("#profile-representation").select_option("person")
@@ -881,11 +886,19 @@ def main() -> int:
             ) as profile_save_info:
                 page.locator("#save-account-profile-settings").click()
             profile_save_response = profile_save_info.value
-            assert profile_save_response.status == 200, (
-                "Saving private Profile & identity settings did not return HTTP 200."
-            )
+            if profile_save_response.status != 200:
+                try:
+                    failure_detail = profile_save_response.json()
+                except Exception:
+                    failure_detail = profile_save_response.text()[:500]
+                raise AssertionError(
+                    "Saving private Profile & identity settings returned HTTP "
+                    + str(profile_save_response.status)
+                    + ": "
+                    + str(failure_detail)[:500]
+                )
             profile_save_body = profile_save_response.json()
-            assert profile_save_body.get("publicHandle") == "browser_test_owner"
+            assert profile_save_body.get("publicHandle") == profile_handle
             assert profile_save_body.get("displayName") == "Browser Qualification Owner"
             assert profile_save_body.get("biography") == "A private profile created by an isolated browser test.\nNothing is published."
             assert profile_save_body.get("profileRepresentation") == "person"
@@ -903,7 +916,7 @@ def main() -> int:
                 }"""
             )
             assert persisted_profile["status"] == 200
-            assert persisted_profile["body"].get("publicHandle") == "browser_test_owner"
+            assert persisted_profile["body"].get("publicHandle") == profile_handle
             assert persisted_profile["body"].get("displayName") == "Browser Qualification Owner"
             assert persisted_profile["body"].get("publicProfilePublished") is False
             assert not page.locator("#account-settings-page").get_attribute("data-public-profile-url"), (
