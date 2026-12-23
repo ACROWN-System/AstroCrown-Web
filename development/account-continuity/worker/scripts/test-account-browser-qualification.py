@@ -304,32 +304,49 @@ def main() -> int:
                 "The local Worker homepage did not return HTTP 200."
             )
 
-            # The session timer belongs to the sticky header; the red viewport
-            # frame is a separate fixed root layer and must not move with the page.
+            # The session panel remains attached to the sticky header, keeps its
+            # copy/action row aligned, clears the news bar, and uses a two-part
+            # fixed viewport frame that cannot intercept pointer input.
             session_geometry = page.evaluate("""() => {
               const root = document.documentElement;
               const header = document.querySelector(".site-header");
               const warning = document.getElementById("account-session-warning");
-              if (!header || !warning) return {found:false};
+              const continueButton = document.getElementById("account-session-continue");
+              const infoBar = document.querySelector(".info-bar-wrap");
+              const warningCopy = warning && warning.querySelector(".account-session-warning-copy");
+              if (!header || !warning || !continueButton || !infoBar || !warningCopy) return {found:false};
               const oldScroll = window.scrollY;
               const oldBehavior = root.style.scrollBehavior;
               const oldHidden = warning.hidden;
+              const oldContinueHidden = continueButton.hidden;
               const frameStyle = document.createElement("style");
-              frameStyle.textContent = "html::after { border-color: rgba(229,72,77,.72) !important; }";
+              frameStyle.textContent = "html::after { transition: none !important; border-color: rgba(229,72,77,.72) !important; }";
               document.head.appendChild(frameStyle);
               warning.hidden = false;
+              continueButton.hidden = false;
               root.style.scrollBehavior = "auto";
               const sample = () => {
                 const headerRect = header.getBoundingClientRect();
                 const warningRect = warning.getBoundingClientRect();
+                const infoBarRect = infoBar.getBoundingClientRect();
+                const copyRect = warningCopy.getBoundingClientRect();
+                const buttonRect = continueButton.getBoundingClientRect();
                 const frame = getComputedStyle(root, "::after");
                 return {
                   headerPosition: getComputedStyle(header).position,
                   headerTop: headerRect.top,
                   headerBottom: headerRect.bottom,
+                  contentPaddingTop: getComputedStyle(document.querySelector(".page-shell")).paddingTop,
                   warningPosition: getComputedStyle(warning).position,
                   warningTop: warningRect.top,
                   warningToHeaderGap: warningRect.top - headerRect.bottom,
+                  panelInfoBarGap: infoBarRect.top - warningRect.bottom,
+                  panelCopyButtonCenterDelta: Math.abs(
+                    (copyRect.top + copyRect.height / 2) - (buttonRect.top + buttonRect.height / 2)
+                  ),
+                  panelLeft: warningRect.left,
+                  panelRight: warningRect.right,
+                  viewportWidth: window.innerWidth,
                   panelBorderColor: getComputedStyle(warning).borderTopColor,
                   panelBorderWidth: getComputedStyle(warning).borderTopWidth,
                   framePosition: frame.position,
@@ -353,8 +370,9 @@ def main() -> int:
               const after = sample();
               window.scrollTo({top:oldScroll, left:0, behavior:"instant"});
               root.style.scrollBehavior = oldBehavior;
-              warning.hidden = oldHidden;
               frameStyle.remove();
+              warning.hidden = oldHidden;
+              continueButton.hidden = oldContinueHidden;
               return {found:true, scrollTarget, before, after};
             }""")
             check_scroll = (
@@ -364,19 +382,24 @@ def main() -> int:
                     -1 <= session_geometry["before"]["headerTop"] <= 40
                     and abs(session_geometry["after"]["headerTop"]) <= 1
                 )
+                and session_geometry["before"]["panelInfoBarGap"] >= 5
+                and session_geometry["before"]["panelCopyButtonCenterDelta"] <= 2
+                and session_geometry["before"]["contentPaddingTop"] == "8px"
                 and all(
                     sample["headerPosition"] == "sticky"
                     and sample["warningPosition"] == "absolute"
                     and abs(sample["warningToHeaderGap"] - 3) <= 1
                     and sample["panelBorderColor"] == "rgba(0, 0, 0, 0)"
                     and sample["panelBorderWidth"] == "1px"
+                    and sample["panelLeft"] >= 0
+                    and sample["panelRight"] <= sample["viewportWidth"]
                     and sample["framePosition"] == "fixed"
-                    and all(sample[key] == "0px" for key in ("frameTop", "frameRight", "frameBottom", "frameLeft"))
+                    and all(sample[key] == "2px" for key in ("frameTop", "frameRight", "frameBottom", "frameLeft"))
                     and sample["framePointerEvents"] == "none"
-                    and sample["frameBorderWidth"] == "2px"
+                    and sample["frameBorderWidth"] == "3px"
                     and sample["frameBorderStyle"] == "solid"
                     and "229" in sample["frameBorderColor"]
-                    and "72" in sample["frameBorderColor"]
+                    and "0.72" in sample["frameBorderColor"]
                     and sample["frameAnimationName"] == "astro-session-viewport-breathe"
                     and sample["frameAnimationDuration"] == "6s"
                     and sample["frameAnimationTimingFunction"] == "ease-in-out"
@@ -384,7 +407,59 @@ def main() -> int:
                     for sample in (session_geometry["before"], session_geometry["after"])
                 )
             )
-            record("Session timer remains anchored below the sticky header while the independent viewport frame stays fixed during scroll")
+            assert check_scroll, (
+                "Session warning geometry did not clear the news bar or preserve the fixed viewport frame: "
+                + json.dumps(session_geometry, sort_keys=True)
+            )
+            record("Session panel stays aligned below the sticky header, clears the news bar, and the independent viewport frame stays fixed during scroll")
+
+            responsive_session_geometry = []
+            for viewport in ({"width":768,"height":1000}, {"width":390,"height":844}):
+                page.set_viewport_size(viewport)
+                geometry = page.evaluate("""() => {
+                  const header = document.querySelector(".site-header");
+                  const warning = document.getElementById("account-session-warning");
+                  const continueButton = document.getElementById("account-session-continue");
+                  const infoBar = document.querySelector(".info-bar-wrap");
+                  const warningCopy = warning && warning.querySelector(".account-session-warning-copy");
+                  if (!header || !warning || !continueButton || !infoBar || !warningCopy) return {found:false};
+                  const oldHidden = warning.hidden;
+                  const oldContinueHidden = continueButton.hidden;
+                  warning.hidden = false;
+                  continueButton.hidden = false;
+                  const panelRect = warning.getBoundingClientRect();
+                  const infoBarRect = infoBar.getBoundingClientRect();
+                  const copyRect = warningCopy.getBoundingClientRect();
+                  const buttonRect = continueButton.getBoundingClientRect();
+                  const result = {
+                    found:true,
+                    width:window.innerWidth,
+                    panelInfoBarGap:infoBarRect.top - panelRect.bottom,
+                    copyButtonCenterDelta:Math.abs(
+                      (copyRect.top + copyRect.height / 2) - (buttonRect.top + buttonRect.height / 2)
+                    ),
+                    panelWithinViewport:panelRect.left >= 0 && panelRect.right <= window.innerWidth,
+                    contentPaddingTop:getComputedStyle(document.querySelector(".page-shell")).paddingTop
+                  };
+                  warning.hidden = oldHidden;
+                  continueButton.hidden = oldContinueHidden;
+                  return result;
+                }""")
+                responsive_session_geometry.append(geometry)
+            page.set_viewport_size({"width":1440,"height":1000})
+            responsive_ok = all(
+                item.get("found") is True
+                and item.get("panelInfoBarGap", -1) >= 5
+                and item.get("copyButtonCenterDelta", 99) <= 2
+                and item.get("panelWithinViewport") is True
+                and item.get("contentPaddingTop") == ("22px" if item.get("width") == 768 else "24px")
+                for item in responsive_session_geometry
+            )
+            assert responsive_ok, (
+                "The session action row overlaps the news bar or leaves the viewport at tablet/mobile widths: "
+                + json.dumps(responsive_session_geometry, sort_keys=True)
+            )
+            record("Session panel remains aligned and clears the news bar at tablet and mobile viewport widths", viewports=responsive_session_geometry)
 
             assert page.locator('meta[name="astro-account-runtime"]').get_attribute("content") == "worker-staging", (
                 "The restricted staging site build did not include the account Worker runtime marker."
