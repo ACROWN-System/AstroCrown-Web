@@ -932,7 +932,11 @@ def main() -> int:
             assert page.locator("#profile-public-handle").input_value() == profile_handle
             assert page.locator("#profile-display-name").input_value() == "Browser Qualification Owner"
             assert page.locator("#profile-representation").input_value() == "person"
-            page.locator("#account-settings-return-dashboard").click()
+            # Return to the dashboard through the standard account menu; the settings
+            # page intentionally has no separate Return to Dashboard control.
+            account_trigger.click()
+            account_menu.wait_for(state="visible", timeout=10000)
+            account_menu.locator('[data-account-menu-action="profile"]').click()
             page.wait_for_function(
                 "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
                 timeout=15000,
