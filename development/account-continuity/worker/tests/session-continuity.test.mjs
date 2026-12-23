@@ -74,6 +74,7 @@ test("session warning uses the site palette and escalates green, yellow, then re
   assert.doesNotMatch(css, /--session-warning-border-alpha/);
   assert.match(css, /\.site-header \.account-session-warning[\s\S]*?border:1px solid transparent/);
   assert.match(css, /html::after[\s\S]*?border:2px solid transparent[\s\S]*?box-shadow:inset 0 0 0 3px rgba\(229,72,77,var\(--session-warning-viewport-border-alpha,0\)\)/);
+  assert.match(css, /transition:box-shadow \.45s ease/);
   assert.match(css, /\.site-header \.account-session-warning[\s\S]*?display:grid[\s\S]*?grid-template-columns:minmax\(0,1fr\) auto/);
   assert.match(css, /\.account-session-warning-copy[\s\S]*?grid-column:1[\s\S]*?grid-row:1/);
   assert.match(css, /\.account-session-continue[\s\S]*?grid-column:2[\s\S]*?grid-row:1/);
