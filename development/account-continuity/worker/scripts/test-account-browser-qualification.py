@@ -320,7 +320,7 @@ def main() -> int:
               const oldHidden = warning.hidden;
               const oldContinueHidden = continueButton.hidden;
               const frameStyle = document.createElement("style");
-              frameStyle.textContent = "html::after { border-color: rgba(229,72,77,.72) !important; }";
+              frameStyle.textContent = "html::after { transition: none !important; border-color: rgba(229,72,77,.72) !important; }";
               document.head.appendChild(frameStyle);
               warning.hidden = false;
               continueButton.hidden = false;
