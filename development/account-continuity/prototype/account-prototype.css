@@ -1977,7 +1977,10 @@
 html::after {
   content:"";
   position:fixed;
-  inset:0;
+  top:0;
+  left:0;
+  width:100vw;
+  height:100vh;
   z-index:2147483647;
   box-sizing:border-box;
   border:1px solid rgba(229,72,77,var(--session-warning-viewport-border-alpha,0));
