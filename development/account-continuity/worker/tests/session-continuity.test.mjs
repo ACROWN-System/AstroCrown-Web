@@ -9,11 +9,15 @@ const html = await readFile(new URL("../../../index.html", import.meta.url), "ut
 
 test("ordinary account-session continuation extends only a live server session", () => {
   assert.match(worker, /const SESSION_SECONDS = 1800/);
+  assert.match(worker, /const SESSION_WARNING_SECONDS = 15 \* 60/);
+  assert.match(worker, /remainingSeconds > SESSION_WARNING_SECONDS \+ 5/);
+  assert.match(worker, /await db\.batch\(\[/);
   assert.match(worker, /async function continueAccountSession\(db, env, request, payload, config\)/);
   assert.match(worker, /if \(!account\) throw fail\(401, "Your account session has ended/);
   assert.match(worker, /rateLimit\(db, env, request, "account-session-continue", account\.account_id, 4, 300\)/);
   assert.match(worker, /UPDATE auth_sessions SET expires_at = \? WHERE token_hash = \? AND account_id = \? AND expires_at > \?/);
   assert.match(worker, /account_session_continued/);
+  assert.match(worker, /INSERT INTO auth_security_audit[\\s\\S]*?WHERE EXISTS/);
   assert.match(worker, /"Set-Cookie": sessionCookie\(token, new URL\(config\.origin\), workspaceIdForRequest\(request\)\)/);
   assert.match(worker, /url\.pathname === "\/api\/account\/session\/continue"/);
   assert.match(worker, /sessionExpiresAt: new Date\(Number\(account\.expires_at\) \* 1000\)\.toISOString\(\)/);

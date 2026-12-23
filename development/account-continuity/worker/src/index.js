@@ -11,6 +11,7 @@ const LEGACY_WORKSPACE_ID = "legacy";
 const WORKSPACE_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const REQUEST_WORKSPACES = new WeakMap();
 const SESSION_SECONDS = 1800;
+const SESSION_WARNING_SECONDS = 15 * 60;
 const CHALLENGE_SECONDS = 300;
 const MAX_BODY_BYTES = 65536;
 const STAGING_NOTICE_VERSION = "2026-12-01-public-staging-v4";
@@ -2280,24 +2281,38 @@ async function continueAccountSession(db, env, request, payload, config) {
   await rateLimit(db, env, request, "account-session-continue", account.account_id, 4, 300);
 
   const now = Math.floor(Date.now() / 1000);
-  const tokenHash = await sessionTokenHash(request, token);
-  const expires = now + SESSION_SECONDS;
-  const updatedSession = await db.prepare(
-    "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ? AND account_id = ? AND expires_at > ?"
-  ).bind(expires, tokenHash, account.account_id, now).run();
-  if (Number(updatedSession?.meta?.changes || 0) !== 1) {
-    throw fail(401, "Your account session has ended. Sign in again to continue.");
+  const remainingSeconds = Number(account.expires_at || 0) - now;
+  if (remainingSeconds > SESSION_WARNING_SECONDS + 5) {
+    throw fail(409, "Session continuation is available during the final 15 minutes before expiry.");
   }
 
+  const tokenHash = await sessionTokenHash(request, token);
+  const expires = now + SESSION_SECONDS;
   const timestamp = new Date(now * 1000).toISOString();
-  await db.prepare(
-    "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) VALUES(?,?,'account_session_continued',?,?)"
-  ).bind(
-    b64u(bytes(16)),
-    account.account_id,
-    timestamp,
-    "user_initiated=true;extension_seconds=" + SESSION_SECONDS
-  ).run();
+  const auditId = b64u(bytes(16));
+  const [updatedSession, auditEvent] = await db.batch([
+    db.prepare(
+      "UPDATE auth_sessions SET expires_at = ? WHERE token_hash = ? AND account_id = ? AND expires_at > ?"
+    ).bind(expires, tokenHash, account.account_id, now),
+    db.prepare(
+      "INSERT INTO auth_security_audit(audit_id,account_id,event_type,created_at,detail) " +
+      "SELECT ?,?, 'account_session_continued',?,? WHERE EXISTS(" +
+      "SELECT 1 FROM auth_sessions WHERE token_hash = ? AND account_id = ? AND expires_at = ? AND expires_at > ?)"
+    ).bind(
+      auditId,
+      account.account_id,
+      timestamp,
+      "user_initiated=true;extension_seconds=" + SESSION_SECONDS,
+      tokenHash,
+      account.account_id,
+      expires,
+      now
+    )
+  ]);
+  if (Number(updatedSession?.meta?.changes || 0) !== 1 ||
+      Number(auditEvent?.meta?.changes || 0) !== 1) {
+    throw fail(401, "Your account session has ended. Sign in again to continue.");
+  }
 
   const refreshedAccount = await activeAccount(db, request);
   if (!refreshedAccount) throw fail(401, "Your account session has ended. Sign in again to continue.");

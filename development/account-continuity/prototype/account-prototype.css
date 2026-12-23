@@ -1982,6 +1982,7 @@
   right:calc(clamp(14px,1.5vw,23px) + clamp(82px,7vw,94px));
   z-index:85;
   display:flex;
+  flex-wrap:wrap;
   align-items:center;
   justify-content:flex-end;
   gap:9px;
