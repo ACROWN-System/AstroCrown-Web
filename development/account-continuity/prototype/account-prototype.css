@@ -1970,7 +1970,7 @@
   background:rgba(118,18,28,var(--session-warning-alpha,0));
   opacity:0;
   visibility:hidden;
-  transition:opacity .24s ease,visibility .24s ease;
+  transition:opacity .24s ease,visibility .24s ease,background-color .9s linear;
 }
 .account-session-warning-overlay.is-active {
   opacity:1;
