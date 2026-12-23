@@ -39,6 +39,28 @@ test("the visible session warning is driven by server expiry, not the administra
   assert.match(warningFunction, /accountState\.sessionExpiresAt/);
   assert.doesNotMatch(warningFunction, /adminSessionExpiresAt/);
   assert.match(warningFunction, /continueButton\.textContent = "Sign in again"/);
+  assert.match(warningFunction, /sessionWarningExpired = false/);
+  assert.match(warningFunction, /feedback\.textContent === "Sign in to restore your account session\."/);
+  assert.match(warningFunction, /feedback\.textContent = ""/);
+});
+
+test("session warning uses the site palette and escalates green, yellow, then red", () => {
+  const warningStart = ui.indexOf("function syncSessionWarning()");
+  const warningEnd = ui.indexOf("\n  function ", warningStart + 1);
+  const warningFunction = ui.slice(warningStart, warningEnd);
+  assert.match(warningFunction, /countdown\.dataset\.state = warning\.dataset\.state/);
+  assert.match(warningFunction, /continueButton\.dataset\.state = isCritical \? "critical" : "warning"/);
+  assert.match(warningFunction, /var criticalWindowMs = 5 \* 60 \* 1000/);
+  assert.match(warningFunction, /var borderAlpha = isCritical/);
+  assert.match(warningFunction, /var panelAlpha = isCritical/);
+  assert.match(warningFunction, /var overlayAlpha = isCritical/);
+  assert.match(css, /\.account-session-warning-label \{[\s\S]*?color:var\(--ink,#f2f5fb\)/);
+  assert.match(css, /\.account-session-countdown \{[\s\S]*?color:var\(--green,#20c878\)/);
+  assert.match(css, /\.account-session-countdown\[data-state="warning"\][\s\S]*?color:var\(--warning,#ffd24a\)/);
+  assert.match(css, /\.account-session-countdown\[data-state="critical"\][\s\S]*?color:var\(--red,#e5484d\)/);
+  assert.match(css, /\.account-session-continue\[data-state="critical"\][\s\S]*?color:var\(--red,#e5484d\)/);
+  assert.match(css, /--session-warning-border-alpha/);
+  assert.match(css, /background-color \.9s linear/);
 });
 
 test("session warning is an overlaying child of the one sticky header and remains non-blocking", () => {
@@ -68,6 +90,6 @@ test("authenticated users see a green countdown for the full session and warning
   assert.match(warningFunction, /continueButton\.hidden = !isInWarningWindow/);
   assert.match(warningFunction, /"Session expires in"/);
   assert.match(warningFunction, /if \(!isInWarningWindow\)[\s\S]*?overlay\.classList\.remove\("is-active"\)/);
-  assert.match(css, /\.account-session-countdown \{[\s\S]*?color:#75f0a9/);
+  assert.match(css, /\.account-session-countdown \{[\s\S]*?color:var\(--green,#20c878\)/);
   assert.match(html, /id="account-session-warning-label" class="account-session-warning-label">Session expires in/);
 });
