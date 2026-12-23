@@ -44,6 +44,7 @@
   var sessionWarningClockOffsetMs = 0;
   var sessionWarningExpiredRefreshPending = false;
   var sessionWarningRenewing = false;
+  var sessionWarningExpired = false;
   var focusBeforeOpen = null;
   var busy = false;
   var pendingAdminWalletMessage = null;
@@ -572,7 +573,6 @@
     if (!warning || !overlay || !countdown || !continueButton) return;
 
     if (!accountState || accountState.authenticated !== true) {
-      warning.hidden = true;
       overlay.classList.remove("is-active");
       overlay.style.removeProperty("--session-warning-alpha");
       if (sessionWarningInterval !== null) {
@@ -581,12 +581,26 @@
       }
       sessionWarningServerTime = "";
       sessionWarningClockOffsetMs = 0;
+      if (sessionWarningExpired) {
+        warning.hidden = false;
+        if (label) label.textContent = "Session ended";
+        countdown.textContent = "00:00";
+        continueButton.hidden = false;
+        continueButton.disabled = false;
+        continueButton.textContent = "Sign in again";
+        if (feedback) feedback.textContent = "Sign in to restore your account session.";
+        return;
+      }
+      warning.hidden = true;
       if (feedback) feedback.textContent = "";
       continueButton.hidden = false;
       continueButton.disabled = false;
+      continueButton.textContent = "Continue session";
       return;
     }
 
+    sessionWarningExpired = false;
+    continueButton.textContent = "Continue session";
     if (sessionWarningInterval === null) {
       sessionWarningInterval = window.setInterval(syncSessionWarning, 1000);
     }
@@ -610,11 +624,13 @@
 
     var remainingMs = expiresAtMs - (Date.now() + sessionWarningClockOffsetMs);
     if (remainingMs <= 0) {
+      sessionWarningExpired = true;
       warning.hidden = false;
       if (label) label.textContent = "Session ended";
       countdown.textContent = "00:00";
-      continueButton.hidden = true;
-      if (feedback) feedback.textContent = "Sign in again to continue.";
+      continueButton.hidden = false;
+      continueButton.textContent = "Sign in again";
+      if (feedback) feedback.textContent = "Sign in to restore your account session.";
       overlay.classList.remove("is-active");
       overlay.style.removeProperty("--session-warning-alpha");
       if (!sessionWarningExpiredRefreshPending) {
@@ -659,7 +675,10 @@
       ? target.closest("#account-session-continue")
       : null;
     if (!button || sessionWarningRenewing || button.disabled) return;
-    if (!accountState || accountState.authenticated !== true) return;
+    if (sessionWarningExpired || !accountState || accountState.authenticated !== true) {
+      openAccountDialog();
+      return;
+    }
 
     sessionWarningRenewing = true;
     button.disabled = true;
@@ -673,6 +692,7 @@
       syncAccountButton();
     } catch (error) {
       if (error && error.httpStatus === 401) {
+        sessionWarningExpired = true;
         var currentStatus = await refreshStatus();
         if (!currentStatus.authenticated) openAccountDialog();
       } else if (feedback) {

@@ -30,13 +30,15 @@ test("the visible session warning is driven by server expiry, not the administra
   assert.match(ui, /accountState\.serverTime/);
   assert.match(ui, /15 \* 60 \* 1000/);
   assert.match(ui, /sessionWarningRenewing/);
-  assert.match(ui, /Sign in again to continue\./);
+  assert.match(ui, /sessionWarningExpired/);
+  assert.match(ui, /Sign in again/);
   const warningStart = ui.indexOf("function syncSessionWarning()");
   const warningEnd = ui.indexOf("\n  function ", warningStart + 1);
   const warningFunction = ui.slice(warningStart, warningEnd);
   assert.ok(warningStart >= 0 && warningEnd > warningStart);
   assert.match(warningFunction, /accountState\.sessionExpiresAt/);
   assert.doesNotMatch(warningFunction, /adminSessionExpiresAt/);
+  assert.match(warningFunction, /continueButton\.textContent = "Sign in again"/);
 });
 
 test("session warning is an overlaying child of the one sticky header and remains non-blocking", () => {
