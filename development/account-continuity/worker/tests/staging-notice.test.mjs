@@ -50,6 +50,20 @@ test("staging artifact publishes the page-specific Market Discovery notice", asy
   assert.doesNotMatch(html, /TEST NETWORKS ONLY/);
   assert.doesNotMatch(html, /LIVE PUBLIC TEST ENVIRONMENT/);
   assert.doesNotMatch(html, /Visual review build/);
+  assert.doesNotMatch(html, /id="account-dashboard-home"|Return to homepage/i);
+});
+
+test("Coming Soon routes do not show a return-to-home control", async () => {
+  const comingSoon = await readFile(resolve(workerRoot, "public", "coming-soon.html"), "utf8");
+  const statusMarker = '<script type="application/json" id="astro-page-status-config">';
+  const statusStart = comingSoon.indexOf(statusMarker);
+  const statusEnd = comingSoon.indexOf("</script>", statusStart);
+  assert.ok(statusStart >= 0 && statusEnd > statusStart, "Missing Coming Soon page-status source of truth.");
+  const pageStatus = JSON.parse(comingSoon.slice(statusStart + statusMarker.length, statusEnd));
+
+  assert.doesNotMatch(comingSoon, /coming-soon-home|page-status-leave|Return to AstroCrown Market Discovery|Return to Market Discovery|href=["']\\.\\/index\\.html["']/i);
+  assert.ok(!pageStatus.availableActions.some((action) => /return.*market discovery|home page/i.test(action)));
+  assert.ok(!pageStatus.actionCapabilities.some((action) => action.id === "return-home"));
 });
 
 test("staging safety notice is a mandatory first-visit gate with server acknowledgement", async () => {
