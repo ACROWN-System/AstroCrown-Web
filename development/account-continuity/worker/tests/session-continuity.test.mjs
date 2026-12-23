@@ -6,11 +6,17 @@ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8
 const ui = await readFile(new URL("../../prototype/account-ui.js", import.meta.url), "utf8");
 const css = await readFile(new URL("../../prototype/account-prototype.css", import.meta.url), "utf8");
 const html = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+const browserQualification = await readFile(new URL("../scripts/test-account-browser-qualification.py", import.meta.url), "utf8");
 
 
 test("private Profile & identity settings omit the Return to Dashboard control", () => {
   assert.match(html, /id="account-settings-title"/);
   assert.doesNotMatch(html, /id="account-settings-return-dashboard"/);
+});
+
+test("browser qualification returns from private settings through the account menu", () => {
+  assert.doesNotMatch(browserQualification, /account-settings-return-dashboard/);
+  assert.match(browserQualification, /data-account-menu-action="profile"/);
 });
 
 test("ordinary account-session continuation extends only a live server session", () => {
