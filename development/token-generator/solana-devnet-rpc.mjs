@@ -1,0 +1,104 @@
+/**
+ * Read-only Solana DevNet endpoint identity verification.
+ *
+ * This module intentionally exposes one fixed endpoint and one RPC method.
+ * It cannot request an airdrop, construct a transaction, sign, or broadcast.
+ */
+export const SOLANA_DEVNET_RPC_URL = "https://api.devnet.solana.com";
+export const SOLANA_DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
+export const SOLANA_DEVNET_RPC_METHOD = "getGenesisHash";
+const REQUEST_ID = "astro-token-studio-devnet-identity-check";
+const MAX_RESPONSE_CHARS = 4096;
+
+/**
+ * Verify that the fixed public RPC endpoint identifies as Solana DevNet.
+ *
+ * fetchImpl is injectable only for deterministic tests. Production callers
+ * should omit it. A successful result is identity verification, not a promise
+ * of RPC availability, transaction inclusion, or DevNet persistence.
+ */
+export async function verifySolanaDevnetEndpoint({
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 8000
+} = {}) {
+  if (typeof fetchImpl !== "function") {
+    throw new TypeError("A Fetch-compatible implementation is required.");
+  }
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) {
+    throw new RangeError("The DevNet identity-check timeout must be between 100 and 30000 milliseconds.");
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
+
+  try {
+    response = await fetchImpl(SOLANA_DEVNET_RPC_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: REQUEST_ID,
+        method: SOLANA_DEVNET_RPC_METHOD
+      }),
+      cache: "no-store",
+      credentials: "omit",
+      mode: "cors",
+      redirect: "error",
+      signal: controller.signal
+    });
+  } catch {
+    if (controller.signal.aborted) {
+      throw new Error("Solana DevNet identity check timed out. No transaction was created or sent.");
+    }
+    throw new Error("Solana DevNet RPC could not be reached. No transaction was created or sent.");
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  if (!response || response.ok !== true || typeof response.text !== "function") {
+    const status = Number.isInteger(response?.status) ? response.status : 0;
+    throw new Error("Solana DevNet RPC returned an unsuccessful HTTP response" + (status ? " (" + status + ")." : "."));
+  }
+
+  let raw;
+  try {
+    raw = await response.text();
+  } catch {
+    throw new Error("Solana DevNet RPC response could not be read.");
+  }
+  if (typeof raw !== "string" || raw.length > MAX_RESPONSE_CHARS) {
+    throw new Error("Solana DevNet RPC response exceeded the permitted size.");
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    throw new Error("Solana DevNet RPC returned invalid JSON.");
+  }
+
+  if (
+    !payload ||
+    payload.jsonrpc !== "2.0" ||
+    payload.id !== REQUEST_ID ||
+    Object.hasOwn(payload, "error") ||
+    typeof payload.result !== "string"
+  ) {
+    throw new Error("Solana DevNet RPC returned an invalid identity response.");
+  }
+
+  if (payload.result !== SOLANA_DEVNET_GENESIS_HASH) {
+    throw new Error("The RPC endpoint did not identify as the expected Solana DevNet cluster. No wallet or transaction action was attempted.");
+  }
+
+  return Object.freeze({
+    network: "solana-devnet",
+    endpoint: SOLANA_DEVNET_RPC_URL,
+    method: SOLANA_DEVNET_RPC_METHOD,
+    genesisHash: payload.result,
+    verified: true,
+    readOnly: true,
+    checkedAt: new Date().toISOString()
+  });
+}
