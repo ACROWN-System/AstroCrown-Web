@@ -9,12 +9,11 @@ import {
 
 const REQUEST_ID = "astro-token-studio-devnet-identity-check";
 
-function response(payload, { status = 200, ok = status >= 200 && status < 300 } = {}) {
-  return {
-    ok,
+function response(payload, { status = 200 } = {}) {
+  return new Response(JSON.stringify(payload), {
     status,
-    async text() { return JSON.stringify(payload); }
-  };
+    headers: { "content-type": "application/json" }
+  });
 }
 
 function validPayload(overrides = {}) {
@@ -79,25 +78,38 @@ test("malformed JSON-RPC envelopes and RPC errors are rejected", async (t) => {
   }
 });
 
-test("HTTP failures and oversized responses fail closed", async (t) => {
+test("HTTP failures and response-body limits fail closed", async (t) => {
   await t.test("HTTP 429", async () => {
     await assert.rejects(
-      verifySolanaDevnetEndpoint({ fetchImpl: async () => response({}, { status: 429, ok: false }) }),
+      verifySolanaDevnetEndpoint({ fetchImpl: async () => response({}, { status: 429 }) }),
       /unsuccessful HTTP response \(429\)/
     );
   });
-  await t.test("oversized body", async () => {
+  await t.test("oversized streamed body", async () => {
     await assert.rejects(
       verifySolanaDevnetEndpoint({
-        fetchImpl: async () => ({ ok: true, status: 200, async text() { return "x".repeat(4097); } })
+        fetchImpl: async () => new Response(new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(4097));
+            controller.close();
+          }
+        }))
       }),
       /exceeded the permitted size/
     );
   });
   await t.test("invalid JSON", async () => {
     await assert.rejects(
-      verifySolanaDevnetEndpoint({ fetchImpl: async () => ({ ok: true, status: 200, async text() { return "{"; } }) }),
+      verifySolanaDevnetEndpoint({ fetchImpl: async () => new Response("{") }),
       /invalid JSON/
+    );
+  });
+  await t.test("invalid UTF-8", async () => {
+    await assert.rejects(
+      verifySolanaDevnetEndpoint({
+        fetchImpl: async () => new Response(new Uint8Array([0xff, 0xfe]))
+      }),
+      /not valid UTF-8/
     );
   });
 });
@@ -109,13 +121,22 @@ test("network failures and timeouts never fall back to another network", async (
       /RPC could not be reached/
     );
   });
-  await t.test("timeout", async () => {
+  await t.test("timeout while waiting for headers", async () => {
     await assert.rejects(
       verifySolanaDevnetEndpoint({
         timeoutMs: 100,
         fetchImpl: (_url, options) => new Promise((_resolve, reject) => {
           options.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
         })
+      }),
+      /timed out/
+    );
+  });
+  await t.test("timeout while reading the response body", async () => {
+    await assert.rejects(
+      verifySolanaDevnetEndpoint({
+        timeoutMs: 100,
+        fetchImpl: async () => new Response(new ReadableStream({ start() {} }))
       }),
       /timed out/
     );
