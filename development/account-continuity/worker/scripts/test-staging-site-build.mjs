@@ -120,6 +120,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   const tokenConfigModule = await readPublic("token-generator/solana-token-config.mjs");
   const chainCapabilities = await readPublic("token-generator/chain-capabilities.mjs");
   const pricingModule = await readPublic("token-generator/pricing.mjs");
+  const solanaDevnetRpc = await readPublic("token-generator/solana-devnet-rpc.mjs");
   assert.match(tokenGenerator, /astro-page-id" content="token-generator"/);
   assert.match(tokenGenerator, /astro-page-environment" content="STAGING"/);
   assert.match(tokenGenerator, /STAGING · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS/);
@@ -154,6 +155,10 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(chainCapabilities, /tron/);
   assert.match(pricingModule, /BigInt/);
   assert.match(pricingModule, /token-continuity/);
+  assert.match(solanaDevnetRpc, /getGenesisHash/);
+  assert.match(solanaDevnetRpc, /EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG/);
+  assert.match(solanaDevnetRpc, /readOnly:\s*true/);
+  assert.doesNotMatch(solanaDevnetRpc, /sendTransaction|sendRawTransaction|requestAirdrop|signTransaction/i);
   assert.doesNotMatch(pricingModule, /\bfetch\s*\(/);
   assert.doesNotMatch(tokenGenerator, /name="astro-account-runtime"/);
   assert.doesNotMatch(tokenGenerator, /name="astro-supporter-runtime"/);

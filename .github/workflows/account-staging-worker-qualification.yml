@@ -80,6 +80,7 @@ jobs:
           node --check public/account-continuity/prototype/account-ui.js
           node scripts/test-staging-site-build.mjs
           node --check ../../token-generator/solana-token-config.mjs
+          node --check ../../token-generator/solana-devnet-rpc.mjs
           node --check ../../token-generator/chain-capabilities.mjs
           node --check ../../token-generator/pricing.mjs
           node --check ../../token-generator/composer.js
