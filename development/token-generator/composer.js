@@ -237,7 +237,7 @@ function renderQuote() {
     }
     for (const total of totals) appendLine(title + " · " + total.currency, total.amount + " " + total.currency);
   }
-  appendLine("Quote readiness", quote.complete ? "Complete — review before checkout" : quote.missing.length + " required/selected quote(s) pending", !quote.complete);
+  appendLine("Quote readiness", quote.complete ? "All selected lines priced · checkout unavailable in this preview" : quote.missing.length + " required/selected quote(s) pending", !quote.complete);
   const note = document.createElement("p");
   note.className = "candidate-note";
   note.textContent = "The conditional shared infrastructure contribution is excluded until trusted order logic determines it is required. Totals stay separated by payment asset and cadence.";

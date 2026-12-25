@@ -124,7 +124,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /astro-page-environment" content="STAGING"/);
   assert.match(tokenGenerator, /STAGING · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS/);
   assert.match(tokenGenerator, /"environment":"STAGING"/);
-  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-25-v3"/);
+  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-25-v4"/);
   assert.match(tokenGenerator, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(tokenGenerator, /name="operating-mode" value="mainnet" checked/);
   assert.match(tokenGenerator, /name="operating-mode" value="testnet"/);

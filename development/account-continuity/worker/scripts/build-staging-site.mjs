@@ -111,12 +111,12 @@ for (const relativePath of allowlist) {
       '<meta name="astro-page-environment" content="STAGING">',
       "Token Generator hosting environment");
     html = replaceExactlyOnce(html,
-      'content="token-generator-2026-12-25-v1"',
       'content="token-generator-2026-12-25-v3"',
+      'content="token-generator-2026-12-25-v4"',
       "Token Generator notice version");
     html = updatePageStatusConfig(html, (config) => {
       config.environment = "STAGING";
-      config.noticeVersion = "token-generator-2026-12-25-v3";
+      config.noticeVersion = "token-generator-2026-12-25-v4";
       config.deploymentVersion = stagingBuildVersion;
       config.readinessLabel = "STAGING · MAINNET DEFAULT · MULTICHAIN CONFIGURATION PREVIEW";
       config.restrictedActions.push("Staging publication does not enable wallet signing, RPC access, token deployment, payments, permanent publication, external registration or liquidity.");
