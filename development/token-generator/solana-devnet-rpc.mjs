@@ -8,7 +8,54 @@ export const SOLANA_DEVNET_RPC_URL = "https://api.devnet.solana.com";
 export const SOLANA_DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
 export const SOLANA_DEVNET_RPC_METHOD = "getGenesisHash";
 const REQUEST_ID = "astro-token-studio-devnet-identity-check";
-const MAX_RESPONSE_CHARS = 4096;
+const MAX_RESPONSE_BYTES = 4096;
+
+async function readBoundedResponseBody(response, signal) {
+  if (!response.body || typeof response.body.getReader !== "function") {
+    throw new Error("Solana DevNet RPC response body is not stream-readable.");
+  }
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  const cancelOnAbort = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal.addEventListener("abort", cancelOnAbort, { once: true });
+
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (signal.aborted) throw new Error("Solana DevNet identity check aborted.");
+      if (part.done) break;
+      if (!(part.value instanceof Uint8Array)) {
+        throw new Error("Solana DevNet RPC response contained an invalid byte stream.");
+      }
+      totalBytes += part.value.byteLength;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        void reader.cancel().catch(() => {});
+        throw new Error("Solana DevNet RPC response exceeded the permitted size.");
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    signal.removeEventListener("abort", cancelOnAbort);
+    try { reader.releaseLock(); } catch { /* A cancelled stream may already be released. */ }
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("Solana DevNet RPC response was not valid UTF-8.");
+  }
+}
 
 /**
  * Verify that the fixed public RPC endpoint identifies as Solana DevNet.
@@ -48,27 +95,22 @@ export async function verifySolanaDevnetEndpoint({
       redirect: "error",
       signal: controller.signal
     });
-    if (response?.ok === true && typeof response.text === "function") {
-      raw = await response.text();
+    if (!response || response.ok !== true) {
+      const status = Number.isInteger(response?.status) ? response.status : 0;
+      throw new Error("Solana DevNet RPC returned an unsuccessful HTTP response" + (status ? " (" + status + ")." : "."));
     }
-  } catch {
+    raw = await readBoundedResponseBody(response, controller.signal);
+  } catch (error) {
     if (controller.signal.aborted) {
       throw new Error("Solana DevNet identity check timed out. No transaction was created or sent.");
     }
+    if (error instanceof Error && error.message.startsWith("Solana DevNet RPC")) throw error;
     if (!response) {
       throw new Error("Solana DevNet RPC could not be reached. No transaction was created or sent.");
     }
     throw new Error("Solana DevNet RPC response could not be read.");
   } finally {
     clearTimeout(timeout);
-  }
-
-  if (!response || response.ok !== true || typeof response.text !== "function") {
-    const status = Number.isInteger(response?.status) ? response.status : 0;
-    throw new Error("Solana DevNet RPC returned an unsuccessful HTTP response" + (status ? " (" + status + ")." : "."));
-  }
-  if (typeof raw !== "string" || raw.length > MAX_RESPONSE_CHARS) {
-    throw new Error("Solana DevNet RPC response exceeded the permitted size.");
   }
 
   let payload;
