@@ -39,6 +39,9 @@ const allowlist = [
   "account-continuity/prototype/terms-of-use.html",
   "account-continuity/prototype/privacy-policy.html",
   "account-continuity/prototype/wallet-connection-terms.html",
+  "token-generator/index.html",
+  "token-generator/composer.js",
+  "token-generator/solana-token-config.mjs",
 ];
 
 await rm(publicRoot, { recursive: true, force: true });
@@ -95,6 +98,27 @@ for (const relativePath of allowlist) {
       '          <a href="#explore">Explore ecosystem</a>' + String.fromCharCode(10) + '          <a href="./supporters/">Genesis Programme</a>',
       "Genesis Programme footer navigation",
     );
+    await writeFile(destination, html, "utf8");
+  } else if (relativePath === "token-generator/index.html") {
+    let html = await readFile(source, "utf8");
+    const sourceRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · SOLANA DEVNET · NO TRANSACTIONS</span></div>';
+    const stagingRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>STAGING · SOLANA DEVNET · NO TRANSACTIONS</span></div>';
+    html = replaceExactlyOnce(html, sourceRibbon, stagingRibbon, "Token Generator staging ribbon");
+    html = replaceExactlyOnce(html,
+      '<meta name="astro-page-environment" content="DEVELOPMENT">',
+      '<meta name="astro-page-environment" content="STAGING">',
+      "Token Generator hosting environment");
+    html = replaceExactlyOnce(html,
+      'content="token-generator-2026-12-25-v1"',
+      'content="token-generator-2026-12-25-v2"',
+      "Token Generator notice version");
+    html = updatePageStatusConfig(html, (config) => {
+      config.environment = "STAGING";
+      config.noticeVersion = "token-generator-2026-12-25-v2";
+      config.deploymentVersion = stagingBuildVersion;
+      config.readinessLabel = "STAGING · SOLANA DEVNET · CONFIGURATION PREVIEW ONLY";
+      config.restrictedActions.push("Staging publication does not enable wallet signing, Devnet deployment, Mainnet deployment or payments.");
+    }, "Token Generator staging status");
     await writeFile(destination, html, "utf8");
   } else if (relativePath === "coming-soon.html") {
     let html = await readFile(source, "utf8");

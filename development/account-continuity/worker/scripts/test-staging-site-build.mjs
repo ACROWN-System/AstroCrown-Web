@@ -115,6 +115,29 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(comingSoon, /data-page-status-actions/);
   assert.doesNotMatch(comingSoon, /page-unavailable\.html/);
 
+  const tokenGenerator = await readPublic("token-generator/index.html");
+  const tokenComposer = await readPublic("token-generator/composer.js");
+  const tokenConfigModule = await readPublic("token-generator/solana-token-config.mjs");
+  assert.match(tokenGenerator, /astro-page-id" content="token-generator"/);
+  assert.match(tokenGenerator, /astro-page-environment" content="STAGING"/);
+  assert.match(tokenGenerator, /STAGING · SOLANA DEVNET · NO TRANSACTIONS/);
+  assert.match(tokenGenerator, /"environment":"STAGING"/);
+  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-25-v2"/);
+  assert.match(tokenGenerator, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
+  const stagedTokenConfig = readPageStatusConfig(tokenGenerator);
+  assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "configure-token").state, "ENABLED");
+  assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "solana-devnet-deployment").state, "NOT_YET_AVAILABLE");
+  assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "mainnet-deployment").state, "DISABLED");
+  assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "payments").state, "DISABLED");
+  assert.match(tokenGenerator, /does not connect a wallet/i);
+  assert.match(tokenGenerator, /does not.*deploy.*broadcast/i);
+  assert.match(tokenComposer, /buildSolanaInstructionPlan/);
+  assert.match(tokenConfigModule, /MAX_U64/);
+  assert.match(tokenConfigModule, /BigInt/);
+  assert.match(tokenConfigModule, /executable: false/);
+  assert.doesNotMatch(tokenGenerator, /name="astro-account-runtime"/);
+  assert.doesNotMatch(tokenGenerator, /name="astro-supporter-runtime"/);
+
   assert.match(noticeCss, /min-height:54px/);
   assert.match(noticeCss, /min-width:24px/);
   assert.match(noticeCss, /page-status-failsafe/);
