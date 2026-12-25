@@ -1,6 +1,6 @@
 /**
- * Deterministic, dependency-free configuration validation for the first
- * Solana Devnet Token Generator preview.
+ * Deterministic, dependency-free configuration validation for the Solana
+ * configuration preview. The network is supplied by the mode selector.
  *
  * This module does not construct SDK instructions, connect wallets, sign,
  * send, or broadcast transactions.
@@ -8,6 +8,11 @@
 export const MAX_U64 = (1n << 64n) - 1n;
 export const MAX_DECIMALS_MVP = 9;
 export const TOKEN_PROGRAM_LABEL = "Solana Token Program (classic SPL)";
+export const SUPPORTED_SOLANA_NETWORKS = Object.freeze([
+  "solana-mainnet-beta",
+  "solana-testnet",
+  "solana-devnet"
+]);
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -55,6 +60,8 @@ export function validateTokenConfiguration(input) {
   const initialSupply = typeof input.initialSupply === "string" ? input.initialSupply : "";
   const mintAuthorityPolicy = input.mintAuthorityPolicy;
   const freezeAuthority = input.freezeAuthority;
+  const network = input.network ?? "solana-mainnet-beta";
+  if (!SUPPORTED_SOLANA_NETWORKS.includes(network)) errors.push("Choose a supported Solana network for the selected operating mode.");
 
   if (!name) errors.push("Token name is required.");
   if ([...name].length > 32) errors.push("Token name must be 32 characters or fewer in this MVP.");
@@ -76,7 +83,7 @@ export function validateTokenConfiguration(input) {
   if (decimals === 0) warnings.push("Zero decimals means tokens are indivisible.");
 
   const config = {
-    network:"solana-devnet",
+    network,
     tokenProgram:TOKEN_PROGRAM_LABEL,
     name,
     symbol,
@@ -128,7 +135,7 @@ export function buildSolanaInstructionPlan(input) {
   return {
     ok:true,
     executable:false,
-    network:"solana-devnet",
+    network:validation.config.network,
     tokenProgram:TOKEN_PROGRAM_LABEL,
     rawSupply:validation.supply.baseUnits,
     decimals:validation.config.decimals,

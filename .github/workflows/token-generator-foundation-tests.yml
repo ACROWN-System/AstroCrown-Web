@@ -1,4 +1,4 @@
-name: Token Generator Solana Devnet Foundation Tests
+name: Token Generator Mainnet-First Multichain Foundation Tests
 
 on:
   pull_request:
@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate Solana Devnet configuration preview and staging publication
+    name: Validate Mainnet-first token configuration, pricing model and staging publication
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -42,6 +42,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check development/token-generator/solana-token-config.mjs
+          node --check development/token-generator/chain-capabilities.mjs
+          node --check development/token-generator/pricing.mjs
           node --check development/token-generator/composer.js
 
       - name: Run deterministic token configuration tests

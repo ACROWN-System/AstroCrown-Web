@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#081426">
-  <meta name="description" content="AstroCrown AI/SI Token Generator — Solana Devnet configuration preview. No wallet connection, payment or deployment is enabled in this preview.">
+  <meta name="description" content="AstroCrown AI/SI Token Generator — Mainnet-first multichain token configuration and transparent feature quote preview. No wallet, payment or deployment is enabled.">
   <meta name="astro-page-id" content="token-generator">
   <meta name="astro-page-environment" content="DEVELOPMENT">
-  <meta name="astro-page-notice-version" content="token-generator-2026-12-25-v1">
-  <script type="application/json" id="astro-page-status-config">{"schemaVersion":1,"pageId":"token-generator","pageName":"AI/SI Token Generator","environment":"DEVELOPMENT","noticeVersion":"token-generator-2026-12-25-v1","deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD","readinessState":"CONFIGURATION_PREVIEW_ONLY","readinessLabel":"TEST MODE · SOLANA DEVNET · CONFIGURATION PREVIEW ONLY","availableActions":["Configure a sample token using the supported Solana Devnet preview fields.","Inspect the deterministic mint configuration and human-readable instruction plan.","Watch NOVA highlight each composition step."],"restrictedActions":["Wallet connection and wallet signing are not implemented in this preview.","No blockchain instruction objects, transaction, network request or token deployment is created.","Mainnet deployment, token-generator payments, liquidity setup and external registrations are disabled."],"actionCapabilities":[{"id":"configure-token","label":"Configure token","state":"ENABLED"},{"id":"compose-instruction-plan","label":"View NOVA composition","state":"ENABLED"},{"id":"wallet-connection","label":"Connect wallet","state":"NOT_YET_AVAILABLE"},{"id":"solana-devnet-deployment","label":"Deploy token on Solana Devnet","state":"NOT_YET_AVAILABLE"},{"id":"mainnet-deployment","label":"Deploy token on Mainnet","state":"DISABLED"},{"id":"payments","label":"Pay for token generation","state":"DISABLED"},{"id":"liquidity","label":"Create liquidity pool","state":"NOT_YET_AVAILABLE"}],"technicalBoundary":"The current deliverable is a local deterministic configuration and explanatory plan preview. It does not construct executable Solana SDK instructions or submit transactions."}</script>
+  <meta name="astro-page-notice-version" content="token-generator-2026-12-25-v3">
+  <script type="application/json" id="astro-page-status-config">{"schemaVersion":1,"pageId":"token-generator","pageName":"AI/SI Token Generator","environment":"DEVELOPMENT","noticeVersion":"token-generator-2026-12-25-v3","deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD","readinessState":"CONFIGURATION_PREVIEW_ONLY","readinessLabel":"MAINNET DEFAULT · MULTICHAIN CONFIGURATION PREVIEW","availableActions":["Choose Mainnet by default or deliberately switch to Testnet or DevNet.","Preview the Solana configuration for the selected operating mode.","Declare a reference price per token without creating an exchange or liquidity pool.","Select optional identity and managed-service features and inspect their individual quote status.","Save the current configuration and feature selections in this browser."],"restrictedActions":["No wallet connection, RPC request, signature, transaction, deployment or broadcast is implemented.","No verified provider price book is connected; required and selected feature prices remain pending.","Checkout and payment are unavailable. Mainnet selection is not transaction or production authorization.","Candidate chains remain unavailable until their adapters and capabilities are independently qualified.","Declared reference prices are not observed market prices, guaranteed redemption values or executable trading quotes."],"actionCapabilities":[{"id":"configure-token","label":"Configure token","state":"ENABLED"},{"id":"operating-mode","label":"Choose Mainnet, Testnet or DevNet","state":"ENABLED"},{"id":"chain-selection","label":"Select a qualified chain configuration","state":"ENABLED"},{"id":"declared-reference-price","label":"Set a creator-declared reference price","state":"ENABLED"},{"id":"feature-pricing-preview","label":"Review feature-by-feature quote","state":"ENABLED"},{"id":"local-save","label":"Save configuration in this browser","state":"ENABLED"},{"id":"wallet-connection","label":"Connect wallet","state":"NOT_YET_AVAILABLE"},{"id":"mainnet-deployment","label":"Deploy token on Mainnet","state":"NOT_YET_AVAILABLE"},{"id":"payments","label":"Pay for token generation","state":"NOT_YET_AVAILABLE"},{"id":"liquidity","label":"Create liquidity pool","state":"NOT_YET_AVAILABLE"}],"technicalBoundary":"Mainnet is the default mode in the configuration preview only. Only the Solana local configuration/instruction-plan adapter is selectable; no wallet, RPC, fee service, transaction, payment, deployment, permanent publication, subscription billing or exchange integration is connected."}</script>
   <title>AstroCrown — AI/SI Token Generator</title>
   <style>
     :root{color-scheme:dark;--bg:#050914;--panel:#0b192c;--panel2:#10233b;--line:rgba(153,178,213,.19);--ink:#f2f5fb;--muted:#a3b1c5;--gold:#ffd700;--green:#20c878;--yellow:#ffd24a;--red:#e5484d}
@@ -39,52 +39,140 @@
     @media(max-width:850px){.intro{display:block}.network-card{margin-top:16px}.workspace{grid-template-columns:1fr}.plan{min-height:220px}}
     @media(max-width:480px){header{padding:12px 14px}.fields-two{grid-template-columns:1fr}.detail-grid{grid-template-columns:1fr}.card-body{padding:14px}.actions .button{flex:1}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+    .mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+    .mode-option{display:block;padding:12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025);cursor:pointer}
+    .mode-option:has(input:checked){border-color:rgba(32,200,120,.55);background:rgba(32,200,120,.08);box-shadow:inset 0 0 0 1px rgba(32,200,120,.12)}
+    .mode-option input{accent-color:var(--green);margin-right:6px}
+    .mode-option strong{display:block;margin-top:7px;font-size:12px}
+    .mode-option small{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.4}
+    .chain-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+    .chain-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.02);font-size:11px}
+    .chain-item.selected{border-color:rgba(32,200,120,.5);background:rgba(32,200,120,.07)}
+    .chain-status{color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.04em;text-align:right}
+    .price-toggle{display:flex;align-items:center;gap:9px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.025)}
+    .price-toggle input,.feature-choice input{accent-color:var(--green)}
+    .price-entry{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px}
+    .feature-list{display:grid;gap:8px}
+    .feature-choice{display:flex;align-items:flex-start;gap:10px;padding:11px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.02)}
+    .feature-choice input{margin-top:3px}
+    .feature-copy{flex:1;min-width:0}
+    .feature-copy strong{display:block;font-size:11px}
+    .feature-copy small{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.45}
+    .feature-price{flex-shrink:0;color:#ffe69a;font-size:10px;font-weight:800;text-align:right}
+    .quote-summary{display:grid;gap:8px;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}
+    .quote-total{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+    .quote-total strong{color:#f4f7fc}
+    .quote-pending{color:#ffe69a}
+    .quote-note{margin-top:10px;padding:10px;border-left:3px solid var(--gold);background:rgba(255,210,74,.045);color:#c6cfdd;font-size:10px;line-height:1.5}
+    .save-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}
+    .candidate-note{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+    .field input:disabled,.field select:disabled{opacity:.6}
+    @media(max-width:560px){.mode-grid{grid-template-columns:1fr}.chain-list{grid-template-columns:1fr}.price-entry{grid-template-columns:1fr}}
+
   </style>
 </head>
+
 <body>
-  <div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · SOLANA DEVNET · NO TRANSACTIONS</span></div>
-  <header><a class="brand" href="../" aria-label="AstroCrown home">ASTRO<span>CROWN</span></a><span class="mode-chip">TEST MODE · DEVNET</span></header>
+  <div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS</span></div>
+  <header><a class="brand" href="../" aria-label="AstroCrown home">ASTRO<span>CROWN</span></a><span class="mode-chip" id="header-mode">MAINNET MODE · CONFIGURATION PREVIEW</span></header>
   <main>
     <section class="intro">
-      <div><p class="eyebrow">NOVA · TOKEN CREATION</p><h1>AI/SI Token Generator</h1><p class="subtitle">Configure a token for Solana Devnet and watch NOVA assemble the mint configuration and transaction plan step by step.</p></div>
-      <div class="network-card"><small>Selected network</small><strong>Solana Devnet</strong><small style="margin-top:7px">Token program: classic SPL</small></div>
+      <div><p class="eyebrow">NOVA · TOKEN CREATION</p><h1>AI/SI Token Generator</h1><p class="subtitle">Create a token configuration with Mainnet selected by default, choose a qualified blockchain adapter, set a declared reference price, and control which optional features add to the quote.</p></div>
+      <div class="network-card"><small>Current configuration adapter</small><strong id="selected-chain-label">Solana · configuration preview</strong><small style="margin-top:7px" id="selected-network-label">Solana Mainnet Beta</small></div>
     </section>
-    <section class="notice" role="note"><span aria-hidden="true">ⓘ</span><div><strong>Configuration preview only — no wallet or blockchain actions</strong><p>This first development slice performs local validation and displays a human-readable plan. It does not connect a wallet, create executable instructions, sign, pay, deploy or broadcast a transaction.</p></div></section>
+    <section class="notice" role="note"><span aria-hidden="true">ⓘ</span><div><strong>Mainnet is selected by default — configuration preview only</strong><p>This page is a local design and validation preview. Mainnet selection does not connect a wallet, request a signature, contact a blockchain, charge a fee or deploy a token. Actual network operations remain disabled until independently qualified.</p></div></section>
+
+    <section class="card" aria-labelledby="mode-title" style="margin-bottom:18px">
+      <div class="card-head"><h2 id="mode-title">1. Choose operating mode</h2><p>Mainnet is the default. Switch deliberately when you want to test or develop.</p></div>
+      <div class="card-body">
+        <div class="mode-grid" role="radiogroup" aria-label="Operating mode">
+          <label class="mode-option"><input type="radio" name="operating-mode" value="mainnet" checked><strong>Mainnet</strong><small>Real assets · default selection · deployment not yet available</small></label>
+          <label class="mode-option"><input type="radio" name="operating-mode" value="testnet"><strong>Testnet</strong><small>Public test networks and valueless test assets</small></label>
+          <label class="mode-option"><input type="radio" name="operating-mode" value="devnet"><strong>DevNet</strong><small>Development and integration testing</small></label>
+        </div>
+        <p class="candidate-note" id="mode-explanation">Mainnet is selected. No wallet or network action will occur in this preview.</p>
+      </div>
+    </section>
+
     <div class="workspace">
       <section class="card" aria-labelledby="configuration-title">
-        <div class="card-head"><h2 id="configuration-title">Token configuration</h2><p>Only fields supported by this first Solana Devnet preview are shown.</p></div>
+        <div class="card-head"><h2 id="configuration-title">2. Blockchain and token configuration</h2><p>Only an adapter with an implemented local configuration path can be selected.</p></div>
         <div class="card-body">
+          <p class="section-label" style="margin-top:0">Blockchain selection</p>
+          <div class="chain-list" id="chain-list" aria-label="Blockchain options">
+            <div class="chain-item selected"><strong>Solana</strong><span class="chain-status">CONFIGURATION PREVIEW</span></div>
+            <div class="chain-item"><strong>Ethereum</strong><span class="chain-status">CANDIDATE</span></div>
+            <div class="chain-item"><strong>BNB Smart Chain</strong><span class="chain-status">CANDIDATE</span></div>
+            <div class="chain-item"><strong>Polygon</strong><span class="chain-status">CANDIDATE</span></div>
+            <div class="chain-item"><strong>Avalanche</strong><span class="chain-status">CANDIDATE</span></div>
+            <div class="chain-item"><strong>TRON</strong><span class="chain-status">CANDIDATE</span></div>
+            <div class="chain-item"><strong>Bitcoin</strong><span class="chain-status">RESEARCH REQUIRED</span></div>
+          </div>
+          <p class="candidate-note">Candidate chains are visible for roadmap transparency but cannot be selected as implemented. Bitcoin-like UTXO assets require a distinct model rather than an ERC-20/SPL-style token adapter.</p>
+
           <form id="token-config-form" novalidate>
+            <p class="section-label">Token identity</p>
             <div class="field"><label for="token-name">Token name</label><input id="token-name" name="name" value="Example Token" maxlength="32" autocomplete="off" required></div>
             <div class="fields-two">
-              <div class="field"><label for="token-symbol">Symbol</label><input id="token-symbol" name="symbol" value="EXAMPLE" maxlength="10" autocomplete="off" required><small>1–10 characters, A–Z, 0–9, dot, underscore or hyphen.</small></div>
-              <div class="field"><label for="token-decimals">Decimals</label><select id="token-decimals" name="decimals"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6" selected>6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select><small>MVP interface range: 0–9.</small></div>
+              <div class="field"><label for="token-symbol">Symbol</label><input id="token-symbol" name="symbol" value="EXAMPLE" maxlength="10" autocomplete="off" required><small>1–10 characters: A–Z, 0–9, dot, underscore or hyphen.</small></div>
+              <div class="field"><label for="token-decimals">Decimals</label><select id="token-decimals" name="decimals"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6" selected>6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select><small>Solana preview range: 0–9.</small></div>
             </div>
-            <div class="field"><label for="token-initial-supply">Initial supply</label><input id="token-initial-supply" name="initialSupply" inputmode="decimal" value="1000000" autocomplete="off" required><small>Exact decimal text; no floating-point rounding. Solana stores base-unit supply as u64.</small></div>
-            <p class="section-label">Token authorities</p>
+            <div class="field"><label for="token-initial-supply">Initial supply</label><input id="token-initial-supply" name="initialSupply" inputmode="decimal" value="1000000" autocomplete="off" required><small>Exact decimal text. Solana base-unit supply is checked against u64.</small></div>
+            <p class="section-label">Creator-declared reference price</p>
+            <label class="price-toggle"><input type="checkbox" id="declared-price-enabled"><span><strong>Set a reference price per token</strong><small class="candidate-note">Optional. Does not create an exchange, liquidity pool or redemption promise.</small></span></label>
+            <div class="price-entry" id="declared-price-fields" hidden>
+              <div class="field"><label for="declared-price">Declared price per token</label><input id="declared-price" inputmode="decimal" value="1" autocomplete="off" disabled></div>
+              <div class="field"><label for="declared-currency">Reference asset</label><select id="declared-currency" disabled><option value="USDT">USDT</option><option value="USDC">USDC</option><option value="SOL">SOL</option></select></div>
+            </div>
+            <p class="candidate-note" id="declared-price-explanation">No reference price has been declared. You can create a token without setting one.</p>
+            <p class="section-label">Token authority policies</p>
             <div class="toggle-row"><label for="mint-authority-policy">Mint authority</label><select id="mint-authority-policy" name="mintAuthorityPolicy"><option value="retain">Retain creator authority</option><option value="revoke-after-initial-mint">Revoke after initial mint</option></select></div>
             <div class="toggle-row"><label for="freeze-authority">Freeze authority</label><select id="freeze-authority" name="freezeAuthority"><option value="none">No freeze authority</option><option value="creator">Retain creator authority</option></select></div>
             <div class="actions"><button class="button" id="compose-button" type="button">Play composition</button><button class="button secondary" id="next-step-button" type="button">Next step</button><button class="button secondary" id="replay-button" type="button">Replay</button></div>
           </form>
           <div class="message-panel errors"><h3>Validation</h3><ul id="validation-errors"><li>No validation errors.</li></ul></div>
-          <div class="message-panel warnings"><h3>Authority and configuration notes</h3><ul id="validation-warnings"><li>Warnings will appear here.</li></ul></div>
+          <div class="message-panel warnings"><h3>Configuration notes</h3><ul id="validation-warnings"><li>Warnings will appear here.</li></ul></div>
+          <div class="save-row"><button class="button secondary" type="button" id="save-config-button">Save configuration locally</button><span class="candidate-note" id="save-status" aria-live="polite">Saved only in this browser; no account or server record is created.</span></div>
         </div>
       </section>
+
       <section class="card" aria-labelledby="composer-title">
-        <div class="card-head"><h2 id="composer-title">NOVA Live Token Composer</h2><p>For Solana, this viewer shows the actual mint configuration and planned program operations, not fictitious per-token contract source code.</p></div>
+        <div class="card-head"><h2 id="composer-title">3. NOVA Live Token Composer</h2><p>For Solana, NOVA shows the selected mint configuration and human-readable program plan, not fictitious per-token contract source code.</p></div>
         <div class="card-body">
-          <div class="viewer-toolbar"><span>Solana Devnet · instruction plan</span><span>STEP-BY-STEP PREVIEW</span></div>
-          <div class="viewer"><div class="viewer-top"><small><span class="live-dot"></span>NOVA composition sequence</small><small id="composer-step-count">STEP-BY-STEP PREVIEW</small></div><ol class="plan" id="plan-steps" aria-label="Solana mint instruction plan"><li class="plan-empty">Validating configuration…</li></ol></div>
-          <div class="progress-row"><span id="composer-progress-label">No composition steps</span><span>Local preview</span></div>
+          <div class="viewer-toolbar"><span id="viewer-network-label">Solana Mainnet Beta · instruction plan</span><span>LOCAL PREVIEW</span></div>
+          <div class="viewer"><div class="viewer-top"><small><span class="live-dot"></span>NOVA composition sequence</small><small id="composer-step-count">CONFIGURATION PREVIEW</small></div><ol class="plan" id="plan-steps" aria-label="Solana mint instruction plan"><li class="plan-empty">Validating configuration…</li></ol></div>
+          <div class="progress-row"><span id="composer-progress-label">No composition steps</span><span>Local configuration preview</span></div>
           <progress id="composer-progress" max="1" value="0" aria-label="NOVA composition progress"></progress>
           <div class="detail-grid"><div class="detail"><small>Initial supply in base units</small><strong id="raw-supply">—</strong></div><div class="detail"><small>Token standard</small><strong>Classic SPL Token</strong></div></div>
           <p class="status" id="composer-status" data-tone="neutral">Configuration preview only.</p>
-          <div class="locked"><strong><span>Mainnet mode</span><span class="mode-chip">COMING SOON</span></strong><p>Mainnet configuration and deployment will be a separately qualified service. This development preview cannot enable it.</p><button type="button" disabled aria-disabled="true">Mainnet deployment unavailable</button></div>
+          <div class="locked"><strong><span id="deployment-mode-title">Mainnet deployment</span><span class="mode-chip">NOT YET AVAILABLE</span></strong><p id="deployment-mode-copy">Mainnet configuration can be reviewed, but wallet signing, live fee estimation, deployment and payment are not implemented. A mode selector does not bypass these gates.</p><button type="button" disabled aria-disabled="true">Deployment unavailable in this preview</button></div>
           <div class="footer-note" id="composer-live" aria-live="polite">NOVA is ready to validate the configuration. No wallet or network interaction will occur.</div>
         </div>
       </section>
     </div>
-    <p class="footer-note">The test network has no financial value. A preview is not a deployed token, wallet approval, security audit or promise of exchange listing. The AI website generator for token projects is a separate future capability and is not part of this milestone.</p>
+
+    <section class="card" aria-labelledby="pricing-title" style="margin-top:18px">
+      <div class="card-head"><h2 id="pricing-title">4. Optional features and transparent pricing</h2><p>Choose only what you need. Every selected feature adds its own quoted line; recurring services are separated from one-time costs.</p></div>
+      <div class="card-body">
+        <div class="feature-list" id="feature-list">
+          <label class="feature-choice"><input type="checkbox" data-feature="logo-generation"><span class="feature-copy"><strong>Custom token logo</strong><small>One-time cost · only formats compatible with the selected token standard should be offered.</small></span><span class="feature-price">QUOTE PENDING</span></label>
+          <label class="feature-choice"><input type="checkbox" data-feature="animation-generation"><span class="feature-copy"><strong>Animated token identity</strong><small>One-time cost · only when metadata and target platforms support the chosen format.</small></span><span class="feature-price">QUOTE PENDING</span></label>
+          <label class="feature-choice"><input type="checkbox" data-feature="permanent-publication"><span class="feature-copy"><strong>Permanent metadata and artwork publication</strong><small>One-time publication cost. Canonical files remain independent of subscription renewal.</small></span><span class="feature-price">QUOTE PENDING</span></label>
+          <label class="feature-choice"><input type="checkbox" data-feature="external-registration"><span class="feature-copy"><strong>External directory or registry submission</strong><small>Third-party charges only when applicable. Submission is not approval or guaranteed display.</small></span><span class="feature-price">QUOTE PENDING</span></label>
+          <label class="feature-choice"><input type="checkbox" data-feature="liquidity-integration"><span class="feature-copy"><strong>Liquidity or exchange integration</strong><small>Optional and separate from declaring a reference price. Liquidity capital and protocol fees are disclosed separately.</small></span><span class="feature-price">QUOTE PENDING</span></label>
+          <label class="feature-choice"><input type="checkbox" data-feature="token-continuity"><span class="feature-copy"><strong>Token Continuity managed service</strong><small>Annual subscription for AstroCrown-managed mirrors, metadata monitoring, directory maintenance and support. The token and canonical permanent publication remain independent if service lapses.</small></span><span class="feature-price">ANNUAL · QUOTE PENDING</span></label>
+        </div>
+        <div class="quote-summary" id="quote-summary" aria-live="polite">
+          <div class="quote-total"><span>Required token-generation service</span><strong class="quote-pending">Quote pending</strong></div>
+          <div class="quote-total"><span>Selected network fee</span><strong class="quote-pending">Quote pending</strong></div>
+          <div class="quote-total"><span>One-time total</span><strong class="quote-pending">Not yet calculable</strong></div>
+          <div class="quote-total"><span>Annual recurring total</span><strong class="quote-pending">Not selected / not priced</strong></div>
+        </div>
+        <div class="quote-note">No verified provider price book or live network fee service is connected in this preview. Therefore the quote remains pending and checkout is unavailable. Missing amounts are never treated as zero; different currencies are not combined into a misleading total. Any shared infrastructure/bootstrap contribution will be shown separately only when this order genuinely requires it.</div>
+      </div>
+    </section>
+    <p class="footer-note">A creator-declared reference price is not an observed market price, guaranteed redemption value or executable trading quote. Creating a token or setting its declared price does not require an exchange or liquidity pool. The AI website generator for token projects is a separate future capability.</p>
   </main>
   <script type="module" src="./composer.js"></script>
 </body>

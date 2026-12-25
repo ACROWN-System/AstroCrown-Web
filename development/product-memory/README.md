@@ -60,14 +60,14 @@ Passing validation establishes structural integrity only. It does not prove the 
 
 ## Initial status
 
-The initial records distinguish the owner's approved priorities from future candidates. The Living Market Laboratory and Market Time Machine remain research candidates. No claim is made that either is globally unique or implemented. The homepage and Genesis Programme remain the accepted owner-approved launch priority under DEC-0003. A separate, additive Token Generator workstream was opened on 2026-12-25 at the user's direction: Solana Devnet Token Generator foundation first, ACROWN-DEV second. This does not silently supersede DEC-0003 or assert project-owner approval. The AI website generator for token projects is a later, separate capability.
+The initial records distinguish the owner's approved priorities from future candidates. The Living Market Laboratory and Market Time Machine remain research candidates. No claim is made that either is globally unique or implemented. The homepage and Genesis Programme remain the accepted owner-approved launch priority under DEC-0003. A separate, additive Token Generator workstream was opened on 2026-12-25 at the user's direction: Mainnet-first multichain composer, chain capability registry and transparent feature-pricing model; ACROWN-DEV on Solana DevNet is a later chain-specific qualification. This does not silently supersede DEC-0003 or assert project-owner approval. The AI website generator for token projects is a later, separate capability.
 
 
 ## Additional development workstream — Token Generator (2026-12-25)
 
-The Token Generator is being developed as an additive candidate workstream while the accepted homepage/Genesis decision remains intact. Its initial implementation is isolated from the account/Genesis Worker and uses a deterministic Solana Devnet configuration preview before any wallet-signing or deployment integration.
+The Token Generator is an additive candidate workstream; the accepted homepage/Genesis decision remains intact. Mainnet is the default mode in one multichain NOVA Token Composer, with Testnet and DevNet available as alternatives. Only independently qualified adapters may be selected. The current Solana path is a local configuration preview only; it does not connect a wallet, access an RPC, estimate live fees, deploy, charge or publish.
 
-- Capability: `CAP-0016`
-- First work package: `RM-0011` — Solana-first Token Generator foundation.
-- Second work package: `RM-0012` — ACROWN-DEV on Solana Devnet, dependent on the first.
+- Capability: `CAP-0016` — remains a candidate, not an owner-approved capability.
+- First work package: `RM-0011` — Mainnet-first multichain composer, declared reference pricing and transparent feature quotes.
+- Second work package: `RM-0012` — ACROWN-DEV on Solana DevNet, dependent on chain-specific qualification.
 - AI website generation for token projects is explicitly deferred to a separate future capability.

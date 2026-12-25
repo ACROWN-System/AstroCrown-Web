@@ -12,6 +12,13 @@ const validConfig = (overrides = {}) => ({
   ...overrides
 });
 
+test("defaults the Solana configuration preview to Mainnet and supports explicit test modes", () => {
+  assert.equal(validateTokenConfiguration(validConfig()).config.network,"solana-mainnet-beta");
+  assert.equal(validateTokenConfiguration(validConfig({network:"solana-testnet"})).config.network,"solana-testnet");
+  assert.equal(validateTokenConfiguration(validConfig({network:"solana-devnet"})).config.network,"solana-devnet");
+  assert.equal(buildSolanaInstructionPlan(validConfig({network:"solana-devnet"})).network,"solana-devnet");
+  assert.equal(validateTokenConfiguration(validConfig({network:"ethereum-mainnet"})).ok,false);
+});
 test("parses exact decimal amounts into base units without floating-point arithmetic", () => {
   assert.equal(parseInitialSupply("1,234,567.123456",6).baseUnits,"1234567123456");
 });

@@ -42,6 +42,8 @@ const allowlist = [
   "token-generator/index.html",
   "token-generator/composer.js",
   "token-generator/solana-token-config.mjs",
+  "token-generator/chain-capabilities.mjs",
+  "token-generator/pricing.mjs",
 ];
 
 await rm(publicRoot, { recursive: true, force: true });
@@ -101,8 +103,8 @@ for (const relativePath of allowlist) {
     await writeFile(destination, html, "utf8");
   } else if (relativePath === "token-generator/index.html") {
     let html = await readFile(source, "utf8");
-    const sourceRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · SOLANA DEVNET · NO TRANSACTIONS</span></div>';
-    const stagingRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>STAGING · SOLANA DEVNET · NO TRANSACTIONS</span></div>';
+    const sourceRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS</span></div>';
+    const stagingRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>STAGING · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS</span></div>';
     html = replaceExactlyOnce(html, sourceRibbon, stagingRibbon, "Token Generator staging ribbon");
     html = replaceExactlyOnce(html,
       '<meta name="astro-page-environment" content="DEVELOPMENT">',
@@ -110,14 +112,14 @@ for (const relativePath of allowlist) {
       "Token Generator hosting environment");
     html = replaceExactlyOnce(html,
       'content="token-generator-2026-12-25-v1"',
-      'content="token-generator-2026-12-25-v2"',
+      'content="token-generator-2026-12-25-v3"',
       "Token Generator notice version");
     html = updatePageStatusConfig(html, (config) => {
       config.environment = "STAGING";
-      config.noticeVersion = "token-generator-2026-12-25-v2";
+      config.noticeVersion = "token-generator-2026-12-25-v3";
       config.deploymentVersion = stagingBuildVersion;
-      config.readinessLabel = "STAGING · SOLANA DEVNET · CONFIGURATION PREVIEW ONLY";
-      config.restrictedActions.push("Staging publication does not enable wallet signing, Devnet deployment, Mainnet deployment or payments.");
+      config.readinessLabel = "STAGING · MAINNET DEFAULT · MULTICHAIN CONFIGURATION PREVIEW";
+      config.restrictedActions.push("Staging publication does not enable wallet signing, RPC access, token deployment, payments, permanent publication, external registration or liquidity.");
     }, "Token Generator staging status");
     await writeFile(destination, html, "utf8");
   } else if (relativePath === "coming-soon.html") {
