@@ -347,6 +347,86 @@
         }
       ],
       "notes": "The structural gate does not replace substantive evidence review or owner approval."
+    },
+    {
+      "id": "RM-0011",
+      "title": "Build the Solana-first AI/SI Token Generator foundation",
+      "status": "in_progress",
+      "created_at": "2026-12-25",
+      "updated_at": "2026-12-25",
+      "priority": "next",
+      "objective": "Create an AstroCrown-owned, provider-neutral Token Generator foundation with a free Solana Devnet configuration preview first, then qualify wallet-signed testnet deployment; retain a separately gated Mainnet path.",
+      "capability_refs": [
+        "CAP-0016"
+      ],
+      "decision_refs": [],
+      "depends_on": [],
+      "entry_gates": [
+        "Keep the existing wallet/account and Genesis implementation unchanged and separate.",
+        "Use exact current Solana program/SDK documentation to choose the execution adapter before implementing transactions.",
+        "Define token-program and token-standard scope explicitly; do not imply all extensions are available.",
+        "Keep Mainnet, payment, commercial providers and production resources disabled."
+      ],
+      "exit_criteria": [
+        "A separate Token Generator subsystem and deterministic configuration validator exist.",
+        "The Solana Devnet preview displays accurate mint configuration and a non-executable instruction plan.",
+        "Boundary, supply precision, u64 and authority-policy tests pass.",
+        "The staging asset allowlist publishes only the intended preview files with explicit STAGING/Devnet-only status.",
+        "No account/Genesis Worker API, D1 database, treasury, payment or deployment permission is modified."
+      ],
+      "blockers": [
+        "Wallet-signed Devnet deployment, token metadata extensions and wallet compatibility remain later milestones.",
+        "The exact ACROWN-DEV supply, decimals, token program, authorities and metadata requirements must be reconciled with the authoritative ACROWN specification before deployment."
+      ],
+      "evidence": [
+        {
+          "kind": "repository_record",
+          "reference": "development/token-generator/README.md"
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/token-generator/SOLANA-DEVNET-MVP-ARCHITECTURE.md"
+        }
+      ],
+      "notes": "This workstream is additive and does not silently change the accepted homepage/Genesis priority in DEC-0003. Public Mainnet activation is outside this roadmap item."
+    },
+    {
+      "id": "RM-0012",
+      "title": "Create and qualify ACROWN-DEV on Solana Devnet",
+      "status": "candidate",
+      "created_at": "2026-12-25",
+      "updated_at": "2026-12-25",
+      "priority": "next",
+      "objective": "Use the qualified Token Generator to deploy a clearly identified ACROWN-DEV test mint and validate wallet visibility, transfers, authority behavior, metadata and later exchange integrations.",
+      "capability_refs": [
+        "CAP-0016"
+      ],
+      "decision_refs": [],
+      "depends_on": [
+        "RM-0011"
+      ],
+      "entry_gates": [
+        "RM-0011's Solana Devnet deployment and wallet-signing qualification is complete.",
+        "The authoritative ACROWN token specification is reconciled with Solana supply precision and u64 base-unit limits.",
+        "ACROWN-DEV is clearly differentiated from any future ACROWN Mainnet mint."
+      ],
+      "exit_criteria": [
+        "A separate ACROWN-DEV mint is created on Solana Devnet using explicit, reviewed parameters.",
+        "Initial supply, decimals, mint authority and freeze authority are verified against the deployment record.",
+        "Wallet balances, transfers, transaction finality and metadata behavior are tested.",
+        "No Mainnet asset, treasury, payment or production database is used."
+      ],
+      "blockers": [
+        "ACROWN-DEV deployment has not been authorized or implemented in this foundation slice.",
+        "Final token parameters require authoritative specification review."
+      ],
+      "evidence": [
+        {
+          "kind": "repository_record",
+          "reference": "development/token-generator/SOLANA-DEVNET-MVP-ARCHITECTURE.md"
+        }
+      ],
+      "notes": "Second development milestone after the Token Generator foundation. Token-specific AI website generation is a separate future capability and is not included."
     }
   ]
 }

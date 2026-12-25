@@ -60,4 +60,14 @@ Passing validation establishes structural integrity only. It does not prove the 
 
 ## Initial status
 
-The initial records distinguish the owner's approved priorities from future candidates. The Living Market Laboratory and Market Time Machine remain research candidates. No claim is made that either is globally unique or implemented. The first immediate priority remains the homepage and Genesis Programme experience.
+The initial records distinguish the owner's approved priorities from future candidates. The Living Market Laboratory and Market Time Machine remain research candidates. No claim is made that either is globally unique or implemented. The homepage and Genesis Programme remain the accepted owner-approved launch priority under DEC-0003. A separate, additive Token Generator workstream was opened on 2026-12-25 at the user's direction: Solana Devnet Token Generator foundation first, ACROWN-DEV second. This does not silently supersede DEC-0003 or assert project-owner approval. The AI website generator for token projects is a later, separate capability.
+
+
+## Additional development workstream — Token Generator (2026-12-25)
+
+The Token Generator is being developed as an additive candidate workstream while the accepted homepage/Genesis decision remains intact. Its initial implementation is isolated from the account/Genesis Worker and uses a deterministic Solana Devnet configuration preview before any wallet-signing or deployment integration.
+
+- Capability: `CAP-0016`
+- First work package: `RM-0011` — Solana-first Token Generator foundation.
+- Second work package: `RM-0012` — ACROWN-DEV on Solana Devnet, dependent on the first.
+- AI website generation for token projects is explicitly deferred to a separate future capability.

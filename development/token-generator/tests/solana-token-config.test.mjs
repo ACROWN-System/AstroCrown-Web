@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { MAX_U64, buildSolanaInstructionPlan, parseInitialSupply, validateTokenConfiguration } from "../solana-token-config.mjs";
+
+const validConfig = (overrides = {}) => ({
+  name:"Example Token",
+  symbol:"EXAMPLE",
+  decimals:6,
+  initialSupply:"1000000",
+  mintAuthorityPolicy:"retain",
+  freezeAuthority:"none",
+  ...overrides
+});
+
+test("parses exact decimal amounts into base units without floating-point arithmetic", () => {
+  assert.equal(parseInitialSupply("1,234,567.123456",6).baseUnits,"1234567123456");
+});
+test("accepts u64 maximum and rejects the next base unit", () => {
+  assert.equal(parseInitialSupply(MAX_U64.toString(),0).baseUnits,MAX_U64.toString());
+  assert.throws(() => parseInitialSupply((MAX_U64+1n).toString(),0),/u64 maximum/);
+});
+test("rejects fractional precision greater than selected decimals", () => {
+  assert.throws(() => parseInitialSupply("1.0001",3),/only 3 decimals/);
+});
+test("rejects malformed thousands separators and scientific notation", () => {
+  assert.throws(() => parseInitialSupply("12,34,567",0),/Thousands separators/);
+  assert.throws(() => parseInitialSupply("1e6",0),/Thousands separators/);
+});
+test("4 quadrillion whole tokens fit with three decimals but not four", () => {
+  assert.equal(parseInitialSupply("4000000000000000",3).baseUnits,"4000000000000000000");
+  assert.throws(() => parseInitialSupply("4000000000000000",4),/u64 maximum/);
+});
+test("rejects invalid symbol, decimals and unsupported authority policy", () => {
+  const result = validateTokenConfiguration(validConfig({symbol:"A CROWN",decimals:10,mintAuthorityPolicy:"admin"}));
+  assert.equal(result.ok,false);
+  assert.match(result.errors.join(" "),/Symbol/);
+  assert.match(result.errors.join(" "),/Decimals/);
+  assert.match(result.errors.join(" "),/mint-authority/);
+});
+test("reports retained mint and freeze authority as explicit warnings", () => {
+  const result = validateTokenConfiguration(validConfig({freezeAuthority:"creator"}));
+  assert.equal(result.ok,true);
+  assert.match(result.warnings.join(" "),/additional supply/);
+  assert.match(result.warnings.join(" "),/freeze authority/);
+});
+test("builds a non-executable plan and revokes mint authority only after initial mint", () => {
+  const plan = buildSolanaInstructionPlan(validConfig({mintAuthorityPolicy:"revoke-after-initial-mint"}));
+  assert.equal(plan.ok,true);
+  assert.equal(plan.executable,false);
+  assert.deepEqual(plan.steps.map(step=>step.id),["create-mint","derive-recipient-account","mint-initial-supply","revoke-mint-authority"]);
+  assert.match(plan.note,/No blockchain SDK instruction objects/);
+});
+test("zero initial supply omits recipient-account and mint steps", () => {
+  const plan = buildSolanaInstructionPlan(validConfig({initialSupply:"0"}));
+  assert.deepEqual(plan.steps.map(step=>step.id),["create-mint"]);
+});
+test("invalid configuration never produces a plan", () => {
+  const plan = buildSolanaInstructionPlan(validConfig({initialSupply:"1000000000000000000000000"}));
+  assert.equal(plan.ok,false);
+  assert.equal(plan.executable,false);
+  assert.deepEqual(plan.steps,[]);
+});

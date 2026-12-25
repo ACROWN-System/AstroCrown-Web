@@ -1,0 +1,54 @@
+name: Token Generator Solana Devnet Foundation Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "development/token-generator/**"
+      - "development/account-continuity/worker/scripts/build-staging-site.mjs"
+      - "development/account-continuity/worker/scripts/test-staging-site-build.mjs"
+      - ".github/workflows/token-generator-foundation-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "development/token-generator/**"
+      - "development/account-continuity/worker/scripts/build-staging-site.mjs"
+      - "development/account-continuity/worker/scripts/test-staging-site-build.mjs"
+      - ".github/workflows/token-generator-foundation-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: token-generator-foundation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate Solana Devnet configuration preview and staging publication
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check development/token-generator/solana-token-config.mjs
+          node --check development/token-generator/composer.js
+
+      - name: Run deterministic token configuration tests
+        run: node --test development/token-generator/tests/*.test.mjs
+
+      - name: Build the explicitly allowlisted staging site
+        run: node development/account-continuity/worker/scripts/build-staging-site.mjs
+
+      - name: Verify staging publication boundaries
+        run: node --test development/account-continuity/worker/scripts/test-staging-site-build.mjs

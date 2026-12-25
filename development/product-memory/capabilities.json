@@ -576,6 +576,53 @@
       "decision_ref": "DEC-0001",
       "uniqueness_claim": "not_claimed",
       "notes": "Internal development capability; it is not a public user-facing service."
+    },
+    {
+      "id": "CAP-0016",
+      "title": "AI/SI Token Generator and portable token identity",
+      "status": "candidate",
+      "created_at": "2026-12-25",
+      "updated_at": "2026-12-25",
+      "service_pillar": "cross_cutting",
+      "problem": "Token creators need a guided, technically accurate way to configure, validate, deploy and publish token identities without assembling disconnected blockchain tools and metadata workflows.",
+      "user_benefit": "Users can begin with a free test-network workflow, inspect the exact network-specific configuration and transaction plan, and later use independently qualified mainnet deployment and identity services.",
+      "distinctive_value": "A chain-adapter architecture with NOVA's visible composition experience, deterministic validation, wallet-controlled signing, portable metadata, evidence-based wallet/platform compatibility and clear separation between token deployment, identity publication, liquidity and external listing.",
+      "stage": "next",
+      "repeat_use": "Creators can manage token configurations, deployments, identity packages, compatibility status and later metadata updates from one AstroCrown workspace.",
+      "distribution_mechanism": "Public test-network access, shareable token profiles, token-directory discovery and optional integrations with supported external platforms.",
+      "dependencies": [],
+      "evidence": [
+        {
+          "kind": "repository_record",
+          "reference": "development/token-generator/SOLANA-DEVNET-MVP-ARCHITECTURE.md"
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/ai-media-generator/README.md"
+        }
+      ],
+      "risks": [
+        "Do not imply that a configuration preview has created a token or submitted a blockchain transaction.",
+        "Do not confuse Solana mint state and instructions with per-token smart-contract source code.",
+        "Validate raw token supply using exact integer arithmetic and the Solana u64 base-unit limit.",
+        "Do not reuse staging account or Genesis databases, credentials, payment routes or authority.",
+        "Do not activate Mainnet, payments, paid providers or production services from this development milestone.",
+        "Token metadata publication does not guarantee display or approval by third-party wallets, explorers or exchanges.",
+        "External token listing, trading and liquidity provision are separate capabilities with independent readiness requirements.",
+        "Mainnet operation and public commercial activation require separately qualified production, security, operational and applicable launch gates."
+      ],
+      "acceptance_criteria": [
+        "The first supported adapter is explicitly scoped to Solana Devnet and its selected token program.",
+        "Token configuration validation uses exact integer/base-unit arithmetic and rejects u64 overflow before any transaction construction.",
+        "The visible NOVA composer accurately describes a Solana mint and instruction plan rather than displaying fictitious per-token contract code.",
+        "The first delivered preview performs no wallet connection, signature, payment, token deployment or transaction broadcast.",
+        "Testnet and Mainnet configuration, data, payment and deployment permissions are isolated.",
+        "The design preserves replaceable chain adapters and a later ACROWN-DEV qualification milestone.",
+        "Metadata, artwork, platform compatibility, external registration and liquidity are independently represented and never overpromised."
+      ],
+      "decision_ref": null,
+      "uniqueness_claim": "not_claimed",
+      "notes": "Candidate workstream opened at the user's direction. This record does not supersede accepted DEC-0003 or assert project-owner approval. The first implementation slice is a local deterministic Solana Devnet configuration/instruction-plan preview only. The AI website generator for token projects is explicitly deferred."
     }
   ]
 }
