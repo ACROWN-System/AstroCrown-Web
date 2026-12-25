@@ -86,10 +86,13 @@ test("Bitcoin provider adapters use documented direct wallet APIs and fail close
   assert.match(ui, /provider\.signMessage\(message, "bip322-simple"\)/);
   assert.match(ui, /provider\.request\("wallet_connect"/);
   assert.match(ui, /protocol: "BIP322"/);
-  assert.match(ui, /provider\.request\("getAddresses"/);
+  assert.match(ui, /provider\.request\("getAddresses"\)/);
+  assert.doesNotMatch(ui, /provider\.request\("getAddresses",/,
+    "Leather getAddresses accepts no request parameters");
   assert.match(ui, /type: "bip322"/);
   assert.match(ui, /paymentType: account\.addressFormat === "bitcoin-p2tr-single-key" \? "p2tr" : "p2wpkh"/);
   assert.match(ui, /if \(forceRefresh !== true && entry\.bitcoinNetwork === "mainnet" &&\s*Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
+  assert.match(ui, /connectBitcoinWallet\(entry, entry\.kind !== "leather" \|\| !requestedAddress\)/);
   assert.match(ui, /typeof item\.derivationPath !== "string"/);
 });
 
