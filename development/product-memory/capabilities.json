@@ -576,6 +576,63 @@
       "decision_ref": "DEC-0001",
       "uniqueness_claim": "not_claimed",
       "notes": "Internal development capability; it is not a public user-facing service."
+    },
+    {
+      "id": "CAP-0016",
+      "title": "AI/SI Token Generator and portable token identity",
+      "status": "candidate",
+      "created_at": "2026-12-25",
+      "updated_at": "2026-12-25",
+      "service_pillar": "cross_cutting",
+      "problem": "Token creators need one accurate, multichain-guided workflow to configure real tokens by default, test separately when needed, state a creator-declared reference price, and understand the full incremental cost of every selected feature before payment.",
+      "user_benefit": "Users begin in Mainnet configuration by default, can switch to Testnet or DevNet, choose only qualified chain adapters, declare a reference price without buying exchange/liquidity services, and inspect required, optional, conditional, one-time and recurring cost lines before committing.",
+      "distinctive_value": "One provider-neutral NOVA Token Composer with qualified chain-specific adapters, explicit declared-versus-market price semantics, exact amount arithmetic, verified quote provenance, feature-by-feature optional pricing, currency/cadence-separated totals, and portable token identity/continuity.",
+      "stage": "next",
+      "repeat_use": "Creators can manage token configurations, deployments, identity packages, compatibility status and later metadata updates from one AstroCrown workspace.",
+      "distribution_mechanism": "Public test-network access, shareable token profiles, token-directory discovery and optional integrations with supported external platforms.",
+      "dependencies": [],
+      "evidence": [
+        {
+          "kind": "repository_record",
+          "reference": "development/token-generator/README.md"
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/token-generator/MULTICHAIN-MAINNET-FIRST-ARCHITECTURE.md"
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/ai-media-generator/README.md"
+        }
+      ],
+      "risks": [
+        "Do not imply that a configuration preview has created a token or submitted a blockchain transaction.",
+        "Do not present an unqualified chain as selectable or infer support from shared token standards.",
+        "Use adapter-specific exact integer, supply, decimal and authority constraints; never assume all chains share Solana u64 rules.",
+        "Do not reuse staging account or Genesis databases, credentials, payment routes, treasury or authority.",
+        "Do not embed guessed service, provider, network, storage or subscription rates; absent verified quotes remain pending and block payable confirmation.",
+        "Keep creator-declared reference price distinct from observed market price, executable trading price and redemption value.",
+        "Do not silently alter supply, balances or authorities when a declared price changes.",
+        "Permanent canonical metadata must remain independent of recurring Token Continuity service renewal.",
+        "External directory submission, listing, liquidity and trading are distinct services; none is guaranteed by token creation.",
+        "Mainnet wallet signing, deployment, payments and commercial activation require chain-specific technical, security, pricing, operational and launch qualification."
+      ],
+      "acceptance_criteria": [
+        "Mainnet is the default operating mode; Testnet and DevNet are explicit alternatives.",
+        "A single chain capability registry and provider-neutral composer allow only qualified adapters to be selected; candidate networks remain clearly unavailable.",
+        "Every enabled adapter owns its own token standards, network identity, wallet, metadata, fee, transaction, finality and recovery semantics.",
+        "The current Solana configuration preview uses exact BigInt/base-unit arithmetic and rejects u64 overflow before transaction construction.",
+        "A user can set or omit a creator-declared reference price without creating an exchange or liquidity pool; its display is never confused with market or executable price.",
+        "Required, optional and conditional feature costs are itemized; optional features require explicit opt-in and show their incremental quoted amount.",
+        "One-time costs, recurring subscriptions and network fees are separated; totals are grouped by currency and cadence without unverified conversions.",
+        "Every quote exposes fixed-versus-estimate status, source, timestamp and expiry; missing required or selected prices remain pending rather than zero.",
+        "The configuration and feature selections can be saved locally without exposing wallet secrets or claiming an account-backed server order.",
+        "The current static preview does not connect a wallet, call an RPC, sign, pay, deploy, publish permanent metadata, bill subscriptions or provide liquidity.",
+        "The staging build publishes only the explicit Token Generator assets and leaves account/Genesis Worker, D1, treasury and production resources unchanged."
+      ],
+      "decision_ref": null,
+      "uniqueness_claim": "not_claimed",
+      "notes": "Candidate workstream opened at the user's direction. This record does not supersede the accepted homepage/Genesis priority or assert project-owner approval. Mainnet is the composer default, not a production authorization. The current Solana adapter is a non-executable local configuration preview. Actual chain deployment, trusted price ingestion, payment, permanent publication and continuity service remain separately gated."
     }
   ]
 }

@@ -347,6 +347,95 @@
         }
       ],
       "notes": "The structural gate does not replace substantive evidence review or owner approval."
+    },
+    {
+      "id": "RM-0011",
+      "title": "Build the Mainnet-first multichain AI/SI Token Generator foundation",
+      "status": "in_progress",
+      "created_at": "2026-12-25",
+      "updated_at": "2026-12-25",
+      "priority": "next",
+      "objective": "Build one provider-neutral NOVA Token Composer with Mainnet selected by default, Testnet and DevNet alternatives, a qualified-chain capability registry, creator-declared reference price semantics, and transparent feature-by-feature cost/recurring quote previews. Keep real wallet, payment, deployment and production paths disabled until qualified.",
+      "capability_refs": [
+        "CAP-0016"
+      ],
+      "decision_refs": [],
+      "depends_on": [],
+      "entry_gates": [
+        "Keep the existing wallet/account and Genesis implementation, pinned D1 identities, treasury and payment acceptance unchanged and separate.",
+        "Use one chain capability registry and chain-specific adapters; display candidates without claiming they are implemented.",
+        "Use exact, adapter-specific integer/base-unit arithmetic and reject invalid values before any transaction could be constructed.",
+        "Keep Mainnet as the default UI mode, but do not treat a mode selection as wallet, payment, deployment or production authorization.",
+        "Use actual trusted provider/network quote sources for payable prices; never embed guessed rates or treat missing prices as zero.",
+        "Keep service prices, network gas, conditional shared bootstrap, optional one-time features and recurring services separately itemized.",
+        "Keep live market-price data distinct from creator-declared reference price; no exchange or liquidity integration is required to declare a price."
+      ],
+      "exit_criteria": [
+        "One Mainnet-first composer provides explicit Mainnet, Testnet and DevNet modes and a registry that prevents unqualified chains from being selected.",
+        "Solana local configuration preview accurately presents mint state and a non-executable plan; exact supply arithmetic and adapter limits are tested.",
+        "Creator-declared reference price can be set or omitted without changing supply, balances, authority or implying a tradable price.",
+        "Feature quote model itemizes required, optional and conditional costs, explicitly opts in optional features, separates recurring from one-time charges and groups totals by currency/cadence.",
+        "Missing required or selected quote amounts remain pending; the quote engine never fabricates zero prices or silently combines different assets.",
+        "Local configuration saving stores no wallet secret, private key, recovery phrase, signature or server order.",
+        "Staging asset allowlist publishes only the intended Mainnet-first preview assets and explicit STAGING status.",
+        "No account/Genesis Worker API, D1 identifier, treasury, payment acceptance or production resource is modified."
+      ],
+      "blockers": [
+        "Every additional chain needs its own researched standard, SDK, wallet, network, fee, metadata, finality and recovery qualification.",
+        "Mainnet transaction signing, RPC deployment, live gas estimation, payment, durable job recovery, security and operations are not implemented.",
+        "Trusted provider price ingestion and production cost calculations are not connected; all payable line items remain quote-pending.",
+        "Permanent metadata publication, wallet/platform compatibility and annual continuity-service delivery remain later qualification work."
+      ],
+      "evidence": [
+        {
+          "kind": "repository_record",
+          "reference": "development/token-generator/README.md"
+        },
+        {
+          "kind": "repository_record",
+          "reference": "development/token-generator/MULTICHAIN-MAINNET-FIRST-ARCHITECTURE.md"
+        }
+      ],
+      "notes": "This additive candidate workstream does not silently supersede the accepted homepage/Genesis priority and does not assert project-owner approval. Mainnet is the default UI mode only. Actual deployment and checkout remain disabled until their own gates pass."
+    },
+    {
+      "id": "RM-0012",
+      "title": "Create and qualify ACROWN-DEV on Solana DevNet",
+      "status": "candidate",
+      "created_at": "2026-12-25",
+      "updated_at": "2026-12-25",
+      "priority": "next",
+      "objective": "After the multichain Token Generator architecture and Solana adapter are independently qualified for test-network transactions, create a clearly identified ACROWN-DEV test mint and validate wallet visibility, transfers, authority behavior, metadata and later exchange integrations.",
+      "capability_refs": [
+        "CAP-0016"
+      ],
+      "decision_refs": [],
+      "depends_on": [
+        "RM-0011"
+      ],
+      "entry_gates": [
+        "RM-0011 architecture and the Solana adapter's SDK, wallet-signing, DevNet fee, execution and independent verification work are qualified.",
+        "The authoritative ACROWN token specification is reconciled with Solana supply precision and u64 base-unit limits.",
+        "ACROWN-DEV is clearly differentiated from any future ACROWN Mainnet mint.",
+        "Only an explicit DevNet wallet transaction confirmation is used; no Mainnet asset, treasury or production route is involved."
+      ],
+      "exit_criteria": [
+        "A separate ACROWN-DEV mint is created on Solana Devnet using explicit, reviewed parameters.",
+        "Initial supply, decimals, mint authority and freeze authority are verified against the deployment record.",
+        "Wallet balances, transfers, transaction finality and metadata behavior are tested.",
+        "No Mainnet asset, treasury, payment or production database is used."
+      ],
+      "blockers": [
+        "ACROWN-DEV deployment has not been authorized or implemented in this foundation slice.",
+        "Final token parameters require authoritative specification review."
+      ],
+      "evidence": [
+        {
+          "kind": "repository_record",
+          "reference": "development/token-generator/MULTICHAIN-MAINNET-FIRST-ARCHITECTURE.md"
+        }
+      ],
+      "notes": "Second, chain-specific test-network milestone after the provider-neutral Token Generator foundation. It does not make Solana the only supported chain or make Testnet/DevNet the product's default. Token-specific AI website generation remains separate."
     }
   ]
 }

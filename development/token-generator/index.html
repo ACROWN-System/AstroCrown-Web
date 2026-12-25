@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en" class="page-status-pending">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081426">
+  <meta name="description" content="AstroCrown AI/SI Token Generator — Mainnet-first multichain token configuration and transparent feature quote preview. No wallet, payment or deployment is enabled.">
+  <meta name="astro-page-id" content="token-generator">
+  <meta name="astro-page-environment" content="DEVELOPMENT">
+  <meta name="astro-page-notice-version" content="token-generator-2026-12-25-v3">
+  <script type="application/json" id="astro-page-status-config">{"schemaVersion":1,"pageId":"token-generator","pageName":"AI/SI Token Generator","environment":"DEVELOPMENT","noticeVersion":"token-generator-2026-12-25-v3","deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD","readinessState":"CONFIGURATION_PREVIEW_ONLY","readinessLabel":"MAINNET DEFAULT · MULTICHAIN CONFIGURATION PREVIEW","availableActions":["Choose Mainnet by default or deliberately switch to Testnet or DevNet.","Preview the Solana configuration for the selected operating mode.","Declare a reference price per token without creating an exchange or liquidity pool.","Select optional identity and managed-service features and inspect their individual quote status.","Save the current configuration and feature selections in this browser."],"restrictedActions":["No wallet connection, RPC request, signature, transaction, deployment or broadcast is implemented.","No verified provider price book is connected; required and selected feature prices remain pending.","Checkout and payment are unavailable. Mainnet selection is not transaction or production authorization.","Candidate chains remain unavailable until their adapters and capabilities are independently qualified.","Declared reference prices are not observed market prices, guaranteed redemption values or executable trading quotes."],"actionCapabilities":[{"id":"configure-token","label":"Configure token","state":"ENABLED"},{"id":"operating-mode","label":"Choose Mainnet, Testnet or DevNet","state":"ENABLED"},{"id":"chain-selection","label":"Select a qualified chain configuration","state":"ENABLED"},{"id":"declared-reference-price","label":"Set a creator-declared reference price","state":"ENABLED"},{"id":"feature-pricing-preview","label":"Review feature-by-feature quote","state":"ENABLED"},{"id":"local-save","label":"Save configuration in this browser","state":"ENABLED"},{"id":"wallet-connection","label":"Connect wallet","state":"NOT_YET_AVAILABLE"},{"id":"mainnet-deployment","label":"Deploy token on Mainnet","state":"NOT_YET_AVAILABLE"},{"id":"payments","label":"Pay for token generation","state":"NOT_YET_AVAILABLE"},{"id":"liquidity","label":"Create liquidity pool","state":"NOT_YET_AVAILABLE"}],"technicalBoundary":"Mainnet is the default mode in the configuration preview only. Only the Solana local configuration/instruction-plan adapter is selectable; no wallet, RPC, fee service, transaction, payment, deployment, permanent publication, subscription billing or exchange integration is connected."}</script>
+  <title>AstroCrown — AI/SI Token Generator</title>
+  <style>
+    :root{color-scheme:dark;--bg:#050914;--panel:#0b192c;--panel2:#10233b;--line:rgba(153,178,213,.19);--ink:#f2f5fb;--muted:#a3b1c5;--gold:#ffd700;--green:#20c878;--yellow:#ffd24a;--red:#e5484d}
+    *{box-sizing:border-box}html{min-width:320px;background:var(--bg)}body{margin:0;min-width:320px;color:var(--ink);background:radial-gradient(ellipse at 14% 0%,rgba(22,52,90,.28),transparent 34rem),linear-gradient(180deg,#050914,#081426 55%,#050914);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    button,input,select{font:inherit}button,a,input,select{-webkit-tap-highlight-color:transparent}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+    .ribbon{display:flex;justify-content:center;align-items:center;gap:9px;min-height:30px;padding:6px 14px;background:#060d18;border-bottom:1px solid rgba(255,255,255,.06);color:#d8e3f4;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;text-align:center}.dot{width:7px;height:7px;border-radius:50%;background:var(--yellow);box-shadow:0 0 10px rgba(255,210,74,.5)}
+    header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px clamp(16px,3vw,38px);border-bottom:1px solid var(--line);background:rgba(8,20,38,.94)}
+    .brand{font-weight:850;letter-spacing:.07em}.brand span{color:var(--gold)}.mode-chip{border:1px solid rgba(32,200,120,.35);border-radius:999px;padding:6px 11px;color:#8be4b7;font-size:11px;font-weight:800;letter-spacing:.07em}
+    main{width:min(1440px,100%);margin:0 auto;padding:clamp(20px,3vw,38px) clamp(14px,3vw,36px) 52px}
+    .intro{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:22px}.eyebrow{margin:0 0 7px;color:var(--gold);font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:800}h1{margin:0;font-size:clamp(27px,4vw,42px);line-height:1.1;letter-spacing:-.035em}.subtitle{max-width:720px;margin:11px 0 0;color:var(--muted);font-size:14px}
+    .network-card{min-width:210px;border:1px solid var(--line);border-radius:14px;padding:12px 15px;background:linear-gradient(145deg,rgba(16,35,59,.9),rgba(8,20,38,.9))}.network-card small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.12em}.network-card strong{display:block;margin-top:3px;font-size:15px}
+    .notice{display:flex;gap:11px;align-items:flex-start;padding:13px 15px;margin:0 0 20px;border:1px solid rgba(255,210,74,.25);border-radius:12px;background:rgba(255,210,74,.055);color:#e9dfbd}.notice strong{display:block;color:#ffe69a}.notice p{margin:3px 0 0;color:#bdc5d3;font-size:12px}
+    .workspace{display:grid;grid-template-columns:minmax(280px,.85fr) minmax(380px,1.15fr);gap:18px;align-items:start}.card{min-width:0;border:1px solid var(--line);border-radius:16px;background:linear-gradient(165deg,rgba(13,29,50,.97),rgba(7,17,31,.97));box-shadow:0 15px 36px rgba(0,0,0,.15)}.card-head{padding:17px 18px;border-bottom:1px solid var(--line)}.card-head h2{margin:0;font-size:16px}.card-head p{margin:4px 0 0;color:var(--muted);font-size:12px}.card-body{padding:18px}
+    .field{margin-bottom:15px}.field label{display:block;margin-bottom:6px;font-size:12px;font-weight:750;color:#dce6f4}.field input,.field select{width:100%;min-height:42px;border:1px solid var(--line);border-radius:9px;background:#07111f;color:var(--ink);padding:9px 11px}.field small{display:block;margin-top:5px;color:var(--muted);font-size:11px}
+    .fields-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field:last-child{margin-bottom:0}
+    .section-label{margin:19px 0 10px;padding-top:15px;border-top:1px solid var(--line);font-size:10px;font-weight:850;letter-spacing:.14em;color:var(--gold);text-transform:uppercase}
+    .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;padding:11px;border-radius:10px;background:rgba(255,255,255,.025);border:1px solid rgba(153,178,213,.11)}.toggle-row label{font-size:12px;font-weight:700}.toggle-row select{width:min(190px,55%);min-height:36px;border-radius:8px;border:1px solid var(--line);background:#07111f;color:var(--ink);padding:6px}
+    .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px}.button{border:1px solid rgba(255,215,0,.35);border-radius:9px;padding:10px 14px;background:var(--gold);color:#171b23;font-weight:850;font-size:12px;cursor:pointer}.button.secondary{background:rgba(255,255,255,.04);border-color:var(--line);color:#e5ecf7}.button:disabled{opacity:.35;cursor:not-allowed}
+    .viewer-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.viewer-toolbar span{font-size:10px;color:var(--muted);font-weight:800;letter-spacing:.11em;text-transform:uppercase}.viewer{overflow:hidden;border:1px solid rgba(153,178,213,.16);border-radius:12px;background:#040a13}
+    .viewer-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;background:#091627;border-bottom:1px solid rgba(153,178,213,.12)}.viewer-top small{font-size:10px;color:var(--muted)}.live-dot{width:7px;height:7px;display:inline-block;border-radius:50%;background:var(--green);margin-right:6px}
+    .plan{list-style:none;padding:12px;margin:0;counter-reset:plan;min-height:290px}.plan-step{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start;padding:11px 10px;border-radius:8px;color:#9eacc0;transition:background .2s ease,color .2s ease}.step-number{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:#70829c;font-size:11px;padding-top:2px}.step-copy strong{display:block;color:#c9d4e4;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-weight:700}.step-copy small{display:block;margin-top:4px;color:#8798af;font-size:11px;line-height:1.45}.plan-step.is-active{background:rgba(32,200,120,.12);box-shadow:inset 3px 0 var(--green);color:white}.plan-step.is-active .step-copy strong,.plan-step.is-active .step-number{color:#7ce0ac}.plan-step.is-complete .step-copy strong{color:#b8c8de}.plan-empty{padding:22px 12px;color:var(--muted);font-size:12px}
+    .progress-row{display:flex;justify-content:space-between;gap:10px;margin:13px 0 5px;color:var(--muted);font-size:11px}progress{width:100%;height:7px;appearance:none;border:0;border-radius:99px;overflow:hidden;background:#1a2b42}progress::-webkit-progress-bar{background:#1a2b42}progress::-webkit-progress-value{background:var(--green)}progress::-moz-progress-bar{background:var(--green)}
+    .status{margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.025);font-size:11px;color:var(--muted)}.status[data-tone=success]{border-color:rgba(32,200,120,.3);color:#a6ebc7}.status[data-tone=warning]{border-color:rgba(255,210,74,.3);color:#ffe69a}
+    .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.detail{padding:11px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid var(--line)}.detail small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.09em}.detail strong{display:block;margin-top:3px;font-size:12px;overflow-wrap:anywhere}
+    .message-panel{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px}.message-panel h3{margin:0 0 7px;font-size:11px;text-transform:uppercase;letter-spacing:.1em}.message-panel ul{margin:0;padding-left:18px;color:var(--muted);font-size:11px}.message-panel li+li{margin-top:4px}.errors h3{color:#ff9fa1}.warnings h3{color:#ffe69a}
+    .locked{margin-top:19px;padding:14px;border:1px dashed rgba(255,210,74,.28);border-radius:11px;background:rgba(255,210,74,.035)}.locked strong{display:flex;justify-content:space-between;gap:12px;align-items:center}.locked p{margin:6px 0 10px;color:var(--muted);font-size:11px}.locked button{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#111d2d;color:#8999ad;font-size:11px;font-weight:800;cursor:not-allowed}
+    .footer-note{margin-top:20px;color:#8292a8;font-size:11px;line-height:1.6}.footer-note a{color:#cfdbeb;text-decoration:underline;text-underline-offset:3px}
+    @media(max-width:850px){.intro{display:block}.network-card{margin-top:16px}.workspace{grid-template-columns:1fr}.plan{min-height:220px}}
+    @media(max-width:480px){header{padding:12px 14px}.fields-two{grid-template-columns:1fr}.detail-grid{grid-template-columns:1fr}.card-body{padding:14px}.actions .button{flex:1}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+    .mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+    .mode-option{display:block;padding:12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025);cursor:pointer}
+    .mode-option:has(input:checked){border-color:rgba(32,200,120,.55);background:rgba(32,200,120,.08);box-shadow:inset 0 0 0 1px rgba(32,200,120,.12)}
+    .mode-option input{accent-color:var(--green);margin-right:6px}
+    .mode-option strong{display:block;margin-top:7px;font-size:12px}
+    .mode-option small{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.4}
+    .chain-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+    .chain-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.02);font-size:11px}
+    .chain-item.selected{border-color:rgba(32,200,120,.5);background:rgba(32,200,120,.07)}
+    .chain-status{color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.04em;text-align:right}
+    .price-toggle{display:flex;align-items:center;gap:9px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.025)}
+    .price-toggle input,.feature-choice input{accent-color:var(--green)}
+    .price-entry{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px}
+    .feature-list{display:grid;gap:8px}
+    .feature-choice{display:flex;align-items:flex-start;gap:10px;padding:11px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.02)}
+    .feature-choice input{margin-top:3px}
+    .feature-copy{flex:1;min-width:0}
+    .feature-copy strong{display:block;font-size:11px}
+    .feature-copy small{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.45}
+    .feature-price{flex-shrink:0;color:#ffe69a;font-size:10px;font-weight:800;text-align:right}
+    .quote-summary{display:grid;gap:8px;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}
+    .quote-total{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+    .quote-total strong{color:#f4f7fc}
+    .quote-pending{color:#ffe69a}
+    .quote-note{margin-top:10px;padding:10px;border-left:3px solid var(--gold);background:rgba(255,210,74,.045);color:#c6cfdd;font-size:10px;line-height:1.5}
+    .save-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}
+    .candidate-note{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+    .field input:disabled,.field select:disabled{opacity:.6}
+    @media(max-width:560px){.mode-grid{grid-template-columns:1fr}.chain-list{grid-template-columns:1fr}.price-entry{grid-template-columns:1fr}}
+
+  </style>
+</head>
+
+<body>
+  <div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS</span></div>
+  <header><a class="brand" href="../" aria-label="AstroCrown home">ASTRO<span>CROWN</span></a><span class="mode-chip" id="header-mode">MAINNET MODE · CONFIGURATION PREVIEW</span></header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">NOVA · TOKEN CREATION</p><h1>AI/SI Token Generator</h1><p class="subtitle">Create a token configuration with Mainnet selected by default, choose a qualified blockchain adapter, set a declared reference price, and control which optional features add to the quote.</p></div>
+      <div class="network-card"><small>Current configuration adapter</small><strong id="selected-chain-label">Solana · configuration preview</strong><small style="margin-top:7px" id="selected-network-label">Solana Mainnet Beta</small></div>
+    </section>
+    <section class="notice" role="note"><span aria-hidden="true">ⓘ</span><div><strong>Mainnet is selected by default — configuration preview only</strong><p>This page is a local design and validation preview. Mainnet selection does not connect a wallet, request a signature, contact a blockchain, charge a fee or deploy a token. This preview does not deploy or broadcast a token, and it does not request transaction approval. Actual network operations remain disabled until independently qualified.</p></div></section>
+
+    <section class="card" aria-labelledby="mode-title" style="margin-bottom:18px">
+      <div class="card-head"><h2 id="mode-title">1. Choose operating mode</h2><p>Mainnet is the default. Switch deliberately when you want to test or develop.</p></div>
+      <div class="card-body">
+        <div class="mode-grid" role="radiogroup" aria-label="Operating mode">
+          <label class="mode-option"><input type="radio" name="operating-mode" value="mainnet" checked><strong>Mainnet</strong><small>Real assets · default selection · deployment not yet available</small></label>
+          <label class="mode-option"><input type="radio" name="operating-mode" value="testnet"><strong>Testnet</strong><small>Public test networks and valueless test assets</small></label>
+          <label class="mode-option"><input type="radio" name="operating-mode" value="devnet"><strong>DevNet</strong><small>Development and integration testing</small></label>
+        </div>
+        <p class="candidate-note" id="mode-explanation">Mainnet is selected. No wallet or network action will occur in this preview.</p>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="card" aria-labelledby="configuration-title">
+        <div class="card-head"><h2 id="configuration-title">2. Blockchain and token configuration</h2><p>Only an adapter with an implemented local configuration path can be selected.</p></div>
+        <div class="card-body">
+          <p class="section-label" style="margin-top:0">Blockchain selection</p>
+          <div class="chain-list" id="chain-list" aria-label="Blockchain options">
+            <div class="chain-item selected"><strong>Solana</strong><span class="chain-status">CONFIGURATION PREVIEW</span></div>
+            <div class="chain-item"><strong>Ethereum</strong><span class="chain-status">CANDIDATE</span></div>
+            <div class="chain-item"><strong>BNB Smart Chain</strong><span class="chain-status">CANDIDATE</span></div>
+            <div class="chain-item"><strong>Polygon</strong><span class="chain-status">CANDIDATE</span></div>
+            <div class="chain-item"><strong>Avalanche</strong><span class="chain-status">CANDIDATE</span></div>
+            <div class="chain-item"><strong>TRON</strong><span class="chain-status">CANDIDATE</span></div>
+            <div class="chain-item"><strong>Bitcoin</strong><span class="chain-status">RESEARCH REQUIRED</span></div>
+          </div>
+          <p class="candidate-note">Candidate chains are visible for roadmap transparency but cannot be selected as implemented. Bitcoin-like UTXO assets require a distinct model rather than an ERC-20/SPL-style token adapter.</p>
+
+          <form id="token-config-form" novalidate>
+            <p class="section-label">Token identity</p>
+            <div class="field"><label for="token-name">Token name</label><input id="token-name" name="name" value="Example Token" maxlength="32" autocomplete="off" required></div>
+            <div class="fields-two">
+              <div class="field"><label for="token-symbol">Symbol</label><input id="token-symbol" name="symbol" value="EXAMPLE" maxlength="10" autocomplete="off" required><small>1–10 characters: A–Z, 0–9, dot, underscore or hyphen.</small></div>
+              <div class="field"><label for="token-decimals">Decimals</label><select id="token-decimals" name="decimals"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6" selected>6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select><small>Solana preview range: 0–9.</small></div>
+            </div>
+            <div class="field"><label for="token-initial-supply">Initial supply</label><input id="token-initial-supply" name="initialSupply" inputmode="decimal" value="1000000" autocomplete="off" required><small>Exact decimal text. Solana base-unit supply is checked against u64.</small></div>
+            <p class="section-label">Creator-declared reference price</p>
+            <label class="price-toggle"><input type="checkbox" id="declared-price-enabled"><span><strong>Set a reference price per token</strong><small class="candidate-note">Optional. Does not create an exchange, liquidity pool or redemption promise.</small></span></label>
+            <div class="price-entry" id="declared-price-fields" hidden>
+              <div class="field"><label for="declared-price">Declared price per token</label><input id="declared-price" inputmode="decimal" value="1" autocomplete="off" disabled></div>
+              <div class="field"><label for="declared-currency">Reference asset</label><select id="declared-currency" disabled><option value="USDT">USDT</option><option value="USDC">USDC</option><option value="SOL">SOL</option></select></div>
+            </div>
+            <p class="candidate-note" id="declared-price-explanation">No reference price has been declared. You can create a token without setting one.</p>
+            <p class="section-label">Token authority policies</p>
+            <div class="toggle-row"><label for="mint-authority-policy">Mint authority</label><select id="mint-authority-policy" name="mintAuthorityPolicy"><option value="retain">Retain creator authority</option><option value="revoke-after-initial-mint">Revoke after initial mint</option></select></div>
+            <div class="toggle-row"><label for="freeze-authority">Freeze authority</label><select id="freeze-authority" name="freezeAuthority"><option value="none">No freeze authority</option><option value="creator">Retain creator authority</option></select></div>
+            <div class="actions"><button class="button" id="compose-button" type="button">Play composition</button><button class="button secondary" id="next-step-button" type="button">Next step</button><button class="button secondary" id="replay-button" type="button">Replay</button></div>
+          </form>
+          <div class="message-panel errors"><h3>Validation</h3><ul id="validation-errors"><li>No validation errors.</li></ul></div>
+          <div class="message-panel warnings"><h3>Configuration notes</h3><ul id="validation-warnings"><li>Warnings will appear here.</li></ul></div>
+          <div class="save-row"><button class="button secondary" type="button" id="save-config-button">Save configuration locally</button><span class="candidate-note" id="save-status" aria-live="polite">Saved only in this browser; no account or server record is created.</span></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="composer-title">
+        <div class="card-head"><h2 id="composer-title">3. NOVA Live Token Composer</h2><p>For Solana, NOVA shows the selected mint configuration and human-readable program plan, not fictitious per-token contract source code.</p></div>
+        <div class="card-body">
+          <div class="viewer-toolbar"><span id="viewer-network-label">Solana Mainnet Beta · instruction plan</span><span>LOCAL PREVIEW</span></div>
+          <div class="viewer"><div class="viewer-top"><small><span class="live-dot"></span>NOVA composition sequence</small><small id="composer-step-count">CONFIGURATION PREVIEW</small></div><ol class="plan" id="plan-steps" aria-label="Solana mint instruction plan"><li class="plan-empty">Validating configuration…</li></ol></div>
+          <div class="progress-row"><span id="composer-progress-label">No composition steps</span><span>Local configuration preview</span></div>
+          <progress id="composer-progress" max="1" value="0" aria-label="NOVA composition progress"></progress>
+          <div class="detail-grid"><div class="detail"><small>Initial supply in base units</small><strong id="raw-supply">—</strong></div><div class="detail"><small>Token standard</small><strong>Classic SPL Token</strong></div></div>
+          <p class="status" id="composer-status" data-tone="neutral">Configuration preview only.</p>
+          <div class="locked"><strong><span id="deployment-mode-title">Mainnet deployment</span><span class="mode-chip">NOT YET AVAILABLE</span></strong><p id="deployment-mode-copy">Mainnet configuration can be reviewed, but wallet signing, live fee estimation, deployment and payment are not implemented. A mode selector does not bypass these gates.</p><button type="button" disabled aria-disabled="true">Deployment unavailable in this preview</button></div>
+          <div class="footer-note" id="composer-live" aria-live="polite">NOVA is ready to validate the configuration. No wallet or network interaction will occur.</div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="pricing-title" style="margin-top:18px">
+      <div class="card-head"><h2 id="pricing-title">4. Optional features and transparent pricing</h2><p>Choose only what you need. Every selected feature adds its own quoted line; recurring services are separated from one-time costs.</p></div>
+      <div class="card-body">
+        <div class="feature-list" id="feature-list">
+          <label class="feature-choice"><input type="checkbox" data-feature="logo-generation"><span class="feature-copy"><strong>Custom token logo</strong><small>One-time cost · only formats compatible with the selected token standard should be offered.</small></span><span class="feature-price">QUOTE PENDING</span></label>
+          <label class="feature-choice"><input type="checkbox" data-feature="animation-generation"><span class="feature-copy"><strong>Animated token identity</strong><small>One-time cost · only when metadata and target platforms support the chosen format.</small></span><span class="feature-price">QUOTE PENDING</span></label>
+          <label class="feature-choice"><input type="checkbox" data-feature="permanent-publication"><span class="feature-copy"><strong>Permanent metadata and artwork publication</strong><small>One-time publication cost. Canonical files remain independent of subscription renewal.</small></span><span class="feature-price">QUOTE PENDING</span></label>
+          <label class="feature-choice"><input type="checkbox" data-feature="external-registration"><span class="feature-copy"><strong>External directory or registry submission</strong><small>Third-party charges only when applicable. Submission is not approval or guaranteed display.</small></span><span class="feature-price">QUOTE PENDING</span></label>
+          <label class="feature-choice"><input type="checkbox" data-feature="liquidity-integration"><span class="feature-copy"><strong>Liquidity or exchange integration</strong><small>Optional and separate from declaring a reference price. Liquidity capital and protocol fees are disclosed separately.</small></span><span class="feature-price">QUOTE PENDING</span></label>
+          <label class="feature-choice"><input type="checkbox" data-feature="token-continuity"><span class="feature-copy"><strong>Token Continuity managed service</strong><small>Annual subscription for AstroCrown-managed mirrors, metadata monitoring, directory maintenance and support. The token and canonical permanent publication remain independent if service lapses.</small></span><span class="feature-price">ANNUAL · QUOTE PENDING</span></label>
+        </div>
+        <div class="quote-summary" id="quote-summary" aria-live="polite">
+          <div class="quote-total"><span>Required token-generation service</span><strong class="quote-pending">Quote pending</strong></div>
+          <div class="quote-total"><span>Selected network fee</span><strong class="quote-pending">Quote pending</strong></div>
+          <div class="quote-total"><span>One-time total</span><strong class="quote-pending">Not yet calculable</strong></div>
+          <div class="quote-total"><span>Annual recurring total</span><strong class="quote-pending">Not selected / not priced</strong></div>
+        </div>
+        <div class="quote-note">No verified provider price book or live network fee service is connected in this preview. Therefore the quote remains pending and checkout is unavailable. Missing amounts are never treated as zero; different currencies are not combined into a misleading total. Any shared infrastructure/bootstrap contribution will be shown separately only when this order genuinely requires it.</div>
+      </div>
+    </section>
+    <p class="footer-note">A creator-declared reference price is not an observed market price, guaranteed redemption value or executable trading quote. Creating a token or setting its declared price does not require an exchange or liquidity pool. The AI website generator for token projects is a separate future capability.</p>
+  </main>
+  <script type="module" src="./composer.js"></script>
+</body>
+</html>
