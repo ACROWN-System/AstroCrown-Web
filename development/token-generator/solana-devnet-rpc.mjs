@@ -31,6 +31,7 @@ export async function verifySolanaDevnetEndpoint({
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   let response;
+  let raw;
 
   try {
     response = await fetchImpl(SOLANA_DEVNET_RPC_URL, {
@@ -47,11 +48,17 @@ export async function verifySolanaDevnetEndpoint({
       redirect: "error",
       signal: controller.signal
     });
+    if (response?.ok === true && typeof response.text === "function") {
+      raw = await response.text();
+    }
   } catch {
     if (controller.signal.aborted) {
       throw new Error("Solana DevNet identity check timed out. No transaction was created or sent.");
     }
-    throw new Error("Solana DevNet RPC could not be reached. No transaction was created or sent.");
+    if (!response) {
+      throw new Error("Solana DevNet RPC could not be reached. No transaction was created or sent.");
+    }
+    throw new Error("Solana DevNet RPC response could not be read.");
   } finally {
     clearTimeout(timeout);
   }
@@ -59,13 +66,6 @@ export async function verifySolanaDevnetEndpoint({
   if (!response || response.ok !== true || typeof response.text !== "function") {
     const status = Number.isInteger(response?.status) ? response.status : 0;
     throw new Error("Solana DevNet RPC returned an unsuccessful HTTP response" + (status ? " (" + status + ")." : "."));
-  }
-
-  let raw;
-  try {
-    raw = await response.text();
-  } catch {
-    throw new Error("Solana DevNet RPC response could not be read.");
   }
   if (typeof raw !== "string" || raw.length > MAX_RESPONSE_CHARS) {
     throw new Error("Solana DevNet RPC response exceeded the permitted size.");
