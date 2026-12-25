@@ -134,7 +134,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenComposer, /buildSolanaInstructionPlan/);
   assert.match(tokenConfigModule, /MAX_U64/);
   assert.match(tokenConfigModule, /BigInt/);
-  assert.match(tokenConfigModule, /executable: false/);
+  assert.match(tokenConfigModule, /executable\\s*:\\s*false/);
   assert.doesNotMatch(tokenGenerator, /name="astro-account-runtime"/);
   assert.doesNotMatch(tokenGenerator, /name="astro-supporter-runtime"/);
 
