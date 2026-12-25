@@ -16,6 +16,7 @@ on:
       - "preview/genesis-ethereum-treasury-proof.html"
       - "preview/genesis-tron-treasury-proof.html"
       - "development/supporter-programme/**"
+      - "development/token-generator/**"
       - ".github/workflows/account-staging-worker-qualification.yml"
       - ".github/workflows/cloudflare-staging-deployment.yml"
       - ".github/workflows/cloudflare-account02-readonly-preflight.yml"
@@ -32,6 +33,7 @@ on:
       - "development/coming-soon.html"
       - "preview/supporters/**"
       - "development/supporter-programme/**"
+      - "development/token-generator/**"
       - ".github/workflows/account-staging-worker-qualification.yml"
       - ".github/workflows/cloudflare-staging-deployment.yml"
 
@@ -77,6 +79,11 @@ jobs:
           node --check public/page-status-notice.js
           node --check public/account-continuity/prototype/account-ui.js
           node scripts/test-staging-site-build.mjs
+          node --check ../../token-generator/solana-token-config.mjs
+          node --check ../../token-generator/chain-capabilities.mjs
+          node --check ../../token-generator/pricing.mjs
+          node --check ../../token-generator/composer.js
+          node --test ../../token-generator/tests/*.test.mjs
 
       - name: Validate Worker and deployment scripts without deploying
         run: |
