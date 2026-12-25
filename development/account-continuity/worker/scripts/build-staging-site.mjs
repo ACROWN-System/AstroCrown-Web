@@ -44,6 +44,7 @@ const allowlist = [
   "token-generator/solana-token-config.mjs",
   "token-generator/chain-capabilities.mjs",
   "token-generator/pricing.mjs",
+  "token-generator/solana-devnet-rpc.mjs",
 ];
 
 await rm(publicRoot, { recursive: true, force: true });
