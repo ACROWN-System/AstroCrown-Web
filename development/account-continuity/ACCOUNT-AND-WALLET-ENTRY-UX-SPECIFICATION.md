@@ -6,9 +6,9 @@
 
 This document is the consolidated source of truth for the agreed Account and Wallet entry experience. Where older prototype text, open pull requests or historical audit records conflict with this specification, preserve the security requirements and use this current specification for the new UX. Historical audit records remain historical and must not be silently rewritten.
 
-## 1. Two independent header entry points
+## 1. Reusable Account control and independent Wallet entry
 
-Keep two distinct controls at the right side of the homepage header:
+Each major product area may retain its own header design, navigation, composition and visual identity. AstroCrown Network and AstroCrown Market Discovery must not be forced into one identical header. Reuse the exact same Account control in both product headers so the two areas feel connected without losing their distinct identities. Where both controls are shown, keep Account immediately to the left of Wallet:
 
 - **Account** is immediately to the left of **Wallet**.
 - **Wallet** stays closest to the right edge of the header.
@@ -20,8 +20,28 @@ The controls have different purposes and must not be merged.
 - Signed out: compact rectangular **Account** button. The label must fit; it must not be forced into a 44 × 44 square.
 - Signed in: a round/compact account-avatar control with a visible menu/burger affordance.
 - The authenticated account control opens an accessible account menu. Hover may reveal it on desktop, but click, keyboard and touch must also work.
-- The menu provides at least **Account Profile** and **Sign out**.
+- Keep each product area's own header consistent and usable across its pages, while allowing its navigation and visual presentation to differ from the other product area's header. Each header may use an appropriate sticky/persistent layout that does not obscure content, dialogs, keyboard focus or mobile safe areas. Do not impose one shared full-header design across Network and Market Discovery.
+- Provide two direct public homepages: **AstroCrown — Market Discovery** (the existing homepage) and **AstroCrown — Network** (the multimedia and community homepage). Visitors may arrive directly at either; neither is a gated subsection of the other.
+- Both homepages reuse the exact same **Account** control, including its signed-out button, signed-in avatar state, unified Account dialog, wallet onboarding flow and authenticated menu. The rest of each header remains product-specific. The Wallet control remains independent; its presence or styling need not make the two headers identical. After successful authentication, return the member to the validated internal page from which they opened Account.
+- When signed in, the Account control becomes the same avatar-based menu wherever it is used throughout AstroCrown. Its first two product destinations, always shown in this order, are:
+  1. **AstroCrown Network** — opens the Network homepage.
+  2. **AstroCrown Market Discovery** — opens the existing Market Discovery homepage.
+- After those product destinations, keep personal account controls in a separate group:
+  1. **My Profile** — opens the member's own profile and identity presence within AstroCrown Network. Owner access does not depend on whether the public presentation has been published.
+  2. **Dashboard** — opens the private User Dashboard.
+  3. **Settings** — opens the central account Settings area directly from the current page.
+- Place **Sign out** at the bottom of the menu in its own visually separated section.
+- Public-profile publication remains a separate visibility decision. Saving profile settings or accessing My Profile does not publish a public profile.
+- Public-profile editing, preview and publication controls remain in central **Settings**; My Profile is a member-facing Network destination, not a duplicate settings store.
 - The Account control must not be labelled Log In or Sign Up.
+
+### Shared Profile & identity settings
+
+Inside the central **Account menu → Settings → Profile & identity** area, provide one canonical set of owner-managed presentation attributes, including the public handle (for example, `@name`), display name and avatar, with optional biography and self-described profile representation. The same selected values may be reused in the private Dashboard, published public profile, community interactions and eligible transaction-counterparty views. They are not separate copies and are not automatically public.
+
+The owner should be able to choose a built-in avatar and, once a storage and validation approach is qualified, upload and customize an image. The implementation must not introduce a paid dependency or unsafe external-image workaround. Until safe storage is qualified within the existing free-tier constraints, built-in avatar choices remain available.
+
+Visibility is context-specific. A field may be owner-only, public-profile, authenticated-community, transaction-counterparty or restricted-service data. Saving a profile value does not publish it or authorize every context to display it. A P2P or other two-party financial flow must separately identify the exact information it will show to the counterparty, why it is needed and when it becomes visible. Transaction-specific disclosure is not transaction authorization.
 
 ### Wallet button
 
@@ -57,8 +77,8 @@ The Account dialog's Terms & Conditions link opens the account-specific Terms do
 
 ### Account outcomes
 
-- Existing owner wallet: after successful fresh off-chain authentication, show a confirmation dialog reading **Welcome back!** or **Welcome back, [available account display name]**, with an **OK** button. OK returns the user to the homepage while retaining the valid account session.
-- New owner wallet: after the owner warning has been acknowledged and the explicit creation step succeeds, show **Account created successfully** with an **OK** button. OK opens the Account Profile.
+- Existing owner wallet: after successful fresh off-chain authentication, show a confirmation dialog reading **Welcome back!** or **Welcome back, [available account display name]**, with an **OK** button. OK returns the user to the validated internal page that initiated Account access (for example, the Network or Market Discovery homepage) while retaining the valid account session.
+- New owner wallet: after the owner warning has been acknowledged and the explicit creation step succeeds, show **Account created successfully** with an **OK** button. OK returns the user to the validated internal page that initiated Account access (for example, the Network or Market Discovery homepage). The private User Dashboard remains available from the authenticated Account menu.
 - Do not invent a display name. If no approved user-facing name is available, use **Welcome back!** without a placeholder.
 - A successful account creation or login must be confirmed by the Worker before the success dialog is shown.
 
@@ -115,7 +135,9 @@ The user-facing document date must come from the current document revision, not 
 - Account registration creates only an AstroCrown account and does not automatically enrol the owner in any separate programme.
 - Account creation does not automatically create membership, entitlements or payment obligations under any separate programme.
 - The immutable primary owner wallet remains the only ordinary account sign-in and recovery authority.
-- Additional wallets linked through the Account Profile remain explicitly linked, purpose-scoped and separately authorized. They cannot sign in as, replace or recover the primary owner wallet.
+- Additional wallets linked through the private Dashboard remain explicitly linked, purpose-scoped and separately authorized. They cannot sign in as, replace or recover the primary owner wallet.
+- Shared Profile Settings are presentation attributes, not account identifiers or authenticators. They must not change the immutable primary-wallet ownership/sign-in model.
+- A display name, handle or avatar may be reused in a P2P or other two-party interaction only under that interaction's explicit counterparty-disclosure rules; generic account assent or public-profile publication is not blanket disclosure consent.
 - Wallet-only connections are not linked wallets and must not be presented as account-linked wallets.
 - Wallet connection is address access only. It does not itself require a signature.
 - Account sign-in and creation use the existing qualified chain-specific, short-lived off-chain proof adapters.
@@ -130,7 +152,7 @@ The user-facing document date must come from the current document revision, not 
 - Inspect open pull requests that overlap the target files before implementing. PR #244 is a stale, still-open single-screen signup proposal; reuse only compatible ideas and do not merge it blindly.
 - Keep all code changes on a new branch and submit a pull request. Do not edit `main` directly.
 - Keep the staging build allowlist in sync when adding new static assets or legal documents.
-- Make the header, Account dialog and Wallet dialog part of one coherent visual system with responsive desktop/mobile layouts, keyboard access, focus management and reduced-motion support.
+- Keep the same reusable Account control and Account menu available in each relevant first-party product header, with the Settings destination reachable while signed in. Each product area may retain its own header design. Make the Account control/dialog and independent Wallet dialog accessible, responsive and coherent with the header in which each appears, with keyboard access, focus management and reduced-motion support.
 - Update browser and Worker tests for agreement gates, version validation, per-connection consent records, new/existing owner paths, independent wallet-only connections, session selection and no transaction authorization.
 - Preserve historical audit records. Append new findings and qualification evidence rather than rewriting history.
 - A local render, local Worker with remote D1, deployed staging Worker, live browser extension, hardware wallet and production test are different qualification levels. Report each accurately.
