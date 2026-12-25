@@ -17,7 +17,7 @@
 
 ## Current implementation boundary
 
-The page performs local validation and displays a human-readable Solana configuration/instruction-plan preview. It does not connect a wallet, call an RPC, create executable SDK instructions, estimate live gas, sign, pay, deploy or broadcast. It has no live provider price book, so the quote UI deliberately reports prices as pending instead of inventing amounts.
+The page performs local validation and displays a human-readable Solana configuration/instruction-plan preview. The page does not yet invoke an RPC or connect a wallet, create executable SDK instructions, estimate live fees, sign, pay, deploy or broadcast. A separate, newly added DevNet identity module is limited to one read-only `getGenesisHash` request against the fixed public DevNet endpoint; it does not submit a transaction or request test funds. The quote UI has no live provider price book and deliberately reports prices as pending instead of inventing amounts.
 
 The first Solana validator uses exact BigInt arithmetic and checks the selected network identifier. It is not a generic validator for other chains.
 
@@ -29,6 +29,7 @@ From the repository root:
     node --check development/token-generator/pricing.mjs
     node --check development/token-generator/solana-token-config.mjs
     node --check development/token-generator/composer.js
+    node --check development/token-generator/solana-devnet-rpc.mjs
     node --test development/token-generator/tests/*.test.mjs
 
 ## Next qualification milestones
@@ -41,3 +42,15 @@ From the repository root:
 6. Qualify permanent metadata publication, identity compatibility, external submissions and annual continuity service operations.
 
 The AI website generator for token projects remains a separate future capability.
+
+## Read-only Solana DevNet identity gate
+
+`solana-devnet-rpc.mjs` is the first network-facing adapter slice. When explicitly invoked by a future user-facing DevNet check, it sends exactly one JSON-RPC `getGenesisHash` request to the fixed official public DevNet endpoint and accepts only the expected full DevNet genesis hash. It is read-only, bounded by a timeout and response-size limit, does not follow redirects, and does not accept a caller-supplied endpoint. It cannot request an airdrop, sign or submit transactions.
+
+The test suite injects a fake Fetch implementation and covers the request contract, correct and incorrect cluster identity, malformed responses, HTTP failures, response size, network failure and timeout. Tests do not contact the public network.
+
+Solana's official guidance recommends Devnet for application development, states that Devnet assets have no real value and that the cluster can reset, and warns that its public RPC is shared, rate-limited and not intended for production. The Devnet RPC airdrop method is closed; test SOL is obtained through the official faucet. Token Studio must never assume funds are available or automate an airdrop. See [Solana clusters and public RPC endpoints](https://solana.com/developers/docs/references/clusters) and [Solana getGenesisHash RPC](https://solana.com/developers/docs/rpc/http/getgenesishash).
+
+For the next transaction-construction stage, current Solana documentation recommends `@solana/kit` and generated program clients such as `@solana-program/token`. Dependency selection and exact versions remain a separate reviewed change; no wallet or transaction dependency is added by this read-only slice. See [Solana JavaScript/TypeScript SDK guidance](https://solana.com/developers/docs/clients/official/javascript) and [Create a Token Mint](https://solana.com/developers/docs/tokens/basics/create-mint).
+
+This milestone verifies endpoint identity only. It is not a token-creation qualification and does not enable any write method.
