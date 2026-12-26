@@ -38,10 +38,15 @@ test("all staging/browser qualification workflows build Token Studio before copy
   const tokenStudioBrowserTest = await readFile(resolve(workerRoot, "scripts/test-token-studio-browser-qualification.py"), "utf8");
   const tokenStudioCompatibility = await readFile(resolve(repositoryRoot, "development/token-generator/asset-compatibility.mjs"), "utf8");
   const tokenStudioCostCatalogue = await readFile(resolve(repositoryRoot, "development/token-generator/provider-cost-catalogue.mjs"), "utf8");
+  const tokenStudioLiquiditySimulator = await readFile(resolve(repositoryRoot, "development/token-generator/liquidity-simulator.mjs"), "utf8");
   assert.match(tokenStudioCostCatalogue, /calculateOpenAiImageCost/);
   assert.match(tokenStudioCostCatalogue, /calculateCloudflareR2StandardMonthlyCost/);
   assert.match(tokenStudioCostCatalogue, /validateArIoTurboUploadQuote/);
   assert.match(tokenStudioCostCatalogue, /customerPriceBookConfigured: false/);
+  assert.match(tokenStudioLiquiditySimulator, /simulateConstantProductSwap/);
+  assert.match(tokenStudioLiquiditySimulator, /BigInt/);
+  assert.match(tokenStudioBrowserTest, /liquidity-simulation-result/);
+  assert.match(tokenStudioBrowserTest, /The local liquidity simulator must not invoke blockchain RPC/);
   assert.match(tokenStudioBrowserTest, /provider-cost-catalogue/);
   assert.match(tokenStudioCompatibility, /getAssetFormatCompatibility/);
   assert.match(tokenStudioCompatibility, /animation_url/);
