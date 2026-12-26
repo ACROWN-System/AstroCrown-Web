@@ -1,5 +1,4 @@
 import {
-  createClient,
   generateKeyPairSigner,
   compileTransactionMessage,
   assertIsTransactionMessageWithinSizeLimit,
@@ -11,8 +10,6 @@ import {
   getBase64EncodedWireTransaction,
   signTransactionMessageWithSigners
 } from "@solana/kit";
-import { walletSigner } from "@solana/kit-plugin-wallet";
-import { solanaRpc } from "@solana/kit-plugin-rpc";
 import {
   getCreateAccountInstruction
 } from "@solana-program/system";
@@ -38,15 +35,7 @@ import {
 import { validateTokenConfiguration } from "./solana-token-config.mjs";
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
 
-export const SOLANA_DEVNET_TRANSACTION_OPTIONS = Object.freeze({
-  chain: "solana:devnet",
-  autoConnect: false,
-  storage: null,
-  rpcUrl: "https://api.devnet.solana.com",
-  transactionVersion: "legacy",
-  estimateResourceLimits: false,
-  skipPreflight: false
-});
+export { SOLANA_DEVNET_TRANSACTION_OPTIONS } from "./solana-devnet-wallet.mjs";
 
 export const SOLANA_ACCOUNT_HEADER_SIZE = 128;
 export const MAX_FINALIZATION_POLLS = 40;
@@ -163,36 +152,6 @@ function requireConnectedWallet(client, expectedAddress) {
     throw new Error("This wallet account must expose the Wallet Standard transaction-signing feature and explicitly support legacy Solana transactions. Token Studio will not guess or downgrade the transaction format.");
   }
   return connected;
-}
-
-export async function createSolanaDevnetTransactionClient(wallet, expectedAddress) {
-  const identity = await verifySolanaDevnetEndpoint();
-  if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
-    throw new Error("The official Solana DevNet identity could not be reverified. Transaction signing remains disabled.");
-  }
-  const client = createClient()
-    .use(walletSigner({
-      chain: SOLANA_DEVNET_TRANSACTION_OPTIONS.chain,
-      autoConnect: SOLANA_DEVNET_TRANSACTION_OPTIONS.autoConnect,
-      storage: SOLANA_DEVNET_TRANSACTION_OPTIONS.storage
-    }))
-    .use(solanaRpc({
-      rpcUrl: SOLANA_DEVNET_TRANSACTION_OPTIONS.rpcUrl,
-      transactionConfig: {
-        version: SOLANA_DEVNET_TRANSACTION_OPTIONS.transactionVersion,
-        estimateResourceLimits: SOLANA_DEVNET_TRANSACTION_OPTIONS.estimateResourceLimits
-      },
-      skipPreflight: SOLANA_DEVNET_TRANSACTION_OPTIONS.skipPreflight
-    }));
-  try {
-    await client.wallet.connect(wallet);
-    requireConnectedWallet(client, expectedAddress);
-    return client;
-  } catch (error) {
-    try { await client.wallet.disconnect(); } catch { /* preserve the original connection error */ }
-    client[Symbol.dispose]?.();
-    throw error;
-  }
 }
 
 export async function prepareSolanaDevnetTokenCreation(client, input, expectedWalletAddress) {

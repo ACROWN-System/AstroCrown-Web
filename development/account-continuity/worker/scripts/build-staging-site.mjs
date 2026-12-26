@@ -142,12 +142,12 @@ tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
   '<meta name="astro-page-environment" content="STAGING">',
   "Token Studio hosting environment");
 tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
-  'content="token-generator-2026-12-25-v3"',
-  'content="token-generator-2026-12-25-v6"',
+  'content="token-generator-2026-12-25-v4"',
+  'content="token-generator-2026-12-25-v7"',
   "Token Studio notice version");
 tokenStudioHtml = updatePageStatusConfig(tokenStudioHtml, (config) => {
   config.environment = "STAGING";
-  config.noticeVersion = "token-generator-2026-12-25-v6";
+  config.noticeVersion = "token-generator-2026-12-25-v7";
   config.deploymentVersion = stagingBuildVersion;
   config.readinessLabel = "STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET + TESTNET LOCKED";
   config.restrictedActions.push("Staging publication does not enable Solana Testnet or Mainnet signing or issuance, payments, permanent metadata hosting, external registration or liquidity. Solana DevNet issuance is limited to the gated Classic SPL + Metaplex flow described in the page.");
