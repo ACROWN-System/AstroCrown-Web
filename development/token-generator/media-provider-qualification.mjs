@@ -3,6 +3,7 @@
  *
  * Internal qualification registry only: no endpoint is enabled, no wallet is
  * used, no price is hard-coded and no supplier is marked production-qualified.
+ * Network names in this module are internal candidate labels, not CAIP-2 IDs.
  * The exact x402 challenge must be checked for each endpoint at request time.
  */
 export const MEDIA_PROVIDER_REVIEWED_AT = "2026-12-26";
@@ -67,7 +68,7 @@ export const MEDIA_PROVIDER_CANDIDATES = Object.freeze([
     capabilities:Object.freeze({
       imageGeneration:true,imageEditing:true,videoGeneration:true,
       imageOutput:Object.freeze(["base64-json"]),videoOutput:Object.freeze(["base64-json","async-job"]),
-      imageFailureSettles:false,videoFailureSettles:false,failedOrStalledImageJobCharged:false,
+      failedHttpCallCharged:false,asyncJobFailureChargeBehavior:"not-verified",
       idempotentJobRecovery:false,dynamic402Pricing:true,resellOrEmbedDocumented:false,
       mediaSpecificAutomaticFailoverQualified:false
     }),
