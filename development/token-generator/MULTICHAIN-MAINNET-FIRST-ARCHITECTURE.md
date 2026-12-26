@@ -122,8 +122,37 @@ The current development source implements:
 - creator-declared reference-price input, explicitly distinguished from market price;
 - a transparent feature quote interface and exact BigInt quote calculator;
 - local browser saving of token configuration, feature selection and chosen media formats;
+- a source-backed provider-cost catalogue and exact usage/account-marginal-cost calculators for OpenAI image tokens, Replicate video seconds, Turbo per-upload quotes, Cloudflare R2/Workers usage, shared-cost allocation and cost-plus pricing; customer prices remain unconfigured;
 - deterministic unit, Worker and synthetic-browser qualifications, with no live DevNet mint transaction in CI.
 
 The current implementation does **not** include a trusted production provider price book or provider-rate ingestion, live market-price data, Mainnet or Testnet issuance, checkout/payment, provider billing, artwork generation, artwork upload/hosting/pinning, permanent publication, subscription billing, external registration or liquidity creation. No actual production pricing amount is configured. Media compatibility is based on official documentation; only Phantom has a directly documented fungible-token display path in this registry, Solflare evidence is partial for the current fungible profiles, and other wallets remain unverified.
 
-The next gates are to qualify a launch chain matrix and trusted provider fee/price sources, then independently implement and test any additional adapter or media-delivery integration. Mainnet deployment and payments remain unavailable until all technical, security, fee, recovery, operational and release gates above are satisfied.
+The provider-cost source catalogue and exact calculation foundation are now present, but live provider integrations/receipts, the production customer price book, internal delivery-cost measurement, reviewed surcharge and live crypto-conversion source remain pending. The next gates are to qualify a launch chain matrix and integrate each provider's live fee/usage source, then independently test any additional adapter or media-delivery operation. Mainnet deployment and payments remain unavailable until all technical, security, fee, recovery, operational and release gates above are satisfied.
+
+## 10. Provider cost qualification and customer price gates
+
+The source-backed cost catalogue lives in `provider-cost-catalogue.mjs`; its unit tests use exact integer arithmetic. It is separate from the final customer price book and leaves the existing `VERIFIED_PRICE_BOOK` empty.
+
+### Provider candidates and cost semantics
+
+- **Logo generation — OpenAI GPT Image 2.6:** standard token-metered rates are $5/million text input tokens, $8/million image input tokens and $30/million image output tokens. Image output token usage depends on size and quality. A fixed per-image fee cannot be derived without the request's usage data.
+- **Animation — Replicate MiniMax H3 Lite:** published promotional rates are $0.0125 per output/reference-video second at 480P and $0.02 at 768P, with the 50% promotion ending December 31, 2026. The module refuses to reuse the rate after that date. The current candidate output format is MP4; MOV conversion has no qualified provider cost.
+- **Canonical permanent publication — ar.io Turbo/Arweave:** one-time dynamic per-byte storage cost, $0.00002 per data item, and a variable top-up infrastructure fee. Exact file size, 105 KiB per-item limit, wallet-side remaining allowance, separate deployment/network cap, current provider quote, payment method, fees and expiry are mandatory. The wallet SDK's `getFreeStatus()` is advisory; check deployment-wide `/info` limits too, and treat the upload service decision as authoritative. USDC on Solana is listed as a supported just-in-time route; this is not an integrated payment capability.
+- **Managed mirror — Cloudflare R2 Standard:** an account-metered candidate, with a shared monthly free allowance and no R2 egress fee. New pay-as-you-go subscriptions from January 1, 2027 use $0.0185/GB-month; eligible subscriptions opened before that date retain $0.015 until March 15, 2027. Standard Class A/B operations are $4.50/$0.36 per million. Actual marginal cost needs pre-order account usage and subscription-start data. R2 is not represented as permanent storage.
+- **Continuity runtime — Cloudflare Workers:** keep the Free plan if it meets requirements. The Paid plan has a $5/account-month minimum, included monthly request/CPU allowances and metered overages. Do not enable or charge this minimum without a demonstrated operational requirement.
+- **Pinata:** included as an alternative IPFS pinning/gateway benchmark, not as canonical permanent storage.
+
+The calculation module:
+- meters image token usage and video output/reference seconds using exact integer arithmetic;
+- expires the H3 Lite promotional rate at its published end date;
+- calculates R2 incremental account-level cost only when prior account usage and subscription start date are known, and applies shared free-tier allowances and Cloudflare billing-unit rounding;
+- qualifies Workers Free usage or calculates Paid account cost only when Paid is already confirmed active;
+- allocates supplied shared monthly cost across participants with deterministic remainder handling;
+- validates a byte-specific live Turbo quote and current free-allowance check;
+- calculates a cost-plus result only when provider cost, internal delivery cost, fair shared allocation and an explicit surcharge are supplied.
+
+These calculations do not populate the customer price book. The service surcharge, internal operating/support/abuse-control costs, live FX conversion into the accepted crypto asset, provider integration and all final user prices remain pending. A USD amount is not converted to USDC/USDT at a presumed 1:1 rate.
+
+Permanent publication and continuity remain separate: a canonical Arweave publication is one-time and independent of the annual Token Continuity service; R2/Workers provide managed mirror and monitoring functions that may pause on lapse. Conditional shared activation is charged only when a specific order actually requires it, not as a repeat domain/hosting fee for every customer.
+
+No API credentials, provider uploads, Turbo top-ups, Cloudflare plan changes, checkout, payments or deployments are part of the catalogue. External registry submission and liquidity/DEX integration remain unpriced until a specific provider/venue and its actual terms are qualified.

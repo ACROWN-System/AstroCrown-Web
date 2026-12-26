@@ -37,6 +37,12 @@ test("all staging/browser qualification workflows build Token Studio before copy
     "Chromium wallet qualification must exercise the Token Studio DevNet UI");
   const tokenStudioBrowserTest = await readFile(resolve(workerRoot, "scripts/test-token-studio-browser-qualification.py"), "utf8");
   const tokenStudioCompatibility = await readFile(resolve(repositoryRoot, "development/token-generator/asset-compatibility.mjs"), "utf8");
+  const tokenStudioCostCatalogue = await readFile(resolve(repositoryRoot, "development/token-generator/provider-cost-catalogue.mjs"), "utf8");
+  assert.match(tokenStudioCostCatalogue, /calculateOpenAiImageCost/);
+  assert.match(tokenStudioCostCatalogue, /calculateCloudflareR2StandardMonthlyCost/);
+  assert.match(tokenStudioCostCatalogue, /validateArIoTurboUploadQuote/);
+  assert.match(tokenStudioCostCatalogue, /customerPriceBookConfigured: false/);
+  assert.match(tokenStudioBrowserTest, /provider-cost-catalogue/);
   assert.match(tokenStudioCompatibility, /getAssetFormatCompatibility/);
   assert.match(tokenStudioCompatibility, /animation_url/);
   assert.match(tokenStudioBrowserTest, /asset-compatibility-summary/);

@@ -291,13 +291,27 @@ def main() -> int:
             decimals.select_option("0")
             assert animation_feature.is_enabled()
             assert page.locator("#animation-format").is_enabled()
-            assert page.locator("#animation-format").locator("option").all_text_contents() == ["MP4", "MOV"]
+            assert page.locator("#animation-format").locator("option").all_text_contents() == ["MP4"]
             assert "FungibleAsset" in page.locator("#asset-compatibility-summary").inner_text()
             decimals.select_option("6")
             assert animation_feature.is_disabled()
             assert page.locator("#animation-format").is_disabled()
             assert rpc_methods == [], "Compatibility filtering must not invoke a blockchain RPC."
             record("Logo and animation format choices fail closed against the selected Metaplex standard; no RPC is issued.")
+
+            # Provider rates must be visible as sourced cost inputs, not presented as
+            # customer prices. Rendering the catalogue must not call any external API.
+            provider_costs = page.locator("#provider-cost-catalogue")
+            provider_costs.wait_for(state="visible", timeout=10000)
+            cost_copy = provider_costs.inner_text()
+            assert "OpenAI GPT Image 2.6" in cost_copy
+            assert "$30" in cost_copy and "1M image output tokens" in cost_copy
+            assert "50% promotional rates through 2026-12-31" in cost_copy
+            assert "per-item fee" in cost_copy
+            assert "$0.0185" in cost_copy
+            assert "customer prices" in cost_copy
+            assert rpc_methods == [], "Provider catalogue rendering must not invoke blockchain RPC."
+            record("Source-backed provider rates and quote blockers render without a live provider call or payment path.")
 
             verify_button = page.locator("#verify-devnet-button")
             assert page.locator('input[name="operating-mode"][value="mainnet"]').is_checked()
