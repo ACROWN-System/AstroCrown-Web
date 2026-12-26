@@ -2,6 +2,7 @@ import {
   createClient,
   generateKeyPairSigner,
   compileTransactionMessage,
+  assertIsTransactionMessageWithinSizeLimit,
   getBase64Encoder,
   some,
   getSignatureFromTransaction,
@@ -183,6 +184,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
   }
 
   const transactionMessage = await client.planTransaction(instructions);
+  assertIsTransactionMessageWithinSizeLimit(transactionMessage);
   const compiledMessage = compileTransactionMessage(transactionMessage);
   const base64Message = getBase64Encoder().encode(compiledMessage.messageBytes);
   const feeResponse = await client.rpc.getFeeForMessage(base64Message, { commitment: "confirmed" }).send();
