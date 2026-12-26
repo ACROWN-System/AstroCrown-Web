@@ -12,7 +12,11 @@ export const MEDIA_PROVIDER_CANDIDATES = Object.freeze([
     id:"blockrun", displayName:"BlockRun", evaluationPriority:1,
     evaluationRole:"preferred-evaluation-candidate", qualificationStatus:"research-candidate",
     paymentProtocol:"x402-v2", paymentAsset:"USDC",
-    supportedPaymentNetworks:Object.freeze(["solana:mainnet-beta","base:mainnet"]),
+    supportedPaymentNetworks:Object.freeze(["solana-mainnet","base-mainnet"]),
+    featureNetworks:Object.freeze({
+      "logo-generation":Object.freeze(["solana-mainnet","base-mainnet"]),
+      "animation-generation":Object.freeze(["base-mainnet"])
+    }),
     exactEndpoint402CheckRequired:true,
     baseUrls:Object.freeze({solana:"https://sol.blockrun.ai/api/v1",base:"https://blockrun.ai/api/v1"}),
     features:Object.freeze(["logo-generation","animation-generation"]),
@@ -37,16 +41,26 @@ export const MEDIA_PROVIDER_CANDIDATES = Object.freeze([
       "https://blockrun.ai/docs/api-reference/image-generation",
       "https://blockrun.ai/docs/api-reference/video-generation","https://blockrun.ai/x402/solana"
     ]),
-    internalNote:"The embedded-platform page explicitly describes white-label use and resale with a margin. Image and video endpoints have live 402 pricing; the Solana gateway settles USDC on Solana. Image generation docs describe settle-on-success, no charge on upstream failure and idempotent job recovery. Do not generalize image guarantees to every media endpoint without endpoint-specific tests."
+    internalNote:"The embedded-platform page explicitly describes white-label use and resale with a margin. Image endpoints are documented on the Base and Solana gateways. The reviewed direct video API reference currently documents Base USDC only, so video is limited to base-mainnet pending verification of a Solana 402 challenge. Image and video docs describe settle-on-success and idempotent job recovery; qualify each endpoint separately."
   }),
   Object.freeze({
     id:"agent402",displayName:"Agent402",evaluationPriority:2,
     evaluationRole:"alternative-evaluation-candidate",qualificationStatus:"research-candidate",
     paymentProtocol:"x402-or-mpp",paymentAsset:"USDC",
     supportedPaymentNetworks:Object.freeze([
-      "base:mainnet","solana:mainnet","polygon:mainnet","arbitrum-one:mainnet",
-      "monad:mainnet","celo:mainnet","arc:mainnet","ink:mainnet","stellar:mainnet","algorand:mainnet"
+      "base-mainnet","solana-mainnet","polygon-mainnet","arbitrum-one-mainnet",
+      "monad-mainnet","celo-mainnet","arc-mainnet","ink-mainnet","stellar-mainnet","algorand-mainnet"
     ]),
+    featureNetworks:Object.freeze({
+      "logo-generation":Object.freeze([
+        "base-mainnet","solana-mainnet","polygon-mainnet","arbitrum-one-mainnet",
+        "monad-mainnet","celo-mainnet","arc-mainnet","ink-mainnet","stellar-mainnet","algorand-mainnet"
+      ]),
+      "animation-generation":Object.freeze([
+        "base-mainnet","solana-mainnet","polygon-mainnet","arbitrum-one-mainnet",
+        "monad-mainnet","celo-mainnet","arc-mainnet","ink-mainnet","stellar-mainnet","algorand-mainnet"
+      ])
+    }),
     exactEndpoint402CheckRequired:true,
     baseUrls:Object.freeze({default:"https://agent402.tools"}),
     features:Object.freeze(["logo-generation","animation-generation"]),
@@ -76,7 +90,7 @@ export const MEDIA_PROVIDER_CANDIDATES = Object.freeze([
 export function getMediaProviderCandidates({featureId,networkId}={}) {
   return MEDIA_PROVIDER_CANDIDATES
     .filter((provider)=>(!featureId||provider.features.includes(featureId))
-      &&(!networkId||provider.supportedPaymentNetworks.includes(networkId)))
+      &&(!networkId||(provider.featureNetworks?.[featureId]??provider.supportedPaymentNetworks).includes(networkId)))
     .sort((a,b)=>a.evaluationPriority-b.evaluationPriority);
 }
 
