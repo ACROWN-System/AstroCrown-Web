@@ -4,6 +4,7 @@ import {
   compileTransactionMessage,
   assertIsTransactionMessageWithinSizeLimit,
   getBase64Encoder,
+  getCompiledTransactionMessageEncoder,
   setTransactionMessageLifetimeUsingBlockhash,
   some,
   getSignatureFromTransaction,
@@ -279,7 +280,8 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
   const transactionMessage = attachSolanaDevnetBlockhash(plannedMessage, latestBlockhash);
   assertIsTransactionMessageWithinSizeLimit(transactionMessage);
   const compiledMessage = compileTransactionMessage(transactionMessage);
-  const base64Message = getBase64Encoder().encode(compiledMessage.messageBytes);
+  const messageBytes = getCompiledTransactionMessageEncoder().encode(compiledMessage);
+  const base64Message = getBase64Encoder().encode(messageBytes);
   const feeResponse = await client.rpc.getFeeForMessage(base64Message, { commitment: "confirmed" }).send();
   if (feeResponse.value === null) throw new Error("The DevNet RPC could not return a fee for this exact prepared transaction. No transaction was signed or sent.");
 
