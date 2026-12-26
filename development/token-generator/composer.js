@@ -228,7 +228,12 @@ async function reconcilePendingDevnetIssuance() {
   devnetRecoveryStatus.textContent = "Rechecking official DevNet identity, transaction finality, and the mint account. This is read-only; no wallet prompt or transaction will be sent.";
   try {
     const result = await inspectSolanaDevnetSubmission(pendingDevnetIssuance);
-    if (result.status === "verified") {
+    if (result.status === "signed-not-submitted") {
+      devnetSubmissionLocked = true;
+      devnetCreationStatus.dataset.tone = "warning";
+      devnetCreationStatus.textContent = "The wallet signed the transaction, but the DevNet mode or wallet session changed before Token Studio could submit it. The transaction was deliberately not broadcast. Keep creation blocked and use read-only reconciliation after the blockhash expires. Signature: " + result.signature;
+      renderDevnetPendingRecovery();
+    } else if (result.status === "verified") {
       clearPendingDevnetIssuance();
       devnetRecoveryStatus.dataset.tone = "success";
       devnetRecoveryStatus.textContent = "The previous DevNet transaction is finalized and the mint, metadata, supply and recipient account match the saved intended configuration. No retry is needed. Mint: " + result.mintAddress;
@@ -480,7 +485,12 @@ async function createDevnetToken() {
           ...record
         });
         renderDevnetExplorerLinks(record.signature, record.mintAddress);
-      }
+      },
+      isAuthorized: () => currentMode() === "devnet"
+        && devnetIdentityVerified
+        && devnetTransactionClient === prepared.client
+        && devnetWalletClient?.wallet.getState().connected?.account.address === prepared.walletAddress
+        && prepared.client.wallet.getState().connected?.account.address === prepared.walletAddress
     });
     if (result.signature) {
       lastDevnetSignature = result.signature;
