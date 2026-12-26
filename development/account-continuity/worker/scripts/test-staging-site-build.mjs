@@ -234,7 +234,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(solanaDevnetTokenCreation.includes("getMintToCheckedInstruction"));
   assert.ok(solanaDevnetTokenCreation.includes("getFeeForMessage"));
   assert.ok(solanaDevnetTokenCreation.includes("getBalance"));
-  const authorizationChecks = [...solanaDevnetTokenCreation.matchAll(/isAuthorized\\(\\{ requireRecoveryRecord: (false|true) \\}\\)/g)];
+  const authorizationChecks = [...solanaDevnetTokenCreation.matchAll(/isAuthorized\(\{ requireRecoveryRecord: (false|true) \}\)/g)];
   const preBalanceAuthorization = authorizationChecks[0]?.index ?? -1;
   const postBalanceAuthorization = authorizationChecks[1]?.index ?? -1;
   const persistedRecoveryAuthorization = authorizationChecks[2]?.index ?? -1;
