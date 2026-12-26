@@ -192,9 +192,9 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenComposer, /currentMode\(\) !== "devnet"/);
   assert.match(tokenComposer, /localStorage/);
   assert.match(tokenComposer, /withExclusiveDevnetIssuanceLock/);
-  assert.match(tokenComposer, /navigator\\.locks\\.request/);
-  assert.match(tokenComposer, /window\\.addEventListener\\("storage"/);
-  assert.match(tokenComposer, /localStorage\\.setItem\\(PENDING_DEVNET_ISSUANCE_KEY/);
+  assert.match(tokenComposer, /navigator\.locks\.request/);
+  assert.match(tokenComposer, /window\.addEventListener\("storage"/);
+  assert.match(tokenComposer, /localStorage\.setItem\(PENDING_DEVNET_ISSUANCE_KEY/);
   assert.doesNotMatch(tokenComposer, /sessionStorage/);
   assert.match(tokenConfigModule, /MAX_U64/);
   assert.match(tokenConfigModule, /BigInt/);
