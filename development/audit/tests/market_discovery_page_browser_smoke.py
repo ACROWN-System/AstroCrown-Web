@@ -132,12 +132,19 @@ def main() -> int:
             check("Acknowledging Home notice closes the dialog", not dialog.evaluate("(d) => d.open"))
 
             home_links = page.locator('a[href*="coming-soon.html?destination="]')
-            cards = page.locator('a.discovery-card[href*="coming-soon.html?destination="]')
-            check("All 12 discovery cards lead to Coming Soon", cards.count() == 12, {"cards": cards.count()})
-            check("All 24 unfinished Home navigation links lead to Coming Soon",
-                  home_links.count() == 24, {"links": home_links.count()})
-            check("Discovery cards identify unfinished status",
-                  page.locator(".discovery-card .tile-status").filter(has_text="Not yet available").count() == 12)
+            coming_soon_cards = page.locator('a.discovery-card[href*="coming-soon.html?destination="]')
+            token_studio_card = page.locator('a.discovery-card[href="./token-generator/"]')
+            token_studio_links = page.locator('a[href="./token-generator/"]')
+            check("The 11 unfinished discovery cards lead to Coming Soon",
+                  coming_soon_cards.count() == 11, {"cards": coming_soon_cards.count()})
+            check("The Token Studio discovery card opens the public DevNet beta",
+                  token_studio_card.count() == 1 and "Public DevNet beta" in (token_studio_card.locator(".tile-status").text_content() or ""))
+            check("Desktop, mobile and feature-card navigation open Token Studio directly",
+                  token_studio_links.count() == 3, {"links": token_studio_links.count()})
+            check("All 22 unfinished Home navigation links lead to Coming Soon",
+                  home_links.count() == 22, {"links": home_links.count()})
+            check("Only unfinished discovery cards identify Coming Soon status",
+                  page.locator(".discovery-card .tile-status").filter(has_text="Not yet available").count() == 11)
 
             destination_links = page.locator('a[href*="coming-soon.html?destination="]')
             tested_destinations = []
@@ -180,10 +187,10 @@ def main() -> int:
                 page.wait_for_function("document.querySelector('#preview-dialog')?.open === false")
 
             check("Every unfinished destination link opens its own status popup without navigating away",
-                  len(tested_destinations) == 24 and all(item["popup_opened"] and item["details_correct"] for item in tested_destinations),
+                  len(tested_destinations) == 22 and all(item["popup_opened"] and item["details_correct"] for item in tested_destinations),
                   {"count": len(tested_destinations), "destinations": tested_destinations})
 
-            first_card = cards.first
+            first_card = coming_soon_cards.first
             first_card.click()
             page.wait_for_function("document.querySelector('#preview-dialog')?.open === true")
             destination = first_card.locator(".tile-title").inner_text()

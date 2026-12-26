@@ -1,7 +1,7 @@
 # AstroCrown Token Studio
 
 **Product name:** Token Studio  
-**Current implementation:** DevNet-only Solana fungible-token creation candidate. Mainnet is the default configuration target, not an issuance authorization. Testnet and Mainnet issuance remain unavailable. The merged implementation has not yet been deployed to the staging site.
+**Current implementation:** Solana DevNet-only public-beta candidate. The application and allowlisted static-site build are merged, but the Token Studio route is not live until the existing staging deployment is explicitly authorized and completed. Mainnet remains the default configuration target only, not issuance authorization. Testnet and Mainnet issuance remain unavailable.
 
 ## Product principles
 
@@ -11,6 +11,24 @@
 - A creator-declared reference price is not a market price, redemption promise, exchange quote or liquidity pool.
 - Service, provider and network costs remain separate. Missing provider prices stay pending and are never presented as zero. Checkout and payment are not connected.
 - Token Continuity is an optional managed service. The token and canonical permanent publication do not depend on subscription renewal.
+
+## Zero-budget public beta scope
+
+The first public release is a **Public DevNet Beta** served from the existing AstroCrown Cloudflare Workers Free staging environment and its existing `workers.dev` hostname. It is deliberately a staging beta, not a claim that AstroCrown Mainnet production services are launched.
+
+The public beta includes:
+- Local token configuration and instruction-plan preview, with Mainnet still selected by default as a configuration mode only.
+- Real Solana DevNet creation of Classic SPL fungible tokens with Metaplex metadata, only after explicit DevNet identity verification, wallet selection/connection, a separate signing setup, exact rent/fee/balance review, a final Create confirmation, finalized readback and safe uncertain-submission reconciliation.
+- Browser-local configuration saving and the local constant-product liquidity simulator using user-entered virtual reserves.
+- User-supplied HTTPS metadata URI or no off-chain media. Token Studio does not upload, host, pin or publish artwork.
+
+The first public beta does **not** include Mainnet or Testnet issuance, payments or checkout, paid AI image/video generation, model-backed AI requests, file uploads, metadata hosting/pinning, permanent publication, Token Continuity, directory registration, external DEX integration, liquidity-pool creation or swap execution. The NOVA composition panel is a deterministic local instruction-plan preview; it is not advertised as model-generated contract source code.
+
+No new Worker, D1 database, paid provider, custom domain, API subscription or paid Cloudflare plan is required for this scope. Token Studio itself has no D1 persistence requirement. The existing site Worker and its account/Genesis services remain unchanged and keep their existing resource identities.
+
+The Free plan is a hard ceiling, not a promise of unlimited service: Cloudflare Workers Free has a shared 100,000 Worker-invocation daily allowance and a 10 ms CPU limit per invocation. This site's current `run_worker_first` routing means its asset requests also enter the Worker. At the free limit, requests may fail; the system must not upgrade, add paid capacity or incur charges automatically. Solana DevNet RPC is also shared and rate-limited; DevNet SOL is valueless test SOL supplied by the user, and the network may reset. This beta has no production availability SLA.
+
+The staging deployment remains a separate manual action. The release workflow requires both the explicit Free/no-card confirmation and the explicit staging-deployment authorization. Do not invoke or bypass that workflow from an ordinary code merge.
 
 ## Solana DevNet issuance flow
 

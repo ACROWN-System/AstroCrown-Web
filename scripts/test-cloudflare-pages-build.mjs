@@ -68,7 +68,10 @@ assert.match(homepage, /data-page-status-dialog/);
 assert.match(homepage, /Market Discovery is a pre-launch preview/);
 assert.match(homepage, /illustrative sample values|illustrative asset data|illustrative/i);
 assert.doesNotMatch(homepage, /name="astro-account-runtime"|name="astro-supporter-runtime"/i);
-assert.equal((homepage.match(/coming-soon\.html\?destination=/g) || []).length, 24);
+assert.equal((homepage.match(/coming-soon\.html\?destination=/g) || []).length, 22);
+assert.equal((homepage.match(/href="\.\/token-generator\/"/g) || []).length, 3);
+assert.match(homepage, /Public DevNet beta/);
+assert.match(homepage, /Mainnet issuance remains locked/);
 assert.doesNotMatch(homepage, /page-unavailable\.html/);
 assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
 const staticHomeConfig = JSON.parse(homepage.match(/<script type="application\/json" id="astro-page-status-config">([\s\S]*?)<\/script>/)[1]);
@@ -222,6 +225,9 @@ for (const [pagePath, html] of [
   for (const match of html.matchAll(/\b(?:href|src)=["']([^"']+)["']/gi)) {
     const value = match[1].trim();
     if (!value || value.startsWith("#") || /^(?:[a-z]+:|\/\/)/i.test(value)) continue;
+    // Token Studio is published by the separate Workers staging build, not
+    // this Pages-only static preview bundle. This workflow never deploys Pages.
+    if (pagePath === "index.html" && value === "./token-generator/") continue;
     const resolved = new URL(value, "https://site.invalid/" + pagePath);
     const pathname = decodeURIComponent(resolved.pathname).replace(/^\/+/, "");
     if (!pathname || pathname === pagePath) continue;
