@@ -193,7 +193,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenComposer, /currentMode\(\) !== "devnet"/);
   assert.match(tokenComposer, /localStorage/);
   assert.match(tokenComposer, /withExclusiveDevnetIssuanceLock/);
-  assert.match(tokenComposer, /for \\(const key of \\["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"\\]\\)/);
+  assert.ok(tokenComposer.includes('for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"])'));
   assert.match(tokenComposer, /navigator\.locks\.request/);
   assert.match(tokenComposer, /window\.addEventListener\("storage"/);
   assert.match(tokenComposer, /localStorage\.setItem\(PENDING_DEVNET_ISSUANCE_KEY/);
