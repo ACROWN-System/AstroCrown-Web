@@ -476,7 +476,7 @@ async function enableDevnetTransactionSigning() {
     renderDevnetIssuanceGate();
   } catch (error) {
     enableDevnetSigningButton.disabled = false;
-    setDevnetSigningStatus("Transaction-signing connection was not enabled: " + (error instanceof Error ? error.message : "Wallet approval was not completed."), "error");
+    setDevnetSigningStatus("Transaction-signing connection was not enabled: " + (error instanceof Error ? error.message : "Transaction-signing connection was not completed."), "error");
   } finally {
     if (!devnetTransactionClient) {
       enableDevnetSigningButton.textContent = "Enable DevNet transaction signing";
@@ -875,7 +875,7 @@ function renderModeAndChain() {
     ? "Mainnet remains configuration-only. No wallet transaction signing, network fee quote, token creation or deployment is enabled."
     : mode === "testnet"
       ? "Testnet remains configuration-only. It does not create or convert a Mainnet token; a dedicated Testnet adapter and independent qualification are still required."
-      : "Solana DevNet supports gated Classic SPL fungible-token creation with Metaplex metadata. It requires explicit cluster verification, a separate transaction-signing approval, an exact live fee/rent review and a final Create token confirmation. DevNet assets have no real-world value.";
+      : "Solana DevNet supports gated Classic SPL fungible-token creation with Metaplex metadata. It requires explicit cluster verification, public-wallet connection, a separate transaction-signing setup step, an exact live fee/rent/balance review and a final Create token confirmation. The wallet's actual transaction-signature prompt appears only after that final confirmation. DevNet assets have no real-world value.";
   document.querySelector("#selected-chain-label").textContent = getSelectableChains().map((item) => item.label).join(", ") + " · Solana DevNet issuance only";
 }
 function renderDeclaredPrice() {
