@@ -10,6 +10,7 @@ import {
   classifySolanaSignatureStatus,
   getMetaplexFungibleTokenStandard,
   hasSufficientDevnetBalance,
+  isDevnetIssuanceRecoveryAuthorized,
   prepareSolanaDevnetTokenCreation,
   executeSolanaDevnetTokenCreation,
   inspectSolanaDevnetSubmission
@@ -171,4 +172,46 @@ test("read-only recovery rejects malformed signatures, mint addresses and expiry
     inspectSolanaDevnetSubmission({ ...base, signature: "1".repeat(64), lastValidBlockHeight: "1e6" }),
     /blockhash expiry is invalid/
   );
+});
+
+test("first issuance is authorized only while no recovery record exists before signing", () => {
+  const base = {
+    storageValue: null,
+    pendingRecord: null,
+    signature: "2".repeat(64),
+    mintAddress: "1".repeat(32)
+  };
+  assert.equal(isDevnetIssuanceRecoveryAuthorized(base), true);
+  assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...base, storageValue: "null" }), false);
+  assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...base, storageValue: "{}" }), false);
+  assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...base, pendingRecord: { version: 1 } }), false);
+});
+
+test("post-sign authorization requires the exact persisted recovery record", () => {
+  const record = {
+    version: 1,
+    network: "solana-devnet",
+    signature: "2".repeat(64),
+    mintAddress: "1".repeat(32),
+    lastValidBlockHeight: "123456",
+    expected: {
+      walletAddress: "3".repeat(32),
+      config: validConfig()
+    }
+  };
+  const raw = JSON.stringify(record);
+  const input = {
+    requireRecoveryRecord: true,
+    storageValue: raw,
+    pendingRecord: record,
+    signature: record.signature,
+    mintAddress: record.mintAddress
+  };
+  assert.equal(isDevnetIssuanceRecoveryAuthorized(input), true);
+  assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...input, storageValue: null }), false);
+  assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...input, storageValue: "null" }), false);
+  assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...input, signature: "4".repeat(64) }), false);
+  assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...input, mintAddress: "5".repeat(32) }), false);
+  assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...input, pendingRecord: null }), false);
+  assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...input, pendingRecord: { ...record, version: 2 } }), false);
 });
