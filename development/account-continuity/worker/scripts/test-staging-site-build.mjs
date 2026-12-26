@@ -214,8 +214,11 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /astro-page-environment" content="STAGING"/);
   assert.match(tokenGenerator, /STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED/);
   assert.match(tokenGenerator, /"environment":"STAGING"/);
-  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-25-v6"/);
+  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-25-v7"/);
   assert.match(tokenGenerator, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
+  assert.match(tokenGenerator, /SIGNATURE AFTER FINAL REVIEW/);
+  assert.match(tokenGenerator, /wallet connects once for DevNet preparation/i);
+  assert.doesNotMatch(tokenGenerator, /enable-devnet-signing|devnet-signing-status|Enable DevNet transaction signing|separate transaction-signing setup step/i);
   assert.match(tokenGenerator, /name="operating-mode" value="mainnet" checked/);
   assert.match(tokenGenerator, /name="operating-mode" value="testnet"/);
   assert.match(tokenGenerator, /name="operating-mode" value="devnet"/);
