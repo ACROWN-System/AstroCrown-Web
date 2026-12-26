@@ -77,6 +77,9 @@ let stopDevnetTransactionSubscription = null;
 let preparedDevnetCreation = null;
 let devnetPreparationSequence = 0;
 let devnetCreationInProgress = false;
+let devnetSubmissionLocked = false;
+let lastDevnetSignature = null;
+let lastDevnetMintAddress = null;
 
 function currentMode() {
   return modeInputs.find((input) => input.checked)?.value ?? "mainnet";
@@ -134,6 +137,13 @@ function invalidatePreparedDevnetCreation(message = "Configuration changed. Prep
   devnetTransactionReview.hidden = true;
   createDevnetTokenButton.disabled = true;
   acknowledgeMintRevocation.checked = false;
+  if (devnetSubmissionLocked) {
+    prepareDevnetTokenButton.disabled = true;
+    devnetCreationStatus.dataset.tone = "warning";
+    devnetCreationStatus.textContent = "A previous DevNet transaction still needs verification. Do not create another token. " + message;
+    renderDevnetExplorerLinks(lastDevnetSignature, lastDevnetMintAddress);
+    return;
+  }
   devnetIssuanceLinks.replaceChildren();
   prepareDevnetTokenButton.disabled = !devnetTransactionClient || currentMode() !== "devnet";
   devnetCreationStatus.dataset.tone = "neutral";
@@ -338,25 +348,37 @@ async function createDevnetToken() {
   try {
     const result = await executeSolanaDevnetTokenCreation(prepared);
     if (result.signature) {
-      devnetSubmissionLocked = true;
+      lastDevnetSignature = result.signature;
+      lastDevnetMintAddress = result.mintAddress;
       renderDevnetExplorerLinks(result.signature, result.mintAddress);
     }
     if (result.status === "verified") {
+      devnetSubmissionLocked = false;
+      sessionStorage.removeItem("astrocrown.token-studio.devnet-pending-issuance.v1");
       devnetCreationStatus.dataset.tone = "success";
       devnetCreationStatus.textContent = "Success: the Solana DevNet transaction is finalized and the mint, metadata, configured authorities, supply and recipient token account were read back and verified. Mint: " + result.mintAddress;
     } else if (result.status === "pending") {
+      devnetSubmissionLocked = true;
+      sessionStorage.setItem("astrocrown.token-studio.devnet-pending-issuance.v1", JSON.stringify({ signature:result.signature, mintAddress:result.mintAddress, network:"solana-devnet" }));
       devnetCreationStatus.dataset.tone = "warning";
       devnetCreationStatus.textContent = "The transaction signature is known, but finality has not yet been confirmed. Do not submit again. Use the explorer link and verify the existing signature before taking another action. Signature: " + result.signature;
     } else if (result.status === "failed") {
+      devnetSubmissionLocked = false;
+      sessionStorage.removeItem("astrocrown.token-studio.devnet-pending-issuance.v1");
       devnetCreationStatus.dataset.tone = "error";
       devnetCreationStatus.textContent = "The DevNet network reports an on-chain transaction error. No token should be treated as created. Do not reuse this signature; inspect the explorer result before preparing a new attempt. Signature: " + result.signature;
     } else {
+      devnetSubmissionLocked = true;
+      sessionStorage.setItem("astrocrown.token-studio.devnet-pending-issuance.v1", JSON.stringify({ signature:result.signature, mintAddress:result.mintAddress, network:"solana-devnet" }));
       devnetCreationStatus.dataset.tone = "warning";
       devnetCreationStatus.textContent = "The transaction was finalized, but the expected on-chain mint/metadata/supply readback could not be fully verified. Do not create another token. Mint: " + result.mintAddress + ". Signature: " + result.signature + (result.verificationError ? ". Readback: " + result.verificationError : ". Check results: " + JSON.stringify(result.verification?.checks ?? {}));
     }
   } catch (error) {
     if (prepared.signature) {
       devnetSubmissionLocked = true;
+      lastDevnetSignature = prepared.signature;
+      lastDevnetMintAddress = prepared.mintAddress;
+      sessionStorage.setItem("astrocrown.token-studio.devnet-pending-issuance.v1", JSON.stringify({ signature:prepared.signature, mintAddress:prepared.mintAddress, network:"solana-devnet" }));
       renderDevnetExplorerLinks(prepared.signature, prepared.mintAddress);
       devnetCreationStatus.dataset.tone = "warning";
       devnetCreationStatus.textContent = "A signature was produced. The submission/confirmation outcome needs verification before any retry. Do not create another token. " + (error instanceof Error ? error.message : "Status is uncertain.") + " Signature: " + prepared.signature;
@@ -381,6 +403,7 @@ function renderDevnetWalletState() {
   if (!devnetWalletClient || !devnetIdentityVerified || currentMode() !== "devnet") return;
   const state = devnetWalletClient.wallet.getState();
   const connected = state.connected;
+  renderDevnetIssuanceGate();
   devnetWalletList.replaceChildren();
   devnetWalletConnected.hidden = !connected;
   if (connected) {
@@ -412,6 +435,7 @@ function renderDevnetWalletState() {
   }
 }
 function disposeDevnetWalletClient() {
+  disposeDevnetTransactionClient();
   const client = devnetWalletClient;
   devnetWalletClient = null;
   stopDevnetWalletSubscription?.();
@@ -770,14 +794,19 @@ function restoreLocalSnapshot() {
   }
 }
 
-form.addEventListener("input", render);
-form.addEventListener("change", render);
+form.addEventListener("input", () => { invalidatePreparedDevnetCreation(); render(); });
+form.addEventListener("change", () => { invalidatePreparedDevnetCreation(); render(); });
 modeInputs.forEach((input) => input.addEventListener("change", () => { resetDevnetIdentityCheck(); render(); }));
 verifyDevnetButton.addEventListener("click", verifySelectedDevnet);
+enableDevnetSigningButton.addEventListener("click", enableDevnetTransactionSigning);
+prepareDevnetTokenButton.addEventListener("click", prepareDevnetToken);
+createDevnetTokenButton.addEventListener("click", createDevnetToken);
+acknowledgeMintRevocation.addEventListener("change", updateDevnetCreationButton);
 devnetWalletDisconnect.addEventListener("click", async () => {
   const client = devnetWalletClient;
   if (!client || !devnetIdentityVerified || currentMode() !== "devnet") return;
   devnetWalletSequence += 1;
+  disposeDevnetTransactionClient();
   try {
     await client.wallet.disconnect();
     renderDevnetWalletState();
