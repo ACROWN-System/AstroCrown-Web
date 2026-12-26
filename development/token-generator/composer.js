@@ -2,6 +2,7 @@ import { buildSolanaInstructionPlan, validateTokenConfiguration } from "./solana
 import { getNetworkId, getSelectableChains, getCandidateChains, OPERATING_MODES } from "./chain-capabilities.mjs";
 import { buildFeatureQuote, parseAssetAmount } from "./pricing.mjs";
 import { getAssetFormatCompatibility, ASSET_COMPATIBILITY_SOURCES } from "./asset-compatibility.mjs";
+import { getProviderCostCatalogueSummary, getProviderCostReadiness } from "./provider-cost-catalogue.mjs";
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
 import { createSolanaDevnetWalletClient } from "./solana-devnet-wallet.mjs";
 import {
@@ -48,6 +49,7 @@ const assetCompatibilitySummary = document.querySelector("#asset-compatibility-s
 const assetCompatibilityDetails = document.querySelector("#asset-compatibility-details");
 const assetCompatibilityCaveat = document.querySelector("#asset-compatibility-caveat");
 const quoteSummary = document.querySelector("#quote-summary");
+const providerCostCatalogue = document.querySelector("#provider-cost-catalogue");
 const saveButton = document.querySelector("#save-config-button");
 const saveStatus = document.querySelector("#save-status");
 const verifyDevnetButton = document.querySelector("#verify-devnet-button");
@@ -74,6 +76,17 @@ const devnetCreationStatus = document.querySelector("#devnet-creation-status");
 const devnetIssuanceLinks = document.querySelector("#devnet-issuance-links");
 const mintRevocationAcknowledgement = document.querySelector("#mint-revocation-acknowledgement");
 const acknowledgeMintRevocation = document.querySelector("#acknowledge-mint-revocation");
+const FEATURE_LABELS = Object.freeze({
+  "logo-generation":"Custom token logo",
+  "animation-generation":"Animated token identity",
+  "permanent-publication":"Permanent metadata and artwork publication",
+  "token-continuity":"Token Continuity managed service",
+  "token-generation":"Token generation service",
+  "network-gas":"Blockchain network fee",
+  "shared-infrastructure":"Shared production infrastructure contribution",
+  "external-registration":"External directory or registry submission",
+  "liquidity-integration":"Liquidity or exchange integration"
+});
 const LOCAL_SAVE_KEY = "astrocrown.token-generator.configuration.v1";
 const VERIFIED_PRICE_BOOK = Object.freeze({});
 
@@ -957,7 +970,9 @@ function renderAssetCompatibility() {
   if (animationFeature.disabled) animationFeature.checked = false;
 
   replaceFormatOptions(logoFormatInput, compatibility.logo.formats);
-  replaceFormatOptions(animationFormatInput, compatibility.animation.formats);
+  // The current priced animation provider candidate produces MP4. MOV conversion
+  // is a separate, unqualified provider operation and is not offered yet.
+  replaceFormatOptions(animationFormatInput, compatibility.animation.formats.filter((format) => format === "MP4"));
 
   assetCompatibilityDetails.replaceChildren();
   if (!compatibility.standard) {
@@ -1018,7 +1033,7 @@ function renderAssetCompatibility() {
 
   logoFormatNote.textContent = "Filtered to documented image formats for the current Metaplex profile. This format choice is stored locally only.";
   animationFormatNote.textContent = compatibility.animation.available
-    ? "MP4/MOV only for this FungibleAsset profile. Zero decimals makes token units indivisible; do not change decimals solely to enable animation."
+    ? "The current video provider candidate returns MP4. MOV conversion has no qualified provider/cost yet. Zero decimals makes token units indivisible; do not change decimals solely to enable animation."
     : "Disabled: " + compatibility.animation.reason + " The current token remains a standard Fungible profile.";
 
   const standardNote = compatibility.standard === "FungibleAsset"
@@ -1031,6 +1046,101 @@ function renderAssetCompatibility() {
   sourceLinks.className = "candidate-note";
   sourceLinks.textContent = "Evidence sources recorded in the compatibility registry: " + ASSET_COMPATIBILITY_SOURCES.map((source) => source.title).join(" · ") + ".";
   assetCompatibilityDetails.append(sourceLinks);
+}
+
+function providerCostDetail(featureId, summary) {
+  const item = summary.providers.find((entry) => entry.featureId === featureId);
+  if (!item) return "No provider or internal cost model is qualified.";
+  if (item.id === "openai-gpt-image-2-6") {
+    const r = item.rates;
+    return "Standard metered rates: $" + r.textInputUsdPerMillionTokens + " / 1M text input tokens, $"
+      + r.imageInputUsdPerMillionTokens + " / 1M image input tokens, and $" + r.imageOutputUsdPerMillionTokens
+      + " / 1M image output tokens. Final cost varies with token usage, image size, quality and reference inputs; this is not a fixed price per logo.";
+  }
+  if (item.id === "replicate-minimax-h3-lite") {
+    const r = item.rates;
+    return "50% promotional rates through " + item.promotionalThrough + ": $"
+      + r.output480pUsdPerSecond + " / output or reference-video second at 480P; $"
+      + r.output768pUsdPerSecond + " / second at 768P. Output duration is 4–15 seconds. MP4 output is the qualified candidate; re-quote after the promotion and before any order.";
+  }
+  if (item.id === "ario-turbo-permanent-publication") {
+    return "Live per-upload byte quote + $" + item.rates.perItemFeeUsd
+      + " per item + a variable top-up infrastructure fee. Each quote must match exact file bytes and check the remaining per-wallet/per-subnet free allowance (105 KiB per item, within a 10 MiB lifetime allowance). Crypto JIT payments include USDC on Solana; no payment is connected.";
+  }
+  if (item.id === "cloudflare-r2-standard-mirror") {
+    const r = item.rates, f = item.freeTier;
+    return "Standard mirror rates: $" + r.standardStorageExistingBefore2027UsdPerGbMonth
+      + " / GB-month for eligible pre-2027 subscriptions until March 14, then $"
+      + r.standardStorageNewFrom2027UsdPerGbMonth + " / GB-month; $"
+      + r.standardClassAUsdPerMillion + " / million Class A and $" + r.standardClassBUsdPerMillion
+      + " / million Class B operations; egress free. Shared monthly free allowance: " + f.storageGbMonth
+      + " GB-month, " + f.classARequests + " Class A and " + f.classBRequests
+      + " Class B. Account usage and plan start date are required.";
+  }
+  if (item.id === "cloudflare-workers-standard") {
+    const r = item.rates, f = item.freeTier;
+    return "Workers Free: " + f.requestsPerDay + " requests/day and " + f.maximumCpuMillisecondsPerInvocation
+      + " ms CPU per invocation. Optional Paid minimum: $" + r.paidMinimumUsdPerMonth
+      + " / account-month, including " + r.includedRequestsPerMonth + " requests and "
+      + r.includedCpuMillisecondsPerMonth + " CPU-ms; only actual overages are added. No plan change is authorized.";
+  }
+  if (item.id === "pinata-ipfs-pinning-benchmark") {
+    const r = item.rates;
+    return "Alternative benchmark only: Free tier " + r.freeMonthly + " / month, Picnic $"
+      + r.picnicMonthly + " / month (" + r.picnicStorageGb + " GB storage, " + r.picnicBandwidthGb
+      + " GB bandwidth), Fiesta $" + r.fiestaMonthly + " / month. Pinning/gateway service is not a permanent-publication guarantee.";
+  }
+  return item.notes;
+}
+
+function renderProviderCostCatalogue() {
+  const summary = getProviderCostCatalogueSummary({ asOf:new Date() });
+  const readiness = getProviderCostReadiness({ asOf:new Date() });
+  providerCostCatalogue.replaceChildren();
+
+  const append = (tag, textValue, className) => {
+    const node = document.createElement(tag);
+    node.textContent = textValue;
+    if (className) node.className = className;
+    return node;
+  };
+
+  for (const row of readiness) {
+    const item = document.createElement("article");
+    item.className = "provider-cost-item";
+    const heading = document.createElement("div");
+    heading.className = "provider-cost-heading";
+    heading.append(
+      append("strong", FEATURE_LABELS[row.featureId] || row.featureId),
+      append("span", row.providerRateStatus.replaceAll("-", " ").toUpperCase(), "provider-cost-status")
+    );
+    item.append(heading);
+    if (row.providerCandidate) {
+      item.append(append("p", "Provider candidate: " + row.providerCandidate, "provider-cost-provider"));
+    }
+    item.append(append("p", row.reason, "provider-cost-reason"));
+
+    for (const provider of summary.providers.filter((candidate) => candidate.featureId === row.featureId)) {
+      item.append(append("p", providerCostDetail(row.featureId, summary), "provider-cost-detail"));
+      for (const sourceId of provider.sourceIds) {
+        const source = summary.sources.find((entry) => entry.id === sourceId);
+        if (!source) continue;
+        const link = document.createElement("a");
+        link.href = source.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = source.title;
+        item.append(link);
+      }
+    }
+    providerCostCatalogue.append(item);
+  }
+
+  providerCostCatalogue.append(append(
+    "p",
+    "These are provider-cost inputs, not AstroCrown customer prices. Provider integration, exact usage/live quotes, internal delivery cost, fair shared-cost allocation, a reviewed modest surcharge and live crypto conversion are still required. The customer price book remains empty; checkout and payments are unavailable.",
+    "provider-cost-footer"
+  ));
 }
 
 function renderQuote() {
@@ -1122,6 +1232,7 @@ function render() {
     updateStatus("Configuration requires attention", "warning");
   }
   renderQuote();
+  renderProviderCostCatalogue();
 }
 function advanceStep() {
   if (!currentPlan?.ok) return;
