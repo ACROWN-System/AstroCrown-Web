@@ -34,6 +34,14 @@ test("candidate filters preserve service-specific capability boundaries",()=>{
   assert.deepEqual(getMediaProviderCandidates({featureId:"logo-generation",networkId:"solana-mainnet"}).map((p)=>p.id),["blockrun","agent402"]);
 });
 
+test("Agent402 async failure and recovery guarantees remain unqualified",()=>{
+  const alternative=MEDIA_PROVIDER_CANDIDATES.find((provider)=>provider.id==="agent402");
+  assert.equal(alternative.capabilities.failedHttpCallCharged,false);
+  assert.equal(alternative.capabilities.asyncJobFailureChargeBehavior,"not-verified");
+  assert.equal(alternative.capabilities.idempotentJobRecovery,false);
+  assert.equal(alternative.capabilities.resellOrEmbedDocumented,false);
+});
+
 test("BlockRun video remains Base-only until a Solana video challenge is verified",()=>{
   assert.deepEqual(
     getMediaProviderCandidates({featureId:"animation-generation",networkId:"solana-mainnet"}).map((p)=>p.id),
