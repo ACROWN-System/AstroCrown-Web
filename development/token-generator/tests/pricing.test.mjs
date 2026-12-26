@@ -73,7 +73,10 @@ test("annual managed services remain separate from one-time charges", () => {
     ...baseBook,
     "token-continuity": { amount:"8", currency:"USDT", decimals:6, cadence:"annual", priceKind:"fixed-service", source:"AstroCrown service price book", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
   };
-  const quote = buildFeatureQuote({ servicePriceBook:priceBook, optionalSelections:{ "token-continuity":true } });
+  const quote = buildFeatureQuote({
+    servicePriceBook:priceBook,
+    optionalSelections:{ "logo-hosting":true, "token-continuity":true }
+  });
   assert.deepEqual(quote.totals.map((item) => [item.cadence,item.currency,item.amount]),[
     ["once","USDT","3.25"],
     ["annual","USDC","24"],
