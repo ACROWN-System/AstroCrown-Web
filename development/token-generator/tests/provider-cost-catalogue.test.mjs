@@ -6,7 +6,7 @@ import {
   allocateSharedMonthlyCost,
   calculateCloudflareR2StandardMonthlyCost,
   calculateCloudflareWorkersStandardMonthlyCost,
-  calculateCostPlusServicePrice,
+  assessFixedServicePriceCoverage,
   calculateOpenAiImageCost,
   calculateReplicateH3LiteCost,
   evaluateCloudflareWorkersFreeUsage,
@@ -327,24 +327,57 @@ test("Turbo quote rejects currency mismatch, missing byte reconciliation and fut
   }, { expectedBytes: 500000, now: "2026-12-26T10:01:00Z" }).complete, false);
 });
 
-test("cost-plus pricing remains pending until internal costs and reviewed surcharge are supplied", () => {
-  const pending = calculateCostPlusServicePrice({
-    providerCostUsd: "0.1",
-    internalDeliveryCostUsd: "0.2",
-    allocatedSharedCostUsd: "0.1"
+test("fixed AstroCrown price covers the most expensive qualified crypto-accepting supplier without changing the price", () => {
+  const assessment = assessFixedServicePriceCoverage({
+    fixedServicePriceUsd: "20",
+    qualifiedProviders: [
+      { id:"primary", qualified:true, compatible:true, acceptsCrypto:true, serviceCostUsd:"8" },
+      { id:"backup", qualified:true, compatible:true, acceptsCrypto:true, serviceCostUsd:"12" },
+      { id:"non-crypto", qualified:true, compatible:true, acceptsCrypto:false, serviceCostUsd:"30" },
+      { id:"unqualified", qualified:false, compatible:true, acceptsCrypto:true, serviceCostUsd:"50" }
+    ],
+    internalDeliveryCostUsd: "4",
+    allocatedSharedCostUsd: "2"
   });
-  assert.equal(pending.complete, false);
-  assert.equal(pending.amountUsd, null);
+  assert.equal(assessment.complete, true);
+  assert.equal(assessment.status, "covers-qualified-worst-case");
+  assert.equal(assessment.worstCaseProviderId, "backup");
+  assert.equal(assessment.worstCaseProviderCostUsd, "12");
+  assert.equal(assessment.qualifiedCryptoProviderCount, 2);
+  assert.equal(assessment.totalWorstCaseFulfillmentCostUsd, "18");
+  assert.equal(assessment.coversWorstCaseCosts, true);
+  assert.equal(assessment.headroomUsd, "2");
+  assert.equal(assessment.fixedServicePriceUsd, "20", "internal costing must not derive or change the customer price");
+});
 
-  const ready = calculateCostPlusServicePrice({
-    providerCostUsd: "0.1",
-    internalDeliveryCostUsd: "0.2",
-    allocatedSharedCostUsd: "0.1",
-    surchargeBasisPoints: 500
+test("fixed AstroCrown price reports a shortfall without inventing a surcharge", () => {
+  const assessment = assessFixedServicePriceCoverage({
+    fixedServicePriceUsd: "17",
+    qualifiedProviders: [
+      { id:"primary", qualified:true, compatible:true, acceptsCrypto:true, serviceCostUsd:"8" },
+      { id:"backup", qualified:true, compatible:true, acceptsCrypto:true, serviceCostUsd:"12" }
+    ],
+    internalDeliveryCostUsd: "4",
+    allocatedSharedCostUsd: "2"
   });
-  assert.equal(ready.complete, true);
-  assert.equal(ready.providerAndDeliveryCostUsd, "0.4");
-  assert.equal(ready.amountUsd, "0.42");
+  assert.equal(assessment.complete, true);
+  assert.equal(assessment.coversWorstCaseCosts, false);
+  assert.equal(assessment.shortfallUsd, "1");
+  assert.equal(assessment.headroomUsd, null);
+  assert.equal(assessment.fixedServicePriceUsd, "17");
+});
+
+test("fixed-price viability is blocked until a compatible qualified crypto supplier is available", () => {
+  const assessment = assessFixedServicePriceCoverage({
+    fixedServicePriceUsd: "20",
+    qualifiedProviders: [
+      { id:"card-only", qualified:true, compatible:true, acceptsCrypto:false, serviceCostUsd:"8" }
+    ],
+    internalDeliveryCostUsd: "4",
+    allocatedSharedCostUsd: "2"
+  });
+  assert.equal(assessment.complete, false);
+  assert.equal(assessment.status, "no-qualified-crypto-provider");
 });
 
 test("catalogue readiness expires promotions and enforces source review-by dates", () => {

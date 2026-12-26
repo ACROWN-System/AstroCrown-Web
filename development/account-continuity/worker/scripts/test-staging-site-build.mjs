@@ -43,6 +43,8 @@ test("all staging/browser qualification workflows build Token Studio before copy
   assert.match(tokenStudioCostCatalogue, /calculateCloudflareR2StandardMonthlyCost/);
   assert.match(tokenStudioCostCatalogue, /validateArIoTurboUploadQuote/);
   assert.match(tokenStudioCostCatalogue, /customerPriceBookConfigured: false/);
+  assert.match(tokenStudioCostCatalogue, /assessFixedServicePriceCoverage/);
+  assert.match(tokenStudioCostCatalogue, /acceptsCrypto === true/);
   assert.match(tokenStudioLiquiditySimulator, /simulateConstantProductSwap/);
   assert.match(tokenStudioLiquiditySimulator, /BigInt/);
   assert.match(tokenStudioBrowserTest, /liquidity-simulation-result/);
@@ -209,7 +211,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /name="operating-mode" value="devnet"/);
   assert.match(tokenGenerator, /creator-declared reference price/i);
   assert.match(tokenGenerator, /Save configuration locally/);
-  assert.match(tokenGenerator, /quote pending/i);
+  assert.match(tokenGenerator, /price pending/i);
   const stagedTokenConfig = readPageStatusConfig(tokenGenerator);
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "configure-token").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "operating-mode").state, "ENABLED");
@@ -245,6 +247,15 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(chainCapabilities, /tron/);
   assert.match(pricingModule, /BigInt/);
   assert.match(pricingModule, /token-continuity/);
+  assert.match(pricingModule, /logo-hosting/);
+  assert.match(pricingModule, /priceKind !== "fixed-service"/);
+  assert.doesNotMatch(pricingModule, /id:"network-gas"|id:"shared-infrastructure"/);
+  assert.match(tokenComposer, /VERIFIED_SERVICE_PRICE_BOOK/);
+  assert.doesNotMatch(tokenComposer, /getProviderCostCatalogueSummary|providerCostDetail/);
+  assert.match(tokenGenerator, /data-feature="logo-hosting"/);
+  assert.match(tokenGenerator, /id="preferred-domain"/);
+  assert.match(tokenGenerator, /does not reserve it/);
+  assert.doesNotMatch(tokenGenerator, /id="provider-cost-catalogue"/);
   assert.match(solanaDevnetRpc, /getGenesisHash/);
   assert.match(solanaDevnetRpc, /EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG/);
   assert.match(solanaDevnetRpc, /readOnly:\s*true/);

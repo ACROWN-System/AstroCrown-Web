@@ -1,19 +1,20 @@
 /**
- * Exact, provider-neutral feature quote calculation for NOVA Token Composer.
- * No price is embedded here. A trusted quote service must provide amounts,
- * currency precision, quote type, provenance and expiry for each priced item.
- * Missing prices are explicit; they are never silently treated as zero.
+ * Exact calculator for AstroCrown's fixed customer-facing service prices.
+ *
+ * This is deliberately separate from the internal provider-cost catalogue.
+ * Supplier costs, procurement choices and fallback costs never become
+ * customer-facing line items. Network rent and gas are paid by the user's
+ * wallet and are shown only in the chain-specific transaction review.
  */
 export const FEATURE_LINES = Object.freeze([
-  { id:"token-generation", label:"Token generation service", group:"required", cadence:"once", description:"Configuration validation and generation service." },
-  { id:"network-gas", label:"Blockchain network fee", group:"required", cadence:"once", description:"Network-native gas or protocol fee, quoted for the selected network." },
-  { id:"shared-infrastructure", label:"Shared production infrastructure contribution", group:"conditional", cadence:"once", description:"Shown only when this order must fund new shared production activation; it is not the full domain or hosting cost charged again to every customer." },
-  { id:"logo-generation", label:"Custom token logo", group:"optional", cadence:"once", description:"Paid generation or production of a compatible token identity image." },
-  { id:"animation-generation", label:"Animated token identity", group:"optional", cadence:"once", description:"Optional animation generation and format preparation." },
-  { id:"permanent-publication", label:"Permanent metadata and artwork publication", group:"optional", cadence:"once", description:"One-time canonical publication cost; canonical files do not depend on subscription renewal." },
-  { id:"external-registration", label:"External directory or registry submission", group:"optional", cadence:"once", description:"Only applicable, known third-party charges; review or approval is never guaranteed." },
-  { id:"liquidity-integration", label:"Liquidity or exchange integration", group:"optional", cadence:"once", description:"Separate from declaring a reference price; liquidity capital and external protocol fees must be disclosed independently." },
-  { id:"token-continuity", label:"Token Continuity managed service", group:"optional", cadence:"annual", description:"Annual mirrors, metadata monitoring, directory maintenance and support. The token and canonical permanent files remain independent if renewal lapses." }
+  { id:"token-generation", label:"Token Studio service", group:"required", cadence:"once", description:"AstroCrown's fixed price for the selected token-generation service." },
+  { id:"logo-generation", label:"Custom token logo", group:"optional", cadence:"once", description:"Custom compatible logo creation and preparation." },
+  { id:"animation-generation", label:"Animated token identity", group:"optional", cadence:"once", description:"Optional compatible animation creation and preparation." },
+  { id:"logo-hosting", label:"Logo hosting and custom domain", group:"optional", cadence:"annual", description:"Managed logo hosting with one eligible standard domain registration included in the AstroCrown service price. Registration term and renewal terms are disclosed before purchase." },
+  { id:"permanent-publication", label:"Permanent metadata and artwork publication", group:"optional", cadence:"once", description:"One-time canonical publication; the canonical files do not depend on subscription renewal." },
+  { id:"external-registration", label:"External directory or registry submission", group:"optional", cadence:"once", description:"A separately selected submission service; submission is not approval or guaranteed display." },
+  { id:"liquidity-integration", label:"Liquidity or exchange integration", group:"optional", cadence:"once", description:"Separate from declaring a reference price; liquidity capital and network/protocol costs are not AstroCrown service fees." },
+  { id:"token-continuity", label:"Token Continuity managed service", group:"optional", cadence:"annual", description:"Annual managed mirrors, metadata monitoring, directory maintenance and support. The token and canonical publication remain independent if renewal lapses." }
 ]);
 
 const FEATURE_BY_ID = new Map(FEATURE_LINES.map((item) => [item.id, item]));
@@ -51,20 +52,34 @@ export function formatAssetAmount(units, decimals) {
   return fraction ? whole.toString() + "." + fraction : whole.toString();
 }
 
-function validQuoteEntry(entry, feature) {
+function validServicePriceEntry(entry, feature) {
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-    return { ok:false, reason:"No verified provider quote is configured." };
+    return { ok:false, reason:"No approved AstroCrown service price is configured." };
   }
-  if (entry.cadence !== feature.cadence) return { ok:false, reason:"The quote cadence does not match this feature." };
+  if (entry.priceKind !== "fixed-service") {
+    return { ok:false, reason:"Only an approved fixed AstroCrown service price can be shown to customers." };
+  }
+  if (entry.cadence !== feature.cadence) {
+    return { ok:false, reason:"The service-price cadence does not match this feature." };
+  }
   if (typeof entry.currency !== "string" || !/^[A-Z0-9]{2,16}$/.test(entry.currency)) {
-    return { ok:false, reason:"The quote currency is missing or invalid." };
+    return { ok:false, reason:"The service-price currency is missing or invalid." };
   }
-  if (!["fixed", "estimate"].includes(entry.quoteType)) return { ok:false, reason:"The quote must be labelled fixed or estimate." };
-  if (typeof entry.source !== "string" || !entry.source.trim()) return { ok:false, reason:"The quote source is not recorded." };
-  if (typeof entry.quotedAt !== "string" || !Number.isFinite(Date.parse(entry.quotedAt))) return { ok:false, reason:"The quote timestamp is missing or invalid." };
-  if (typeof entry.expiresAt !== "string" || !Number.isFinite(Date.parse(entry.expiresAt))) return { ok:false, reason:"The quote expiry is missing or invalid." };
-  if (Date.parse(entry.expiresAt) <= Date.now()) return { ok:false, reason:"The provider quote has expired and must be refreshed." };
-  if (Date.parse(entry.quotedAt) > Date.now() + 60000) return { ok:false, reason:"The quote timestamp is in the future." };
+  if (typeof entry.source !== "string" || !entry.source.trim()) {
+    return { ok:false, reason:"The AstroCrown service-price record is missing." };
+  }
+  if (typeof entry.quotedAt !== "string" || !Number.isFinite(Date.parse(entry.quotedAt))) {
+    return { ok:false, reason:"The service-price effective date is missing or invalid." };
+  }
+  if (typeof entry.expiresAt !== "string" || !Number.isFinite(Date.parse(entry.expiresAt))) {
+    return { ok:false, reason:"The service-price review/expiry date is missing or invalid." };
+  }
+  if (Date.parse(entry.expiresAt) <= Date.now()) {
+    return { ok:false, reason:"The AstroCrown service price requires review before it can be offered." };
+  }
+  if (Date.parse(entry.quotedAt) > Date.now() + 60000) {
+    return { ok:false, reason:"The service-price effective date is in the future." };
+  }
   try {
     const units = parseAssetAmount(entry.amount, entry.decimals);
     return { ok:true, units, amount:formatAssetAmount(units, entry.decimals) };
@@ -74,55 +89,52 @@ function validQuoteEntry(entry, feature) {
 }
 
 /**
- * optionalSelections contains explicit user choices.
- * mandatoryFeatures is set only by trusted order/pricing logic, for example
- * a one-time infrastructure bootstrap that is genuinely required.
- * Totals remain separated by currency and cadence; no FX conversion is inferred.
+ * servicePriceBook contains AstroCrown-approved customer service prices only.
+ * It must never be populated from provider rates or network gas estimates.
+ * Optional services are included only after explicit customer selection.
  */
 export function buildFeatureQuote({
   optionalSelections = {},
-  mandatoryFeatures = [],
-  priceBook = {}
+  servicePriceBook = {}
 } = {}) {
-  const mandatory = new Set(mandatoryFeatures);
-  for (const id of mandatory) {
-    if (!FEATURE_BY_ID.has(id)) throw new Error("Unknown mandatory feature: " + id);
-  }
-
   const rows = [];
   const missing = [];
   const totals = new Map();
 
   for (const feature of FEATURE_LINES) {
     const selected = feature.group === "required"
-      || mandatory.has(feature.id)
       || (feature.group === "optional" && optionalSelections[feature.id] === true);
-    const entry = priceBook[feature.id];
-    const quote = validQuoteEntry(entry, feature);
+    const entry = servicePriceBook[feature.id];
+    const price = validServicePriceEntry(entry, feature);
     const row = {
-      id:feature.id, label:feature.label, group:feature.group, cadence:feature.cadence,
-      selected, priced:quote.ok, status:quote.ok ? entry.quoteType : "unpriced",
-      amount:quote.ok ? quote.amount : null,
-      currency:quote.ok ? entry.currency : null,
-      decimals:quote.ok ? entry.decimals : null,
-      source:quote.ok ? entry.source : null,
-      quotedAt:quote.ok ? entry.quotedAt : null,
-      expiresAt:quote.ok ? (entry.expiresAt ?? null) : null,
-      reason:quote.ok ? null : quote.reason
+      id:feature.id,
+      label:feature.label,
+      group:feature.group,
+      cadence:feature.cadence,
+      selected,
+      priced:price.ok,
+      status:price.ok ? "fixed-service-price" : "unpriced",
+      amount:price.ok ? price.amount : null,
+      currency:price.ok ? entry.currency : null,
+      decimals:price.ok ? entry.decimals : null,
+      source:price.ok ? entry.source : null,
+      quotedAt:price.ok ? entry.quotedAt : null,
+      expiresAt:price.ok ? entry.expiresAt : null,
+      reason:price.ok ? null : price.reason
     };
     rows.push(row);
 
-    if (selected && !quote.ok) {
-      missing.push({ id:feature.id, label:feature.label, reason:quote.reason });
+    if (selected && !price.ok) {
+      missing.push({ id:feature.id, label:feature.label, reason:price.reason });
       continue;
     }
-    if (selected && quote.ok) {
+    if (selected && price.ok) {
       const key = feature.cadence + "|" + entry.currency;
       const existing = totals.get(key);
       if (existing && existing.decimals !== entry.decimals) {
         throw new Error("Quotes for " + entry.currency + " use inconsistent asset precision.");
       }
-      const units = BigInt(quote.units);
+      const units = BigInt(price.units);
       if (existing) existing.units += units;
       else totals.set(key, { cadence:feature.cadence, currency:entry.currency, decimals:entry.decimals, units });
     }

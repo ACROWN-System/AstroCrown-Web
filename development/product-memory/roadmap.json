@@ -353,9 +353,9 @@
       "title": "Build the Mainnet-first multichain AI/SI Token Generator foundation",
       "status": "in_progress",
       "created_at": "2026-12-25",
-      "updated_at": "2026-12-25",
+      "updated_at": "2026-12-26",
       "priority": "next",
-      "objective": "Build one provider-neutral NOVA Token Composer with Mainnet selected by default, Testnet and DevNet alternatives, a qualified-chain capability registry, creator-declared reference price semantics, and transparent feature-by-feature cost/recurring quote previews. Keep real wallet, payment, deployment and production paths disabled until qualified.",
+      "objective": "Build one provider-neutral NOVA Token Composer with Mainnet selected by default, Testnet and DevNet alternatives, a qualified-chain capability registry, creator-declared reference price semantics, and fixed AstroCrown service-price previews. Internal supplier costs and crypto-compatible provider fallback must remain separate from customer pricing. Keep real wallet, payment, deployment and production paths disabled until qualified.",
       "capability_refs": [
         "CAP-0016"
       ],
@@ -366,25 +366,34 @@
         "Use one chain capability registry and chain-specific adapters; display candidates without claiming they are implemented.",
         "Use exact, adapter-specific integer/base-unit arithmetic and reject invalid values before any transaction could be constructed.",
         "Keep Mainnet as the default UI mode, but do not treat a mode selection as wallet, payment, deployment or production authorization.",
-        "Use actual trusted provider/network quote sources for payable prices; never embed guessed rates or treat missing prices as zero.",
-        "Keep service prices, network gas, conditional shared bootstrap, optional one-time features and recurring services separately itemized.",
+        "Customer quotes contain only fixed AstroCrown service prices. Supplier rates, provider choice, fallback and shared operating costs are internal fulfillment/economic data, never customer line items.",
+        "Qualify suppliers for crypto payments, service compatibility, APIs and purchase-status reconciliation. Select a preferred supplier and alternatives; purchase only one supplier service per customer order.",
+        "Set fixed service prices independently, then internally verify they cover the most expensive qualified compatible crypto-accepting supplier plus measured delivery and shared operating costs.",
+        "For services requiring domains, include one eligible standard domain registration in the service price; expose actual availability only after a qualified registrar API is integrated.",
+        "Display chain rent and network gas in the wallet transaction review; the user's wallet pays the blockchain directly after explicit approval.",
         "Keep live market-price data distinct from creator-declared reference price; no exchange or liquidity integration is required to declare a price."
       ],
       "exit_criteria": [
         "One Mainnet-first composer provides explicit Mainnet, Testnet and DevNet modes and a registry that prevents unqualified chains from being selected.",
         "Solana local configuration preview accurately presents mint state and a non-executable plan; exact supply arithmetic and adapter limits are tested.",
         "Creator-declared reference price can be set or omitted without changing supply, balances, authority or implying a tradable price.",
-        "Feature quote model itemizes required, optional and conditional costs, explicitly opts in optional features, separates recurring from one-time charges and groups totals by currency/cadence.",
-        "Missing required or selected quote amounts remain pending; the quote engine never fabricates zero prices or silently combines different assets.",
+        "Customer quote model accepts only AstroCrown-approved fixed service prices; supplier cost entries and network gas cannot become customer price lines.",
+        "Optional services are explicitly selected and recurring services are separated from one-time prices; totals remain separated by asset and cadence.",
+        "Logo Hosting is one managed service price that includes one eligible standard domain registration; preferred domain input persists locally and is never falsely shown as available or reserved.",
+        "Internal supplier-coverage assessment uses only qualified, compatible crypto-accepting providers and tests against the most expensive fallback without deriving or changing the customer price.",
+        "Supplier fallback reconciles ambiguous first-provider outcomes and purchases only one supplier service per order.",
+        "Missing required or selected fixed service prices remain pending; no guessed price is inserted and no checkout is enabled.",
+        "Network rent and gas are excluded from AstroCrown service quotes and are shown separately in the exact wallet transaction review.",
         "Local configuration saving stores no wallet secret, private key, recovery phrase, signature or server order.",
         "Staging asset allowlist publishes only the intended Mainnet-first preview assets and explicit STAGING status.",
         "No account/Genesis Worker API, D1 identifier, treasury, payment acceptance or production resource is modified."
       ],
       "blockers": [
         "Every additional chain needs its own researched standard, SDK, wallet, network, fee, metadata, finality and recovery qualification.",
-        "Mainnet transaction signing, RPC deployment, live gas estimation, payment, durable job recovery, security and operations are not implemented.",
-        "Trusted provider price ingestion and production cost calculations are not connected; all payable line items remain quote-pending.",
-        "Permanent metadata publication, wallet/platform compatibility and annual continuity-service delivery remain later qualification work."
+        "Mainnet transaction signing, RPC deployment, live gas estimation, crypto checkout, durable job recovery, security and operations are not implemented.",
+        "Fixed AstroCrown service prices are not configured; provider supplier cost evidence is internal only.",
+        "A qualified crypto-accepting host/registrar pair and live domain availability, registration, renewal and purchase-status APIs are not yet integrated.",
+        "Artwork generation, upload/hosting, permanent metadata publication, wallet/platform compatibility and annual continuity-service delivery remain later qualification work."
       ],
       "evidence": [
         {

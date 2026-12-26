@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildFeatureQuote, formatAssetAmount, parseAssetAmount } from "../pricing.mjs";
+import { buildFeatureQuote, FEATURE_LINES, formatAssetAmount, parseAssetAmount } from "../pricing.mjs";
 
 const baseBook = {
-  "token-generation": { amount:"3.25", currency:"USDT", decimals:6, cadence:"once", quoteType:"fixed", source:"test fixture", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" },
-  "network-gas": { amount:"0.0012", currency:"SOL", decimals:9, cadence:"once", quoteType:"estimate", source:"test fixture", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
+  "token-generation": { amount:"3.25", currency:"USDT", decimals:6, cadence:"once", priceKind:"fixed-service", source:"AstroCrown service price book", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" },
+  "logo-hosting": { amount:"24", currency:"USDC", decimals:6, cadence:"annual", priceKind:"fixed-service", source:"AstroCrown service price book", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
 };
 
 test("parses and formats exact asset units without floating point", () => {
@@ -19,87 +19,115 @@ test("rejects scientific notation, separators and excess precision", () => {
   assert.throws(() => parseAssetAmount("1.0000001",6),/fractional digits/);
 });
 
-test("required prices must be present; missing amounts are never treated as zero", () => {
-  const quote = buildFeatureQuote({ priceBook:{} });
-  assert.equal(quote.complete,false);
-  assert.deepEqual(quote.missing.map((item) => item.id),["token-generation","network-gas"]);
-  assert.equal(quote.totals.length,0);
+test("only AstroCrown fixed service prices are customer quote lines", () => {
+  const quote = buildFeatureQuote({
+    servicePriceBook:{
+      ...baseBook,
+      "network-gas": { amount:"0.0012", currency:"SOL", decimals:9, cadence:"once", priceKind:"fixed-service", source:"should not be used", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" },
+      "shared-infrastructure": { amount:"4", currency:"USDT", decimals:6, cadence:"once", priceKind:"fixed-service", source:"should not be used", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
+    }
+  });
+  assert.equal(quote.complete,true);
+  assert.deepEqual(quote.rows.map((item) => item.id),FEATURE_LINES.map((item) => item.id));
+  assert.equal(quote.rows.some((item) => item.id === "network-gas"),false);
+  assert.equal(quote.rows.some((item) => item.id === "shared-infrastructure"),false);
+  assert.deepEqual(quote.totals.map((item) => [item.cadence,item.currency,item.amount]),[
+    ["once","USDT","3.25"]
+  ]);
 });
 
 test("optional services are excluded unless explicitly selected", () => {
-  const quote = buildFeatureQuote({ priceBook:baseBook });
+  const quote = buildFeatureQuote({ servicePriceBook:baseBook });
   assert.equal(quote.complete,true);
   assert.deepEqual(quote.totals.map((item) => [item.cadence,item.currency,item.amount]),[
-    ["once","USDT","3.25"],
-    ["once","SOL","0.0012"]
+    ["once","USDT","3.25"]
   ]);
   assert.equal(quote.rows.find((item) => item.id === "logo-generation").selected,false);
 });
 
-test("selecting an optional feature adds its exact incremental price", () => {
+test("logo hosting is one annual AstroCrown service price with one domain included", () => {
+  const quote = buildFeatureQuote({
+    servicePriceBook:baseBook,
+    optionalSelections:{ "logo-hosting":true }
+  });
+  assert.equal(quote.complete,true);
+  assert.deepEqual(quote.totals.map((item) => [item.cadence,item.currency,item.amount]),[
+    ["once","USDT","3.25"],
+    ["annual","USDC","24"]
+  ]);
+  assert.equal(quote.rows.find((item) => item.id === "logo-hosting").priced,true);
+});
+
+test("selecting an optional image feature adds only its fixed AstroCrown service price", () => {
   const priceBook = {
     ...baseBook,
-    "logo-generation": { amount:"2.5", currency:"USDT", decimals:6, cadence:"once", quoteType:"fixed", source:"test fixture", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
+    "logo-generation": { amount:"2.5", currency:"USDT", decimals:6, cadence:"once", priceKind:"fixed-service", source:"AstroCrown service price book", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
   };
-  const quote = buildFeatureQuote({ priceBook, optionalSelections:{ "logo-generation":true } });
+  const quote = buildFeatureQuote({ servicePriceBook:priceBook, optionalSelections:{ "logo-generation":true } });
   assert.equal(quote.complete,true);
   assert.equal(quote.totals.find((item) => item.currency === "USDT").amount,"5.75");
 });
 
-test("annual managed service is separated from one-time charges", () => {
+test("annual managed services remain separate from one-time charges", () => {
   const priceBook = {
     ...baseBook,
-    "token-continuity": { amount:"8", currency:"USDT", decimals:6, cadence:"annual", quoteType:"estimate", source:"test fixture", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
+    "token-continuity": { amount:"8", currency:"USDT", decimals:6, cadence:"annual", priceKind:"fixed-service", source:"AstroCrown service price book", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
   };
-  const quote = buildFeatureQuote({ priceBook, optionalSelections:{ "token-continuity":true } });
+  const quote = buildFeatureQuote({
+    servicePriceBook:priceBook,
+    optionalSelections:{ "logo-hosting":true, "token-continuity":true }
+  });
   assert.deepEqual(quote.totals.map((item) => [item.cadence,item.currency,item.amount]),[
     ["once","USDT","3.25"],
-    ["once","SOL","0.0012"],
+    ["annual","USDC","24"],
     ["annual","USDT","8"]
   ]);
 });
 
-test("trusted mandatory infrastructure items are added even without user selection", () => {
-  const priceBook = {
-    ...baseBook,
-    "shared-infrastructure": { amount:"4", currency:"USDT", decimals:6, cadence:"once", quoteType:"fixed", source:"test fixture", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
-  };
-  const quote = buildFeatureQuote({ priceBook, mandatoryFeatures:["shared-infrastructure"] });
-  assert.equal(quote.rows.find((item) => item.id === "shared-infrastructure").selected,true);
-  assert.equal(quote.totals.find((item) => item.currency === "USDT").amount,"7.25");
-});
-
-test("does not combine different currencies into a fictitious grand total", () => {
-  const quote = buildFeatureQuote({ priceBook:baseBook });
+test("different currencies remain separate", () => {
+  const quote = buildFeatureQuote({
+    servicePriceBook:baseBook,
+    optionalSelections:{ "logo-hosting":true }
+  });
   assert.equal(quote.totals.length,2);
-  assert.equal(quote.totals.some((item) => item.currency === "USDT+SOL"),false);
+  assert.deepEqual(quote.totals.map((item) => item.currency),["USDT","USDC"]);
 });
 
-test("expired quotes are unavailable and never contribute to totals", () => {
-  const priceBook = {
+test("expired fixed service prices are unavailable and never contribute to totals", () => {
+  const servicePriceBook = {
     ...baseBook,
     "token-generation": { ...baseBook["token-generation"], expiresAt:"2000-01-01T00:00:00Z" }
   };
-  const quote = buildFeatureQuote({ priceBook });
+  const quote = buildFeatureQuote({ servicePriceBook });
   assert.equal(quote.complete,false);
-  assert.equal(quote.totals.some((item) => item.currency === "USDT"),false);
-  assert.match(quote.missing.find((item) => item.id === "token-generation").reason,/expired/i);
+  assert.equal(quote.totals.length,0);
+  assert.match(quote.missing.find((item) => item.id === "token-generation").reason,/review/i);
 });
 
-test("quote provenance and expiry are mandatory", () => {
-  const priceBook = {
+test("provider estimates and vendor rates cannot be used as customer service prices", () => {
+  const quote = buildFeatureQuote({
+    servicePriceBook:{
+      "token-generation": { amount:"3.25", currency:"USDT", decimals:6, cadence:"once", quoteType:"estimate", source:"provider rate", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
+    }
+  });
+  assert.equal(quote.complete,false);
+  assert.match(quote.missing[0].reason,/fixed AstroCrown service price/);
+});
+
+test("service price provenance and expiry are mandatory", () => {
+  const servicePriceBook = {
     ...baseBook,
     "token-generation": { ...baseBook["token-generation"], source:"", expiresAt:undefined }
   };
-  const quote = buildFeatureQuote({ priceBook });
+  const quote = buildFeatureQuote({ servicePriceBook });
   assert.equal(quote.complete,false);
-  assert.match(quote.missing.find((item) => item.id === "token-generation").reason,/source/i);
+  assert.match(quote.missing.find((item) => item.id === "token-generation").reason,/record/);
 });
 
-test("requires consistent precision for quotes in one currency", () => {
-  const priceBook = {
+test("requires consistent precision for prices in one currency", () => {
+  const servicePriceBook = {
     ...baseBook,
-    "logo-generation": { amount:"2", currency:"USDT", decimals:8, cadence:"once", quoteType:"fixed", source:"test fixture", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
+    "logo-generation": { amount:"2", currency:"USDT", decimals:8, cadence:"once", priceKind:"fixed-service", source:"AstroCrown service price book", quotedAt:"2026-12-25T00:00:00Z", expiresAt:"2099-12-31T00:00:00Z" }
   };
-  assert.throws(() => buildFeatureQuote({ priceBook, optionalSelections:{ "logo-generation":true } }),/inconsistent asset precision/);
+  assert.throws(() => buildFeatureQuote({ servicePriceBook, optionalSelections:{ "logo-generation":true } }),/inconsistent asset precision/);
 });

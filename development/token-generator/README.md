@@ -81,7 +81,7 @@ Official evidence:
 
 ## Provider cost catalogue and pricing gates
 
-The source-backed catalogue is implemented in `provider-cost-catalogue.mjs`. It records vendor rates and the cost model for each candidate, but it deliberately does not populate `VERIFIED_PRICE_BOOK`. A vendor rate is not an AstroCrown customer price. Each linked source's `reviewBy` date is enforced: after the inclusive UTC review date passes, the affected rate detail is hidden and readiness changes to `source-review-required` until the evidence is revalidated. Missing, malformed or future-dated source evidence also fails closed.
+The source-backed supplier-cost catalogue is implemented in `provider-cost-catalogue.mjs`. It records vendor rates and cost models for internal planning, but it deliberately does not populate `VERIFIED_SERVICE_PRICE_BOOK`. A vendor rate is not an AstroCrown customer price. Each linked source's `reviewBy` date is enforced: after the inclusive UTC review date passes, the affected rate detail is hidden and readiness changes to `source-review-required` until the evidence is revalidated. Missing, malformed or future-dated source evidence also fails closed.
 
 ### Qualified cost-source candidates
 
@@ -104,15 +104,17 @@ R2 is evaluated separately for managed continuity mirrors and ordinary mutable s
 
 The module includes exact calculators for OpenAI token usage, the currently published H3 Lite promotional rate, incremental R2 account usage, Cloudflare Workers Paid usage, and weighted allocation of a supplied shared monthly cost. The R2 calculator requires account-wide usage before the order because free quotas and rounding are shared by the account. A missing account usage or plan start date is a pending result, never an assumed zero.
 
-Shared monthly account costs can be allocated across active subscribers using explicit weights. One-time activation remains a separate conditional order line and is not silently repeated for every customer. This avoids charging every customer the full domain, hosting or shared runtime cost.
+Shared account costs and supplier invoices are internal AstroCrown operating costs. They are not separate customer invoice lines and are not charged again as a full domain, hosting or shared-runtime purchase to every customer.
 
-The intended customer cost equation is:
+AstroCrown establishes a fixed price for the complete service it sells. Internal supplier qualification and cost review verify that the price can cover delivery using the most expensive qualified, compatible supplier that accepts cryptocurrency, plus the required internal delivery and fair shared operating costs. This is a viability check, not a cost-plus formula that calculates or changes the customer price. The preferred eligible supplier is used first; another qualified supplier is attempted only if the first cannot fulfill the order. Exactly one supplier service is purchased for the order. If a purchase result is uncertain, the first provider is reconciled before another purchase is attempted to prevent duplicate charges or subscriptions.
 
-`provider delivery cost + measured AstroCrown delivery/support cost + fair allocated shared cost + reviewed modest cost-plus surcharge`
+Provider rates and supplier names are internal delivery-planning data. Customers see AstroCrown's fixed service price and the complete scope they are buying, not supplier bills or backup-provider charges. AstroCrown collects the customer's payment first, then performs provider payments, domain registration, provisioning and configuration as fulfillment.
 
-The surcharge is deliberately not configured. No arbitrary percentage is embedded. No internal service fee is invented before delivery, support, abuse-control and availability costs are measured.
+For services that require a domain, the AstroCrown Logo Hosting service is planned to include one eligible standard domain registration within its fixed service price. There is no separate customer domain charge. The registration term, eligibility and renewal terms must be disclosed before purchase. A preferred-domain field is present in the development UI, but live availability lookup and registration are not enabled until a crypto-accepting registrar with the required API operations is qualified.
 
-Provider rates are currently USD-denominated, while AstroCrown's payment constraint is crypto-only. A final USDC/USDT amount therefore needs a live, verified conversion quote with source, timestamp and expiry. The system does not assume that a stablecoin is exactly equal to one USD and does not convert currencies by guesswork.
+Provider rates may be denominated in a different currency from the crypto asset used to pay a supplier or the asset accepted from the customer. Any conversion used for actual accounting or payment must use a current, verified quote; the system does not assume USD, USDT and USDC are exactly interchangeable.
+
+Network gas and rent are not AstroCrown supplier expenses or customer service-price line items. The selected chain adapter displays the exact transaction fee/rent in the wallet review, and the connected wallet pays the blockchain directly when the user authorizes the transaction.
 
 ### Still pending
 
@@ -120,8 +122,9 @@ Provider rates are currently USD-denominated, while AstroCrown's payment constra
 - Obtain usage receipts and validate them against provider billing records.
 - Integrate Turbo live upload pricing/free-status and a separately authorized crypto payment route; do not pre-fund non-refundable credits without explicit authorization.
 - Decide the managed mirror architecture and obtain actual R2 account usage/plan data before calculating marginal monthly cost.
-- Measure internal delivery/support/abuse-control costs and approve the modest cost-plus surcharge.
-- Select a live USD-to-supported-crypto conversion source and its quote expiry policy.
+- Measure internal delivery, support, abuse-control and shared operating costs, then approve fixed AstroCrown service prices separately from the supplier-cost catalogue.
+- Qualify the most expensive compatible crypto-accepting fallback supplier for each service and verify that the fixed customer price remains sustainable under that route.
+- Qualify crypto-accepting hosting and registrar providers with automated domain availability, registration, provisioning, renewal and purchase-status operations before enabling Logo Hosting checkout.
 - Keep external registration and liquidity integration unpriced until a named directory or venue, its actual fees and its terms are qualified.
 
 The source catalogue is a research and calculation foundation only. It performs no provider API calls, purchase, upload, plan change, wallet connection, payment, token creation or deployment. Mainnet/Testnet issuance and checkout remain unavailable.
@@ -180,7 +183,7 @@ External DEX integration remains a separate feature and must independently verif
 - Solana Testnet issuance and every Mainnet transaction/signing/deployment path.
 - Ethereum, BNB Smart Chain, Polygon, Avalanche, TRON, Bitcoin and other candidate adapters.
 - Payment, checkout, token purchase, automatic airdrop, automatic fee sponsorship, liquidity pool creation, DEX/exchange integration and market-price claims.
-- Token image/animation upload, off-chain metadata hosting/pinning, permanent publication, directory registration and annual Token Continuity operations.
+- Token image/animation upload, off-chain metadata hosting/pinning, managed Logo Hosting, live domain availability lookup/registration, permanent publication, directory registration and annual Token Continuity operations.
 - The separate AI website generator for token projects.
 
 A Mainnet adapter must not be enabled by simply changing a URL or chain selector. It needs a separately reviewed adapter, network identity gate, wallet capability checks, transaction review, live price/rent/fee handling, recovery, independent on-chain verification and explicit release authorization.

@@ -55,20 +55,22 @@ Setting or changing the declared reference price must not silently change supply
 
 Before payment, a user must see each required charge and each optional feature's incremental price. Selecting or removing an optional feature recalculates the quote immediately.
 
-The quote catalogue separates at least:
+The customer quote contains only AstroCrown's own fixed prices for the complete services the customer selects:
 
-- **Required one-time service costs:** token-generation service and network deployment/gas charge.
-- **Conditional shared activation:** a clearly itemized shared production-infrastructure/bootstrap contribution only when this order genuinely needs to activate new shared infrastructure. Do not charge the full domain or hosting cost again to every customer.
-- **Optional one-time features:** custom logo, animation, permanent metadata/artwork publication, external registration/submission and liquidity/exchange integration.
-- **Recurring services:** Token Continuity managed service, with annual and any later monthly term shown separately.
+- **Required service:** the Token Studio token-generation service.
+- **Optional one-time services:** custom logo creation, animation, permanent metadata/artwork publication, external directory/registry submission and liquidity/exchange integration.
+- **Optional managed services:** Logo Hosting and Token Continuity, with cadence and included scope disclosed before purchase. Logo Hosting includes one eligible standard domain registration inside its fixed service price; it is not a separate customer line.
+- **Other future services:** added only when their delivery capability, provider eligibility, scope and fixed AstroCrown price have been qualified.
 
-Each priced line must disclose amount, asset/currency, precision, whether it is fixed or estimated, provider or calculation source, quote time and expiry. Native network gas remains separate from the service charge. Totals are grouped by currency and cadence; different assets must not be added into a fictitious common total without a verified conversion source.
+Supplier procurement, provider selection, provider charges, fallback providers and shared infrastructure costs are internal fulfillment and operating costs. They are not separate customer invoice lines. AstroCrown sets a fixed service price independently, then internally checks that it can cover the most expensive qualified, compatible supplier that accepts cryptocurrency plus measured internal delivery and fair shared operating costs. This is a viability test only; it must not calculate or rewrite the customer price from supplier invoices.
 
-A missing quote is not zero. When an amount or source is unavailable, the UI must say so and block confirmation of a payable quote until all required and selected line items have valid pricing. Do not embed guessed production rates in frontend code. In this preview, the price book is empty by design, so all prices appear as pending and no checkout is offered.
+After a customer's payment is confirmed, NOVA attempts procurement with the preferred qualified supplier. If that supplier definitely cannot fulfill the order, NOVA may try the next qualified crypto-accepting supplier. Only one supplier service is purchased for the order. If the first purchase result is ambiguous, NOVA must reconcile the first provider before trying another to prevent duplicate charges or subscriptions. Switching suppliers does not change the customer's fixed price.
 
-The first production customer must fund the real minimum activation and delivery costs needed to fulfil that order. If shared bootstrap costs apply, they must be visible as their own conditional line. Later customers contribute a fair share of shared operating costs rather than repurchasing the domain or entire environment. The calculation method must be based on actual provider costs and reviewed commercial assumptions, not invented numbers.
+Network gas, rent and protocol fees that the user's wallet must pay are not AstroCrown service-price line items. The chain adapter shows the actual estimated network cost during transaction review, and the connected wallet pays the blockchain directly when the user approves the transaction.
 
-Payment stays crypto-only under the currently accepted project constraint. Before a future payment request, display exact asset, chain, destination, amount, quote expiry, network fee treatment and required confirmations. Do not request payment while a line item, recipient, network or quote is unresolved. No automatic recurring allowance or unlimited wallet approval is assumed.
+A missing AstroCrown service price is not zero. When a required or selected service has no approved fixed price, the UI must say so and block checkout. Do not embed guessed prices in frontend code. In this preview, the fixed service price book is empty by design and checkout is unavailable. Provider-cost evidence remains separate and internal; it does not fill the customer price book.
+
+Crypto payments remain the customer payment constraint. Before a future checkout, display the accepted crypto asset, chain, destination, exact amount, quote expiry and required confirmations. Any provider-side crypto payment or currency conversion must also be qualified. No bank/card payment route, automatic recurring wallet allowance or unlimited wallet approval is assumed.
 
 ## 5. Permanent identity and recurring continuity
 
@@ -127,7 +129,7 @@ The Token Generator remains independent of the existing account and Genesis Work
 
 The development source includes a gated Solana DevNet Classic SPL + Metaplex adapter and an explicit Wallet Standard connection/signing flow. The adapter is pinned to the official DevNet endpoint and verifies the expected genesis hash; Mainnet and Testnet remain configuration-only. This does not authorize a live transaction outside the user's explicit DevNet Create flow. The browser and CI qualifications use synthetic wallet providers and intercepted local RPC fixtures, not live transaction submission.
 
-The current implementation has not been deployed to the staging site. Publishing remains subject to the existing manual Cloudflare staging workflow and its restricted static-asset allowlist/STAGING-label transformation. No payment route, provider billing, production D1 or mainnet transaction path is introduced.
+The current implementation has not been deployed to the staging site. Publishing remains subject to the existing manual Cloudflare staging workflow and its restricted static-asset allowlist/STAGING-label transformation. No payment route, provider billing, domain registrar or hosting procurement, production D1 or Mainnet transaction path is introduced.
 
 ## 9. Current implementation and next gates
 
@@ -140,16 +142,16 @@ The current development source implements:
 - creator-declared reference-price input, explicitly distinguished from market price;
 - a transparent feature quote interface and exact BigInt quote calculator;
 - local browser saving of token configuration, feature selection and chosen media formats;
-- a source-backed provider-cost catalogue and exact usage/account-marginal-cost calculators for OpenAI image tokens, Replicate video seconds, Turbo per-upload quotes, Cloudflare R2/Workers usage, shared-cost allocation and cost-plus pricing; customer prices remain unconfigured;
+- a source-backed internal supplier-cost catalogue and exact usage/account-marginal-cost calculators for OpenAI image tokens, Replicate video seconds, Turbo per-upload quotes and Cloudflare R2/Workers usage; a fixed-price viability assessment checks the maximum cost across qualified, compatible crypto-accepting suppliers without deriving customer prices; customer service prices remain unconfigured;
 - deterministic unit, Worker and synthetic-browser qualifications, with no live DevNet mint transaction in CI.
 
 The current implementation does **not** include a trusted production provider price book or provider-rate ingestion, live market-price data, Mainnet or Testnet issuance, checkout/payment, provider billing, artwork generation, artwork upload/hosting/pinning, permanent publication, subscription billing, external registration or liquidity creation. No actual production pricing amount is configured. Media compatibility is based on official documentation; only Phantom has a directly documented fungible-token display path in this registry, Solflare evidence is partial for the current fungible profiles, and other wallets remain unverified.
 
-The provider-cost source catalogue and exact calculation foundation are now present, but live provider integrations/receipts, the production customer price book, internal delivery-cost measurement, reviewed surcharge and live crypto-conversion source remain pending. The next gates are to qualify a launch chain matrix and integrate each provider's live fee/usage source, then independently test any additional adapter or media-delivery operation. Mainnet deployment and payments remain unavailable until all technical, security, fee, recovery, operational and release gates above are satisfied.
+The provider-cost source catalogue and exact calculation foundation are now present, but live provider integrations/receipts, the fixed AstroCrown service price book, measured internal delivery costs and crypto-compatible supplier qualification remain pending. The next gates include qualifying the hosting/registrar provider pair, adding the live domain-availability and procurement connectors, and separately completing chain-specific Mainnet readiness. Mainnet deployment and payments remain unavailable until all technical, security, fee, recovery, operational and release gates above are satisfied.
 
 ## 10. Provider cost qualification and customer price gates
 
-The source-backed cost catalogue lives in `provider-cost-catalogue.mjs`; its unit tests use exact integer arithmetic. It is separate from the final customer price book and leaves the existing `VERIFIED_PRICE_BOOK` empty.
+The source-backed supplier cost catalogue lives in `provider-cost-catalogue.mjs`; its unit tests use exact integer arithmetic. It is internal evidence only and is separate from the empty customer-facing `VERIFIED_SERVICE_PRICE_BOOK`.
 
 ### Provider candidates and cost semantics
 
@@ -160,17 +162,17 @@ The source-backed cost catalogue lives in `provider-cost-catalogue.mjs`; its uni
 - **Continuity runtime — Cloudflare Workers:** keep the Free plan if it meets requirements. The Paid plan has a $5/account-month minimum, included monthly request/CPU allowances and metered overages. Do not enable or charge this minimum without a demonstrated operational requirement.
 - **Pinata:** included as an alternative IPFS pinning/gateway benchmark, not as canonical permanent storage.
 
-The calculation module:
+The internal supplier-cost module:
 - meters image token usage and video output/reference seconds using exact integer arithmetic;
 - expires the H3 Lite promotional rate at its published end date;
 - calculates R2 incremental account-level cost only when prior account usage and subscription start date are known, and applies shared free-tier allowances and Cloudflare billing-unit rounding;
 - qualifies Workers Free usage or calculates Paid account cost only when Paid is already confirmed active;
-- allocates supplied shared monthly cost across participants with deterministic remainder handling;
+- allocates supplied shared monthly operating costs internally with deterministic remainder handling;
 - validates a byte-specific live Turbo quote and current free-allowance check;
-- calculates a cost-plus result only when provider cost, internal delivery cost, fair shared allocation and an explicit surcharge are supplied.
+- assesses whether an already-approved fixed AstroCrown service price covers the most expensive qualified, compatible supplier that accepts cryptocurrency, plus measured internal delivery and allocated shared operating costs. It reports a coverage gap or remaining headroom but never derives or changes the customer price.
 
-These calculations do not populate the customer price book. The service surcharge, internal operating/support/abuse-control costs, live FX conversion into the accepted crypto asset, provider integration and all final user prices remain pending. A USD amount is not converted to USDC/USDT at a presumed 1:1 rate.
+These calculations do not populate the customer price book. AstroCrown's fixed customer price book is a separate product/commercial decision. Actual supplier payments require the provider's supported crypto route and, where needed, a verified conversion quote; no assumption is made that USD is identical to USDT or USDC.
 
-Permanent publication and continuity remain separate: a canonical Arweave publication is one-time and independent of the annual Token Continuity service; R2/Workers provide managed mirror and monitoring functions that may pause on lapse. Conditional shared activation is charged only when a specific order actually requires it, not as a repeat domain/hosting fee for every customer.
+Permanent publication and continuity remain separate: a canonical Arweave publication is one-time and independent of the annual Token Continuity service; R2/Workers provide managed mirror and monitoring functions that may pause on lapse. Shared infrastructure, supplier fallback and procurement are handled internally. A domain registration is included in the fixed Logo Hosting service price for one eligible domain; the registration period and renewal obligations must be clear before that service is offered.
 
 No API credentials, provider uploads, Turbo top-ups, Cloudflare plan changes, checkout, payments or deployments are part of the catalogue. External registry submission and liquidity/DEX integration remain unpriced until a specific provider/venue and its actual terms are qualified.

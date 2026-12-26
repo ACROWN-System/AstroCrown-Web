@@ -245,18 +245,11 @@ export const INTERNAL_COST_REQUIREMENTS = Object.freeze([
     note: "Do not invent an internal service fee. Costing needs measured operational data."
   }),
   Object.freeze({
-    id: "network-gas",
-    featureId: "network-gas",
-    status: "live-network-quote-required",
-    requiredInputs: Object.freeze(["supported chain adapter", "exact transaction", "network fee quote", "quote expiry"]),
-    note: "DevNet test SOL is not a commercial Mainnet gas price. Mainnet and Testnet issuance remain unavailable."
-  }),
-  Object.freeze({
     id: "shared-infrastructure",
-    featureId: "shared-infrastructure",
-    status: "conditional-order-specific",
-    requiredInputs: Object.freeze(["confirmed activation need", "actual provider invoice or quote", "existing shared capacity", "allocation rule"]),
-    note: "Only add this line when this order genuinely activates new shared infrastructure."
+    featureId: "internal-shared-capacity",
+    status: "internal-operating-cost",
+    requiredInputs: Object.freeze(["actual shared provider cost", "existing shared capacity", "fair internal allocation"]),
+    note: "Shared infrastructure is an internal operating cost used to assess service sustainability. It is not a separate customer invoice line."
   }),
   Object.freeze({
     id: "external-registration",
@@ -677,37 +670,95 @@ export function validateArIoTurboUploadQuote(quote, {
   };
 }
 
-export function calculateCostPlusServicePrice({
-  providerCostUsd,
+/**
+ * Internal viability check for an AstroCrown fixed service price.
+ *
+ * This function never calculates or changes the customer price. It checks
+ * whether an already-approved fixed price can cover delivery using the most
+ * expensive qualified, compatible supplier that accepts cryptocurrency,
+ * plus measured internal delivery and allocated shared operating costs.
+ * All inputs must already be normalized to USD using trusted accounting data.
+ * Supplier costs and this result are internal and must not be rendered as
+ * customer-facing line items.
+ */
+export function assessFixedServicePriceCoverage({
+  fixedServicePriceUsd,
+  qualifiedProviders = [],
   internalDeliveryCostUsd,
-  allocatedSharedCostUsd,
-  surchargeBasisPoints
+  allocatedSharedCostUsd = "0"
 } = {}) {
   for (const [label, value] of [
-    ["Provider cost", providerCostUsd],
+    ["Fixed AstroCrown service price", fixedServicePriceUsd],
     ["Internal delivery cost", internalDeliveryCostUsd],
-    ["Allocated shared cost", allocatedSharedCostUsd]
+    ["Allocated shared operating cost", allocatedSharedCostUsd]
   ]) {
     if (typeof value !== "string") {
-      return { complete: false, amountUsd: null, reason: label + " is not yet measured or allocated." };
+      return { complete:false, status:"cost-data-pending", reason:label + " is missing." };
     }
   }
-  if (!Number.isInteger(surchargeBasisPoints) || surchargeBasisPoints < 0 || surchargeBasisPoints > 10000) {
-    return { complete: false, amountUsd: null, reason: "A reviewed cost-plus surcharge must be supplied; no margin is hard-coded." };
+  if (!Array.isArray(qualifiedProviders)) {
+    return { complete:false, status:"provider-list-invalid", reason:"A qualified supplier list is required." };
   }
-  const cost = decimalToUnits(providerCostUsd)
-    + decimalToUnits(internalDeliveryCostUsd)
-    + decimalToUnits(allocatedSharedCostUsd);
-  const price = ceilDiv(cost * BigInt(10000 + surchargeBasisPoints), 10000n);
-  return {
-    complete: true,
-    currency: "USD",
-    providerAndDeliveryCostUsd: unitsToDecimal(cost),
-    surchargeBasisPoints,
-    amountUsd: unitsToDecimal(price),
-    amountUsdBaseUnits: price.toString(),
-    note: "This is a cost-plus calculation only. A separate live, verified crypto exchange quote is required before a crypto-denominated customer quote."
-  };
+
+  const eligible = qualifiedProviders.filter((provider) => provider
+    && provider.qualified === true
+    && provider.compatible === true
+    && provider.acceptsCrypto === true);
+  if (eligible.length === 0) {
+    return {
+      complete:false,
+      status:"no-qualified-crypto-provider",
+      reason:"No compatible, qualified supplier with cryptocurrency payment has been confirmed."
+    };
+  }
+
+  const candidates = [];
+  try {
+    for (const provider of eligible) {
+      if (typeof provider.id !== "string" || !provider.id.trim()
+        || typeof provider.serviceCostUsd !== "string") {
+        return {
+          complete:false,
+          status:"provider-cost-pending",
+          reason:"Every qualified crypto-accepting supplier needs an identified, current service cost."
+        };
+      }
+      candidates.push({ id:provider.id, cost:decimalToUnits(provider.serviceCostUsd) });
+    }
+    if (new Set(candidates.map((provider) => provider.id)).size !== candidates.length) {
+      return { complete:false, status:"provider-list-invalid", reason:"Qualified supplier identifiers must be unique." };
+    }
+    const fixedPrice = decimalToUnits(fixedServicePriceUsd);
+    const internalCost = decimalToUnits(internalDeliveryCostUsd);
+    const sharedCost = decimalToUnits(allocatedSharedCostUsd);
+    const mostExpensive = candidates.reduce((highest, candidate) =>
+      candidate.cost > highest.cost ? candidate : highest);
+    const totalCost = mostExpensive.cost + internalCost + sharedCost;
+    const difference = fixedPrice - totalCost;
+    const covers = difference >= 0n;
+    return {
+      complete:true,
+      status:covers ? "covers-qualified-worst-case" : "fixed-price-shortfall",
+      currency:"USD",
+      fixedServicePriceUsd:unitsToDecimal(fixedPrice),
+      worstCaseProviderId:mostExpensive.id,
+      worstCaseProviderCostUsd:unitsToDecimal(mostExpensive.cost),
+      qualifiedCryptoProviderCount:candidates.length,
+      internalDeliveryCostUsd:unitsToDecimal(internalCost),
+      allocatedSharedCostUsd:unitsToDecimal(sharedCost),
+      totalWorstCaseFulfillmentCostUsd:unitsToDecimal(totalCost),
+      coversWorstCaseCosts:covers,
+      headroomUsd:covers ? unitsToDecimal(difference) : null,
+      shortfallUsd:covers ? null : unitsToDecimal(-difference),
+      note:"Internal viability assessment only. The fixed AstroCrown service price is unchanged; supplier costs are not passed through as customer line items."
+    };
+  } catch (error) {
+    return {
+      complete:false,
+      status:"invalid-cost-data",
+      reason:error instanceof Error ? error.message : "Supplier or service-cost data is invalid."
+    };
+  }
 }
 
 function isValidCatalogueDate(value) {
@@ -760,7 +811,7 @@ export function getProviderCostReadiness({ asOf = new Date() } = {}) {
       providerCandidate: "OpenAI GPT Image 2.6",
       providerRateStatus: "published-metered-rate",
       customerQuoteStatus: "pending",
-      reason: "Exact token usage and prompt/reference inputs are needed; provider integration, internal service cost and approved surcharge are not configured."
+      reason: "Exact generation usage and a crypto-compatible provider integration are still required. AstroCrown sets a separate fixed customer service price; supplier cost is used only for internal worst-case viability."
     },
     {
       featureId: "animation-generation",
@@ -786,18 +837,18 @@ export function getProviderCostReadiness({ asOf = new Date() } = {}) {
       reason: "R2 usage is shared account-wide; exact incremental cost requires account usage, free-tier remainder and account plan start date. Workers Paid is not automatically required."
     },
     {
-      featureId: "token-generation",
-      providerCandidate: null,
-      providerRateStatus: "internal-cost-model-pending",
+      featureId: "logo-hosting",
+      providerCandidate: "Cloudflare R2 plus a crypto-accepting domain registrar (qualification pending)",
+      providerRateStatus: "crypto-provider-and-registrar-qualification-required",
       customerQuoteStatus: "pending",
-      reason: "Measure delivery, support, abuse-control and availability costs before setting the AstroCrown service fee."
+      reason: "A compatible hosting provider and registrar must accept cryptocurrency and support the required automated operations. Domain availability, registration and renewal paths are not integrated."
     },
     {
-      featureId: "network-gas",
+      featureId: "token-generation",
       providerCandidate: null,
-      providerRateStatus: "live-network-quote-required",
+      providerRateStatus: "fixed-service-price-not-configured",
       customerQuoteStatus: "pending",
-      reason: "Use the selected chain adapter's live fee quote for the exact transaction. Mainnet and Testnet issuance remain unavailable."
+      reason: "AstroCrown's fixed customer service price must be approved separately. Internal costing checks the highest-cost qualified crypto-accepting supplier plus delivery and shared operating costs; it does not calculate a provider pass-through price."
     },
     {
       featureId: "external-registration",
@@ -845,6 +896,6 @@ export function getProviderCostCatalogueSummary({ asOf = new Date() } = {}) {
     checkoutAvailable: false,
     paymentsAvailable: false,
     fxSourceConfigured: false,
-    note: "Published provider rates are not AstroCrown customer prices. All customer prices remain pending until actual provider usage/quotes, internal delivery costs, shared-cost allocation, a reviewed modest surcharge and a live crypto conversion source are available."
+    note: "Provider rates and supplier choices are internal delivery-cost evidence only. AstroCrown independently sets fixed customer service prices and checks them against the most expensive qualified compatible crypto-accepting supplier plus internal delivery and shared operating costs. Supplier costs are never customer line items. The fixed service price book remains unconfigured; checkout and payments are unavailable."
   };
 }
