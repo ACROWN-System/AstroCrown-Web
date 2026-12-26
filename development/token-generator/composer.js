@@ -171,10 +171,10 @@ function savePendingDevnetIssuance(record) {
   lastDevnetMintAddress = record.mintAddress;
   let persisted = false;
   try {
-    sessionStorage.setItem(PENDING_DEVNET_ISSUANCE_KEY, JSON.stringify(record));
-    persisted = sessionStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY) === JSON.stringify(record);
+    localStorage.setItem(PENDING_DEVNET_ISSUANCE_KEY, JSON.stringify(record));
+    persisted = localStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY) === JSON.stringify(record);
     devnetRecoveryStatus.textContent = persisted
-      ? "A signed transaction reference is saved in this browser tab. Reconcile its on-chain status before preparing another token."
+      ? "A signed transaction reference is saved in this browser. Reconcile its on-chain status before preparing another token."
       : "A signed transaction reference could not be verified in browser storage. Token Studio will not submit it.";
   } catch {
     devnetRecoveryStatus.textContent = "A signed transaction exists, but this browser could not persist the recovery reference. Token Studio will not submit it.";
@@ -188,13 +188,13 @@ function ensureDevnetRecoveryStorageAvailable() {
   const probeKey = PENDING_DEVNET_ISSUANCE_KEY + ".probe";
   const probeValue = "token-studio-recovery-check";
   try {
-    sessionStorage.setItem(probeKey, probeValue);
-    const available = sessionStorage.getItem(probeKey) === probeValue;
-    sessionStorage.removeItem(probeKey);
+    localStorage.setItem(probeKey, probeValue);
+    const available = localStorage.getItem(probeKey) === probeValue;
+    localStorage.removeItem(probeKey);
     if (!available) throw new Error("The browser could not read back the recovery test value.");
     return true;
   } catch {
-    try { sessionStorage.removeItem(probeKey); } catch { /* storage may be unavailable */ }
+    try { localStorage.removeItem(probeKey); } catch { /* storage may be unavailable */ }
     return false;
   }
 }
@@ -203,12 +203,12 @@ function clearPendingDevnetIssuance() {
   devnetSubmissionLocked = false;
   lastDevnetSignature = null;
   lastDevnetMintAddress = null;
-  try { sessionStorage.removeItem(PENDING_DEVNET_ISSUANCE_KEY); } catch { /* session storage may be unavailable */ }
+  try { localStorage.removeItem(PENDING_DEVNET_ISSUANCE_KEY); } catch { /* local storage may be unavailable */ }
   renderDevnetPendingRecovery();
 }
 function restorePendingDevnetIssuance() {
   let raw;
-  try { raw = sessionStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY); } catch {
+  try { raw = localStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY); } catch {
     devnetSubmissionLocked = true;
     pendingDevnetIssuance = null;
     devnetRecoveryStatus.dataset.tone = "error";
@@ -216,7 +216,16 @@ function restorePendingDevnetIssuance() {
     renderDevnetPendingRecovery();
     return;
   }
-  if (!raw) return;
+  if (!raw) {
+    if (!devnetCreationInProgress) {
+      pendingDevnetIssuance = null;
+      devnetSubmissionLocked = false;
+      lastDevnetSignature = null;
+      lastDevnetMintAddress = null;
+      renderDevnetPendingRecovery();
+    }
+    return;
+  }
   try {
     const record = JSON.parse(raw);
     if (!record || record.version !== 1 || record.network !== "solana-devnet"
@@ -235,7 +244,7 @@ function restorePendingDevnetIssuance() {
     lastDevnetSignature = record.signature;
     lastDevnetMintAddress = record.mintAddress;
     devnetRecoveryStatus.dataset.tone = "warning";
-    devnetRecoveryStatus.textContent = "A previous signed DevNet transaction was found in this browser tab. Verify it before creating another token.";
+    devnetRecoveryStatus.textContent = "A previous signed DevNet transaction was found in this browser. Verify it before creating another token.";
   } catch {
     devnetSubmissionLocked = true;
     pendingDevnetIssuance = null;
@@ -994,6 +1003,15 @@ form.addEventListener("input", () => { invalidatePreparedDevnetCreation(); rende
 form.addEventListener("change", () => { invalidatePreparedDevnetCreation(); render(); });
 modeInputs.forEach((input) => input.addEventListener("change", () => { resetDevnetIdentityCheck(); render(); }));
 verifyDevnetButton.addEventListener("click", verifySelectedDevnet);
+window.addEventListener("storage", (event) => {
+  if (event.key !== PENDING_DEVNET_ISSUANCE_KEY || event.storageArea !== window.localStorage) return;
+  if (devnetCreationInProgress) {
+    devnetSubmissionLocked = true;
+    devnetRecoveryStatus.dataset.tone = "warning";
+    devnetRecoveryStatus.textContent = "Another Token Studio tab changed the DevNet transaction recovery record while this tab was creating a token. Keep creation locked and reconcile the saved transaction.";
+  }
+  restorePendingDevnetIssuance();
+});
 reconcileDevnetTransactionButton.addEventListener("click", reconcilePendingDevnetIssuance);
 enableDevnetSigningButton.addEventListener("click", enableDevnetTransactionSigning);
 prepareDevnetTokenButton.addEventListener("click", prepareDevnetToken);
