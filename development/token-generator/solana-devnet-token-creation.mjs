@@ -296,7 +296,7 @@ async function verifyCreatedToken(prepared) {
   };
 }
 
-export async function executeSolanaDevnetTokenCreation(prepared, { onSigned } = {}) {
+export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isAuthorized } = {}) {
   if (!prepared || prepared.status !== "prepared") {
     throw new Error("No fresh prepared transaction is available. Prepare and review token creation again.");
   }
@@ -309,6 +309,10 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned } = 
   if (blockHeight > prepared.lastValidBlockHeight) {
     prepared.status = "expired";
     throw new Error("The quoted transaction expired. Refresh the quote and review it again; no wallet signature was requested.");
+  }
+  if (typeof isAuthorized === "function" && !isAuthorized()) {
+    prepared.status = "invalidated";
+    throw new Error("The selected DevNet session is no longer authorized for this transaction. No wallet signature was requested.");
   }
   const liveConnected = requireConnectedWallet(prepared.client, prepared.walletAddress);
   if (liveConnected.account.address !== prepared.walletAddress) {
@@ -337,6 +341,10 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned } = 
     });
   } catch {
     // The caller may be unable to persist this public recovery record; signing is already complete.
+  }
+  if (typeof isAuthorized === "function" && !isAuthorized()) {
+    prepared.status = "signed-not-submitted";
+    return { status: "signed-not-submitted", signature, mintAddress: prepared.mintAddress, lastValidBlockHeight: String(prepared.lastValidBlockHeight) };
   }
   const encodedTransaction = getBase64EncodedWireTransaction(signedTransaction);
   let rpcSignature = null;
