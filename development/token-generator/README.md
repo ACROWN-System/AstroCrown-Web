@@ -1,7 +1,7 @@
 # AstroCrown Token Studio
 
 **Product name:** Token Studio  
-**Current implementation:** DevNet-only Solana fungible-token creation candidate. Mainnet is the default configuration target, not an issuance authorization. Testnet and Mainnet issuance remain unavailable. This branch has not been deployed to the staging site.
+**Current implementation:** DevNet-only Solana fungible-token creation candidate. Mainnet is the default configuration target, not an issuance authorization. Testnet and Mainnet issuance remain unavailable. The merged implementation has not yet been deployed to the staging site.
 
 ## Product principles
 
@@ -71,7 +71,7 @@ The Vite build bundles the page and SDK dependencies into local static assets. T
 
 ## Browser-level DevNet qualification
 
-The Account Browser Wallet Qualification workflow also runs `scripts/test-token-studio-browser-qualification.py` against the isolated local HTTPS Worker. It injects a synthetic Wallet Standard DevNet provider and intercepts every Solana DevNet RPC request with local fixtures. It verifies that Mainnet remains the default, DevNet selection alone does not issue a request, identity verification requires an explicit click, public-address connection and transaction-signing setup are separate approvals, and preparation displays a fee/rent/balance review without invoking wallet signing or transaction submission. The test deliberately stops before the final Create action; it uses no real wallet, live DevNet endpoint, funded account or blockchain transaction.
+The Account Browser Wallet Qualification workflow also runs `scripts/test-token-studio-browser-qualification.py` against the isolated local HTTPS Worker. It injects a synthetic Wallet Standard DevNet provider and intercepts every Solana DevNet RPC request with local fixtures. It verifies that Mainnet remains the default, DevNet selection alone does not issue a request, identity verification requires an explicit click, public-address connection and transaction-signing setup are separate approvals, and preparation displays the exact fee/rent/balance review without invoking wallet signing or transaction submission. It then exercises two failure paths after the final Create action: a balance reduction after review must be caught before the wallet-signature prompt, and an explicitly rejected synthetic wallet-signature request must produce no signed transaction, recovery record or `sendTransaction` RPC. The test never produces a valid wallet signature or broadcasts a transaction; it uses no real wallet, live DevNet endpoint, funded account or blockchain write.
 
 ## Deterministic local tests
 

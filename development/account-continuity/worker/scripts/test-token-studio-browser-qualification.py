@@ -4,8 +4,8 @@
 This test uses a synthetic Wallet Standard provider and a mocked public Solana
 RPC endpoint. It exercises explicit DevNet identity verification, the separate
 public-wallet and transaction-signer connections, transaction preparation,
-and the rent/fee review. It deliberately stops before the final Create action:
-no message or transaction is signed and no transaction is broadcast.
+the rent/fee review, post-quote balance revalidation and wallet-signature
+rejection. No valid wallet signature is produced and no transaction is broadcast.
 """
 
 from __future__ import annotations
@@ -60,7 +60,9 @@ def build_wallet_fixture_script() -> tuple[str, str]:
   window.__tokenStudioWalletCalls = {
     connect: 0,
     disconnect: 0,
-    signTransaction: 0
+    signTransaction: 0,
+    signTransactionRejections: 0,
+    rejectNextSignature: false
   };
 
   const wallet = {
@@ -101,6 +103,11 @@ def build_wallet_fixture_script() -> tuple[str, str]:
         supportedTransactionVersions: ["legacy"],
         async signTransaction(...inputs) {
           window.__tokenStudioWalletCalls.signTransaction += inputs.length;
+          if (window.__tokenStudioWalletCalls.rejectNextSignature) {
+            window.__tokenStudioWalletCalls.rejectNextSignature = false;
+            window.__tokenStudioWalletCalls.signTransactionRejections += inputs.length;
+            throw new Error("User rejected the request");
+          }
           return inputs.map((input) => ({ signedTransaction: input.transaction }));
         }
       }
@@ -139,7 +146,8 @@ def main() -> int:
         "environment": "local Wrangler Worker, synthetic Wallet Standard provider, mocked DevNet RPC",
         "live_devnet_rpc_access": False,
         "wallet_private_keys": False,
-        "wallet_signatures": 0,
+        "wallet_signature_requests": 0,
+        "wallet_signature_rejections": 0,
         "transaction_submissions": 0,
         "steps": [],
         "rpc_methods": [],
@@ -148,6 +156,7 @@ def main() -> int:
     browser_errors: list[str] = []
     unexpected_rpc_methods: list[str] = []
     rpc_methods: list[str] = []
+    balance_lamports = 10_000_000_000
     fixture_script, expected_wallet_address = build_wallet_fixture_script()
 
     def record(step: str, **details: Any) -> None:
@@ -196,7 +205,7 @@ def main() -> int:
             elif method == "getBlockHeight":
                 result = 100
             elif method == "getBalance":
-                result = {"context": {"slot": 100}, "value": 10_000_000_000}
+                result = {"context": {"slot": 100}, "value": balance_lamports}
             else:
                 unexpected_rpc_methods.append(str(method))
                 route.fulfill(
@@ -325,14 +334,68 @@ def main() -> int:
                 rpc_methods=rpc_methods,
             )
 
-            report["wallet_signatures"] = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
+            # Simulate a balance reduction after the exact fee/rent review. The
+            # adapter must re-read the balance before asking the wallet to sign.
+            balance_lamports = 0
+            page.locator("#create-devnet-token").click()
+            page.wait_for_function(
+                "() => document.querySelector('#devnet-creation-status')?.textContent.includes('wallet balance changed after the quote and is now insufficient')",
+                timeout=15000,
+            )
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            assert page.locator("#create-devnet-token").is_disabled()
+            assert page.evaluate(
+                "window.localStorage.getItem('astrocrown.token-studio.devnet-pending-issuance.v1')"
+            ) is None
+            assert rpc_methods.count("sendTransaction") == 0
+            record(
+                "A balance decrease after review is detected before any wallet signature request or transaction submission.",
+                refreshed_balance_lamports=balance_lamports,
+            )
+            page.screenshot(path=str(output_dir / "token-studio-devnet-insufficient-refreshed-balance.png"), full_page=True)
+
+            # Restore the synthetic funded balance and prepare a fresh quote
+            # before testing the wallet-rejection path independently.
+            balance_lamports = 10_000_000_000
+            page.locator("#prepare-devnet-token").click()
+            page.locator("#devnet-transaction-review").wait_for(state="visible", timeout=20000)
+            page.get_by_text(re.compile(r"Transaction prepared")).wait_for(timeout=20000)
+            assert not page.locator("#create-devnet-token").is_disabled()
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            record("A fresh quote can be prepared after the insufficient-balance rejection.")
+
+            page.evaluate("window.__tokenStudioWalletCalls.rejectNextSignature = true")
+            page.locator("#create-devnet-token").click()
+            page.wait_for_function(
+                "() => document.querySelector('#devnet-creation-status')?.textContent.startsWith('The transaction was not signed or submitted.')",
+                timeout=15000,
+            )
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 1
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransactionRejections") == 1
+            assert page.evaluate(
+                "window.localStorage.getItem('astrocrown.token-studio.devnet-pending-issuance.v1')"
+            ) is None
+            assert rpc_methods.count("sendTransaction") == 0
+            assert not page.locator("#create-devnet-token").is_disabled(), (
+                "A wallet rejection before signing must leave the reviewed transaction retryable."
+            )
+            record(
+                "The explicit Create action reaches the synthetic wallet, but a wallet rejection produces no signature, recovery record or transaction submission.",
+                wallet_signature_requests=1,
+                wallet_signature_rejections=1,
+            )
+
+            report["wallet_signature_requests"] = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
+            report["wallet_signature_rejections"] = page.evaluate("window.__tokenStudioWalletCalls.signTransactionRejections")
             report["transaction_submissions"] = rpc_methods.count("sendTransaction")
             report["rpc_methods"] = rpc_methods
-            assert report["wallet_signatures"] == 0
+            assert report["wallet_signature_requests"] == 1
+            assert report["wallet_signature_rejections"] == 1
             assert report["transaction_submissions"] == 0
+            assert unexpected_rpc_methods == []
             assert browser_errors == [], "Token Studio browser errors: " + " | ".join(browser_errors)
 
-            page.screenshot(path=str(output_dir / "token-studio-devnet-prepared-review.png"), full_page=True)
+            page.screenshot(path=str(output_dir / "token-studio-devnet-wallet-rejection.png"), full_page=True)
             report["result"] = "PASS"
             print("PASS: Token Studio DevNet browser qualification completed.", flush=True)
             browser.close()
