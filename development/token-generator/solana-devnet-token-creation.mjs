@@ -2,7 +2,8 @@ import {
   createClient,
   generateKeyPairSigner,
   compileTransactionMessage,
-  getBase64Decoder,
+  getBase64Encoder,
+  some,
   getSignatureFromTransaction,
   getBase64EncodedWireTransaction,
   signTransactionMessageWithSigners
@@ -65,10 +66,12 @@ function requireConnectedWallet(client, expectedAddress) {
   }
   const account = connected.account;
   if (!account.features?.includes("solana:signTransaction")) {
-    throw new Error("This wallet does not expose the Wallet Standard signTransaction feature needed for a reviewable transaction. No transaction was sent.");
+    throw new Error("This wallet account does not expose the Wallet Standard transaction-signing feature needed for creation. No transaction was sent.");
   }
-  if (!account.supportedTransactionVersions?.has?.("legacy")) {
-    throw new Error("This wallet does not support legacy Solana transactions. This issuance path does not silently downgrade or change transaction format.");
+  const signTransactionFeature = connected.wallet.features?.["solana:signTransaction"];
+  const supportedVersions = signTransactionFeature?.supportedTransactionVersions ?? [];
+  if (!Array.from(supportedVersions, String).includes("legacy")) {
+    throw new Error("This wallet does not advertise legacy Solana transaction support. Token Studio will not guess or downgrade the transaction format.");
   }
   return connected;
 }
@@ -141,7 +144,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
       uri: config.metadataUri,
       sellerFeeBasisPoints: 0,
       tokenStandard: TokenStandard.Fungible,
-      decimals: config.decimals,
+      decimals: some(config.decimals),
       splTokenProgram: TOKEN_PROGRAM_ADDRESS,
       isMutable: true
     })
@@ -181,7 +184,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
 
   const transactionMessage = await client.planTransaction(instructions);
   const compiledMessage = compileTransactionMessage(transactionMessage);
-  const base64Message = getBase64Decoder().decode(compiledMessage.messageBytes);
+  const base64Message = getBase64Encoder().encode(compiledMessage.messageBytes);
   const feeResponse = await client.rpc.getFeeForMessage(base64Message, { commitment: "confirmed" }).send();
   if (feeResponse.value === null) throw new Error("The DevNet RPC could not return a fee for this exact prepared transaction. No transaction was signed or sent.");
 
@@ -273,6 +276,11 @@ async function verifyCreatedToken(prepared) {
 export async function executeSolanaDevnetTokenCreation(prepared) {
   if (!prepared || prepared.status !== "prepared") {
     throw new Error("No fresh prepared transaction is available. Prepare and review token creation again.");
+  }
+  const identity = await verifySolanaDevnetEndpoint();
+  if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
+    prepared.status = "invalidated";
+    throw new Error("Solana DevNet identity could not be reverified immediately before signing. No wallet signature or transaction submission was requested.");
   }
   const blockHeight = await prepared.client.rpc.getBlockHeight({ commitment: "confirmed" }).send();
   if (blockHeight > prepared.lastValidBlockHeight) {
