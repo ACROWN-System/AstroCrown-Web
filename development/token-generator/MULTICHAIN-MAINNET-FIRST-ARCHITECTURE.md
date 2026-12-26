@@ -111,6 +111,23 @@ The development source includes a gated Solana DevNet Classic SPL + Metaplex ada
 
 The current implementation has not been deployed to the staging site. Publishing remains subject to the existing manual Cloudflare staging workflow and its restricted static-asset allowlist/STAGING-label transformation. No payment route, provider billing, production D1 or mainnet transaction path is introduced.
 
+## 9. Current implementation and next gates
+
+The current development source implements:
+- Mainnet-first mode selection with Testnet and DevNet alternatives; only Solana is selectable;
+- a capability registry that keeps unqualified candidate chains unavailable;
+- exact Solana supply validation and a network-specific instruction-plan preview;
+- gated Solana DevNet Classic SPL fungible-token creation with Metaplex metadata, explicit network-identity verification, separate wallet connection/signing approvals, exact rent/fee/balance review, a final Create confirmation, transaction-rejection handling, pending-submission recovery and finalized on-chain readback;
+- a documentation-backed asset compatibility registry for the current Metaplex `Fungible` and `FungibleAsset` profiles, filtering logo/animation file formats and reporting Phantom/Solflare evidence levels without guaranteeing wallet visibility;
+- creator-declared reference-price input, explicitly distinguished from market price;
+- a transparent feature quote interface and exact BigInt quote calculator;
+- local browser saving of token configuration, feature selection and chosen media formats;
+- deterministic unit, Worker and synthetic-browser qualifications, with no live DevNet mint transaction in CI.
+
+The current implementation does **not** include a trusted production provider price book or provider-rate ingestion, live market-price data, Mainnet or Testnet issuance, checkout/payment, provider billing, artwork generation, artwork upload/hosting/pinning, permanent publication, subscription billing, external registration or liquidity creation. No actual production pricing amount is configured. Media compatibility is based on official documentation; only Phantom has a directly documented fungible-token display path in this registry, Solflare evidence is partial for the current fungible profiles, and other wallets remain unverified.
+
+The next gates are to qualify a launch chain matrix and trusted provider fee/price sources, then independently implement and test any additional adapter or media-delivery integration. Mainnet deployment and payments remain unavailable until all technical, security, fee, recovery, operational and release gates above are satisfied.
+
 ## 10. Provider cost qualification and customer price gates
 
 The source-backed cost catalogue lives in `provider-cost-catalogue.mjs`; its unit tests use exact integer arithmetic. It is separate from the final customer price book and leaves the existing `VERIFIED_PRICE_BOOK` empty.
@@ -138,20 +155,3 @@ These calculations do not populate the customer price book. The service surcharg
 Permanent publication and continuity remain separate: a canonical Arweave publication is one-time and independent of the annual Token Continuity service; R2/Workers provide managed mirror and monitoring functions that may pause on lapse. Conditional shared activation is charged only when a specific order actually requires it, not as a repeat domain/hosting fee for every customer.
 
 No API credentials, provider uploads, Turbo top-ups, Cloudflare plan changes, checkout, payments or deployments are part of the catalogue. External registry submission and liquidity/DEX integration remain unpriced until a specific provider/venue and its actual terms are qualified.
-
-## 9. Current implementation and next gates
-
-The current development source implements:
-- Mainnet-first mode selection with Testnet and DevNet alternatives; only Solana is selectable;
-- a capability registry that keeps unqualified candidate chains unavailable;
-- exact Solana supply validation and a network-specific instruction-plan preview;
-- gated Solana DevNet Classic SPL fungible-token creation with Metaplex metadata, explicit network-identity verification, separate wallet connection/signing approvals, exact rent/fee/balance review, a final Create confirmation, transaction-rejection handling, pending-submission recovery and finalized on-chain readback;
-- a documentation-backed asset compatibility registry for the current Metaplex `Fungible` and `FungibleAsset` profiles, filtering logo/animation file formats and reporting Phantom/Solflare evidence levels without guaranteeing wallet visibility;
-- creator-declared reference-price input, explicitly distinguished from market price;
-- a transparent feature quote interface and exact BigInt quote calculator;
-- local browser saving of token configuration, feature selection and chosen media formats;
-- deterministic unit, Worker and synthetic-browser qualifications, with no live DevNet mint transaction in CI.
-
-The current implementation does **not** include a trusted production provider price book or provider-rate ingestion, live market-price data, Mainnet or Testnet issuance, checkout/payment, provider billing, artwork generation, artwork upload/hosting/pinning, permanent publication, subscription billing, external registration or liquidity creation. No actual production pricing amount is configured. Media compatibility is based on official documentation; only Phantom has a directly documented fungible-token display path in this registry, Solflare evidence is partial for the current fungible profiles, and other wallets remain unverified.
-
-The next gates are to qualify a launch chain matrix and trusted provider fee/price sources, then independently implement and test any additional adapter or media-delivery integration. Mainnet deployment and payments remain unavailable until all technical, security, fee, recovery, operational and release gates above are satisfied.
