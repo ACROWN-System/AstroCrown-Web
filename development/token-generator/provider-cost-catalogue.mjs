@@ -590,8 +590,8 @@ export function validateArIoTurboUploadQuote(quote, {
     return { complete: false, reasons: ["A live Turbo provider quote is required."] };
   }
   if (quote.providerId !== "ario-turbo") reasons.push("The quote provider is not the qualified ar.io Turbo source.");
-  if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 0 || quote.bytes !== expectedBytes) {
-    reasons.push("The quote must match the exact file byte length.");
+  if (!Number.isSafeInteger(expectedBytes) || expectedBytes <= 0 || quote.bytes !== expectedBytes) {
+    reasons.push("The quote must match the exact non-empty file byte length.");
   }
   if (quote.paymentToken !== paymentToken || quote.paymentNetwork !== paymentNetwork) {
     reasons.push("The payment token and network do not match the requested crypto payment route.");
@@ -602,21 +602,45 @@ export function validateArIoTurboUploadQuote(quote, {
   if (!["USDC", "SOL", "ARIO", "AR", "ETH", "POL"].includes(quote.currency)) {
     reasons.push("The provider quote currency is missing or unsupported.");
   }
+  if (quote.currency !== paymentToken) {
+    reasons.push("The quote amount currency must match the explicitly selected payment token.");
+  }
   for (const field of ["storage", "perItem", "infrastructure"]) {
     if (typeof quote.feeComponents?.[field] !== "string"
       || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(quote.feeComponents[field])) {
       reasons.push("The live quote is missing its " + field + " fee component.");
     }
   }
-  if (!Number.isFinite(Date.parse(quote.quotedAt ?? ""))) reasons.push("The quote timestamp is missing.");
-  if (!Number.isFinite(Date.parse(quote.expiresAt ?? ""))) reasons.push("The quote expiry is missing.");
+  const quotedAt = Date.parse(quote.quotedAt ?? "");
+  const expiresAt = Date.parse(quote.expiresAt ?? "");
+  if (!Number.isFinite(quotedAt)) reasons.push("The quote timestamp is missing.");
+  if (!Number.isFinite(expiresAt)) reasons.push("The quote expiry is missing.");
   const current = now instanceof Date ? now.getTime() : new Date(now).getTime();
   if (!Number.isFinite(current)) reasons.push("The quote validation time is invalid.");
-  if (Number.isFinite(Date.parse(quote.expiresAt ?? "")) && Date.parse(quote.expiresAt) <= current) {
+  if (Number.isFinite(quotedAt) && quotedAt > current + 60000) {
+    reasons.push("The provider quote timestamp is in the future.");
+  }
+  if (Number.isFinite(quotedAt) && Number.isFinite(expiresAt) && expiresAt <= quotedAt) {
+    reasons.push("The provider quote expiry must be later than its quote timestamp.");
+  }
+  if (Number.isFinite(expiresAt) && expiresAt <= current) {
     reasons.push("The live provider quote has expired.");
   }
-  if (typeof quote.freeAllowanceCheckedAt !== "string" || !Number.isFinite(Date.parse(quote.freeAllowanceCheckedAt))) {
+  const allowance = quote.freeAllowance;
+  if (!allowance || typeof allowance !== "object" || Array.isArray(allowance)
+    || !Number.isFinite(Date.parse(allowance.checkedAt ?? ""))) {
     reasons.push("The current wallet/subnet free-upload allowance has not been checked.");
+  } else {
+    const remainingBytes = allowance.remainingBytes;
+    const appliedBytes = allowance.appliedBytes;
+    const billableBytes = quote.billableBytes;
+    if (!Number.isSafeInteger(remainingBytes) || remainingBytes < 0
+      || !Number.isSafeInteger(appliedBytes) || appliedBytes < 0 || appliedBytes > expectedBytes
+      || !Number.isSafeInteger(billableBytes) || billableBytes < 0
+      || appliedBytes + billableBytes !== expectedBytes
+      || appliedBytes !== Math.min(expectedBytes, remainingBytes)) {
+      reasons.push("The provider quote must reconcile exact file bytes, remaining free allowance, credited bytes and billable bytes.");
+    }
   }
   if (typeof quote.providerQuoteId !== "string" || !quote.providerQuoteId.trim()) {
     reasons.push("The provider quote reference is missing.");
