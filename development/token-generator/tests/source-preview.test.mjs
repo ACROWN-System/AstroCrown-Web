@@ -71,5 +71,5 @@ test("escapes user-entered strings as JavaScript literals instead of injecting s
   }));
   assert.equal(preview.ok, true);
   assert.ok(preview.text.includes('name: ' + JSON.stringify(hostileName)));
-  assert.equal(preview.lines.filter((line) => line.includes("throw 1")).length, 1, "user text must remain inside one JSON-quoted value");
+  assert.equal(preview.lines.filter((line) => line.includes("throw 1")).length, 2, "both name fields must retain user text as JSON-quoted data");
 });
