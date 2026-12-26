@@ -9,9 +9,7 @@
  * by this module. Unknown account usage and expired rates fail closed.
  */
 
-const USD_SCALE = 100_000_000n;
 const MILLION = 1_000_000n;
-const GIB = 1_073_741_824n;
 
 export const PROVIDER_COST_CATALOGUE_AS_OF = "2026-12-26";
 
@@ -636,8 +634,9 @@ export function validateArIoTurboUploadQuote(quote, {
     reasons.push("The live provider quote has expired.");
   }
   const allowance = quote.freeAllowance;
+  const allowanceCheckedAt = Date.parse(allowance?.checkedAt ?? "");
   if (!allowance || typeof allowance !== "object" || Array.isArray(allowance)
-    || !Number.isFinite(Date.parse(allowance.checkedAt ?? ""))) {
+    || !Number.isFinite(allowanceCheckedAt)) {
     reasons.push("The wallet and deployment/network free-upload allowances have not both been checked.");
   } else {
     const walletRemaining = allowance.walletRemainingBytes;
@@ -654,11 +653,16 @@ export function validateArIoTurboUploadQuote(quote, {
     const expectedFreeBytes = canUseFreeAllowance ? expectedBytes : 0;
     const appliedBytes = quote.freeAllowanceAppliedBytes;
     const billableBytes = quote.billableBytes;
-    if (!validRemaining(walletRemaining) || !validRemaining(networkRemaining)
+    const allowanceIsFresh = Number.isFinite(quotedAt)
+      && allowanceCheckedAt >= quotedAt - 60000
+      && allowanceCheckedAt <= quotedAt + 60000
+      && allowanceCheckedAt <= current + 60000;
+    if (!allowanceIsFresh
+      || !validRemaining(walletRemaining) || !validRemaining(networkRemaining)
       || !Number.isSafeInteger(perItemLimit) || perItemLimit <= 0
       || !Number.isSafeInteger(appliedBytes) || appliedBytes !== expectedFreeBytes
       || !Number.isSafeInteger(billableBytes) || billableBytes !== expectedBytes - expectedFreeBytes) {
-      reasons.push("The provider quote must reconcile exact file bytes, per-item limit, wallet allowance, network allowance, free bytes and billable bytes.");
+      reasons.push("The live provider quote must reconcile a fresh allowance check, exact file bytes, per-item limit, wallet allowance, network allowance, free bytes and billable bytes.");
     }
   }
   if (typeof quote.providerQuoteId !== "string" || !quote.providerQuoteId.trim()) {
