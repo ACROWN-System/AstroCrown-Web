@@ -211,7 +211,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /name="operating-mode" value="devnet"/);
   assert.match(tokenGenerator, /creator-declared reference price/i);
   assert.match(tokenGenerator, /Save configuration locally/);
-  assert.match(tokenGenerator, /quote pending/i);
+  assert.match(tokenGenerator, /price pending/i);
   const stagedTokenConfig = readPageStatusConfig(tokenGenerator);
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "configure-token").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "operating-mode").state, "ENABLED");
