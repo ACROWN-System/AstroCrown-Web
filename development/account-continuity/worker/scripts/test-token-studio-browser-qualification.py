@@ -2,8 +2,8 @@
 """Local-only Chromium qualification for Token Studio's Solana DevNet flow.
 
 This test uses a synthetic Wallet Standard provider and a mocked public Solana
-RPC endpoint. It exercises explicit DevNet identity verification, the separate
-public-wallet and transaction-signer connections, transaction preparation,
+RPC endpoint. It exercises explicit DevNet identity verification, one explicit wallet
+connection, transaction preparation,
 the rent/fee review, post-quote balance revalidation and wallet-signature
 rejection. No valid wallet signature is produced and no transaction is broadcast.
 """
@@ -379,12 +379,13 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             record("The user-selected Wallet Standard provider connects a public address without signing.")
 
-            page.get_by_role("button", name="Enable DevNet transaction signing").click()
             page.get_by_role("button", name="Prepare token and live fee review").wait_for(state="visible", timeout=15000)
             page.locator("#prepare-devnet-token").wait_for(state="visible")
-            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 2
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 1
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
-            record("Transaction signing is enabled only after a separate wallet connection approval.")
+            assert page.locator("#enable-devnet-signing").count() == 0
+            assert page.locator("#devnet-transaction-controls").count() == 0
+            record("The selected wallet connects once; the same client prepares the transaction without requesting a signature.")
 
             page.locator("#prepare-devnet-token").click()
             page.locator("#devnet-transaction-review").wait_for(state="visible", timeout=20000)
