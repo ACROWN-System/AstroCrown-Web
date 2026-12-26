@@ -62,10 +62,16 @@ test("all staging/browser qualification workflows build Token Studio before copy
   assert.match(tokenStudioBrowserTest, /assert rpc_methods\.count\("sendTransaction"\) == 0/);
   assert.match(tokenStudioBrowserTest, /EXPECTED_GENESIS_HASH/);
   const deployScript = await readFile(resolve(workerRoot, "scripts/deploy-staging.mjs"), "utf8");
+  const tokenStudioLockPosition = deployScript.indexOf('runNpm(["--prefix", "../../token-generator", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"])');
+  const tokenStudioInstallPosition = deployScript.indexOf('runNpm(["--prefix", "../../token-generator", "ci", "--no-audit", "--no-fund"])');
   const tokenStudioBuildPosition = deployScript.indexOf('runNpm(["--prefix", "../../token-generator", "run", "build"])');
+  const workerTestPosition = deployScript.indexOf('runNpm(["test"])');
   const restrictedSiteBuildPosition = deployScript.indexOf('runNpm(["run", "build:site"])');
-  assert.ok(tokenStudioBuildPosition >= 0, "manual Cloudflare staging deployment must build Token Studio");
-  assert.ok(restrictedSiteBuildPosition > tokenStudioBuildPosition, "manual Cloudflare staging deployment must build Token Studio before the restricted site");
+  assert.ok(tokenStudioLockPosition >= 0, "manual Cloudflare staging deployment must lock Token Studio dependencies");
+  assert.ok(tokenStudioInstallPosition > tokenStudioLockPosition, "manual Cloudflare staging deployment must install the locked Token Studio dependencies");
+  assert.ok(tokenStudioBuildPosition > tokenStudioInstallPosition, "manual Cloudflare staging deployment must build Token Studio after installing its dependencies");
+  assert.ok(workerTestPosition > tokenStudioBuildPosition, "manual Cloudflare staging deployment must build Token Studio before Worker tests that build the full site");
+  assert.ok(restrictedSiteBuildPosition > workerTestPosition, "manual Cloudflare staging deployment must rebuild the restricted site after tests");
 });
 
 test("Worker staging build publishes the account, Genesis and Coming Soon page-status experience", async () => {

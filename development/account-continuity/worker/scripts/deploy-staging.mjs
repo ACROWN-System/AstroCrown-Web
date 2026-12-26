@@ -693,11 +693,13 @@ async function main() {
   const sourceConfig = JSON.parse(await readFile(sourceConfigPath, "utf8"));
   assertSentinelConfig(sourceConfig);
 
-  console.log("Running the local Worker tests, allowlisted homepage build, and non-deploying bundle check before any remote resource is created.");
-  runNpm(["test"]);
+  console.log("Building the isolated Token Studio browser bundle before Worker tests that exercise the complete staging-site build.");
   runNpm(["--prefix", "../../token-generator", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]);
   runNpm(["--prefix", "../../token-generator", "ci", "--no-audit", "--no-fund"]);
   runNpm(["--prefix", "../../token-generator", "run", "build"]);
+
+  console.log("Running the local Worker tests, allowlisted homepage build, and non-deploying bundle check before any remote resource is created.");
+  runNpm(["test"]);
   runNpm(["run", "build:site"]);
   runNpm(["run", "check:worker"]);
   const stagingNoticeVersion = await getStagingNoticeVersion();
