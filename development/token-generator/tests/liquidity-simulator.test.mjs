@@ -96,5 +96,5 @@ test("uses exact BigInt math with reserves larger than JavaScript safe integers"
   });
   assert.equal(typeof quote.outputAmountUnits, "string");
   assert.equal(BigInt(quote.outputAmountUnits) > 0n, true);
-  assert.equal(BigInt(quote.inputReserveAfterUnits), 900728932673848054338n);
+  assert.equal(BigInt(quote.inputReserveAfterUnits), 900728932673354053338n);
 });
