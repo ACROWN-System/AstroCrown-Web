@@ -1095,7 +1095,7 @@ function providerCostDetail(featureId, summary) {
 
 function renderProviderCostCatalogue() {
   const summary = getProviderCostCatalogueSummary({ asOf:new Date() });
-  const readiness = getProviderCostReadiness({ asOf:new Date() });
+  const readiness = summary.readiness;
   providerCostCatalogue.replaceChildren();
 
   const append = (tag, textValue, className) => {
