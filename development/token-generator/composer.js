@@ -750,19 +750,25 @@ function renderChainOptions() {
 function renderModeAndChain() {
   const mode = currentMode();
   const networkLabel = selectedModeNetworkLabel(mode);
-  document.querySelector("#header-mode").textContent = mode.toUpperCase() + " MODE · CONFIGURATION PREVIEW";
+  document.querySelector("#header-mode").textContent = mode === "devnet"
+    ? "DEVNET MODE · GATED TOKEN ISSUANCE"
+    : mode.toUpperCase() + " MODE · CONFIGURATION ONLY";
   document.querySelector("#selected-network-label").textContent = networkLabel;
   document.querySelector("#viewer-network-label").textContent = networkLabel + " · instruction plan";
   document.querySelector("#mode-explanation").textContent = mode === "mainnet"
-    ? "Mainnet is selected. This changes the configuration target only; no wallet, RPC or transaction action occurs."
+    ? "Mainnet is the default configuration target only. Token Studio does not authorize or perform Mainnet transactions."
     : mode === "testnet"
-      ? "Testnet is selected for a separate test-network configuration. It does not create or convert a Mainnet token."
-      : "DevNet is selected for development and integration testing. It does not create or convert a Mainnet token.";
-  document.querySelector("#deployment-mode-title").textContent = mode[0].toUpperCase() + mode.slice(1) + " deployment";
+      ? "Testnet is a separate configuration target. Token issuance remains unavailable until its own identity, wallet, fee, transaction and recovery path is qualified."
+      : "DevNet is the only live issuance environment currently enabled. Verify the official cluster, connect a wallet, separately enable transaction signing, review the quote and explicitly confirm token creation.";
+  document.querySelector("#deployment-mode-title").textContent = mode === "devnet"
+    ? "DevNet token creation"
+    : mode[0].toUpperCase() + mode.slice(1) + " deployment";
   document.querySelector("#deployment-mode-copy").textContent = mode === "mainnet"
-    ? "Mainnet configuration can be reviewed, but wallet signing, live fee estimation, deployment and payment are not implemented. A mode selector does not bypass these gates."
-    : "The selected test-network configuration can be previewed, but wallet signing, RPC interaction and deployment are not implemented in this slice.";
-  document.querySelector("#selected-chain-label").textContent = getSelectableChains().map((item) => item.label).join(", ") + " · configuration preview";
+    ? "Mainnet remains configuration-only. No wallet transaction signing, network fee quote, token creation or deployment is enabled."
+    : mode === "testnet"
+      ? "Testnet remains configuration-only. It does not create or convert a Mainnet token; a dedicated Testnet adapter and independent qualification are still required."
+      : "Solana DevNet supports gated Classic SPL fungible-token creation with Metaplex metadata. It requires explicit cluster verification, a separate transaction-signing approval, an exact live fee/rent review and a final Create token confirmation. DevNet assets have no real-world value.";
+  document.querySelector("#selected-chain-label").textContent = getSelectableChains().map((item) => item.label).join(", ") + " · Solana DevNet issuance only";
 }
 function renderDeclaredPrice() {
   const enabled = declaredPriceToggle.checked;
