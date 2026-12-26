@@ -569,6 +569,7 @@ async function createDevnetToken() {
         && devnetTransactionClient === prepared.client
         && preparedDevnetCreation === prepared
         && JSON.stringify(validateTokenConfiguration(configFromForm()).config) === JSON.stringify(prepared.config)
+        && (prepared.config.mintAuthorityPolicy !== "revoke-after-initial-mint" || acknowledgeMintRevocation.checked)
         && devnetWalletClient?.wallet.getState().connected?.account.address === prepared.walletAddress
         && prepared.client.wallet.getState().connected?.account.address === prepared.walletAddress
         && localStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY) === JSON.stringify(pendingDevnetIssuance)
