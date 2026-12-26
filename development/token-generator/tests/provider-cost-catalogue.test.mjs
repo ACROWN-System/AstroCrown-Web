@@ -212,7 +212,8 @@ test("Turbo permanent publication requires an exact live quote and current free 
     feeComponents: { storage: "0.02", perItem: "0.00002", infrastructure: "0.00498" },
     quotedAt: "2026-12-26T10:00:00Z",
     expiresAt: "2026-12-26T10:05:00Z",
-    freeAllowanceCheckedAt: "2026-12-26T10:00:00Z",
+    freeAllowance: { checkedAt: "2026-12-26T10:00:00Z", remainingBytes: 1000, appliedBytes: 1000 },
+    billableBytes: 499000,
     providerQuoteId: "turbo-quote-123"
   }, {
     expectedBytes: 500000,
@@ -234,7 +235,8 @@ test("Turbo quote rejects changed bytes, unsupported payment routes and expired 
     feeComponents: { storage: "0.02", perItem: "0.00002", infrastructure: "0.00498" },
     quotedAt: "2026-12-26T10:00:00Z",
     expiresAt: "2026-12-26T10:05:00Z",
-    freeAllowanceCheckedAt: "2026-12-26T10:00:00Z",
+    freeAllowance: { checkedAt: "2026-12-26T10:00:00Z", remainingBytes: 1000, appliedBytes: 1000 },
+    billableBytes: 499000,
     providerQuoteId: "turbo-quote-123"
   };
   assert.equal(validateArIoTurboUploadQuote(base, {
@@ -246,6 +248,36 @@ test("Turbo quote rejects changed bytes, unsupported payment routes and expired 
   assert.equal(validateArIoTurboUploadQuote(base, {
     expectedBytes: 500000, now: "2026-12-26T10:06:00Z"
   }).complete, false);
+});
+
+
+test("Turbo quote rejects currency mismatch, missing byte reconciliation and future quote time", () => {
+  const base = {
+    providerId: "ario-turbo",
+    bytes: 500000,
+    paymentToken: "USDC",
+    paymentNetwork: "solana",
+    amount: "0.025",
+    currency: "USDC",
+    feeComponents: { storage: "0.02", perItem: "0.00002", infrastructure: "0.00498" },
+    quotedAt: "2026-12-26T10:00:00Z",
+    expiresAt: "2026-12-26T10:05:00Z",
+    freeAllowance: { checkedAt: "2026-12-26T10:00:00Z", remainingBytes: 1000, appliedBytes: 1000 },
+    billableBytes: 499000,
+    providerQuoteId: "turbo-quote-123"
+  };
+  assert.equal(validateArIoTurboUploadQuote({
+    ...base,
+    currency: "SOL"
+  }, { expectedBytes: 500000, now: "2026-12-26T10:01:00Z" }).complete, false);
+  assert.equal(validateArIoTurboUploadQuote({
+    ...base,
+    billableBytes: 498999
+  }, { expectedBytes: 500000, now: "2026-12-26T10:01:00Z" }).complete, false);
+  assert.equal(validateArIoTurboUploadQuote({
+    ...base,
+    quotedAt: "2026-12-26T10:02:30Z"
+  }, { expectedBytes: 500000, now: "2026-12-26T10:01:00Z" }).complete, false);
 });
 
 test("cost-plus pricing remains pending until internal costs and reviewed surcharge are supplied", () => {
