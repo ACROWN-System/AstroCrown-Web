@@ -251,7 +251,9 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(solanaDevnetTokenCreation.includes("metadataMint"));
   assert.ok(tokenGenerator.includes('id="review-metadata-update-authority"'));
   assert.ok(tokenGenerator.includes('id="review-metadata-mutability"'));
-  assert.match(tokenGenerator, /metadata remains mutable/i);
+  assert.match(tokenGenerator, /Metadata mutability/);
+  assert.match(tokenGenerator, /Mutable · creator can update name, symbol and URI/);
+  assert.match(tokenConfigModule, /metadata remains mutable/i);
   assert.ok(solanaDevnetTokenCreation.includes("walletSigner"));
   assert.doesNotMatch(solanaDevnetTokenCreation, /requestAirdrop|sendRawTransaction/);
   assert.ok(solanaDevnetWallet.includes('chain: "solana:devnet"'));
