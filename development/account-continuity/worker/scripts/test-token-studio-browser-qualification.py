@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""Local-only Chromium qualification for Token Studio's Solana DevNet flow.
+
+This test uses a synthetic Wallet Standard provider and a mocked public Solana
+RPC endpoint. It exercises explicit DevNet identity verification, the separate
+public-wallet and transaction-signer connections, transaction preparation,
+and the rent/fee review. It deliberately stops before the final Create action:
+no message or transaction is signed and no transaction is broadcast.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import traceback
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+EXPECTED_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG"
+RPC_HOST = "api.devnet.solana.com"
+WALLET_NAME = "AstroCrown Synthetic DevNet Wallet"
+BASE_URL = "https://127.0.0.1:8787/token-generator/"
+
+
+def base58_encode(value: bytes) -> str:
+    alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+    number = int.from_bytes(value, "big")
+    encoded = ""
+    while number:
+        number, remainder = divmod(number, 58)
+        encoded = alphabet[remainder] + encoded
+    leading_zeroes = len(value) - len(value.lstrip(b"\0"))
+    return ("1" * leading_zeroes) + (encoded or "")
+
+
+def build_wallet_fixture_script() -> tuple[str, str]:
+    public_key = bytes(range(1, 33))
+    address = base58_encode(public_key)
+    public_key_json = json.dumps(list(public_key))
+    name_json = json.dumps(WALLET_NAME)
+    address_json = json.dumps(address)
+
+    script = r"""
+(() => {
+  "use strict";
+  const publicKey = new Uint8Array(__PUBLIC_KEY__);
+  const account = {
+    address: __ADDRESS__,
+    publicKey,
+    chains: ["solana:devnet"],
+    features: ["solana:signTransaction"]
+  };
+  const listeners = new Set();
+  let accounts = [];
+  window.__tokenStudioWalletCalls = {
+    connect: 0,
+    disconnect: 0,
+    signTransaction: 0
+  };
+
+  const wallet = {
+    version: "1.0.0",
+    name: __WALLET_NAME__,
+    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'><rect width='1' height='1' fill='gold'/></svg>",
+    chains: ["solana:devnet"],
+    get accounts() {
+      return accounts;
+    },
+    features: {
+      "standard:connect": {
+        version: "1.0.0",
+        async connect() {
+          window.__tokenStudioWalletCalls.connect++;
+          accounts = [account];
+          for (const listener of listeners) listener({ accounts });
+          return { accounts };
+        }
+      },
+      "standard:disconnect": {
+        version: "1.0.0",
+        async disconnect() {
+          window.__tokenStudioWalletCalls.disconnect++;
+          accounts = [];
+          for (const listener of listeners) listener({ accounts });
+        }
+      },
+      "standard:events": {
+        version: "1.0.0",
+        on(event, listener) {
+          if (event === "change") listeners.add(listener);
+          return () => listeners.delete(listener);
+        }
+      },
+      "solana:signTransaction": {
+        version: "1.0.0",
+        supportedTransactionVersions: ["legacy"],
+        async signTransaction(...inputs) {
+          window.__tokenStudioWalletCalls.signTransaction += inputs.length;
+          return inputs.map((input) => ({ signedTransaction: input.transaction }));
+        }
+      }
+    }
+  };
+
+  const register = (api) => api.register(wallet);
+  window.addEventListener("wallet-standard:app-ready", (event) => register(event.detail));
+  window.dispatchEvent(new CustomEvent("wallet-standard:register-wallet", { detail: register }));
+})();
+"""
+    script = (
+        script.replace("__PUBLIC_KEY__", public_key_json)
+        .replace("__ADDRESS__", address_json)
+        .replace("__WALLET_NAME__", name_json)
+    )
+    return script, address
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base-url", default=BASE_URL)
+    parser.add_argument("--output-dir", required=True)
+    args = parser.parse_args()
+
+    parsed = urlparse(args.base_url)
+    if parsed.scheme != "https" or parsed.hostname not in ("127.0.0.1", "localhost"):
+        parser.error("Token Studio browser qualification accepts only a local HTTPS Worker origin.")
+    if not parsed.path.rstrip("/").endswith("/token-generator"):
+        parser.error("Token Studio browser qualification requires the local /token-generator/ route.")
+
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    report: dict[str, Any] = {
+        "test": "AstroCrown Token Studio Solana DevNet browser qualification",
+        "environment": "local Wrangler Worker, synthetic Wallet Standard provider, mocked DevNet RPC",
+        "live_devnet_rpc_access": False,
+        "wallet_private_keys": False,
+        "wallet_signatures": 0,
+        "transaction_submissions": 0,
+        "steps": [],
+        "rpc_methods": [],
+        "result": "NOT_COMPLETED",
+    }
+    browser_errors: list[str] = []
+    unexpected_rpc_methods: list[str] = []
+    rpc_methods: list[str] = []
+    fixture_script, expected_wallet_address = build_wallet_fixture_script()
+
+    def record(step: str, **details: Any) -> None:
+        entry = {"step": step}
+        entry.update(details)
+        report["steps"].append(entry)
+        print("PASS:", step, flush=True)
+
+    def fulfill_rpc(route: Any) -> None:
+        request = route.request
+        if request.method == "OPTIONS":
+            route.fulfill(
+                status=204,
+                headers={
+                    "access-control-allow-origin": "*",
+                    "access-control-allow-methods": "POST, OPTIONS",
+                    "access-control-allow-headers": "content-type",
+                    "access-control-max-age": "600",
+                },
+                body="",
+            )
+            return
+
+        try:
+            payload = json.loads(request.post_data or "{}")
+            method = payload.get("method")
+            rpc_methods.append(str(method))
+            if method == "getGenesisHash":
+                result: Any = EXPECTED_GENESIS_HASH
+            elif method == "getLatestBlockhash":
+                result = {
+                    "context": {"slot": 100},
+                    "value": {
+                        "blockhash": "11111111111111111111111111111111",
+                        "lastValidBlockHeight": 123456,
+                    },
+                }
+            elif method == "getMinimumBalanceForRentExemption":
+                result = 10_000_000
+            elif method == "getFeeForMessage":
+                params = payload.get("params") or []
+                message = params[0] if params else None
+                if not isinstance(message, str) or not re.fullmatch(r"[A-Za-z0-9+/]+=*", message):
+                    raise AssertionError("getFeeForMessage did not receive a Base64-encoded compiled message.")
+                result = {"context": {"slot": 100}, "value": 5_000}
+            elif method == "getBlockHeight":
+                result = 100
+            elif method == "getBalance":
+                result = {"context": {"slot": 100}, "value": 10_000_000_000}
+            else:
+                unexpected_rpc_methods.append(str(method))
+                route.fulfill(
+                    status=200,
+                    content_type="application/json",
+                    headers={"access-control-allow-origin": "*"},
+                    body=json.dumps({
+                        "jsonrpc": "2.0",
+                        "id": payload.get("id"),
+                        "error": {"code": -32601, "message": "Unexpected RPC method in the local fixture."},
+                    }),
+                )
+                return
+
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                headers={"access-control-allow-origin": "*"},
+                body=json.dumps({"jsonrpc": "2.0", "id": payload.get("id"), "result": result}),
+            )
+        except Exception as error:
+            route.fulfill(
+                status=500,
+                content_type="application/json",
+                headers={"access-control-allow-origin": "*"},
+                body=json.dumps({"error": str(error)}),
+            )
+            raise
+
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(
+                headless=True,
+                args=["--no-sandbox", "--disable-dev-shm-usage"],
+            )
+            context = browser.new_context(
+                ignore_https_errors=True,
+                viewport={"width": 1440, "height": 1100},
+            )
+            context.add_init_script(script=fixture_script)
+
+            def guard_and_route(route: Any) -> None:
+                url = route.request.url
+                if url.startswith("https://" + RPC_HOST):
+                    fulfill_rpc(route)
+                    return
+                target = urlparse(url)
+                if target.hostname in ("127.0.0.1", "localhost") and target.port == 8787:
+                    route.continue_()
+                    return
+                route.abort()
+
+            context.route("**/*", guard_and_route)
+            page = context.new_page()
+            page.on("pageerror", lambda error: browser_errors.append(str(error)))
+
+            response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
+            assert response is not None and response.status == 200, "Token Studio did not load from the local Worker."
+            page.locator("#token-config-form").wait_for(state="visible", timeout=20000)
+
+            notice = page.locator("[data-page-status-dialog]")
+            if notice.count() and notice.is_visible():
+                assert notice.locator("[data-page-status-environment]").inner_text().startswith("STAGING")
+                notice.locator("[data-page-status-ack]").check()
+                notice.locator("[data-page-status-continue]").click()
+                page.wait_for_function(
+                    "() => !document.querySelector('[data-page-status-dialog]')?.open",
+                    timeout=10000,
+                )
+
+            verify_button = page.locator("#verify-devnet-button")
+            assert page.locator('input[name="operating-mode"][value="mainnet"]').is_checked()
+            assert verify_button.is_disabled(), "DevNet identity verification must be disabled in Mainnet mode."
+            assert rpc_methods == [], "Page load must not issue a blockchain RPC request."
+            record("Mainnet remains the configuration default and page load performs no blockchain RPC request.")
+
+            page.locator('input[name="operating-mode"][value="devnet"]').check()
+            assert not verify_button.is_disabled()
+            assert rpc_methods == [], "Selecting DevNet must not automatically invoke the identity RPC."
+            record("Selecting DevNet alone does not invoke the identity RPC.")
+
+            verify_button.click()
+            page.get_by_text(re.compile(r"Verified: the endpoint identifies as Solana DevNet")).wait_for(timeout=15000)
+            assert rpc_methods.count("getGenesisHash") == 1
+            record("The explicit identity button sends one bounded getGenesisHash request to the mocked official endpoint.")
+
+            wallet_connect = page.get_by_role("button", name="Connect " + "AstroCrown Synthetic DevNet Wallet")
+            wallet_connect.wait_for(state="visible", timeout=15000)
+            wallet_connect.click()
+            page.locator("#devnet-wallet-connected").wait_for(state="visible", timeout=15000)
+            page.locator("#devnet-issuance-panel").wait_for(state="visible", timeout=10000)
+            assert page.locator("#devnet-wallet-address").inner_text() == expected_wallet_address
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 1
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            record("The user-selected Wallet Standard provider connects a public address without signing.")
+
+            page.get_by_role("button", name="Enable DevNet transaction signing").click()
+            page.get_by_role("button", name="Prepare token and live fee review").wait_for(state="visible", timeout=15000)
+            page.locator("#prepare-devnet-token").wait_for(state="visible")
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 2
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            record("Transaction signing is enabled only after a separate wallet connection approval.")
+
+            page.locator("#prepare-devnet-token").click()
+            page.locator("#devnet-transaction-review").wait_for(state="visible", timeout=20000)
+            page.get_by_text(re.compile(r"Transaction prepared")).wait_for(timeout=20000)
+            assert page.locator("#review-network-fee").inner_text().endswith("SOL")
+            assert page.locator("#review-total").inner_text().endswith("SOL")
+            assert page.locator("#review-wallet-balance").inner_text().endswith("SOL")
+            assert not page.locator("#create-devnet-token").is_disabled()
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            assert "getLatestBlockhash" in rpc_methods
+            assert "getMinimumBalanceForRentExemption" in rpc_methods
+            assert "getFeeForMessage" in rpc_methods
+            assert "getBalance" in rpc_methods
+            assert "getBlockHeight" in rpc_methods
+            assert "sendTransaction" not in rpc_methods
+            assert unexpected_rpc_methods == []
+            record(
+                "The exact transaction prepares and shows rent, fee and wallet balance without requesting a transaction signature.",
+                rpc_methods=rpc_methods,
+            )
+
+            report["wallet_signatures"] = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
+            report["transaction_submissions"] = rpc_methods.count("sendTransaction")
+            report["rpc_methods"] = rpc_methods
+            assert report["wallet_signatures"] == 0
+            assert report["transaction_submissions"] == 0
+            assert browser_errors == [], "Token Studio browser errors: " + " | ".join(browser_errors)
+
+            page.screenshot(path=str(output_dir / "token-studio-devnet-prepared-review.png"), full_page=True)
+            report["result"] = "PASS"
+            print("PASS: Token Studio DevNet browser qualification completed.", flush=True)
+            browser.close()
+    except Exception:
+        report["result"] = "FAIL"
+        report["error"] = traceback.format_exc()
+        print(report["error"], file=sys.stderr, flush=True)
+        if "browser" in locals():
+            try:
+                browser.close()
+            except Exception:
+                pass
+        (output_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        return 1
+
+    (output_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
