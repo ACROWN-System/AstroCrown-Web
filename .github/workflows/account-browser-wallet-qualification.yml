@@ -135,6 +135,13 @@ jobs:
             --base-url https://127.0.0.1:8787 \
             --output-dir "$RUNNER_TEMP/account-browser-qualification"
 
+      - name: Run isolated Token Studio DevNet browser qualification
+        run: |
+          mkdir -p "$RUNNER_TEMP/account-browser-qualification/token-studio"
+          python scripts/test-token-studio-browser-qualification.py \
+            --base-url https://127.0.0.1:8787/token-generator/ \
+            --output-dir "$RUNNER_TEMP/account-browser-qualification/token-studio"
+
       - name: Stop the local Worker
         if: always()
         shell: bash
