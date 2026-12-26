@@ -150,6 +150,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   const pricingModule = await readFile(resolve(tokenStudioSource, "pricing.mjs"), "utf8");
   const solanaDevnetRpc = await readFile(resolve(tokenStudioSource, "solana-devnet-rpc.mjs"), "utf8");
   const solanaDevnetWallet = await readFile(resolve(tokenStudioSource, "solana-devnet-wallet.mjs"), "utf8");
+  const solanaDevnetTokenCreation = await readFile(resolve(tokenStudioSource, "solana-devnet-token-creation.mjs"), "utf8");
   const tokenStudioAssetNames = await readdir(resolve(publicRoot, "token-generator/assets"));
   const tokenStudioBundles = await Promise.all(tokenStudioAssetNames
     .filter((name) => name.endsWith(".js"))
@@ -157,7 +158,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   const tokenStudioBundle = tokenStudioBundles.join("\n");
   assert.match(tokenGenerator, /astro-page-id" content="token-generator"/);
   assert.match(tokenGenerator, /astro-page-environment" content="STAGING"/);
-  assert.match(tokenGenerator, /STAGING · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS/);
+  assert.match(tokenGenerator, /STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED/);
   assert.match(tokenGenerator, /"environment":"STAGING"/);
   assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-25-v6"/);
   assert.match(tokenGenerator, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
@@ -173,9 +174,12 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "declared-reference-price").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "feature-pricing-preview").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "mainnet-deployment").state, "NOT_YET_AVAILABLE");
+  assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "testnet-deployment").state, "NOT_YET_AVAILABLE");
+  assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "devnet-token-creation").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "payments").state, "NOT_YET_AVAILABLE");
-  assert.match(tokenGenerator, /does not connect a wallet/i);
-  assert.match(tokenGenerator, /Wallet connection exposes a public address only/i);
+  assert.match(tokenGenerator, /Mainnet and Testnet issuance remain unavailable/i);
+  assert.match(tokenGenerator, /public address/i);
+  assert.match(tokenGenerator, /separate transaction-signing approval/i);
   assert.match(tokenComposer, /buildSolanaInstructionPlan/);
   assert.match(tokenComposer, /buildFeatureQuote/);
   assert.match(tokenComposer, /getNetworkId/);
@@ -200,14 +204,28 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /id="devnet-wallet-panel"/);
   assert.match(tokenGenerator, /id="devnet-wallet-list"/);
   assert.match(tokenGenerator, /id="devnet-wallet-disconnect"/);
+  assert.match(tokenGenerator, /id="enable-devnet-signing"/);
+  assert.match(tokenGenerator, /id="prepare-devnet-token"/);
+  assert.match(tokenGenerator, /id="create-devnet-token"/);
+  assert.match(tokenGenerator, /id="devnet-pending-recovery"/);
+  assert.match(tokenGenerator, /id="reconcile-devnet-transaction"/);
   assert.match(tokenGenerator, /No network request runs automatically/);
   assert.match(stagedTokenConfig.availableActions.join(" "), /explicitly verify the identity.*one read-only request/i);
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "devnet-identity-check").state, "ENABLED");
-  assert.match(stagedTokenConfig.readinessLabel, /DEVNET IDENTITY \+ WALLET CONNECTION/);
+  assert.match(stagedTokenConfig.readinessLabel, /SOLANA DEVNET TEST ISSUANCE/);
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "wallet-connection").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "devnet-wallet-connection").state, "ENABLED");
   assert.match(stagedTokenConfig.availableActions.join(" "), /explicitly choose a compatible Solana DevNet Wallet Standard provider/i);
   assert.doesNotMatch(solanaDevnetRpc, /sendTransaction|sendRawTransaction|requestAirdrop|signTransaction/i);
+  assert.ok(solanaDevnetTokenCreation.includes("getCreateV1InstructionAsync"));
+  assert.ok(solanaDevnetTokenCreation.includes("getInitializeMint2Instruction"));
+  assert.ok(solanaDevnetTokenCreation.includes("getMintToCheckedInstruction"));
+  assert.ok(solanaDevnetTokenCreation.includes("getFeeForMessage"));
+  assert.ok(solanaDevnetTokenCreation.includes("assertIsTransactionMessageWithinSizeLimit"));
+  assert.ok(solanaDevnetTokenCreation.includes("onSigned"));
+  assert.ok(solanaDevnetTokenCreation.includes("inspectSolanaDevnetSubmission"));
+  assert.ok(solanaDevnetTokenCreation.includes("walletSigner"));
+  assert.doesNotMatch(solanaDevnetTokenCreation, /requestAirdrop|sendRawTransaction/);
   assert.ok(solanaDevnetWallet.includes('chain: "solana:devnet"'));
   assert.ok(solanaDevnetWallet.includes("autoConnect: false"));
   assert.ok(solanaDevnetWallet.includes("storage: null"));
@@ -222,6 +240,8 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.doesNotMatch(tokenStudioBundle, /https:\/\/(?:cdn\.|esm\.sh|unpkg\.com|cdn\.jsdelivr\.net)/i);
   assert.ok(tokenStudioBundle.includes("solana:devnet"));
   assert.ok(tokenStudioBundle.includes("Connect "));
+  assert.ok(tokenStudioBundle.includes("Create token on DevNet"));
+  assert.ok(tokenStudioBundle.includes("reconcilePendingDevnetIssuance"));
   assert.doesNotMatch(tokenStudioBundle, /sourceMappingURL=/);
   assert.doesNotMatch(pricingModule, /\bfetch\s*\(/);
   assert.doesNotMatch(tokenGenerator, /name="astro-account-runtime"/);
