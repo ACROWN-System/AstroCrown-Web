@@ -61,6 +61,63 @@ Official evidence:
 - [Phantom: Supported media types](https://docs.phantom.com/best-practices/tokens/supported-media-types)
 - [Solflare: URI JSON Schema](https://docs.solflare.com/solflare/technical/our-nft-standard/uri-json-schema)
 
+## Provider cost catalogue and pricing gates
+
+The source-backed catalogue is implemented in `provider-cost-catalogue.mjs`. It records current vendor rates and the cost model for each candidate, but it deliberately does not populate `VERIFIED_PRICE_BOOK`. A vendor rate is not an AstroCrown customer price.
+
+### Qualified cost-source candidates
+
+| Feature | Candidate and cost model | Current source evidence | Quote rule |
+|---|---|---|---|
+| Custom logo | OpenAI GPT Image 2.6; token-metered | Standard rates: $5 / million text input tokens, $8 / million image input tokens, $30 / million image output tokens. | Use measured API token usage. Cost varies with image size, quality, references and partial outputs; do not advertise a flat per-logo rate. |
+| Animated identity | Replicate MiniMax H3 Lite; per output/reference-video second | 480P: $0.0125/second; 768P: $0.02/second, at a 50% promotion through December 31, 2026. | Re-quote after the promotion. Output duration is 4–15 seconds. The reviewed model examples return MP4; MOV conversion is not cost-qualified. |
+| Permanent publication | ar.io Turbo / Arweave; dynamic per-upload price | Dynamic per-byte storage rate, $0.00002 per data item, and a currency-specific variable top-up infrastructure fee. | Quote exact file bytes, current free allowance, storage rate, per-item fee, infrastructure fee, payment route and expiry immediately before publication. |
+| Managed mirror | Cloudflare R2 Standard; shared account-metered | 10 GB-month storage, 1 million Class A and 10 million Class B free monthly; egress free. Standard rates: $4.50/million Class A and $0.36/million Class B; storage $0.015/GB-month for eligible pre-2027 subscriptions until March 14, 2027, then $0.0185; new subscriptions from January 1, 2027 start at $0.0185. | Calculate only marginal account-wide usage after remaining free allowance. The account's existing usage and subscription start date are required. R2 is a mirror, not permanent canonical storage. |
+| Continuity runtime | Cloudflare Workers; shared account plan and usage | Free plan: 100,000 requests/day and 10 ms CPU per invocation. Optional Paid plan: $5/account-month minimum, 10 million requests and 30 million CPU-ms included, then usage overages. | Keep Free while suitable. The Paid minimum is shared account infrastructure, not a separate $5 charge for every customer. Never activate it automatically. |
+| IPFS pinning benchmark | Pinata; alternative monthly plan | Free: 1 GB storage / 10 GB bandwidth; Picnic: $20/month for 1 TB / 500 GB; Fiesta: $100/month for 5 TB / 2.5 TB. | Benchmark only. Pinning/gateway service is not treated as canonical permanent publication. |
+
+### Permanent publication is not a subscription
+
+Ar.io Turbo is a candidate for the one-time canonical publication operation. Its documentation describes one-time credit consumption, a dynamic per-byte storage rate, a $0.00002 per-item fee and a variable infrastructure fee on top-ups. Its free allowance is limited and must be checked for the actual wallet/subnet; no order may assume the allowance remains unused. USDC on Solana is documented for just-in-time payment, but Token Studio has not connected the SDK, payment route or wallet authorization.
+
+R2 is evaluated separately for managed continuity mirrors and ordinary mutable service files. A Token Continuity lapse may stop AstroCrown-managed mirrors and monitoring, but it must not delete the Arweave canonical publication or affect the token.
+
+### Cost attribution and customer price calculation
+
+The module includes exact calculators for OpenAI token usage, the currently published H3 Lite promotional rate, incremental R2 account usage, Cloudflare Workers Paid usage, and weighted allocation of a supplied shared monthly cost. The R2 calculator requires account-wide usage before the order because free quotas and rounding are shared by the account. A missing account usage or plan start date is a pending result, never an assumed zero.
+
+Shared monthly account costs can be allocated across active subscribers using explicit weights. One-time activation remains a separate conditional order line and is not silently repeated for every customer. This avoids charging every customer the full domain, hosting or shared runtime cost.
+
+The intended customer cost equation is:
+
+`provider delivery cost + measured AstroCrown delivery/support cost + fair allocated shared cost + reviewed modest cost-plus surcharge`
+
+The surcharge is deliberately not configured. No arbitrary percentage is embedded. No internal service fee is invented before delivery, support, abuse-control and availability costs are measured.
+
+Provider rates are currently USD-denominated, while AstroCrown's payment constraint is crypto-only. A final USDC/USDT amount therefore needs a live, verified conversion quote with source, timestamp and expiry. The system does not assume that a stablecoin is exactly equal to one USD and does not convert currencies by guesswork.
+
+### Still pending
+
+- Select and integrate the actual image and video providers; store API credentials only in an approved server-side secret boundary, never in the browser bundle.
+- Obtain usage receipts and validate them against provider billing records.
+- Integrate Turbo live upload pricing/free-status and a separately authorized crypto payment route; do not pre-fund non-refundable credits without explicit authorization.
+- Decide the managed mirror architecture and obtain actual R2 account usage/plan data before calculating marginal monthly cost.
+- Measure internal delivery/support/abuse-control costs and approve the modest cost-plus surcharge.
+- Select a live USD-to-supported-crypto conversion source and its quote expiry policy.
+- Keep external registration and liquidity integration unpriced until a named directory or venue, its actual fees and its terms are qualified.
+
+The source catalogue is a research and calculation foundation only. It performs no provider API calls, purchase, upload, plan change, wallet connection, payment, token creation or deployment. Mainnet/Testnet issuance and checkout remain unavailable.
+
+Official sources:
+- [OpenAI image API pricing](https://developers.openai.com/api/docs/pricing)
+- [OpenAI image generation usage/cost guide](https://developers.openai.com/api/docs/guides/image-generation)
+- [Replicate MiniMax H3 Lite pricing](https://replicate.com/minimax/h3-lite)
+- [ar.io Turbo upload pricing and crypto methods](https://docs.ar.io/build/upload/turbo-credits)
+- [Arweave live transaction price API](https://docs.arweave.org/developers/arweave-node-server/http-api)
+- [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/)
+- [Cloudflare Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+- [Pinata plans](https://pinata.cloud/pricing)
+
 ## Transaction safety and recovery
 
 - The issuance adapter has one fixed DevNet RPC URL and re-verifies the DevNet genesis hash before signing and again before read-only recovery.
