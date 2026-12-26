@@ -39,6 +39,16 @@ test("all staging/browser qualification workflows build Token Studio before copy
   const tokenStudioCompatibility = await readFile(resolve(repositoryRoot, "development/token-generator/asset-compatibility.mjs"), "utf8");
   const tokenStudioCostCatalogue = await readFile(resolve(repositoryRoot, "development/token-generator/provider-cost-catalogue.mjs"), "utf8");
   const tokenStudioLiquiditySimulator = await readFile(resolve(repositoryRoot, "development/token-generator/liquidity-simulator.mjs"), "utf8");
+  const tokenStudioMediaProviders = await readFile(resolve(repositoryRoot, "development/token-generator/media-provider-qualification.mjs"), "utf8");
+  const tokenStudioComposer = await readFile(resolve(repositoryRoot, "development/token-generator/composer.js"), "utf8");
+  const tokenStudioMediaProviderQualification = await readFile(resolve(repositoryRoot, "development/token-generator/MEDIA-PROVIDER-QUALIFICATION.md"), "utf8");
+  assert.match(tokenStudioMediaProviders, /qualificationStatus:"research-candidate"/);
+  assert.match(tokenStudioMediaProviders, /exactEndpoint402CheckRequired:true/);
+  assert.match(tokenStudioMediaProviders, /function selectQualifiedMediaProvider/);
+  assert.doesNotMatch(tokenStudioMediaProviders, /qualificationStatus:"qualified"/);
+  assert.doesNotMatch(tokenStudioComposer, /media-provider-qualification/);
+  assert.match(tokenStudioMediaProviderQualification, /No provider is production-qualified or enabled/);
+  assert.match(tokenStudioMediaProviderQualification, /exact 402 challenge/);
   assert.match(tokenStudioCostCatalogue, /calculateOpenAiImageCost/);
   assert.match(tokenStudioCostCatalogue, /calculateCloudflareR2StandardMonthlyCost/);
   assert.match(tokenStudioCostCatalogue, /validateArIoTurboUploadQuote/);

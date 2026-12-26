@@ -371,7 +371,9 @@
         "Set fixed service prices independently, then internally verify they cover the most expensive qualified compatible crypto-accepting supplier plus measured delivery and shared operating costs.",
         "For services requiring domains, include one eligible standard domain registration in the service price; expose actual availability only after a qualified registrar API is integrated.",
         "Display chain rent and network gas in the wallet transaction review; the user's wallet pays the blockchain directly after explicit approval.",
-        "Keep live market-price data distinct from creator-declared reference price; no exchange or liquidity integration is required to declare a price."
+        "Keep live market-price data distinct from creator-declared reference price; no exchange or liquidity integration is required to declare a price.",
+        "Keep media supplier candidates fail-closed: BlockRun is preferred for evaluation and Agent402 is an alternative candidate, but neither is selectable until endpoint-specific x402 challenges, commercial resale rights, quality, privacy, payment recovery and receipts are qualified.",
+        "For every paid media operation, confirm AstroCrown customer payment first, then procure exactly one supplier operation with a server-side signer. Reconcile uncertain job/payment outcomes before retry or fallback; never make a second purchase while the first may have succeeded."
       ],
       "exit_criteria": [
         "One Mainnet-first composer provides explicit Mainnet, Testnet and DevNet modes and a registry that prevents unqualified chains from being selected.",
@@ -393,7 +395,8 @@
         "Mainnet transaction signing, RPC deployment, live gas estimation, crypto checkout, durable job recovery, security and operations are not implemented.",
         "Fixed AstroCrown service prices are not configured; provider supplier cost evidence is internal only.",
         "A qualified crypto-accepting host/registrar pair and live domain availability, registration, renewal and purchase-status APIs are not yet integrated.",
-        "Artwork generation, upload/hosting, permanent metadata publication, wallet/platform compatibility and annual continuity-service delivery remain later qualification work."
+        "Artwork generation, upload/hosting, permanent metadata publication, wallet/platform compatibility and annual continuity-service delivery remain later qualification work.",
+        "Crypto-pay-per-call media candidates (BlockRun and Agent402) are research-only. No paid sample evaluation, production supplier selection, provider signer or server-side x402 payment adapter is enabled."
       ],
       "evidence": [
         {

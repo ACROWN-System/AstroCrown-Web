@@ -116,7 +116,19 @@ Provider rates may be denominated in a different currency from the crypto asset 
 
 Network gas and rent are not AstroCrown supplier expenses or customer service-price line items. The selected chain adapter displays the exact transaction fee/rent in the wallet review, and the connected wallet pays the blockchain directly when the user authorizes the transaction.
 
-### Still pending
+### Crypto-pay-per-call image and video suppliers
+
+The internal candidate registry is `media-provider-qualification.mjs`; the research and qualification record is `MEDIA-PROVIDER-QUALIFICATION.md`.
+
+- **BlockRun** is the preferred evaluation candidate for custom image generation/editing and animated identity. Its embedded-platform documentation explicitly describes white-label resale, and it advertises per-request x402 USDC settlement. The Solana gateway is available for image endpoints; the reviewed direct video API currently documents Base USDC, so do not assume Solana video support.
+- **Agent402** is an alternative evaluation candidate for image/edit/video calls. It advertises USDC x402/MPP across several networks, but each resource's actual 402 challenge must be checked. White-label resale permissions and equivalent quality/recovery are not yet qualified.
+- Neither provider is production-enabled. No paid test, provider purchase, wallet signature, image generation, video generation or customer payment is triggered by this registry.
+
+The supplier charge is an internal AstroCrown fulfillment cost after the customer pays AstroCrown. The customer sees one fixed price for the complete AstroCrown service. Supplier charges never become quote lines. NOVA purchases only one provider operation per order; it tries an alternative only after reconciling that the preferred operation did not succeed. A fallback must meet the same accepted output quality and capability; otherwise the order stops rather than silently degrading.
+
+The live HTTP 402 challenge—not a hard-coded documentation price—must provide the current payment amount and exact accepted network/asset for the endpoint. A production adapter must verify the origin, endpoint, method, amount, network, asset, pay-to recipient, expiry and spend cap before signing. It must keep signer secrets server-side and reconcile a lost/ambiguous result before retry or supplier fallback.
+
+## Still pending
 
 - Select and integrate the actual image and video providers; store API credentials only in an approved server-side secret boundary, never in the browser bundle.
 - Obtain usage receipts and validate them against provider billing records.
