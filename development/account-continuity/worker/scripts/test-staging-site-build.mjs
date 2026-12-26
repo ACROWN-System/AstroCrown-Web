@@ -39,7 +39,11 @@ test("all staging/browser qualification workflows build Token Studio before copy
   assert.match(tokenStudioBrowserTest, /getGenesisHash/);
   assert.match(tokenStudioBrowserTest, /getFeeForMessage/);
   assert.match(tokenStudioBrowserTest, /signTransaction/);
+  assert.match(tokenStudioBrowserTest, /rejectNextSignature/);
+  assert.match(tokenStudioBrowserTest, /wallet balance changed after the quote and is now insufficient/);
+  assert.match(tokenStudioBrowserTest, /wallet_signature_rejections/);
   assert.match(tokenStudioBrowserTest, /transaction_submissions/);
+  assert.match(tokenStudioBrowserTest, /assert\.equal\(rpc_methods\.count\("sendTransaction"\), 0\)/);
   assert.match(tokenStudioBrowserTest, /EXPECTED_GENESIS_HASH/);
   const deployScript = await readFile(resolve(workerRoot, "scripts/deploy-staging.mjs"), "utf8");
   const tokenStudioBuildPosition = deployScript.indexOf('runNpm(["--prefix", "../../token-generator", "run", "build"])');
