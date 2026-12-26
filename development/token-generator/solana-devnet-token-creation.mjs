@@ -286,7 +286,13 @@ export async function executeSolanaDevnetTokenCreation(prepared) {
   }
 
   prepared.status = "signing";
-  const signedTransaction = await signTransactionMessageWithSigners(prepared.transactionMessage);
+  let signedTransaction;
+  try {
+    signedTransaction = await signTransactionMessageWithSigners(prepared.transactionMessage);
+  } catch (error) {
+    prepared.status = "prepared";
+    throw error;
+  }
   const signature = getSignatureFromTransaction(signedTransaction);
   prepared.signature = signature;
   prepared.status = "signed";
