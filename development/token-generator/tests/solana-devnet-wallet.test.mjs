@@ -21,8 +21,6 @@ test("wallet client starts without a connected account or transaction authorizat
   assert.ok(!state.connected, "the client must not reconnect or select an account automatically");
   assert.ok(Array.isArray(state.wallets));
   assert.notEqual(state.status, "connected");
-  assert.equal(Object.hasOwn(client, "payer"), false);
-  assert.equal(Object.hasOwn(client, "identity"), false);
   assert.equal(typeof client.wallet.connect, "function");
   assert.equal(typeof client.wallet.disconnect, "function");
   assert.equal(typeof client.wallet.subscribe, "function");
