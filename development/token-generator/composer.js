@@ -12,6 +12,7 @@ import {
   inspectSolanaDevnetSubmission,
   isDevnetIssuanceRecoveryAuthorized
 } from "./solana-devnet-token-creation.mjs";
+import { buildSolanaSourcePreview } from "./source-preview.mjs";
 
 const form = document.querySelector("#token-config-form");
 const fields = {
@@ -26,6 +27,15 @@ const fields = {
 const errorList = document.querySelector("#validation-errors");
 const warningList = document.querySelector("#validation-warnings");
 const planList = document.querySelector("#plan-steps");
+const sourcePanel = document.querySelector("#source-panel");
+const sourceLinesElement = document.querySelector("#source-lines");
+const sourceRevision = document.querySelector("#source-revision");
+const sourcePreviewStatus = document.querySelector("#source-preview-status");
+const sourceTab = document.querySelector("#source-tab");
+const planTab = document.querySelector("#plan-tab");
+const planPanel = document.querySelector("#plan-panel");
+let previousSourceLines = null;
+
 const resultStatus = document.querySelector("#composer-status");
 const rawSupply = document.querySelector("#raw-supply");
 const composeButton = document.querySelector("#compose-button");
@@ -848,6 +858,60 @@ function renderPlan(plan) {
   }
   rawSupply.textContent = plan.rawSupply;
 }
+function setComposerView(view) {
+  const showSource = view !== "plan";
+  sourcePanel.hidden = !showSource;
+  planPanel.hidden = showSource;
+  sourceTab.setAttribute("aria-selected", String(showSource));
+  planTab.setAttribute("aria-selected", String(!showSource));
+}
+function renderSourcePreview(input) {
+  const preview = buildSolanaSourcePreview(input);
+  const isProtectedPreview = input.network === "solana-mainnet-beta";
+  sourcePanel.classList.toggle("is-protected", isProtectedPreview);
+  sourceLinesElement.replaceChildren();
+  const sourceChanged = previousSourceLines !== null
+    && (previousSourceLines.length !== preview.lines.length
+      || preview.lines.some((line, index) => previousSourceLines[index] !== line));
+  sourceRevision.textContent = previousSourceLines === null
+    ? "GENERATED PREVIEW"
+    : sourceChanged ? "LIVE · SOURCE UPDATED" : "LIVE · NO SOURCE CHANGE";
+
+  if (!preview.ok) {
+    const empty = document.createElement("span");
+    empty.className = "source-empty";
+    empty.textContent = "Resolve the configuration issues to generate the source blueprint.";
+    sourceLinesElement.append(empty);
+    previousSourceLines = [];
+    sourcePreviewStatus.textContent = "NOVA does not generate source from an invalid token configuration.";
+    return;
+  }
+
+  for (const [index, value] of preview.lines.entries()) {
+    const line = document.createElement("span");
+    line.className = "source-line";
+    if (previousSourceLines !== null && previousSourceLines[index] !== value) {
+      line.classList.add("is-changing");
+      line.style.setProperty("--line-delay", Math.min(index, 16) * 24 + "ms");
+    }
+
+    const number = document.createElement("span");
+    number.className = "source-line-number";
+    number.textContent = String(index + 1).padStart(2, "0");
+
+    const text = document.createElement("span");
+    text.className = "source-line-text";
+    text.textContent = value;
+
+    line.append(number, text);
+    sourceLinesElement.append(line);
+  }
+
+  previousSourceLines = [...preview.lines];
+  sourcePreviewStatus.textContent = isProtectedPreview
+    ? "Mainnet source view is a configuration-only reference. No Mainnet transaction can be signed or submitted. Solana's deployed standard programs execute the described instructions."
+    : preview.note;
+}
 function highlightStep(index) {
   const items = [...planList.querySelectorAll(".plan-step")];
   items.forEach((item, itemIndex) => {
@@ -893,6 +957,7 @@ function renderModeAndChain() {
     : mode.toUpperCase() + " MODE · CONFIGURATION ONLY";
   document.querySelector("#selected-network-label").textContent = networkLabel;
   document.querySelector("#viewer-network-label").textContent = networkLabel + " · instruction plan";
+  document.querySelector("#source-network-label").textContent = networkLabel + " · source blueprint";
   document.querySelector("#mode-explanation").textContent = mode === "mainnet"
     ? "Mainnet is the default configuration target only. Token Studio does not authorize or perform Mainnet transactions."
     : mode === "testnet"
@@ -1219,6 +1284,7 @@ function render() {
     progressLabel.textContent = "Resolve validation issues to continue";
     updateStatus("Configuration requires attention", "warning");
   }
+  renderSourcePreview(input);
   renderQuote();
 }
 function advanceStep() {
@@ -1233,6 +1299,7 @@ function advanceStep() {
 }
 function startPlayback() {
   if (!currentPlan?.ok) return;
+  setComposerView("plan");
   clearPlayback();
   if (activeStep >= currentPlan.steps.length - 1) highlightStep(-1);
   composeButton.textContent = "Pause composition";
@@ -1328,8 +1395,11 @@ featureInputs.forEach((input) => input.addEventListener("change", render));
 simulateSwapButton.addEventListener("click", runLiquiditySimulation);
 logoFormatInput.addEventListener("change", render);
 animationFormatInput.addEventListener("change", render);
+sourceTab.addEventListener("click", () => setComposerView("source"));
+planTab.addEventListener("click", () => setComposerView("plan"));
 composeButton.addEventListener("click", () => playbackTimer !== null ? clearPlayback() : startPlayback());
 nextButton.addEventListener("click", () => {
+  setComposerView("plan");
   clearPlayback();
   if (!currentPlan?.ok) return;
   if (activeStep >= currentPlan.steps.length - 1) highlightStep(-1);
@@ -1337,6 +1407,7 @@ nextButton.addEventListener("click", () => {
 });
 replayButton.addEventListener("click", () => {
   if (!currentPlan?.ok) return;
+  setComposerView("plan");
   highlightStep(-1);
   startPlayback();
 });
@@ -1344,4 +1415,5 @@ saveButton.addEventListener("click", saveLocally);
 restoreLocalSnapshot();
 restorePendingDevnetIssuance();
 resetDevnetIdentityCheck();
+setComposerView("source");
 render();
