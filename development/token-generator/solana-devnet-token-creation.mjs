@@ -63,6 +63,22 @@ export function getMetaplexFungibleTokenStandard(decimals) {
   return decimals === 0 ? TokenStandard.FungibleAsset : TokenStandard.Fungible;
 }
 
+export function attachSolanaDevnetBlockhash(plannedMessage, latestBlockhash) {
+  if (!plannedMessage || !latestBlockhash
+    || typeof latestBlockhash.blockhash !== "string"
+    || latestBlockhash.blockhash.length < 32
+    || latestBlockhash.lastValidBlockHeight === undefined
+    || latestBlockhash.lastValidBlockHeight === null) {
+    throw new TypeError("A valid recent DevNet blockhash and expiry height are required before fee estimation or signing.");
+  }
+  const message = setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, plannedMessage);
+  if (!message.lifetimeConstraint
+    || message.lifetimeConstraint.lastValidBlockHeight !== latestBlockhash.lastValidBlockHeight) {
+    throw new Error("The prepared transaction did not retain its blockhash lifetime constraint.");
+  }
+  return message;
+}
+
 export function hasSufficientDevnetBalance(balanceLamports, requiredLamports) {
   try {
     return BigInt(balanceLamports) >= BigInt(requiredLamports);
@@ -260,7 +276,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
   const { value: latestBlockhash } = await client.rpc.getLatestBlockhash({
     commitment: "confirmed"
   }).send();
-  const transactionMessage = setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, plannedMessage);
+  const transactionMessage = attachSolanaDevnetBlockhash(plannedMessage, latestBlockhash);
   assertIsTransactionMessageWithinSizeLimit(transactionMessage);
   const compiledMessage = compileTransactionMessage(transactionMessage);
   const base64Message = getBase64Encoder().encode(compiledMessage.messageBytes);
