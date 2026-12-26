@@ -1,0 +1,348 @@
+import {
+  createClient,
+  generateKeyPairSigner,
+  compileTransactionMessage,
+  getBase64Decoder,
+  getSignatureFromTransaction,
+  getBase64EncodedWireTransaction,
+  signTransactionMessageWithSigners
+} from "@solana/kit";
+import { walletSigner } from "@solana/kit-plugin-wallet";
+import { solanaRpc } from "@solana/kit-plugin-rpc";
+import {
+  getCreateAccountInstruction
+} from "@solana-program/system";
+import {
+  AuthorityType,
+  TOKEN_PROGRAM_ADDRESS,
+  fetchMint,
+  fetchToken,
+  findAssociatedTokenPda,
+  getCreateAssociatedTokenIdempotentInstructionAsync,
+  getInitializeMint2Instruction,
+  getMintSize,
+  getMintToCheckedInstruction,
+  getSetAuthorityInstruction,
+  getTokenSize
+} from "@solana-program/token";
+import {
+  TokenStandard,
+  fetchMetadata,
+  findMetadataPda,
+  getCreateV1InstructionAsync
+} from "@metaplex-foundation/mpl-token-metadata-kit";
+import { validateTokenConfiguration } from "./solana-token-config.mjs";
+import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
+
+export const SOLANA_DEVNET_TRANSACTION_OPTIONS = Object.freeze({
+  chain: "solana:devnet",
+  autoConnect: false,
+  storage: null,
+  rpcUrl: "https://api.devnet.solana.com",
+  transactionVersion: "legacy",
+  estimateResourceLimits: false,
+  skipPreflight: false
+});
+
+export const METADATA_ACCOUNT_DATA_SPACE = 607;
+export const MAX_FINALIZATION_POLLS = 40;
+export const FINALIZATION_POLL_INTERVAL_MS = 1500;
+
+function assertDevnetConfiguration(input) {
+  const validation = validateTokenConfiguration(input);
+  if (!validation.ok) throw new Error(validation.errors.join(" "));
+  if (validation.config.network !== "solana-devnet") {
+    throw new Error("Live token creation is enabled only for the verified Solana DevNet network.");
+  }
+  return validation;
+}
+
+function requireConnectedWallet(client, expectedAddress) {
+  const connected = client.wallet.getState().connected;
+  if (!connected || !client.payer) throw new Error("Connect the DevNet wallet before preparing token creation.");
+  if (connected.account.address !== expectedAddress || client.payer.address !== expectedAddress) {
+    throw new Error("The transaction-signing wallet no longer matches the explicitly connected DevNet wallet. Reconnect before continuing.");
+  }
+  const account = connected.account;
+  if (!account.features?.includes("solana:signTransaction")) {
+    throw new Error("This wallet does not expose the Wallet Standard signTransaction feature needed for a reviewable transaction. No transaction was sent.");
+  }
+  if (!account.supportedTransactionVersions?.has?.("legacy")) {
+    throw new Error("This wallet does not support legacy Solana transactions. This issuance path does not silently downgrade or change transaction format.");
+  }
+  return connected;
+}
+
+export async function createSolanaDevnetTransactionClient(wallet, expectedAddress) {
+  const identity = await verifySolanaDevnetEndpoint();
+  if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
+    throw new Error("The official Solana DevNet identity could not be reverified. Transaction signing remains disabled.");
+  }
+  const client = createClient()
+    .use(walletSigner({
+      chain: SOLANA_DEVNET_TRANSACTION_OPTIONS.chain,
+      autoConnect: SOLANA_DEVNET_TRANSACTION_OPTIONS.autoConnect,
+      storage: SOLANA_DEVNET_TRANSACTION_OPTIONS.storage
+    }))
+    .use(solanaRpc({
+      rpcUrl: SOLANA_DEVNET_TRANSACTION_OPTIONS.rpcUrl,
+      transactionConfig: {
+        version: SOLANA_DEVNET_TRANSACTION_OPTIONS.transactionVersion,
+        estimateResourceLimits: SOLANA_DEVNET_TRANSACTION_OPTIONS.estimateResourceLimits
+      },
+      skipPreflight: SOLANA_DEVNET_TRANSACTION_OPTIONS.skipPreflight
+    }));
+  try {
+    await client.wallet.connect(wallet);
+    requireConnectedWallet(client, expectedAddress);
+    return client;
+  } catch (error) {
+    try { await client.wallet.disconnect(); } catch { /* preserve the original connection error */ }
+    client[Symbol.dispose]?.();
+    throw error;
+  }
+}
+
+export async function prepareSolanaDevnetTokenCreation(client, input, expectedWalletAddress) {
+  const validation = assertDevnetConfiguration(input);
+  const connected = requireConnectedWallet(client, expectedWalletAddress);
+  const walletAddress = connected.account.address;
+  const config = validation.config;
+  const supply = BigInt(validation.supply.baseUnits);
+
+  const mintSigner = await generateKeyPairSigner();
+  const [mintRent, metadataRent, associatedTokenRent] = await Promise.all([
+    client.getMinimumBalance(getMintSize()),
+    client.getMinimumBalance(METADATA_ACCOUNT_DATA_SPACE),
+    supply > 0n ? client.getMinimumBalance(getTokenSize()) : Promise.resolve(0n)
+  ]);
+
+  const instructions = [
+    getCreateAccountInstruction({
+      payer: client.payer,
+      newAccount: mintSigner,
+      lamports: mintRent,
+      space: BigInt(getMintSize()),
+      programAddress: TOKEN_PROGRAM_ADDRESS
+    }),
+    getInitializeMint2Instruction({
+      mint: mintSigner.address,
+      decimals: config.decimals,
+      mintAuthority: walletAddress,
+      freezeAuthority: config.freezeAuthority === "creator" ? walletAddress : null
+    }),
+    await getCreateV1InstructionAsync({
+      mint: mintSigner.address,
+      authority: client.payer,
+      payer: client.payer,
+      updateAuthority: walletAddress,
+      name: config.name,
+      symbol: config.symbol,
+      uri: config.metadataUri,
+      sellerFeeBasisPoints: 0,
+      tokenStandard: TokenStandard.Fungible,
+      decimals: config.decimals,
+      splTokenProgram: TOKEN_PROGRAM_ADDRESS,
+      isMutable: true
+    })
+  ];
+
+  let associatedTokenAddress = null;
+  if (supply > 0n) {
+    [associatedTokenAddress] = await findAssociatedTokenPda({
+      owner: walletAddress,
+      tokenProgram: TOKEN_PROGRAM_ADDRESS,
+      mint: mintSigner.address
+    });
+    instructions.push(await getCreateAssociatedTokenIdempotentInstructionAsync({
+      payer: client.payer,
+      ata: associatedTokenAddress,
+      owner: walletAddress,
+      mint: mintSigner.address,
+      tokenProgram: TOKEN_PROGRAM_ADDRESS
+    }));
+    instructions.push(getMintToCheckedInstruction({
+      mint: mintSigner.address,
+      token: associatedTokenAddress,
+      mintAuthority: walletAddress,
+      amount: supply,
+      decimals: config.decimals
+    }));
+  }
+
+  if (config.mintAuthorityPolicy === "revoke-after-initial-mint") {
+    instructions.push(getSetAuthorityInstruction({
+      owned: mintSigner.address,
+      owner: client.payer,
+      authorityType: AuthorityType.MintTokens,
+      newAuthority: null
+    }));
+  }
+
+  const transactionMessage = await client.planTransaction(instructions);
+  const compiledMessage = compileTransactionMessage(transactionMessage);
+  const base64Message = getBase64Decoder().decode(compiledMessage.messageBytes);
+  const feeResponse = await client.rpc.getFeeForMessage(base64Message, { commitment: "confirmed" }).send();
+  if (feeResponse.value === null) throw new Error("The DevNet RPC could not return a fee for this exact prepared transaction. No transaction was signed or sent.");
+
+  const lastValidBlockHeight = transactionMessage.lifetimeConstraint?.lastValidBlockHeight;
+  if (lastValidBlockHeight === undefined || lastValidBlockHeight === null) {
+    throw new Error("The prepared transaction has no verifiable blockhash expiry. No transaction was signed or sent.");
+  }
+  const currentBlockHeight = await client.rpc.getBlockHeight({ commitment: "confirmed" }).send();
+  if (currentBlockHeight > lastValidBlockHeight) {
+    throw new Error("The prepared transaction expired before its quote could be completed. Prepare a fresh quote.");
+  }
+
+  const networkFee = BigInt(feeResponse.value);
+  const totalRent = BigInt(mintRent) + BigInt(metadataRent) + BigInt(associatedTokenRent);
+  return {
+    status: "prepared",
+    client,
+    walletAddress,
+    config,
+    supply,
+    mintSigner,
+    mintAddress: mintSigner.address,
+    associatedTokenAddress,
+    instructions,
+    transactionMessage,
+    lastValidBlockHeight,
+    quote: {
+      mintAccountRent: BigInt(mintRent),
+      metadataAccountRent: BigInt(metadataRent),
+      associatedTokenAccountRent: BigInt(associatedTokenRent),
+      networkFee,
+      totalRent,
+      totalRequired: totalRent + networkFee
+    }
+  };
+}
+
+async function waitForFinalized(client, signature) {
+  for (let attempt = 0; attempt < MAX_FINALIZATION_POLLS; attempt += 1) {
+    const result = await client.rpc.getSignatureStatuses([signature], {
+      searchTransactionHistory: true
+    }).send();
+    const status = result.value?.[0];
+    if (status?.err) {
+      return { status: "failed", error: status.err, confirmationStatus: status.confirmationStatus ?? "unknown" };
+    }
+    if (status?.confirmationStatus === "finalized") {
+      return { status: "finalized", slot: status.slot, confirmationStatus: status.confirmationStatus };
+    }
+    await new Promise((resolve) => setTimeout(resolve, FINALIZATION_POLL_INTERVAL_MS));
+  }
+  return { status: "pending", confirmationStatus: "not-finalized" };
+}
+
+async function verifyCreatedToken(prepared) {
+  const { client, config, mintAddress, walletAddress, associatedTokenAddress, supply } = prepared;
+  const [mintAccount, metadataAddress] = await Promise.all([
+    fetchMint(client.rpc, mintAddress, { commitment: "finalized" }),
+    findMetadataPda({ mint: mintAddress })
+  ]);
+  const metadataAccount = await fetchMetadata(client.rpc, metadataAddress[0], { commitment: "finalized" });
+  const expectedMintAuthority = config.mintAuthorityPolicy === "revoke-after-initial-mint" ? null : walletAddress;
+  const expectedFreezeAuthority = config.freezeAuthority === "creator" ? walletAddress : null;
+  const checks = {
+    mintDecimals: mintAccount.data.decimals === config.decimals,
+    mintSupply: BigInt(mintAccount.data.supply) === supply,
+    mintAuthority: (mintAccount.data.mintAuthority ?? null) === expectedMintAuthority,
+    freezeAuthority: (mintAccount.data.freezeAuthority ?? null) === expectedFreezeAuthority,
+    metadataName: metadataAccount.data.name === config.name,
+    metadataSymbol: metadataAccount.data.symbol === config.symbol,
+    metadataUri: metadataAccount.data.uri === config.metadataUri
+  };
+  let tokenAccount = null;
+  if (supply > 0n) {
+    tokenAccount = await fetchToken(client.rpc, associatedTokenAddress, { commitment: "finalized" });
+    checks.recipientMint = tokenAccount.data.mint === mintAddress;
+    checks.recipientOwner = tokenAccount.data.owner === walletAddress;
+    checks.recipientSupply = BigInt(tokenAccount.data.amount) === supply;
+  }
+  return {
+    verified: Object.values(checks).every(Boolean),
+    checks,
+    metadataAddress: metadataAddress[0],
+    associatedTokenAddress,
+    mintSupply: BigInt(mintAccount.data.supply).toString()
+  };
+}
+
+export async function executeSolanaDevnetTokenCreation(prepared) {
+  if (!prepared || prepared.status !== "prepared") {
+    throw new Error("No fresh prepared transaction is available. Prepare and review token creation again.");
+  }
+  const blockHeight = await prepared.client.rpc.getBlockHeight({ commitment: "confirmed" }).send();
+  if (blockHeight > prepared.lastValidBlockHeight) {
+    prepared.status = "expired";
+    throw new Error("The quoted transaction expired. Refresh the quote and review it again; no wallet signature was requested.");
+  }
+  const liveConnected = requireConnectedWallet(prepared.client, prepared.walletAddress);
+  if (liveConnected.account.address !== prepared.walletAddress) {
+    prepared.status = "invalidated";
+    throw new Error("The wallet account changed after the quote. Prepare a new transaction.");
+  }
+
+  prepared.status = "signing";
+  const signedTransaction = await signTransactionMessageWithSigners(prepared.transactionMessage);
+  const signature = getSignatureFromTransaction(signedTransaction);
+  prepared.signature = signature;
+  prepared.status = "signed";
+  const encodedTransaction = getBase64EncodedWireTransaction(signedTransaction);
+  let rpcSignature = null;
+
+  try {
+    rpcSignature = await prepared.client.rpc.sendTransaction(encodedTransaction, {
+      encoding: "base64",
+      skipPreflight: false,
+      preflightCommitment: "confirmed",
+      maxRetries: 3
+    }).send();
+  } catch (error) {
+    prepared.status = "submission-uncertain";
+    prepared.submissionError = error instanceof Error ? error.message : "The RPC submission response was not received.";
+  }
+
+  if (rpcSignature && rpcSignature !== signature) {
+    prepared.status = "submission-uncertain";
+    throw Object.assign(new Error("The RPC returned a signature that did not match the locally signed transaction. Do not retry or submit another transaction."), {
+      signature,
+      mintAddress: prepared.mintAddress
+    });
+  }
+
+  prepared.status = "submitted";
+  const finality = await waitForFinalized(prepared.client, signature);
+  if (finality.status === "failed") {
+    prepared.status = "failed";
+    return { status: "failed", signature, mintAddress: prepared.mintAddress, finality };
+  }
+  if (finality.status !== "finalized") {
+    prepared.status = "pending";
+    return { status: "pending", signature, mintAddress: prepared.mintAddress, finality };
+  }
+
+  prepared.status = "finalized";
+  try {
+    const verification = await verifyCreatedToken(prepared);
+    prepared.status = verification.verified ? "verified" : "verification-failed";
+    return {
+      status: prepared.status,
+      signature,
+      mintAddress: prepared.mintAddress,
+      finality,
+      verification
+    };
+  } catch (error) {
+    prepared.status = "verification-failed";
+    return {
+      status: "verification-failed",
+      signature,
+      mintAddress: prepared.mintAddress,
+      finality,
+      verificationError: error instanceof Error ? error.message : "The on-chain account readback failed."
+    };
+  }
+}
