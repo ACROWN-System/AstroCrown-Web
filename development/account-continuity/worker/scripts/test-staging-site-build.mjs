@@ -247,8 +247,8 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.doesNotMatch(tokenStudioBundle, /https:\/\/(?:cdn\.|esm\.sh|unpkg\.com|cdn\.jsdelivr\.net)/i);
   assert.ok(tokenStudioBundle.includes("solana:devnet"));
   assert.ok(tokenStudioBundle.includes("Connect "));
-  assert.ok(tokenStudioBundle.includes("Create token on DevNet"));
-  assert.ok(tokenStudioBundle.includes("Check previous transaction"));
+  assert.ok(tokenStudioBundle.includes("The wallet signed the transaction"));
+  assert.ok(tokenStudioBundle.includes("The network cannot yet prove whether this transaction landed"));
   assert.doesNotMatch(tokenStudioBundle, /sourceMappingURL=/);
   assert.doesNotMatch(pricingModule, /\bfetch\s*\(/);
   assert.doesNotMatch(tokenGenerator, /name="astro-account-runtime"/);
