@@ -2,6 +2,7 @@ import { buildSolanaInstructionPlan, validateTokenConfiguration } from "./solana
 import { getNetworkId, getSelectableChains, getCandidateChains, OPERATING_MODES } from "./chain-capabilities.mjs";
 import { buildFeatureQuote, parseAssetAmount } from "./pricing.mjs";
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
+import { createSolanaDevnetWalletClient } from "./solana-devnet-wallet.mjs";
 
 const form = document.querySelector("#token-config-form");
 const fields = {
@@ -35,6 +36,13 @@ const saveButton = document.querySelector("#save-config-button");
 const saveStatus = document.querySelector("#save-status");
 const verifyDevnetButton = document.querySelector("#verify-devnet-button");
 const devnetNetworkStatus = document.querySelector("#devnet-network-status");
+const devnetWalletPanel = document.querySelector("#devnet-wallet-panel");
+const devnetWalletList = document.querySelector("#devnet-wallet-list");
+const devnetWalletConnected = document.querySelector("#devnet-wallet-connected");
+const devnetWalletName = document.querySelector("#devnet-wallet-name");
+const devnetWalletAddress = document.querySelector("#devnet-wallet-address");
+const devnetWalletDisconnect = document.querySelector("#devnet-wallet-disconnect");
+const devnetWalletStatus = document.querySelector("#devnet-wallet-status");
 const LOCAL_SAVE_KEY = "astrocrown.token-generator.configuration.v1";
 const VERIFIED_PRICE_BOOK = Object.freeze({});
 
@@ -43,6 +51,10 @@ let activeStep = -1;
 let playbackTimer = null;
 let devnetCheckSequence = 0;
 let devnetCheckInProgress = false;
+let devnetIdentityVerified = false;
+let devnetWalletClient = null;
+let stopDevnetWalletSubscription = null;
+let devnetWalletSequence = 0;
 
 function currentMode() {
   return modeInputs.find((input) => input.checked)?.value ?? "mainnet";
@@ -74,9 +86,104 @@ function updateStatus(message, tone = "neutral") {
   resultStatus.textContent = message;
   resultStatus.dataset.tone = tone;
 }
+function setDevnetWalletStatus(message, tone = "neutral") {
+  devnetWalletStatus.textContent = message;
+  devnetWalletStatus.dataset.tone = tone;
+}
+function renderDevnetWalletState() {
+  if (!devnetWalletClient || !devnetIdentityVerified || currentMode() !== "devnet") return;
+  const state = devnetWalletClient.wallet.getState();
+  const connected = state.connected;
+  devnetWalletList.replaceChildren();
+  devnetWalletConnected.hidden = !connected;
+  if (connected) {
+    devnetWalletName.textContent = connected.wallet.name;
+    devnetWalletAddress.textContent = connected.account.address;
+    devnetWalletList.hidden = true;
+    devnetWalletDisconnect.disabled = state.status === "disconnecting";
+    setDevnetWalletStatus("Wallet connected for Solana DevNet. Only the public address is available; no message or transaction has been signed.", "success");
+    return;
+  }
+  devnetWalletList.hidden = false;
+  devnetWalletDisconnect.disabled = true;
+  if (state.wallets.length === 0) {
+    setDevnetWalletStatus("No compatible Solana DevNet Wallet Standard provider is currently detected. Install or open a supported wallet, then reload Token Studio. No connection prompt was opened.");
+    return;
+  }
+  if (state.status === "connecting") {
+    setDevnetWalletStatus("Waiting for the selected wallet to approve or reject the connection.");
+  } else {
+    setDevnetWalletStatus("Choose a wallet explicitly. Token Studio will request a public-address connection only.");
+  }
+  for (const wallet of state.wallets) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button secondary";
+    button.textContent = "Connect " + wallet.name;
+    button.addEventListener("click", () => connectDevnetWallet(wallet));
+    devnetWalletList.append(button);
+  }
+}
+function disposeDevnetWalletClient() {
+  const client = devnetWalletClient;
+  devnetWalletClient = null;
+  stopDevnetWalletSubscription?.();
+  stopDevnetWalletSubscription = null;
+  devnetIdentityVerified = false;
+  devnetWalletSequence += 1;
+  devnetWalletPanel.hidden = true;
+  devnetWalletList.replaceChildren();
+  devnetWalletList.hidden = false;
+  devnetWalletConnected.hidden = true;
+  devnetWalletDisconnect.disabled = true;
+  devnetWalletName.textContent = "—";
+  devnetWalletAddress.textContent = "";
+  setDevnetWalletStatus("Wallet connection is not active.");
+  if (client) {
+    try {
+      const result = client.wallet.disconnect();
+      Promise.resolve(result).catch(() => {}).finally(() => client[Symbol.dispose]?.());
+    } catch {
+      client[Symbol.dispose]?.();
+    }
+  }
+}
+async function connectDevnetWallet(wallet) {
+  const client = devnetWalletClient;
+  if (!client || !devnetIdentityVerified || currentMode() !== "devnet") return;
+  const sequence = ++devnetWalletSequence;
+  for (const button of devnetWalletList.querySelectorAll("button")) button.disabled = true;
+  setDevnetWalletStatus("Waiting for " + wallet.name + " to approve the public-address connection.");
+  try {
+    await client.wallet.connect(wallet);
+    if (sequence !== devnetWalletSequence || !devnetIdentityVerified || currentMode() !== "devnet") {
+      await client.wallet.disconnect();
+      return;
+    }
+    renderDevnetWalletState();
+  } catch (error) {
+    if (sequence !== devnetWalletSequence || !devnetIdentityVerified || currentMode() !== "devnet") return;
+    renderDevnetWalletState();
+    const message = error instanceof Error ? error.message : "The wallet connection was not approved.";
+    setDevnetWalletStatus("Wallet connection was not completed: " + message, "error");
+  }
+}
+function initializeDevnetWalletClient() {
+  if (!devnetIdentityVerified || currentMode() !== "devnet") return;
+  try {
+    devnetWalletClient = createSolanaDevnetWalletClient();
+    devnetWalletPanel.hidden = false;
+    stopDevnetWalletSubscription = devnetWalletClient.wallet.subscribe(renderDevnetWalletState);
+    renderDevnetWalletState();
+  } catch {
+    devnetWalletPanel.hidden = false;
+    setDevnetWalletStatus("The Solana DevNet wallet layer could not be initialized. No wallet was connected.", "error");
+  }
+}
 function resetDevnetIdentityCheck() {
   devnetCheckSequence += 1;
   devnetCheckInProgress = false;
+  disposeDevnetWalletClient();
   verifyDevnetButton.disabled = currentMode() !== "devnet";
   devnetNetworkStatus.dataset.tone = "neutral";
   devnetNetworkStatus.textContent = currentMode() === "devnet"
@@ -85,6 +192,7 @@ function resetDevnetIdentityCheck() {
 }
 async function verifySelectedDevnet() {
   if (currentMode() !== "devnet" || devnetCheckInProgress) return;
+  disposeDevnetWalletClient();
   const sequence = ++devnetCheckSequence;
   devnetCheckInProgress = true;
   verifyDevnetButton.disabled = true;
@@ -96,7 +204,9 @@ async function verifySelectedDevnet() {
     if (sequence !== devnetCheckSequence || currentMode() !== "devnet") return;
     devnetNetworkStatus.dataset.tone = "success";
     devnetNetworkStatus.textContent = "Verified: the endpoint identifies as Solana DevNet. Read-only check completed at "
-      + new Date(result.checkedAt).toLocaleString() + ". Token creation and deployment remain unavailable.";
+      + new Date(result.checkedAt).toLocaleString() + ". You may now choose a wallet for a public-address-only connection.";
+    devnetIdentityVerified = true;
+    initializeDevnetWalletClient();
   } catch (error) {
     if (sequence !== devnetCheckSequence || currentMode() !== "devnet") return;
     devnetNetworkStatus.dataset.tone = "error";
@@ -377,6 +487,17 @@ form.addEventListener("input", render);
 form.addEventListener("change", render);
 modeInputs.forEach((input) => input.addEventListener("change", () => { resetDevnetIdentityCheck(); render(); }));
 verifyDevnetButton.addEventListener("click", verifySelectedDevnet);
+devnetWalletDisconnect.addEventListener("click", async () => {
+  const client = devnetWalletClient;
+  if (!client || !devnetIdentityVerified || currentMode() !== "devnet") return;
+  devnetWalletSequence += 1;
+  try {
+    await client.wallet.disconnect();
+    renderDevnetWalletState();
+  } catch {
+    setDevnetWalletStatus("The wallet could not complete disconnection. You can revoke this site in the wallet extension.", "error");
+  }
+});
 declaredPriceToggle.addEventListener("change", render);
 declaredPriceInput.addEventListener("input", render);
 declaredCurrency.addEventListener("change", render);

@@ -695,6 +695,9 @@ async function main() {
 
   console.log("Running the local Worker tests, allowlisted homepage build, and non-deploying bundle check before any remote resource is created.");
   runNpm(["test"]);
+  runNpm(["--prefix", "../../token-generator", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"]);
+  runNpm(["--prefix", "../../token-generator", "ci", "--no-audit", "--no-fund"]);
+  runNpm(["--prefix", "../../token-generator", "run", "build"]);
   runNpm(["run", "build:site"]);
   runNpm(["run", "check:worker"]);
   const stagingNoticeVersion = await getStagingNoticeVersion();

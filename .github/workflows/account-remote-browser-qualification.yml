@@ -92,6 +92,15 @@ jobs:
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --no-audit --no-fund
 
+      - name: Generate the isolated Token Studio dependency lock
+        run: npm --prefix ../../token-generator install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install isolated Token Studio dependencies
+        run: npm --prefix ../../token-generator ci --no-audit --no-fund
+
+      - name: Build the isolated Token Studio browser bundle
+        run: npm --prefix ../../token-generator run build
+
       - name: Install pinned browser-test dependencies
         run: |
           python -m pip install --disable-pip-version-check "playwright==1.57.0" "eth-account==0.13.7"
