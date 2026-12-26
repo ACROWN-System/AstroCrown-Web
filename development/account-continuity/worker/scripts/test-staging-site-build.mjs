@@ -125,7 +125,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /astro-page-environment" content="STAGING"/);
   assert.match(tokenGenerator, /STAGING · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS/);
   assert.match(tokenGenerator, /"environment":"STAGING"/);
-  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-25-v4"/);
+  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-25-v5"/);
   assert.match(tokenGenerator, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(tokenGenerator, /name="operating-mode" value="mainnet" checked/);
   assert.match(tokenGenerator, /name="operating-mode" value="testnet"/);
@@ -141,10 +141,13 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "mainnet-deployment").state, "NOT_YET_AVAILABLE");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "payments").state, "NOT_YET_AVAILABLE");
   assert.match(tokenGenerator, /does not connect a wallet/i);
-  assert.match(tokenGenerator, /does not.*deploy.*broadcast/i);
+  assert.match(tokenGenerator, /does not connect a wallet, request a signature, create a token, submit a transaction/i);
   assert.match(tokenComposer, /buildSolanaInstructionPlan/);
   assert.match(tokenComposer, /buildFeatureQuote/);
   assert.match(tokenComposer, /getNetworkId/);
+  assert.match(tokenComposer, /verifySolanaDevnetEndpoint/);
+  assert.match(tokenComposer, /verifyDevnetButton\.addEventListener\("click", verifySelectedDevnet\)/);
+  assert.match(tokenComposer, /currentMode\(\) !== "devnet"/);
   assert.match(tokenComposer, /localStorage/);
   assert.match(tokenConfigModule, /MAX_U64/);
   assert.match(tokenConfigModule, /BigInt/);
@@ -158,6 +161,12 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(solanaDevnetRpc, /getGenesisHash/);
   assert.match(solanaDevnetRpc, /EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG/);
   assert.match(solanaDevnetRpc, /readOnly:\s*true/);
+  assert.match(tokenGenerator, /id="verify-devnet-button"[^>]+disabled/);
+  assert.match(tokenGenerator, /id="devnet-network-status"[^>]+aria-live="polite"/);
+  assert.match(tokenGenerator, /No network request runs automatically/);
+  assert.match(stagedTokenConfig.availableActions.join(" "), /explicitly verify the identity.*one read-only request/i);
+  assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "devnet-identity-check").state, "ENABLED");
+  assert.match(stagedTokenConfig.readinessLabel, /OPTIONAL DEVNET IDENTITY CHECK/);
   assert.doesNotMatch(solanaDevnetRpc, /sendTransaction|sendRawTransaction|requestAirdrop|signTransaction/i);
   assert.doesNotMatch(pricingModule, /\bfetch\s*\(/);
   assert.doesNotMatch(tokenGenerator, /name="astro-account-runtime"/);
