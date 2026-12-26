@@ -36,6 +36,11 @@ test("all staging/browser qualification workflows build Token Studio before copy
   assert.ok(browserWorkflow.includes("python scripts/test-token-studio-browser-qualification.py"),
     "Chromium wallet qualification must exercise the Token Studio DevNet UI");
   const tokenStudioBrowserTest = await readFile(resolve(workerRoot, "scripts/test-token-studio-browser-qualification.py"), "utf8");
+  const tokenStudioCompatibility = await readFile(resolve(repositoryRoot, "development/token-generator/asset-compatibility.mjs"), "utf8");
+  assert.match(tokenStudioCompatibility, /getAssetFormatCompatibility/);
+  assert.match(tokenStudioCompatibility, /animation_url/);
+  assert.match(tokenStudioBrowserTest, /asset-compatibility-summary/);
+  assert.match(tokenStudioBrowserTest, /decimals\.select_option\("0"\)/);
   assert.match(tokenStudioBrowserTest, /getGenesisHash/);
   assert.match(tokenStudioBrowserTest, /getFeeForMessage/);
   assert.match(tokenStudioBrowserTest, /signTransaction/);
