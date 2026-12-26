@@ -82,9 +82,12 @@ test("annual managed services remain separate from one-time charges", () => {
 });
 
 test("different currencies remain separate", () => {
-  const quote = buildFeatureQuote({ servicePriceBook:baseBook });
-  assert.equal(quote.totals.length,1);
-  assert.equal(quote.totals[0].currency,"USDT");
+  const quote = buildFeatureQuote({
+    servicePriceBook:baseBook,
+    optionalSelections:{ "logo-hosting":true }
+  });
+  assert.equal(quote.totals.length,2);
+  assert.deepEqual(quote.totals.map((item) => item.currency),["USDT","USDC"]);
 });
 
 test("expired fixed service prices are unavailable and never contribute to totals", () => {
