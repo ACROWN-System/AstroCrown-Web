@@ -151,6 +151,12 @@ The provider-cost source catalogue and exact calculation foundation are now pres
 
 ## 10. Provider cost qualification and customer price gates
 
+The media supplier shortlist is maintained separately in `media-provider-qualification.mjs`, with source review and qualification gates in `MEDIA-PROVIDER-QUALIFICATION.md`. BlockRun is the preferred evaluation candidate for logo image generation/editing and animation; Agent402 is an alternative evaluation candidate. These are crypto-pay-per-call x402/MPP candidates, not enabled suppliers. Neither is currently marked qualified. The provider-cost entries below describe upstream model-rate benchmarks and must not be mistaken for a direct, crypto-accepting supplier integration or for an AstroCrown customer price.
+
+BlockRun's platform documentation explicitly describes embedded resale. Its documented image API uses live 402 challenges, settlement after successful output and recoverable idempotent jobs. Its direct video API documentation currently specifies USDC on Base; do not assume its Solana video support from the general endpoint catalogue. Agent402 advertises USDC x402/MPP on multiple networks and image/video resources, but exact endpoint network, commercial resale rights, equivalent output quality and async recovery still require qualification. See the supplier qualification note for current source links and test gates.
+
+No provider wallet signer, API request, 402 payment, generation or provider fallback is wired into the customer-facing Composer. When later integrated, NOVA must wait for confirmed customer payment before procurement, pay one provider for one operation, reconcile ambiguous outcomes before any retry, and stop rather than substitute a materially lower-quality supplier.
+
 The source-backed supplier cost catalogue lives in `provider-cost-catalogue.mjs`; its unit tests use exact integer arithmetic. It is internal evidence only and is separate from the empty customer-facing `VERIFIED_SERVICE_PRICE_BOOK`.
 
 ### Provider candidates and cost semantics
