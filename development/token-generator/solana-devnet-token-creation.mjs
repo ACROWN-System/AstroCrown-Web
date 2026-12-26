@@ -62,6 +62,14 @@ export function getMetaplexFungibleTokenStandard(decimals) {
   return decimals === 0 ? TokenStandard.FungibleAsset : TokenStandard.Fungible;
 }
 
+export function hasSufficientDevnetBalance(balanceLamports, requiredLamports) {
+  try {
+    return BigInt(balanceLamports) >= BigInt(requiredLamports);
+  } catch {
+    return false;
+  }
+}
+
 export function classifySolanaSignatureStatus(status) {
   if (!status) return "unknown";
   if (status.confirmationStatus !== "finalized") return "pending";
@@ -242,6 +250,10 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
 
   const networkFee = BigInt(feeResponse.value);
   const totalRent = BigInt(mintRent) + BigInt(metadataRent) + BigInt(associatedTokenRent);
+  const totalRequired = totalRent + networkFee;
+  const balanceResponse = await client.rpc.getBalance(walletAddress, { commitment: "confirmed" }).send();
+  const walletBalance = BigInt(balanceResponse.value);
+  const sufficientFunds = hasSufficientDevnetBalance(walletBalance, totalRequired);
   return {
     status: "prepared",
     client,
@@ -260,7 +272,9 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
       associatedTokenAccountRent: BigInt(associatedTokenRent),
       networkFee,
       totalRent,
-      totalRequired: totalRent + networkFee
+      totalRequired,
+      walletBalance,
+      sufficientFunds
     }
   };
 }
@@ -337,6 +351,10 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
   if (typeof isAuthorized === "function" && !isAuthorized()) {
     prepared.status = "invalidated";
     throw new Error("The selected DevNet session is no longer authorized for this transaction. No wallet signature was requested.");
+  }
+  const balanceResponse = await prepared.client.rpc.getBalance(prepared.walletAddress, { commitment: "confirmed" }).send();
+  if (!hasSufficientDevnetBalance(balanceResponse.value, prepared.quote.totalRequired)) {
+    throw new Error("The current DevNet wallet balance is below the quoted rent and network fee total. No wallet signature was requested; add test SOL and prepare a fresh quote.");
   }
   const liveConnected = requireConnectedWallet(prepared.client, prepared.walletAddress);
   if (liveConnected.account.address !== prepared.walletAddress) {
