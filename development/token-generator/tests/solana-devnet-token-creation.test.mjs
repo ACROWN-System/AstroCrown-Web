@@ -7,6 +7,7 @@ import {
   getMetadataAccountDataSpace,
   supportsLegacySolanaTransactions,
   normalizeMetaplexPuffedString,
+  classifySolanaSignatureStatus,
   prepareSolanaDevnetTokenCreation,
   executeSolanaDevnetTokenCreation,
   inspectSolanaDevnetSubmission
@@ -53,6 +54,14 @@ test("wallet capability gate uses connected account features and supported trans
   assert.equal(supportsLegacySolanaTransactions(versionedOnlyWallet), false);
   assert.equal(supportsLegacySolanaTransactions(readOnlyWallet), false);
   assert.equal(supportsLegacySolanaTransactions(null), false);
+});
+
+test("transaction status is terminal only after finalized success or failure", () => {
+  assert.equal(classifySolanaSignatureStatus(null), "unknown");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "processed", err: null }), "pending");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "confirmed", err: { InstructionError: [0, "Custom"] } }), "pending");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: { InstructionError: [0, "Custom"] } }), "failed");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: null }), "finalized");
 });
 
 test("Metaplex fixed-width string padding is normalized only at the end", () => {
