@@ -164,7 +164,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
     instructions.push(getMintToCheckedInstruction({
       mint: mintSigner.address,
       token: associatedTokenAddress,
-      mintAuthority: walletAddress,
+      mintAuthority: client.payer,
       amount: supply,
       decimals: config.decimals
     }));
