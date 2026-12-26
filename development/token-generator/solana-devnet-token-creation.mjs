@@ -301,6 +301,9 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
   if (!prepared || prepared.status !== "prepared") {
     throw new Error("No fresh prepared transaction is available. Prepare and review token creation again.");
   }
+  if (typeof onSigned !== "function" || typeof isAuthorized !== "function") {
+    throw new Error("Token Studio requires a recovery-record callback and a live authorization guard before signing.");
+  }
   const identity = await verifySolanaDevnetEndpoint();
   if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
     prepared.status = "invalidated";
@@ -332,20 +335,39 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
   const signature = getSignatureFromTransaction(signedTransaction);
   prepared.signature = signature;
   prepared.status = "signed";
+  let recoverySaved = false;
   try {
-    onSigned?.({
+    recoverySaved = onSigned({
       signature,
       mintAddress: prepared.mintAddress,
       lastValidBlockHeight: String(prepared.lastValidBlockHeight),
       network: "solana-devnet",
       expected: { walletAddress: prepared.walletAddress, config: prepared.config }
-    });
+    }) === true;
   } catch {
-    // The caller may be unable to persist this public recovery record; signing is already complete.
+    recoverySaved = false;
   }
-  if (typeof isAuthorized === "function" && !isAuthorized()) {
+  if (!recoverySaved) {
     prepared.status = "signed-not-submitted";
-    return { status: "signed-not-submitted", signature, mintAddress: prepared.mintAddress, lastValidBlockHeight: String(prepared.lastValidBlockHeight) };
+    return {
+      status: "signed-not-submitted",
+      reason: "recovery-record-not-saved",
+      signature,
+      mintAddress: prepared.mintAddress,
+      lastValidBlockHeight: String(prepared.lastValidBlockHeight),
+      recoverySaved: false
+    };
+  }
+  if (!isAuthorized()) {
+    prepared.status = "signed-not-submitted";
+    return {
+      status: "signed-not-submitted",
+      reason: "session-changed",
+      signature,
+      mintAddress: prepared.mintAddress,
+      lastValidBlockHeight: String(prepared.lastValidBlockHeight),
+      recoverySaved: true
+    };
   }
   const encodedTransaction = getBase64EncodedWireTransaction(signedTransaction);
   let rpcSignature = null;
