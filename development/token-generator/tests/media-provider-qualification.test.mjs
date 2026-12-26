@@ -31,7 +31,7 @@ test("preferred and alternative candidates offer crypto-pay-per-call media paths
 test("candidate filters preserve service-specific capability boundaries",()=>{
   assert.deepEqual(getMediaProviderCandidates({featureId:"animation-generation"}).map((p)=>p.id),["blockrun","agent402"]);
   assert.deepEqual(getMediaProviderCandidates({featureId:"logo-hosting"}),[]);
-  assert.deepEqual(getMediaProviderCandidates({featureId:"logo-generation",networkId:"solana-mainnet"}).map((p)=>p.id),["blockrun"]);
+  assert.deepEqual(getMediaProviderCandidates({featureId:"logo-generation",networkId:"solana-mainnet"}).map((p)=>p.id),["blockrun","agent402"]);
 });
 
 test("BlockRun video remains Base-only until a Solana video challenge is verified",()=>{
