@@ -201,7 +201,7 @@ function restorePendingDevnetIssuance() {
       || typeof record.mintAddress !== "string"
       || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(record.mintAddress)
       || typeof record.lastValidBlockHeight !== "string"
-      || !/^\\d{1,20}$/.test(record.lastValidBlockHeight)
+      || !/^\d{1,20}$/.test(record.lastValidBlockHeight)
       || typeof record.expected?.walletAddress !== "string"
       || !record.expected?.config) {
       throw new Error("Invalid pending transaction record.");
@@ -843,6 +843,7 @@ function renderQuote() {
 }
 function render() {
   clearPlayback();
+  renderDevnetPendingRecovery();
   renderChainOptions();
   renderModeAndChain();
   renderDeclaredPrice();
@@ -933,6 +934,7 @@ form.addEventListener("input", () => { invalidatePreparedDevnetCreation(); rende
 form.addEventListener("change", () => { invalidatePreparedDevnetCreation(); render(); });
 modeInputs.forEach((input) => input.addEventListener("change", () => { resetDevnetIdentityCheck(); render(); }));
 verifyDevnetButton.addEventListener("click", verifySelectedDevnet);
+reconcileDevnetTransactionButton.addEventListener("click", reconcilePendingDevnetIssuance);
 enableDevnetSigningButton.addEventListener("click", enableDevnetTransactionSigning);
 prepareDevnetTokenButton.addEventListener("click", prepareDevnetToken);
 createDevnetTokenButton.addEventListener("click", createDevnetToken);
@@ -967,5 +969,6 @@ replayButton.addEventListener("click", () => {
 });
 saveButton.addEventListener("click", saveLocally);
 restoreLocalSnapshot();
+restorePendingDevnetIssuance();
 resetDevnetIdentityCheck();
 render();
