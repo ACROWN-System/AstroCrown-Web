@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createTransactionMessage } from "@solana/kit";
 
 import {
   SOLANA_DEVNET_TRANSACTION_OPTIONS,
@@ -10,6 +11,7 @@ import {
   classifySolanaSignatureStatus,
   getMetaplexFungibleTokenStandard,
   hasSufficientDevnetBalance,
+  attachSolanaDevnetBlockhash,
   isDevnetIssuanceRecoveryAuthorized,
   prepareSolanaDevnetTokenCreation,
   executeSolanaDevnetTokenCreation,
@@ -214,4 +216,17 @@ test("post-sign authorization requires the exact persisted recovery record", () 
   assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...input, mintAddress: "5".repeat(32) }), false);
   assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...input, pendingRecord: null }), false);
   assert.equal(isDevnetIssuanceRecoveryAuthorized({ ...input, pendingRecord: { ...record, version: 2 } }), false);
+});
+
+test("DevNet transaction planning attaches a real blockhash and expiry before fee review", () => {
+  const plannedMessage = createTransactionMessage({ version: "legacy" });
+  const latestBlockhash = {
+    blockhash: "11111111111111111111111111111111",
+    lastValidBlockHeight: 123456n
+  };
+  const preparedMessage = attachSolanaDevnetBlockhash(plannedMessage, latestBlockhash);
+  assert.equal(preparedMessage.lifetimeConstraint.blockhash, latestBlockhash.blockhash);
+  assert.equal(preparedMessage.lifetimeConstraint.lastValidBlockHeight, latestBlockhash.lastValidBlockHeight);
+  assert.throws(() => attachSolanaDevnetBlockhash(plannedMessage, null), /valid recent DevNet blockhash/);
+  assert.throws(() => attachSolanaDevnetBlockhash(plannedMessage, { blockhash: latestBlockhash.blockhash }), /valid recent DevNet blockhash/);
 });
