@@ -6,7 +6,8 @@ import { createSolanaDevnetWalletClient } from "./solana-devnet-wallet.mjs";
 import {
   createSolanaDevnetTransactionClient,
   prepareSolanaDevnetTokenCreation,
-  executeSolanaDevnetTokenCreation
+  executeSolanaDevnetTokenCreation,
+  inspectSolanaDevnetSubmission
 } from "./solana-devnet-token-creation.mjs";
 
 const form = document.querySelector("#token-config-form");
@@ -42,6 +43,10 @@ const saveButton = document.querySelector("#save-config-button");
 const saveStatus = document.querySelector("#save-status");
 const verifyDevnetButton = document.querySelector("#verify-devnet-button");
 const devnetNetworkStatus = document.querySelector("#devnet-network-status");
+const devnetPendingRecovery = document.querySelector("#devnet-pending-recovery");
+const reconcileDevnetTransactionButton = document.querySelector("#reconcile-devnet-transaction");
+const devnetRecoveryStatus = document.querySelector("#devnet-recovery-status");
+const devnetRecoveryLinks = document.querySelector("#devnet-recovery-links");
 const devnetWalletPanel = document.querySelector("#devnet-wallet-panel");
 const devnetWalletList = document.querySelector("#devnet-wallet-list");
 const devnetWalletConnected = document.querySelector("#devnet-wallet-connected");
@@ -80,6 +85,8 @@ let devnetCreationInProgress = false;
 let devnetSubmissionLocked = false;
 let lastDevnetSignature = null;
 let lastDevnetMintAddress = null;
+let pendingDevnetIssuance = null;
+let devnetRecoveryInProgress = false;
 
 function currentMode() {
   return modeInputs.find((input) => input.checked)?.value ?? "mainnet";
