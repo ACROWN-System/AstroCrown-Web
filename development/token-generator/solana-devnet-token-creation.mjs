@@ -275,7 +275,7 @@ async function verifyCreatedToken(prepared) {
   };
 }
 
-export async function executeSolanaDevnetTokenCreation(prepared) {
+export async function executeSolanaDevnetTokenCreation(prepared, { onSigned } = {}) {
   if (!prepared || prepared.status !== "prepared") {
     throw new Error("No fresh prepared transaction is available. Prepare and review token creation again.");
   }
@@ -306,6 +306,17 @@ export async function executeSolanaDevnetTokenCreation(prepared) {
   const signature = getSignatureFromTransaction(signedTransaction);
   prepared.signature = signature;
   prepared.status = "signed";
+  try {
+    onSigned?.({
+      signature,
+      mintAddress: prepared.mintAddress,
+      lastValidBlockHeight: String(prepared.lastValidBlockHeight),
+      network: "solana-devnet",
+      expected: { walletAddress: prepared.walletAddress, config: prepared.config }
+    });
+  } catch {
+    // The caller may be unable to persist this public recovery record; signing is already complete.
+  }
   const encodedTransaction = getBase64EncodedWireTransaction(signedTransaction);
   let rpcSignature = null;
 
