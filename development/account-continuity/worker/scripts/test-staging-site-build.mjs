@@ -141,7 +141,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "mainnet-deployment").state, "NOT_YET_AVAILABLE");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "payments").state, "NOT_YET_AVAILABLE");
   assert.match(tokenGenerator, /does not connect a wallet/i);
-  assert.match(tokenGenerator, /does not.*deploy.*broadcast/i);
+  assert.match(tokenGenerator, /does not connect a wallet, request a signature, create a token, submit a transaction/i);
   assert.match(tokenComposer, /buildSolanaInstructionPlan/);
   assert.match(tokenComposer, /buildFeatureQuote/);
   assert.match(tokenComposer, /getNetworkId/);
@@ -164,7 +164,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /id="verify-devnet-button"[^>]+disabled/);
   assert.match(tokenGenerator, /id="devnet-network-status"[^>]+aria-live="polite"/);
   assert.match(tokenGenerator, /No network request runs automatically/);
-  assert.match(stagedTokenConfig.availableActions.join(" "), /explicitly request one read-only identity check/i);
+  assert.match(stagedTokenConfig.availableActions.join(" "), /explicitly verify the identity.*one read-only request/i);
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "devnet-identity-check").state, "ENABLED");
   assert.doesNotMatch(solanaDevnetRpc, /sendTransaction|sendRawTransaction|requestAirdrop|signTransaction/i);
   assert.doesNotMatch(pricingModule, /\bfetch\s*\(/);
