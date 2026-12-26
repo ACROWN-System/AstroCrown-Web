@@ -8,6 +8,7 @@ import {
   supportsLegacySolanaTransactions,
   normalizeMetaplexPuffedString,
   classifySolanaSignatureStatus,
+  getMetaplexFungibleTokenStandard,
   prepareSolanaDevnetTokenCreation,
   executeSolanaDevnetTokenCreation,
   inspectSolanaDevnetSubmission
@@ -62,6 +63,15 @@ test("transaction status is terminal only after finalized success or failure", (
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "confirmed", err: { InstructionError: [0, "Custom"] } }), "pending");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: { InstructionError: [0, "Custom"] } }), "failed");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: null }), "finalized");
+});
+
+test("Metaplex selects FungibleAsset for zero decimals and Fungible for fractional tokens", () => {
+  assert.equal(getMetaplexFungibleTokenStandard(0), 1);
+  assert.equal(getMetaplexFungibleTokenStandard(1), 2);
+  assert.equal(getMetaplexFungibleTokenStandard(6), 2);
+  assert.equal(getMetaplexFungibleTokenStandard(9), 2);
+  assert.throws(() => getMetaplexFungibleTokenStandard(-1), /decimals from 0 to 9/);
+  assert.throws(() => getMetaplexFungibleTokenStandard(10), /decimals from 0 to 9/);
 });
 
 test("Metaplex fixed-width string padding is normalized only at the end", () => {
