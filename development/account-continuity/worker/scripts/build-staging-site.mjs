@@ -142,7 +142,7 @@ tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
   '<meta name="astro-page-environment" content="STAGING">',
   "Token Studio hosting environment");
 tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
-  'content="token-generator-2026-12-25-v3"',
+  'content="token-generator-2026-12-25-v4"',
   'content="token-generator-2026-12-25-v7"',
   "Token Studio notice version");
 tokenStudioHtml = updatePageStatusConfig(tokenStudioHtml, (config) => {
