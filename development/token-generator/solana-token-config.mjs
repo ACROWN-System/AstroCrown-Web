@@ -60,11 +60,12 @@ export function validateTokenConfiguration(input) {
   const initialSupply = typeof input.initialSupply === "string" ? input.initialSupply : "";
   const mintAuthorityPolicy = input.mintAuthorityPolicy;
   const freezeAuthority = input.freezeAuthority;
+  const metadataUri = typeof input.metadataUri === "string" ? input.metadataUri.trim() : "";
   const network = input.network ?? "solana-mainnet-beta";
   if (!SUPPORTED_SOLANA_NETWORKS.includes(network)) errors.push("Choose a supported Solana network for the selected operating mode.");
 
   if (!name) errors.push("Token name is required.");
-  if ([...name].length > 32) errors.push("Token name must be 32 characters or fewer in this MVP.");
+  if (new TextEncoder().encode(name).length > 32) errors.push("Token name must use no more than 32 UTF-8 bytes for on-chain metadata.");
   if (/[\u0000-\u001f\u007f]/.test(name)) errors.push("Token name cannot contain control characters.");
   if (!/^[A-Z0-9._-]{1,10}$/.test(symbol)) errors.push("Symbol must contain 1–10 letters, digits, dots, underscores or hyphens.");
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS_MVP) errors.push(`Decimals must be an integer from 0 to ${MAX_DECIMALS_MVP} in this MVP.`);
@@ -87,6 +88,7 @@ export function validateTokenConfiguration(input) {
     tokenProgram:TOKEN_PROGRAM_LABEL,
     name,
     symbol,
+    metadataUri,
     decimals,
     initialSupply:supply?.normalized ?? initialSupply,
     initialSupplyBaseUnits:supply?.baseUnits ?? null,
@@ -141,6 +143,6 @@ export function buildSolanaInstructionPlan(input) {
     decimals:validation.config.decimals,
     steps,
     warnings:validation.warnings,
-    note:"Configuration plan only. No blockchain SDK instruction objects, wallet signature, transaction, fee estimate or network request has been created."
+    note:"NOVA composition is a human-readable plan only. A separate Solana DevNet adapter builds a fresh transaction only after network identity verification, wallet signer authorization and live fee/rent review. Mainnet and Testnet issuance remain unavailable."
   };
 }
