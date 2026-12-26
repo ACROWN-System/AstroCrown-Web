@@ -234,11 +234,18 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(solanaDevnetTokenCreation.includes("getMintToCheckedInstruction"));
   assert.ok(solanaDevnetTokenCreation.includes("getFeeForMessage"));
   assert.ok(solanaDevnetTokenCreation.includes("getBalance"));
-  const preBalanceAuthorization = solanaDevnetTokenCreation.indexOf('isAuthorized({ requireRecoveryRecord: false })');
-  const postBalanceAuthorization = solanaDevnetTokenCreation.indexOf('isAuthorized({ requireRecoveryRecord: true })');
+  const authorizationChecks = [...solanaDevnetTokenCreation.matchAll(/isAuthorized\\(\\{ requireRecoveryRecord: (false|true) \\}\\)/g)];
+  const preBalanceAuthorization = authorizationChecks[0]?.index ?? -1;
+  const postBalanceAuthorization = authorizationChecks[1]?.index ?? -1;
+  const persistedRecoveryAuthorization = authorizationChecks[2]?.index ?? -1;
   const balanceCheck = solanaDevnetTokenCreation.indexOf('getBalance(prepared.walletAddress');
-  assert.ok(preBalanceAuthorization >= 0 && postBalanceAuthorization > balanceCheck && balanceCheck > preBalanceAuthorization,
-    "session authorization must be checked before balance retrieval and persisted recovery must be checked after the wallet signature");
+  const walletSignature = solanaDevnetTokenCreation.indexOf('signTransactionMessageWithSigners(prepared.transactionMessage)');
+  const recoveryWrite = solanaDevnetTokenCreation.indexOf('recoverySaved = onSigned(');
+  assert.equal(authorizationChecks.length, 3, "two pre-sign authorization checks and one persisted-recovery check must remain explicit");
+  assert.ok(preBalanceAuthorization >= 0 && balanceCheck > preBalanceAuthorization
+    && postBalanceAuthorization > balanceCheck && walletSignature > postBalanceAuthorization
+    && recoveryWrite > walletSignature && persistedRecoveryAuthorization > recoveryWrite,
+    "session authorization must be checked before and after the awaited balance RPC, with persisted recovery required only after signing");
   assert.match(solanaDevnetTokenCreation, /attachSolanaDevnetBlockhash/);
   assert.match(solanaDevnetTokenCreation, /getLatestBlockhash/);
   assert.ok(tokenComposer.includes("acknowledgeMintRevocation.checked"), "the final signing gate must preserve the mint-authority revocation acknowledgement");
