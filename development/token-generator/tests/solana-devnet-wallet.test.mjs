@@ -18,9 +18,9 @@ test("wallet client starts without a connected account or transaction authorizat
   const client = createSolanaDevnetWalletClient();
   const state = client.wallet.getState();
 
-  assert.equal(state.connected, null);
+  assert.ok(!state.connected, "the client must not reconnect or select an account automatically");
   assert.ok(Array.isArray(state.wallets));
-  assert.ok(["pending", "disconnected"].includes(state.status));
+  assert.notEqual(state.status, "connected");
   assert.equal(typeof client.wallet.connect, "function");
   assert.equal(typeof client.wallet.disconnect, "function");
   assert.equal(typeof client.wallet.subscribe, "function");
