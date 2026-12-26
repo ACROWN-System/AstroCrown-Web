@@ -138,6 +138,126 @@ function setDevnetSigningStatus(message, tone = "neutral") {
   devnetSigningStatus.textContent = message;
   devnetSigningStatus.dataset.tone = tone;
 }
+const PENDING_DEVNET_ISSUANCE_KEY = "astrocrown.token-studio.devnet-pending-issuance.v1";
+function renderDevnetRecoveryLinks(record) {
+  devnetRecoveryLinks.replaceChildren();
+  if (!record) return;
+  const entries = [
+    ["Open transaction in Solana Explorer", "https://explorer.solana.com/tx/" + encodeURIComponent(record.signature) + "?cluster=devnet"],
+    ["Open mint account in Solana Explorer", "https://explorer.solana.com/address/" + encodeURIComponent(record.mintAddress) + "?cluster=devnet"]
+  ];
+  for (const [label, href] of entries) {
+    const link = document.createElement("a");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = label;
+    devnetRecoveryLinks.append(link);
+  }
+}
+function renderDevnetPendingRecovery() {
+  devnetPendingRecovery.hidden = !devnetSubmissionLocked || currentMode() !== "devnet";
+  reconcileDevnetTransactionButton.disabled = !devnetIdentityVerified || !pendingDevnetIssuance || devnetRecoveryInProgress;
+  if (devnetSubmissionLocked) {
+    renderDevnetRecoveryLinks(pendingDevnetIssuance);
+  } else {
+    devnetRecoveryLinks.replaceChildren();
+  }
+}
+function savePendingDevnetIssuance(record) {
+  pendingDevnetIssuance = record;
+  devnetSubmissionLocked = true;
+  lastDevnetSignature = record.signature;
+  lastDevnetMintAddress = record.mintAddress;
+  try {
+    sessionStorage.setItem(PENDING_DEVNET_ISSUANCE_KEY, JSON.stringify(record));
+    devnetRecoveryStatus.textContent = "A signed transaction reference is saved in this browser tab. Reconcile its on-chain status before preparing another token.";
+  } catch {
+    devnetRecoveryStatus.textContent = "A signed transaction exists, but this browser could not persist the recovery reference. Keep this tab open and record the public signature and mint address shown below.";
+  }
+  devnetRecoveryStatus.dataset.tone = "warning";
+  renderDevnetRecoveryLinks(record);
+  renderDevnetPendingRecovery();
+}
+function clearPendingDevnetIssuance() {
+  pendingDevnetIssuance = null;
+  devnetSubmissionLocked = false;
+  lastDevnetSignature = null;
+  lastDevnetMintAddress = null;
+  try { sessionStorage.removeItem(PENDING_DEVNET_ISSUANCE_KEY); } catch { /* session storage may be unavailable */ }
+  renderDevnetPendingRecovery();
+}
+function restorePendingDevnetIssuance() {
+  let raw;
+  try { raw = sessionStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY); } catch {
+    return;
+  }
+  if (!raw) return;
+  try {
+    const record = JSON.parse(raw);
+    if (!record || record.version !== 1 || record.network !== "solana-devnet"
+      || typeof record.signature !== "string"
+      || !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(record.signature)
+      || typeof record.mintAddress !== "string"
+      || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(record.mintAddress)
+      || typeof record.lastValidBlockHeight !== "string"
+      || !/^\\d{1,20}$/.test(record.lastValidBlockHeight)
+      || typeof record.expected?.walletAddress !== "string"
+      || !record.expected?.config) {
+      throw new Error("Invalid pending transaction record.");
+    }
+    pendingDevnetIssuance = record;
+    devnetSubmissionLocked = true;
+    lastDevnetSignature = record.signature;
+    lastDevnetMintAddress = record.mintAddress;
+    devnetRecoveryStatus.dataset.tone = "warning";
+    devnetRecoveryStatus.textContent = "A previous signed DevNet transaction was found in this browser tab. Verify it before creating another token.";
+  } catch {
+    devnetSubmissionLocked = true;
+    pendingDevnetIssuance = null;
+    devnetRecoveryStatus.dataset.tone = "error";
+    devnetRecoveryStatus.textContent = "A pending transaction record exists but could not be validated. Token creation remains blocked; inspect the previous DevNet transaction manually before continuing.";
+  }
+  renderDevnetPendingRecovery();
+}
+async function reconcilePendingDevnetIssuance() {
+  if (!devnetIdentityVerified || currentMode() !== "devnet" || !pendingDevnetIssuance || devnetRecoveryInProgress) return;
+  devnetRecoveryInProgress = true;
+  reconcileDevnetTransactionButton.disabled = true;
+  devnetRecoveryStatus.dataset.tone = "neutral";
+  devnetRecoveryStatus.textContent = "Rechecking official DevNet identity, transaction finality, and the mint account. This is read-only; no wallet prompt or transaction will be sent.";
+  try {
+    const result = await inspectSolanaDevnetSubmission(pendingDevnetIssuance);
+    if (result.status === "verified") {
+      clearPendingDevnetIssuance();
+      devnetRecoveryStatus.dataset.tone = "success";
+      devnetRecoveryStatus.textContent = "The previous DevNet transaction is finalized and the mint, metadata, supply and recipient account match the saved intended configuration. No retry is needed. Mint: " + result.mintAddress;
+    } else if (result.status === "failed") {
+      clearPendingDevnetIssuance();
+      devnetRecoveryStatus.dataset.tone = "error";
+      devnetRecoveryStatus.textContent = "The previous transaction was recorded with an on-chain error. No token was created by that transaction. Review the fee charged, then prepare a fresh transaction only when ready.";
+    } else if (result.status === "expired-unlanded") {
+      clearPendingDevnetIssuance();
+      devnetRecoveryStatus.dataset.tone = "success";
+      devnetRecoveryStatus.textContent = "The signed transaction passed its blockhash expiry and its mint account does not exist. It can no longer land; a fresh transaction may now be prepared.";
+    } else if (result.status === "pending") {
+      devnetRecoveryStatus.dataset.tone = "warning";
+      devnetRecoveryStatus.textContent = "The transaction is known to the network but is not finalized yet. Do not submit another token. Check again after confirmation progresses.";
+    } else if (result.status === "verification-failed") {
+      devnetRecoveryStatus.dataset.tone = "error";
+      devnetRecoveryStatus.textContent = "The transaction is finalized, but its on-chain accounts do not all match the saved configuration. Creation remains blocked. Inspect the mint and metadata before taking another action.";
+    } else {
+      devnetRecoveryStatus.dataset.tone = "warning";
+      devnetRecoveryStatus.textContent = "The network cannot yet prove whether this transaction landed. Creation remains blocked; check again later or inspect the saved signature and mint links.";
+    }
+  } catch (error) {
+    devnetRecoveryStatus.dataset.tone = "error";
+    devnetRecoveryStatus.textContent = "Could not reconcile the previous transaction: " + (error instanceof Error ? error.message : "The read-only status check failed.") + " Creation remains blocked.";
+  } finally {
+    devnetRecoveryInProgress = false;
+    renderDevnetPendingRecovery();
+  }
+}
 function invalidatePreparedDevnetCreation(message = "Configuration changed. Prepare and review a new transaction before signing.") {
   devnetPreparationSequence += 1;
   preparedDevnetCreation = null;
