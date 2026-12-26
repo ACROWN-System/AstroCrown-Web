@@ -20,7 +20,7 @@ test("preferred and alternative candidates offer crypto-pay-per-call media paths
   assert.equal(candidates.length,2);
   assert.equal(candidates[0].paymentProtocol,"x402-v2");
   assert.equal(candidates[0].paymentAsset,"USDC");
-  assert.equal(candidates[0].supportedPaymentNetworks.includes("solana:mainnet-beta"),true);
+  assert.equal(candidates[0].featureNetworks["logo-generation"].includes("solana-mainnet"),true);
   assert.equal(candidates[0].exactEndpoint402CheckRequired,true);
   assert.equal(candidates[0].capabilities.dynamic402Pricing,true);
   assert.equal(candidates[1].paymentProtocol,"x402-or-mpp");
@@ -31,7 +31,18 @@ test("preferred and alternative candidates offer crypto-pay-per-call media paths
 test("candidate filters preserve service-specific capability boundaries",()=>{
   assert.deepEqual(getMediaProviderCandidates({featureId:"animation-generation"}).map((p)=>p.id),["blockrun","agent402"]);
   assert.deepEqual(getMediaProviderCandidates({featureId:"logo-hosting"}),[]);
-  assert.deepEqual(getMediaProviderCandidates({featureId:"logo-generation",networkId:"solana:mainnet-beta"}).map((p)=>p.id),["blockrun"]);
+  assert.deepEqual(getMediaProviderCandidates({featureId:"logo-generation",networkId:"solana-mainnet"}).map((p)=>p.id),["blockrun"]);
+});
+
+test("BlockRun video remains Base-only until a Solana video challenge is verified",()=>{
+  assert.deepEqual(
+    getMediaProviderCandidates({featureId:"animation-generation",networkId:"solana-mainnet"}).map((p)=>p.id),
+    ["agent402"]
+  );
+  assert.deepEqual(
+    getMediaProviderCandidates({featureId:"animation-generation",networkId:"base-mainnet"}).map((p)=>p.id),
+    ["blockrun","agent402"]
+  );
 });
 
 test("only explicitly qualified suppliers with documented embedding permission can be selected",()=>{
