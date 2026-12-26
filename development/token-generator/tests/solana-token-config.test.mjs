@@ -9,6 +9,7 @@ const validConfig = (overrides = {}) => ({
   initialSupply:"1000000",
   mintAuthorityPolicy:"retain",
   freezeAuthority:"none",
+  metadataUri:"",
   ...overrides
 });
 
@@ -44,6 +45,14 @@ test("rejects invalid symbol, decimals and unsupported authority policy", () => 
   assert.match(result.errors.join(" "),/Decimals/);
   assert.match(result.errors.join(" "),/mint-authority/);
 });
+test("always discloses mutable Metaplex metadata and retained creator update authority", () => {
+  const result = validateTokenConfiguration(validConfig());
+  assert.equal(result.ok, true);
+  assert.match(result.warnings.join(" "), /metadata remains mutable/);
+  assert.match(result.warnings.join(" "), /creator wallet retains metadata update authority/);
+  assert.match(result.warnings.join(" "), /change the token name, symbol and URI/);
+});
+
 test("reports retained mint and freeze authority as explicit warnings", () => {
   const result = validateTokenConfiguration(validConfig({freezeAuthority:"creator"}));
   assert.equal(result.ok,true);
@@ -55,7 +64,8 @@ test("builds a non-executable plan and revokes mint authority only after initial
   assert.equal(plan.ok,true);
   assert.equal(plan.executable,false);
   assert.deepEqual(plan.steps.map(step=>step.id),["create-mint","derive-recipient-account","mint-initial-supply","revoke-mint-authority"]);
-  assert.match(plan.note,/No blockchain SDK instruction objects/);
+  assert.match(plan.note,/human-readable plan only/);
+  assert.match(plan.note,/Solana DevNet adapter builds a fresh transaction/);
 });
 test("zero initial supply omits recipient-account and mint steps", () => {
   const plan = buildSolanaInstructionPlan(validConfig({initialSupply:"0"}));
@@ -66,4 +76,17 @@ test("invalid configuration never produces a plan", () => {
   assert.equal(plan.ok,false);
   assert.equal(plan.executable,false);
   assert.deepEqual(plan.steps,[]);
+});
+
+test("validates optional metadata URI as an absolute HTTPS URI within 200 UTF-8 bytes", () => {
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:""})).ok, true);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"https://example.com/token.json"})).ok, true);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"http://example.com/token.json"})).ok, false);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"javascript:alert(1)"})).ok, false);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"https://user:pass@example.com/token.json"})).ok, false);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"https://example.com/" + "a".repeat(220)})).ok, false);
+});
+test("limits the on-chain token name by UTF-8 byte length rather than visible characters", () => {
+  assert.equal(validateTokenConfiguration(validConfig({name:"A".repeat(32)})).ok, true);
+  assert.equal(validateTokenConfiguration(validConfig({name:"😀".repeat(9)})).ok, false);
 });

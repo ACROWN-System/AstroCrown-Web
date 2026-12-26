@@ -134,8 +134,8 @@ await cp(tokenStudioDist, tokenStudioPublic, { recursive: true });
 
 const tokenStudioHtmlSource = join(tokenStudioDist, "index.html");
 let tokenStudioHtml = await readFile(tokenStudioHtmlSource, "utf8");
-const tokenStudioSourceRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS</span></div>';
-const tokenStudioStagingRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>STAGING · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS</span></div>';
+const tokenStudioSourceRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED</span></div>';
+const tokenStudioStagingRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED</span></div>';
 tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml, tokenStudioSourceRibbon, tokenStudioStagingRibbon, "Token Studio staging ribbon");
 tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
   '<meta name="astro-page-environment" content="DEVELOPMENT">',
@@ -149,8 +149,8 @@ tokenStudioHtml = updatePageStatusConfig(tokenStudioHtml, (config) => {
   config.environment = "STAGING";
   config.noticeVersion = "token-generator-2026-12-25-v6";
   config.deploymentVersion = stagingBuildVersion;
-  config.readinessLabel = "STAGING · MAINNET DEFAULT · DEVNET IDENTITY + WALLET CONNECTION";
-  config.restrictedActions.push("Staging publication does not enable message or transaction signing, mint creation, token deployment, payments, permanent publication, external registration or liquidity.");
+  config.readinessLabel = "STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET + TESTNET LOCKED";
+  config.restrictedActions.push("Staging publication does not enable Solana Testnet or Mainnet signing or issuance, payments, permanent metadata hosting, external registration or liquidity. Solana DevNet issuance is limited to the gated Classic SPL + Metaplex flow described in the page.");
 }, "Token Studio staging status");
 await writeFile(join(tokenStudioPublic, "index.html"), tokenStudioHtml, "utf8");
 

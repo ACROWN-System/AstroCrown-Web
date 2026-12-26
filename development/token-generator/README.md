@@ -1,69 +1,98 @@
 # AstroCrown Token Studio
 
-**Current status:** Mainnet-first, multichain configuration preview with an explicit, read-only Solana DevNet identity check and non-persistent public-address wallet connection. No token transaction, signing, payment or deployment action is enabled.  
-**First implementation date:** 2026-12-25
+**Product name:** Token Studio  
+**Current implementation:** DevNet-only Solana fungible-token creation candidate. Mainnet is the default configuration target, not an issuance authorization. Testnet and Mainnet issuance remain unavailable. This branch has not been deployed to the staging site.
 
-## Product behavior established in this workstream
+## Product principles
 
-- Mainnet is the default operating mode in NOVA Token Composer.
-- Testnet and DevNet remain explicit alternatives.
-- One provider-neutral composer uses a chain capability registry and chain-specific adapters.
-- Only adapters with a real, qualified configuration path are selectable. Solana is currently a local configuration/instruction-plan preview; other chain families and networks remain visible as candidates but cannot be selected as implemented.
-- The creator may set a declared reference price without creating an exchange or liquidity pool. The UI distinguishes that declaration from observed market prices and executable trading prices.
-- Every required and selected optional feature has its own quote line. One-time and recurring amounts, fixed quotes and estimates, currencies, provenance and expiry remain distinct.
-- Missing provider pricing is shown as pending, never as zero. The quote cannot be confirmed while required or selected items remain unpriced.
-- Users can save their configuration and selected feature set locally in the current browser. This preview does not create an account-backed order.
-- The Token Continuity subscription covers ongoing AstroCrown-managed services; the token and canonical permanent publications do not depend on renewal.
+- One provider-neutral composer uses explicit per-chain capability gates. An adapter is enabled only when its network identity, token program, wallet, transaction, fee, recovery and verification paths have been implemented and qualified.
+- Mainnet remains the default configuration mode, but the selector never enables Mainnet signing or deployment. Testnet remains a separate configuration-only option until its own adapter passes qualification.
+- The first live issuance standard is **Classic SPL Token + Metaplex Token Metadata**. Token-2022 extensions remain a separate future option; this first path favours conventional fungible-token compatibility.
+- A creator-declared reference price is not a market price, redemption promise, exchange quote or liquidity pool.
+- Service, provider and network costs remain separate. Missing provider prices stay pending and are never presented as zero. Checkout and payment are not connected.
+- Token Continuity is an optional managed service. The token and canonical permanent publication do not depend on subscription renewal.
 
-## Current implementation boundary
+## Solana DevNet issuance flow
 
-The page performs local validation and displays a human-readable Solana configuration/instruction-plan preview. In DevNet mode, the user may explicitly run one read-only `getGenesisHash` identity check and then choose a compatible Wallet Standard provider to connect a public address. This connection does not sign a message or transaction and does not submit an on-chain write. The wallet client disables silent reconnection and browser persistence; the connection is cleared when leaving DevNet or rerunning the identity check. Token Studio does not yet create executable Token Program transactions, estimate live fees, sign, pay, deploy or broadcast. The quote UI has no live provider price book and deliberately reports prices as pending instead of inventing amounts.
+Live issuance is restricted to the fixed official Solana DevNet RPC endpoint and the expected DevNet genesis hash. It cannot be redirected to another cluster.
 
-The first Solana validator uses exact BigInt arithmetic and checks the selected network identifier. It is not a generic validator for other chains.
+1. The user deliberately selects DevNet and presses **Verify DevNet network identity**. The bounded, read-only `getGenesisHash` request must return the exact expected DevNet identity.
+2. The user chooses a detected Wallet Standard provider and approves a public-address connection. Silent reconnect and browser persistence are disabled.
+3. The user separately presses **Enable DevNet transaction signing**. The wallet is reconnected through a transaction-signing client, the same public address is checked, and legacy transaction support is required. This is a separate approval from connecting the public address.
+4. The user prepares a token transaction. Preparation creates an ephemeral mint signer in memory, derives the Metaplex metadata PDA and optional associated token account, builds the exact instructions, checks the legacy transaction-size limit, obtains live account-rent amounts, requests the fee for the exact compiled message and reads the connected wallet's available DevNet SOL balance. No wallet signature or transaction submission occurs during preparation.
+5. The review shows the token name and symbol, decimals, initial supply in base units, destination wallet, metadata URI, mint/freeze authority policy, mint/metadata/recipient-account rent, network fee, total required SOL and available wallet balance. Token creation remains disabled when the balance is insufficient. The balance is queried again immediately before signing. The quote is tied to a recent blockhash and cannot be reused after expiry.
+6. Only after the user presses **Create token on DevNet** does Token Studio request the wallet signature. The transaction atomically creates and initializes the mint, creates the Metaplex fungible metadata account, optionally creates the recipient ATA and mints the initial supply, and optionally revokes mint authority last. A failure does not intentionally leave a partially created token.
+7. After submission, Token Studio waits for finalized status and independently reads back the mint, metadata and recipient token account. It compares decimals, supply, authorities, name, symbol and URI with the user's reviewed configuration.
 
-## Run deterministic tests
+The DevNet transaction path does not request airdrops, generate or store a wallet seed, transfer funds to an AstroCrown account, process payments, create liquidity, or publish off-chain artwork. Users supply their own test SOL using an appropriate wallet/faucet process. DevNet assets have no real-world value; DevNet is a shared, rate-limited test network that may reset.
+
+## Authorities and metadata
+
+- Retained mint authority means the connected creator wallet can mint additional supply later. That capability is disclosed in the review.
+- Retained freeze authority can freeze token accounts under the Token Program rules. It is optional and disclosed separately.
+- Metaplex metadata is created mutable, with the creator wallet retained as metadata update authority. The review discloses that this wallet can later change the on-chain name, symbol and URI. Finalized verification checks the metadata account's mint, update authority and mutability.
+- Revoke-after-initial-mint removes mint authority in the same transaction, after the initial supply is minted. It is irreversible and requires a separate acknowledgement in the review.
+- The optional metadata URI must be an absolute HTTPS URL and comply with the on-chain URI byte limit. Token Studio stores the supplied URI but does not upload, host, pin or guarantee its JSON or artwork. When the URI is blank, the on-chain name and symbol remain available but no off-chain image/description is supplied.
+- Creating a token or writing metadata does not guarantee wallet display, registry approval, exchange listing, liquidity, market value or trading availability.
+
+## Transaction safety and recovery
+
+- The issuance adapter has one fixed DevNet RPC URL and re-verifies the DevNet genesis hash before signing and again before read-only recovery.
+- It rejects non-DevNet configuration, unsupported wallet transaction versions, oversized transactions, missing fee quotes and expired blockhashes.
+- The exact public signature, mint address, blockhash expiry and intended public token configuration are written to same-origin browser `localStorage` immediately after signing and before RPC submission. The record is available across Token Studio tabs and subsequent visits in the same browser profile. Wallet credentials, signer objects, keypairs and private keys are never stored.
+- The browser's Web Locks API is required for transaction issuance. An exclusive origin-wide lock is held across wallet signing, submission and finality polling, so two Token Studio tabs cannot start concurrent issuance flows. A tab that sees another tab's pending recovery record blocks further creation.
+- If submission or finality is uncertain, another creation is blocked. **Check previous transaction** performs a separate read-only reconciliation. The lock is cleared only when the transaction is proven failed, proven expired and unlanded, or finalized with the expected mint/metadata/supply state verified. Unknown, pending or mismatched results remain locked.
+- If persistent browser storage or cross-tab locking is unavailable, the separate transaction-signing connection is refused; Token Studio will not submit a transaction that cannot be safely serialized and reconciled.
+- CI tests use local fakes and static checks. They must never submit a DevNet transaction or contact the public Solana RPC for mint creation.
+
+## Explicitly unavailable
+
+- Solana Testnet issuance and every Mainnet transaction/signing/deployment path.
+- Ethereum, BNB Smart Chain, Polygon, Avalanche, TRON, Bitcoin and other candidate adapters.
+- Payment, checkout, token purchase, automatic airdrop, automatic fee sponsorship, liquidity pool creation, DEX/exchange integration and market-price claims.
+- Token image/animation upload, off-chain metadata hosting/pinning, permanent publication, directory registration and annual Token Continuity operations.
+- The separate AI website generator for token projects.
+
+A Mainnet adapter must not be enabled by simply changing a URL or chain selector. It needs a separately reviewed adapter, network identity gate, wallet capability checks, transaction review, live price/rent/fee handling, recovery, independent on-chain verification and explicit release authorization.
+
+## Isolated browser package
+
+Token Studio uses a dedicated package rather than adding blockchain SDK dependencies to the shared Account Worker:
+
+- `@solana/kit` 8.7.0
+- `@solana/kit-plugin-wallet` 0.23.0
+- `@solana/kit-plugin-rpc` 0.23.0
+- `@solana-program/system` 0.16.0
+- `@solana-program/token` 0.19.0
+- `@metaplex-foundation/mpl-token-metadata-kit` 0.0.3
+- `vite` 8.4.6
+
+The Vite build bundles the page and SDK dependencies into local static assets. The restricted staging publisher copies only the bundled page and assets; it does not publish the unbundled composer or SDK modules. These dependencies do not change the account Worker, its database bindings, treasury or payment credentials.
+
+## Deterministic local tests
 
 From the repository root:
 
-    node --check development/token-generator/chain-capabilities.mjs
-    node --check development/token-generator/pricing.mjs
-    node --check development/token-generator/solana-token-config.mjs
-    node --check development/token-generator/composer.js
-    node --check development/token-generator/solana-devnet-rpc.mjs
-    node --check development/token-generator/solana-devnet-wallet.mjs
-    node --test development/token-generator/tests/*.test.mjs
-    npm ci --prefix development/token-generator
-    npm run build --prefix development/token-generator
+```sh
+node --check development/token-generator/chain-capabilities.mjs
+node --check development/token-generator/pricing.mjs
+node --check development/token-generator/solana-token-config.mjs
+node --check development/token-generator/solana-devnet-rpc.mjs
+node --check development/token-generator/solana-devnet-wallet.mjs
+node --check development/token-generator/solana-devnet-token-creation.mjs
+node --check development/token-generator/composer.js
+node --test development/token-generator/tests/*.test.mjs
+npm ci --prefix development/token-generator
+npm run build --prefix development/token-generator
+```
 
-## Next qualification milestones
+Each clean CI and manual staging build generates an ephemeral npm lockfile from the exact direct-version pins in `package.json`, then installs that resolved tree with `npm ci` for the duration of the job. The generated lock is exposed as a short-lived CI artifact for review; it is not committed in this branch. The staging qualification also runs the Worker tests, local-only D1 schema tests, restricted static-site build and published-asset regression tests. Browser qualification builds the same Token Studio bundle before building the restricted static site.
 
-1. Research and approve the first production chain matrix and each chain's token standards, wallet, metadata, transaction and verification capabilities.
-2. Complete Solana DevNet token creation using the generated Token Program client, explicit wallet signing, live rent/network fee calculation, confirmed submission and independent mint/supply verification.
-3. Add a reviewed, pinned Solana RPC plugin only with the first transaction implementation; keep DevNet and Mainnet endpoints and chain identity isolated.
-4. Integrate trusted, server-issued provider/network quotes and quote expiry; keep fees separated by currency and cadence.
-5. Qualify Mainnet wallet signing, deployment, fee handling, recovery and independent on-chain verification per adapter before enabling that adapter's deployment path.
-5. Qualify test-network deployment and use the resulting generator for ACROWN-DEV only after the authoritative token parameters are reconciled.
-6. Qualify permanent metadata publication, identity compatibility, external submissions and annual continuity service operations.
+## Official technical references
 
-The AI website generator for token projects remains a separate future capability.
-
-## Read-only Solana DevNet identity gate
-
-`solana-devnet-rpc.mjs` is the first network-facing adapter slice. When explicitly invoked by a future user-facing DevNet check, it sends exactly one JSON-RPC `getGenesisHash` request to the fixed official public DevNet endpoint and accepts only the expected full DevNet genesis hash. It is read-only, bounded by a timeout and response-size limit, does not follow redirects, and does not accept a caller-supplied endpoint. It cannot request an airdrop, sign or submit transactions.
-
-The test suite injects a fake Fetch implementation and covers the request contract, correct and incorrect cluster identity, malformed responses, HTTP failures, response size, network failure and timeout. Tests do not contact the public network.
-
-Solana's official guidance recommends Devnet for application development, states that Devnet assets have no real value and that the cluster can reset, and warns that its public RPC is shared, rate-limited and not intended for production. The Devnet RPC airdrop method is closed; test SOL is obtained through the official faucet. Token Studio must never assume funds are available or automate an airdrop. See [Solana clusters and public RPC endpoints](https://solana.com/developers/docs/references/clusters) and [Solana getGenesisHash RPC](https://solana.com/developers/docs/rpc/http/getgenesishash).
-
-For the next transaction-construction stage, current Solana documentation recommends `@solana/kit` and generated program clients such as `@solana-program/token`. Dependency selection and exact versions remain a separate reviewed change; no wallet or transaction dependency is added by this read-only slice. See [Solana JavaScript/TypeScript SDK guidance](https://solana.com/developers/docs/clients/official/javascript) and [Create a Token Mint](https://solana.com/developers/docs/tokens/basics/create-mint).
-
-This milestone verifies endpoint identity only. It is not a token-creation qualification and does not enable any write method.
-
-
-## Solana DevNet public-address wallet connection
-
-The isolated Token Studio package pins `@solana/kit` 8.7.0, `@solana/kit-plugin-wallet` 0.23.0 and Vite 8.4.6. The build bundles the application and its dependencies into local static assets; the staging publisher copies only the built output, not the unbundled source modules. The package and its lockfile are separate from the shared account Worker.
-
-A wallet client is initialized only after the user explicitly verifies the fixed DevNet endpoint. Wallet Standard providers are discovered for `solana:devnet`; the user must choose a provider and approve its connection prompt, even when only one provider is available. `autoConnect: false` and `storage: null` are enforced. The current page displays the public address, tracks wallet/account changes and offers explicit disconnect. It clears the session when the selected mode changes or identity verification is repeated.
-
-This is a wallet-connection capability, not transaction authorization. The current UI does not call message-signing, transaction-signing, airdrop, or transaction-submission methods. Mainnet wallet connection remains unavailable in Token Studio until a separately qualified Mainnet client and release gate exist.
+- [Solana JavaScript/TypeScript SDK guidance](https://solana.com/developers/docs/clients/official/javascript)
+- [Solana Token Program: create a mint](https://solana.com/developers/docs/tokens/basics/create-mint)
+- [Solana Metaplex token metadata](https://solana.com/developers/docs/tokens/metaplex)
+- [Solana DevNet cluster and public RPC guidance](https://solana.com/developers/docs/references/clusters)
+- [Solana RPC: getGenesisHash](https://solana.com/developers/docs/rpc/http/getgenesishash)
+- [Solana Kit: sending transactions](https://www.solanakit.com/docs/guides/sending-transactions)
