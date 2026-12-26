@@ -117,6 +117,12 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
 
   const tokenGenerator = await readPublic("token-generator/index.html");
   const tokenStudioSource = resolve(workerRoot, "../../token-generator");
+  const tokenStudioPackage = JSON.parse(await readFile(resolve(tokenStudioSource, "package.json"), "utf8"));
+  assert.equal(tokenStudioPackage.dependencies["@solana/kit"], "8.7.0");
+  assert.equal(tokenStudioPackage.dependencies["@solana/kit-plugin-wallet"], "0.23.0");
+  assert.equal(tokenStudioPackage.devDependencies.vite, "8.4.6");
+  const tokenStudioPublishedFiles = (await readdir(resolve(publicRoot, "token-generator"))).sort();
+  assert.deepEqual(tokenStudioPublishedFiles, ["assets", "index.html"], "only the bundled Token Studio page and static assets may be published");
   const tokenComposer = await readFile(resolve(tokenStudioSource, "composer.js"), "utf8");
   const tokenConfigModule = await readFile(resolve(tokenStudioSource, "solana-token-config.mjs"), "utf8");
   const chainCapabilities = await readFile(resolve(tokenStudioSource, "chain-capabilities.mjs"), "utf8");
@@ -188,6 +194,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(tokenStudioBundles.length > 0, "the published Token Studio must include a bundled JavaScript entrypoint");
   assert.match(tokenGenerator, /<script type="module" crossorigin src="\\.\\/assets\\/[^"]+\\.js"><\\/script>/);
   assert.doesNotMatch(tokenGenerator, /composer\\.js|solana-devnet-wallet\\.mjs/);
+  assert.doesNotMatch(tokenStudioBundle, /https:\\/\\/(?:cdn\\.|esm\\.sh|unpkg\\.com|cdn\\.jsdelivr\\.net)/i);
   assert.match(tokenStudioBundle, /solana:devnet/);
   assert.match(tokenStudioBundle, /Connect /);
   assert.doesNotMatch(tokenStudioBundle, /sourceMappingURL=/);
