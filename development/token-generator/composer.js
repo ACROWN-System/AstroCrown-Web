@@ -1,6 +1,7 @@
 import { buildSolanaInstructionPlan, validateTokenConfiguration } from "./solana-token-config.mjs";
 import { getNetworkId, getSelectableChains, getCandidateChains, OPERATING_MODES } from "./chain-capabilities.mjs";
 import { buildFeatureQuote, parseAssetAmount } from "./pricing.mjs";
+import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
 
 const form = document.querySelector("#token-config-form");
 const fields = {
@@ -32,12 +33,16 @@ const featureInputs = [...document.querySelectorAll("[data-feature]")];
 const quoteSummary = document.querySelector("#quote-summary");
 const saveButton = document.querySelector("#save-config-button");
 const saveStatus = document.querySelector("#save-status");
+const verifyDevnetButton = document.querySelector("#verify-devnet-button");
+const devnetNetworkStatus = document.querySelector("#devnet-network-status");
 const LOCAL_SAVE_KEY = "astrocrown.token-generator.configuration.v1";
 const VERIFIED_PRICE_BOOK = Object.freeze({});
 
 let currentPlan = null;
 let activeStep = -1;
 let playbackTimer = null;
+let devnetCheckSequence = 0;
+let devnetCheckInProgress = false;
 
 function currentMode() {
   return modeInputs.find((input) => input.checked)?.value ?? "mainnet";
@@ -68,6 +73,43 @@ function clearPlayback() {
 function updateStatus(message, tone = "neutral") {
   resultStatus.textContent = message;
   resultStatus.dataset.tone = tone;
+}
+function resetDevnetIdentityCheck() {
+  devnetCheckSequence += 1;
+  devnetCheckInProgress = false;
+  verifyDevnetButton.disabled = currentMode() !== "devnet";
+  devnetNetworkStatus.dataset.tone = "neutral";
+  devnetNetworkStatus.textContent = currentMode() === "devnet"
+    ? "No identity check has been run. Choose Verify DevNet network identity to perform one read-only request."
+    : "Select DevNet to enable the identity check. No network request runs automatically.";
+}
+async function verifySelectedDevnet() {
+  if (currentMode() !== "devnet" || devnetCheckInProgress) return;
+  const sequence = ++devnetCheckSequence;
+  devnetCheckInProgress = true;
+  verifyDevnetButton.disabled = true;
+  verifyDevnetButton.textContent = "Checking DevNet identity…";
+  devnetNetworkStatus.dataset.tone = "neutral";
+  devnetNetworkStatus.textContent = "Checking the fixed Solana DevNet RPC endpoint using getGenesisHash. No transaction will be created or sent.";
+  try {
+    const result = await verifySolanaDevnetEndpoint();
+    if (sequence !== devnetCheckSequence || currentMode() !== "devnet") return;
+    devnetNetworkStatus.dataset.tone = "success";
+    devnetNetworkStatus.textContent = "Verified: the endpoint identifies as Solana DevNet. Read-only check completed at "
+      + new Date(result.checkedAt).toLocaleString() + ". Token creation and deployment remain unavailable.";
+  } catch (error) {
+    if (sequence !== devnetCheckSequence || currentMode() !== "devnet") return;
+    devnetNetworkStatus.dataset.tone = "error";
+    devnetNetworkStatus.textContent = "DevNet identity check failed: "
+      + (error instanceof Error ? error.message : "The endpoint could not be verified.")
+      + " No transaction was created or sent.";
+  } finally {
+    if (sequence === devnetCheckSequence) {
+      devnetCheckInProgress = false;
+      verifyDevnetButton.disabled = currentMode() !== "devnet";
+      verifyDevnetButton.textContent = "Verify DevNet network identity";
+    }
+  }
 }
 function renderMessages(target, messages, kind) {
   target.replaceChildren();
@@ -333,7 +375,8 @@ function restoreLocalSnapshot() {
 
 form.addEventListener("input", render);
 form.addEventListener("change", render);
-modeInputs.forEach((input) => input.addEventListener("change", render));
+modeInputs.forEach((input) => input.addEventListener("change", () => { resetDevnetIdentityCheck(); render(); }));
+verifyDevnetButton.addEventListener("click", verifySelectedDevnet);
 declaredPriceToggle.addEventListener("change", render);
 declaredPriceInput.addEventListener("input", render);
 declaredCurrency.addEventListener("change", render);
@@ -352,4 +395,5 @@ replayButton.addEventListener("click", () => {
 });
 saveButton.addEventListener("click", saveLocally);
 restoreLocalSnapshot();
+resetDevnetIdentityCheck();
 render();
