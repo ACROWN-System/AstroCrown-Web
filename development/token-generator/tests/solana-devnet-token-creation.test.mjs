@@ -54,6 +54,15 @@ test("wallet capability gate uses connected account features and supported trans
   assert.equal(supportsLegacySolanaTransactions(null), false);
 });
 
+test("Metaplex fixed-width string padding is normalized only at the end", () => {
+  assert.equal(normalizeMetaplexPuffedString("Example Token" + "\\0".repeat(19)), "Example Token");
+  assert.equal(normalizeMetaplexPuffedString("EXAMPLE" + "\\0".repeat(3)), "EXAMPLE");
+  assert.equal(normalizeMetaplexPuffedString("https://example.com/token.json" + "\\0".repeat(170)), "https://example.com/token.json");
+  assert.equal(normalizeMetaplexPuffedString(" Example "), " Example ");
+  assert.equal(normalizeMetaplexPuffedString("A\\0B\\0"), "A\\0B");
+  assert.throws(() => normalizeMetaplexPuffedString(null), /metadata string is invalid/);
+});
+
 test("metadata account data space is derived from the Metaplex CreateV1 allocation delta", () => {
   assert.equal(SOLANA_ACCOUNT_HEADER_SIZE, 128);
   // Metaplex CreateV1's fungible-token delta is mint(82) + metadata(607)
