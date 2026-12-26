@@ -184,6 +184,27 @@ function savePendingDevnetIssuance(record) {
   renderDevnetPendingRecovery();
   return persisted;
 }
+function hasDevnetCrossTabLockSupport() {
+  return Boolean(navigator.locks && typeof navigator.locks.request === "function");
+}
+async function withExclusiveDevnetIssuanceLock(task) {
+  if (!hasDevnetCrossTabLockSupport()) {
+    throw new Error("This browser does not support secure cross-tab transaction locking. Use an up-to-date browser with the Web Locks API before enabling token creation.");
+  }
+  return navigator.locks.request("astrocrown-token-studio-devnet-issuance", {
+    mode: "exclusive",
+    ifAvailable: true
+  }, async (lock) => {
+    if (!lock) {
+      throw new Error("Another Token Studio tab is preparing or submitting a DevNet token. Close the other issuance flow or reconcile its pending transaction first.");
+    }
+    restorePendingDevnetIssuance();
+    if (devnetSubmissionLocked || pendingDevnetIssuance) {
+      throw new Error("A previous DevNet transaction is pending reconciliation. No second token will be created.");
+    }
+    return task();
+  });
+}
 function ensureDevnetRecoveryStorageAvailable() {
   const probeKey = PENDING_DEVNET_ISSUANCE_KEY + ".probe";
   const probeValue = "token-studio-recovery-check";
@@ -400,8 +421,17 @@ function renderDevnetCreationReview(prepared) {
 }
 async function enableDevnetTransactionSigning() {
   if (currentMode() !== "devnet" || !devnetIdentityVerified || !devnetWalletClient || devnetCreationInProgress) return;
+  if (!hasDevnetCrossTabLockSupport()) {
+    setDevnetSigningStatus("This browser does not support secure cross-tab transaction locking. Use an up-to-date browser with the Web Locks API before enabling token creation.", "error");
+    return;
+  }
+  restorePendingDevnetIssuance();
+  if (devnetSubmissionLocked || pendingDevnetIssuance) {
+    setDevnetSigningStatus("A previous DevNet transaction is still awaiting reconciliation. Check it before enabling transaction signing.", "warning");
+    return;
+  }
   if (!ensureDevnetRecoveryStorageAvailable()) {
-    setDevnetSigningStatus("This browser tab cannot safely store the public transaction recovery reference. Enable session storage and reload Token Studio before authorizing transaction signing.", "error");
+    setDevnetSigningStatus("This browser cannot safely store the public transaction recovery reference. Enable browser local storage before authorizing transaction signing.", "error");
     return;
   }
   const publicConnection = devnetWalletClient.wallet.getState().connected;
@@ -450,7 +480,8 @@ async function enableDevnetTransactionSigning() {
 }
 async function prepareDevnetToken() {
   if (!devnetTransactionClient || currentMode() !== "devnet" || !devnetIdentityVerified) return;
-  if (devnetSubmissionLocked) {
+  restorePendingDevnetIssuance();
+  if (devnetSubmissionLocked || pendingDevnetIssuance) {
     devnetCreationStatus.dataset.tone = "warning";
     devnetCreationStatus.textContent = "A token creation transaction has already been submitted in this page session. Do not create another token until the existing signature and mint result have been verified.";
     return;
@@ -494,9 +525,10 @@ async function prepareDevnetToken() {
   }
 }
 async function createDevnetToken() {
+  restorePendingDevnetIssuance();
   const prepared = preparedDevnetCreation;
   if (!prepared || prepared.status !== "prepared" || currentMode() !== "devnet"
-    || !devnetIdentityVerified || devnetCreationInProgress || devnetSubmissionLocked) return;
+    || !devnetIdentityVerified || devnetCreationInProgress || devnetSubmissionLocked || pendingDevnetIssuance) return;
   const latest = validateTokenConfiguration(configFromForm());
   if (!latest.ok || JSON.stringify(latest.config) !== JSON.stringify(prepared.config)) {
     invalidatePreparedDevnetCreation("The configuration no longer matches the quoted transaction. Prepare and review a new transaction.");
@@ -515,7 +547,7 @@ async function createDevnetToken() {
   devnetCreationStatus.dataset.tone = "warning";
   devnetCreationStatus.textContent = "The wallet will now be asked to sign the reviewed transaction. A public signature reference will be saved before RPC submission. Do not repeat the action while confirmation is in progress.";
   try {
-    const result = await executeSolanaDevnetTokenCreation(prepared, {
+    const result = await withExclusiveDevnetIssuanceLock(() => executeSolanaDevnetTokenCreation(prepared, {
       onSigned: (record) => {
         const persisted = savePendingDevnetIssuance({
           version: 1,
@@ -531,7 +563,8 @@ async function createDevnetToken() {
         && JSON.stringify(validateTokenConfiguration(configFromForm()).config) === JSON.stringify(prepared.config)
         && devnetWalletClient?.wallet.getState().connected?.account.address === prepared.walletAddress
         && prepared.client.wallet.getState().connected?.account.address === prepared.walletAddress
-    });
+        && localStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY) === JSON.stringify(pendingDevnetIssuance)
+    }));
     if (result.signature) {
       lastDevnetSignature = result.signature;
       lastDevnetMintAddress = result.mintAddress;
