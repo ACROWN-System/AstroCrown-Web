@@ -52,7 +52,7 @@ export const FINALIZATION_POLL_INTERVAL_MS = 1500;
 
 export function normalizeMetaplexPuffedString(value) {
   if (typeof value !== "string") throw new TypeError("Metaplex metadata string is invalid.");
-  return value.replace(/\\u0000+$/u, "");
+  return value.replace(/\u0000+$/u, "");
 }
 
 export function getMetaplexFungibleTokenStandard(decimals) {
