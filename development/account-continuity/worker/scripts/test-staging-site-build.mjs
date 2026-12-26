@@ -329,13 +329,13 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /Metadata mutability/);
   assert.match(tokenGenerator, /Mutable · creator can update name, symbol and URI/);
   assert.match(tokenConfigModule, /metadata remains mutable/i);
-  assert.ok(solanaDevnetTokenCreation.includes("walletSigner"));
+  assert.doesNotMatch(solanaDevnetTokenCreation, /walletSigner|createSolanaDevnetTransactionClient/);
   assert.doesNotMatch(solanaDevnetTokenCreation, /requestAirdrop|sendRawTransaction/);
   assert.ok(solanaDevnetWallet.includes('chain: "solana:devnet"'));
   assert.ok(solanaDevnetWallet.includes("autoConnect: false"));
   assert.ok(solanaDevnetWallet.includes("storage: null"));
-  assert.ok(solanaDevnetWallet.includes("walletWithoutSigner"));
-  assert.ok(!solanaDevnetWallet.includes("walletSigner"));
+  assert.ok(solanaDevnetWallet.includes("walletSigner"));
+  assert.ok(!solanaDevnetWallet.includes("walletWithoutSigner"));
   assert.ok(!/client\.(?:sendTransaction|payer\s*=|identity\s*=)/.test(solanaDevnetWallet));
   assert.doesNotMatch(solanaDevnetWallet, /signMessage|signTransaction|sendTransaction|requestAirdrop/i);
   assert.ok(tokenStudioBundles.length > 0, "the published Token Studio must include a bundled JavaScript entrypoint");
