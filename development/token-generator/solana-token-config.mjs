@@ -70,7 +70,7 @@ export function validateTokenConfiguration(input) {
   if (metadataUri) {
     try {
       const uri = new URL(metadataUri);
-      if (uri.protocol !== "https:" || uri.username || uri.password || /[\\u0000-\\u001f\\u007f]/.test(metadataUri)) {
+      if (uri.protocol !== "https:" || uri.username || uri.password || /[\u0000-\u001f\u007f]/.test(metadataUri)) {
         errors.push("Metadata URI must be an absolute HTTPS URL without credentials or control characters.");
       }
       if (new TextEncoder().encode(metadataUri).length > 200) {
