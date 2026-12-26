@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import test from "node:test";
 
 const workerRoot = resolve(import.meta.dirname, "..");
+const repositoryRoot = resolve(workerRoot, "../../..");
 const publicRoot = resolve(workerRoot, "public");
 
 async function readPublic(path) {
@@ -17,6 +18,21 @@ function readPageStatusConfig(html) {
   assert.ok(start >= 0 && end > start, "Missing page-status config.");
   return JSON.parse(html.slice(start + marker.length, end));
 }
+
+test("all staging/browser qualification workflows build Token Studio before copying the restricted site", async () => {
+  const workflowPaths = [
+    ".github/workflows/account-staging-worker-qualification.yml",
+    ".github/workflows/account-browser-wallet-qualification.yml",
+    ".github/workflows/account-remote-browser-qualification.yml"
+  ];
+  for (const relativePath of workflowPaths) {
+    const workflow = await readFile(resolve(repositoryRoot, relativePath), "utf8");
+    const buildPosition = workflow.indexOf("npm --prefix ../../token-generator run build");
+    const sitePosition = workflow.indexOf("npm run build:site");
+    assert.ok(buildPosition >= 0, relativePath + " must build the isolated Token Studio bundle");
+    assert.ok(sitePosition > buildPosition, relativePath + " must build Token Studio before copying the restricted site");
+  }
+});
 
 test("Worker staging build publishes the account, Genesis and Coming Soon page-status experience", async () => {
   await access(resolve(publicRoot, "supporters/index.html"));
