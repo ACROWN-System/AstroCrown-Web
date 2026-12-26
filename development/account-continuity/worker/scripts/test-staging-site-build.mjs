@@ -231,6 +231,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(solanaDevnetTokenCreation.includes("assertIsTransactionMessageWithinSizeLimit"));
   assert.ok(solanaDevnetTokenCreation.includes("onSigned"));
   assert.ok(solanaDevnetTokenCreation.includes("inspectSolanaDevnetSubmission"));
+  assert.ok(solanaDevnetTokenCreation.includes("normalizeMetaplexPuffedString"));
   assert.ok(solanaDevnetTokenCreation.includes("walletSigner"));
   assert.doesNotMatch(solanaDevnetTokenCreation, /requestAirdrop|sendRawTransaction/);
   assert.ok(solanaDevnetWallet.includes('chain: "solana:devnet"'));
