@@ -122,6 +122,7 @@ The current development source implements:
 - creator-declared reference-price input, explicitly distinguished from market price;
 - a transparent feature quote interface and exact BigInt quote calculator;
 - local browser saving of token configuration, feature selection and chosen media formats;
+- a source-backed provider-cost catalogue and exact usage/account-marginal-cost calculators for OpenAI image tokens, Replicate video seconds, Turbo per-upload quotes, Cloudflare R2/Workers usage, shared-cost allocation and cost-plus pricing; customer prices remain unconfigured;
 - deterministic unit, Worker and synthetic-browser qualifications, with no live DevNet mint transaction in CI.
 
 The current implementation does **not** include a trusted production provider price book or provider-rate ingestion, live market-price data, Mainnet or Testnet issuance, checkout/payment, provider billing, artwork generation, artwork upload/hosting/pinning, permanent publication, subscription billing, external registration or liquidity creation. No actual production pricing amount is configured. Media compatibility is based on official documentation; only Phantom has a directly documented fungible-token display path in this registry, Solflare evidence is partial for the current fungible profiles, and other wallets remain unverified.
