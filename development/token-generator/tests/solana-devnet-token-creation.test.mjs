@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   appendTransactionMessageInstructions,
   createTransactionMessage,
+  getBase64Encoder,
   generateKeyPairSigner,
   setTransactionMessageFeePayerSigner
 } from "@solana/kit";
@@ -198,6 +199,7 @@ test("builds a bounded classic SPL plus Metaplex transaction and quotes rent and
   assert.equal(prepared.lastValidBlockHeight, 123456n);
   assert.equal(typeof quotedMessage, "string");
   assert.match(quotedMessage, /^[A-Za-z0-9+/]+=*$/);
+  assert.ok(getBase64Encoder().encode(quotedMessage).length > 0, "fee RPC input must be a decodable Base64 message");
   assert.equal(plannedInstructions.length, 5);
   assert.deepEqual(plannedInstructions.map((instruction) => instruction.programAddress), [
     "11111111111111111111111111111111",
