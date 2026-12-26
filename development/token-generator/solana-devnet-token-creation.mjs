@@ -360,6 +360,10 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
       code: "INSUFFICIENT_DEVNET_BALANCE"
     });
   }
+  if (!isAuthorized()) {
+    prepared.status = "invalidated";
+    throw new Error("The network, token settings, wallet session or final authority acknowledgement changed while checking the balance. No wallet signature was requested.");
+  }
   const liveConnected = requireConnectedWallet(prepared.client, prepared.walletAddress);
   if (liveConnected.account.address !== prepared.walletAddress) {
     prepared.status = "invalidated";
