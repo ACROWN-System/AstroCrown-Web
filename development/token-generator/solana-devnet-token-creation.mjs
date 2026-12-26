@@ -311,9 +311,12 @@ async function verifyCreatedToken(prepared) {
     mintSupply: BigInt(mintAccount.data.supply) === supply,
     mintAuthority: (mintAccount.data.mintAuthority ?? null) === expectedMintAuthority,
     freezeAuthority: (mintAccount.data.freezeAuthority ?? null) === expectedFreezeAuthority,
+    metadataMint: metadataAccount.data.mint === mintAddress,
     metadataName: normalizeMetaplexPuffedString(metadataAccount.data.name) === config.name,
     metadataSymbol: normalizeMetaplexPuffedString(metadataAccount.data.symbol) === config.symbol,
-    metadataUri: normalizeMetaplexPuffedString(metadataAccount.data.uri) === config.metadataUri
+    metadataUri: normalizeMetaplexPuffedString(metadataAccount.data.uri) === config.metadataUri,
+    metadataUpdateAuthority: metadataAccount.data.updateAuthority === walletAddress,
+    metadataMutable: metadataAccount.data.isMutable === true
   };
   let tokenAccount = null;
   if (supply > 0n) {
@@ -559,9 +562,12 @@ export async function inspectSolanaDevnetSubmission(record) {
       supply: BigInt(mintAccount.data.supply) === expectedSupply,
       mintAuthority: (mintAccount.data.mintAuthority ?? null) === expectedMintAuthority,
       freezeAuthority: (mintAccount.data.freezeAuthority ?? null) === expectedFreezeAuthority,
+      metadataMint: metadata.data.mint === mintAddress,
       metadataName: normalizeMetaplexPuffedString(metadata.data.name) === validation.config.name,
       metadataSymbol: normalizeMetaplexPuffedString(metadata.data.symbol) === validation.config.symbol,
-      metadataUri: normalizeMetaplexPuffedString(metadata.data.uri) === validation.config.metadataUri
+      metadataUri: normalizeMetaplexPuffedString(metadata.data.uri) === validation.config.metadataUri,
+      metadataUpdateAuthority: metadata.data.updateAuthority === expected.walletAddress,
+      metadataMutable: metadata.data.isMutable === true
     };
     let associatedTokenAddress = null;
     if (expectedSupply > 0n) {
