@@ -113,6 +113,72 @@ function setDevnetWalletStatus(message, tone = "neutral") {
   devnetWalletStatus.textContent = message;
   devnetWalletStatus.dataset.tone = tone;
 }
+function formatSolFromLamports(value) {
+  const lamports = BigInt(value);
+  const whole = lamports / 1_000_000_000n;
+  const fraction = String(lamports % 1_000_000_000n).padStart(9, "0");
+  return whole.toString() + "." + fraction + " SOL";
+}
+function shortenAddress(value) {
+  return typeof value === "string" && value.length > 16
+    ? value.slice(0, 8) + "…" + value.slice(-8)
+    : value || "—";
+}
+function setDevnetSigningStatus(message, tone = "neutral") {
+  devnetSigningStatus.textContent = message;
+  devnetSigningStatus.dataset.tone = tone;
+}
+function invalidatePreparedDevnetCreation(message = "Configuration changed. Prepare and review a new transaction before signing.") {
+  devnetPreparationSequence += 1;
+  preparedDevnetCreation = null;
+  devnetTransactionReview.hidden = true;
+  createDevnetTokenButton.disabled = true;
+  acknowledgeMintRevocation.checked = false;
+  devnetIssuanceLinks.replaceChildren();
+  prepareDevnetTokenButton.disabled = !devnetTransactionClient || currentMode() !== "devnet";
+  devnetCreationStatus.dataset.tone = "neutral";
+  devnetCreationStatus.textContent = message;
+}
+function disposeDevnetTransactionClient() {
+  const client = devnetTransactionClient;
+  devnetTransactionClient = null;
+  stopDevnetTransactionSubscription?.();
+  stopDevnetTransactionSubscription = null;
+  invalidatePreparedDevnetCreation("Transaction-signing session closed. Connect again to prepare another DevNet token.");
+  devnetTransactionControls.hidden = true;
+  enableDevnetSigningButton.disabled = true;
+  enableDevnetSigningButton.textContent = "Enable DevNet transaction signing";
+  setDevnetSigningStatus("Transaction signing is not enabled.");
+  if (client) {
+    try {
+      const result = client.wallet.disconnect();
+      Promise.resolve(result).catch(() => {}).finally(() => client[Symbol.dispose]?.());
+    } catch {
+      client[Symbol.dispose]?.();
+    }
+  }
+}
+function renderDevnetIssuanceGate() {
+  const connected = devnetWalletClient?.wallet.getState().connected;
+  devnetIssuancePanel.hidden = !connected || !devnetIdentityVerified || currentMode() !== "devnet";
+  if (!connected || !devnetIdentityVerified || currentMode() !== "devnet") {
+    devnetTransactionControls.hidden = true;
+    enableDevnetSigningButton.disabled = true;
+    prepareDevnetTokenButton.disabled = true;
+    return;
+  }
+  const transactionConnected = devnetTransactionClient?.wallet.getState().connected;
+  const signerMatches = transactionConnected?.account.address === connected.account.address;
+  if (devnetTransactionClient && !signerMatches) disposeDevnetTransactionClient();
+  const activeSigner = Boolean(devnetTransactionClient?.wallet.getState().connected?.account.address === connected.account.address);
+  devnetTransactionControls.hidden = !activeSigner;
+  enableDevnetSigningButton.disabled = activeSigner || devnetCreationInProgress;
+  enableDevnetSigningButton.textContent = activeSigner ? "DevNet transaction signing enabled" : "Enable DevNet transaction signing";
+  prepareDevnetTokenButton.disabled = !activeSigner || devnetCreationInProgress;
+  if (!activeSigner && !devnetCreationInProgress) {
+    setDevnetSigningStatus("Public address connected. Enable transaction signing separately; no transaction will be signed by that action.", "neutral");
+  }
+}
 function renderDevnetWalletState() {
   if (!devnetWalletClient || !devnetIdentityVerified || currentMode() !== "devnet") return;
   const state = devnetWalletClient.wallet.getState();
