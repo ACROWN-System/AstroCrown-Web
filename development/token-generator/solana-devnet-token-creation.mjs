@@ -354,7 +354,11 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
   }
   const balanceResponse = await prepared.client.rpc.getBalance(prepared.walletAddress, { commitment: "confirmed" }).send();
   if (!hasSufficientDevnetBalance(balanceResponse.value, prepared.quote.totalRequired)) {
-    throw new Error("The current DevNet wallet balance is below the quoted rent and network fee total. No wallet signature was requested; add test SOL and prepare a fresh quote.");
+    prepared.quote.walletBalance = BigInt(balanceResponse.value);
+    prepared.quote.sufficientFunds = false;
+    throw Object.assign(new Error("The current DevNet wallet balance is below the quoted rent and network fee total. No wallet signature was requested; add test SOL and prepare a fresh quote."), {
+      code: "INSUFFICIENT_DEVNET_BALANCE"
+    });
   }
   const liveConnected = requireConnectedWallet(prepared.client, prepared.walletAddress);
   if (liveConnected.account.address !== prepared.walletAddress) {
