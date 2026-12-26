@@ -19,14 +19,17 @@ test("generates a source blueprint bound to the current Solana token settings", 
   assert.equal(preview.ok, true);
   assert.equal(preview.network, "solana-devnet");
   assert.equal(preview.tokenStandard, "Fungible");
-  assert.match(preview.text, /name: "Example Token"/);
-  assert.match(preview.text, /symbol: "EXAMPLE"/);
-  assert.match(preview.text, /decimals: 6/);
-  assert.match(preview.text, /baseUnits: "1000000000000"/);
-  assert.match(preview.text, /uri: "https:\\/\\/example\\.com\\/token\\.json"/);
-  assert.match(preview.text, /operation: "Create fungible metadata"/);
-  assert.match(preview.text, /operation: "Mint initial supply"/);
-  assert.match(preview.text, /Mainnet and Testnet transaction signing remain unavailable/);
+  assert.ok(preview.text.includes('name: ' + JSON.stringify("Example Token")));
+  assert.ok(preview.text.includes('symbol: ' + JSON.stringify("EXAMPLE")));
+  assert.ok(preview.text.includes("decimals: 6"));
+  assert.ok(preview.text.includes('baseUnits: ' + JSON.stringify("1000000000000")));
+  assert.ok(preview.text.includes('uri: ' + JSON.stringify("https://example.com/token.json")));
+  assert.ok(preview.text.includes('operation: "Create fungible metadata"'));
+  assert.ok(preview.text.includes('operation: "Mint initial supply"'));
+  assert.ok(preview.text.includes("Mainnet and Testnet transaction signing remain unavailable"));
+  const source = preview.text.replace("export const tokenBlueprint", "const tokenBlueprint") + "\nreturn tokenBlueprint;";
+  const generated = new Function(source)();
+  assert.equal(generated.supply.baseUnits, "1000000000000");
 });
 
 test("uses the zero-decimal Metaplex profile and reflects authority changes", () => {
@@ -39,12 +42,12 @@ test("uses the zero-decimal Metaplex profile and reflects authority changes", ()
   }));
   assert.equal(preview.ok, true);
   assert.equal(preview.tokenStandard, "FungibleAsset");
-  assert.match(preview.text, /name: "Orbit \\"One\\\""/);
-  assert.match(preview.text, /tokenStandard: "FungibleAsset"/);
-  assert.match(preview.text, /mintAfterCreation: "none"/);
-  assert.match(preview.text, /freeze: "creator wallet"/);
-  assert.match(preview.text, /operation: "Revoke mint authority"/);
-  assert.match(preview.text, /timing: "after initial mint"/);
+  assert.ok(preview.text.includes('name: ' + JSON.stringify('Orbit "One"')));
+  assert.ok(preview.text.includes('tokenStandard: "FungibleAsset"'));
+  assert.ok(preview.text.includes('mintAfterCreation: "none"'));
+  assert.ok(preview.text.includes('freeze: "creator wallet"'));
+  assert.ok(preview.text.includes('operation: "Revoke mint authority"'));
+  assert.ok(preview.text.includes('timing: "after initial mint"'));
 });
 
 test("does not invent a recipient account or mint instruction for zero supply", () => {
@@ -63,16 +66,14 @@ test("invalid configuration produces no generated source", () => {
 });
 
 test("escapes user-entered strings as JavaScript literals instead of injecting source", () => {
+  const hostileName = '";throw 1//';
   const preview = buildSolanaSourcePreview(validConfig({
-    name: 'Token"; throw new Error("injected") //',
+    name: hostileName,
     metadataUri: "https://example.com/metadata.json"
   }));
-  assert.equal(preview.ok, false, "invalid characters are rejected before source generation");
-  const safePreview = buildSolanaSourcePreview(validConfig({
-    name: 'Token "One"',
-    metadataUri: "https://example.com/metadata.json"
-  }));
-  assert.equal(safePreview.ok, true);
-  assert.match(safePreview.text, /name: "Token \\"One\\\""/);
-  assert.doesNotMatch(safePreview.text, /throw new Error/);
+  assert.equal(preview.ok, true);
+  assert.ok(preview.text.includes('name: ' + JSON.stringify(hostileName)));
+  const source = preview.text.replace("export const tokenBlueprint", "const tokenBlueprint") + "\nreturn tokenBlueprint;";
+  const generated = new Function(source)();
+  assert.equal(generated.name, hostileName, "embedded user text must remain data, not executable source");
 });
