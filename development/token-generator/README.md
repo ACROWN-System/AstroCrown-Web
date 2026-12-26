@@ -78,7 +78,7 @@ The source-backed catalogue is implemented in `provider-cost-catalogue.mjs`. It 
 
 ### Permanent publication is not a subscription
 
-Ar.io Turbo is a candidate for the one-time canonical publication operation. Its documentation describes one-time credit consumption, a dynamic per-byte storage rate, a $0.00002 per-item fee and a variable infrastructure fee on top-ups. Its free allowance is limited and must be checked for the actual wallet/subnet; no order may assume the allowance remains unused. USDC on Solana is documented for just-in-time payment, but Token Studio has not connected the SDK, payment route or wallet authorization.
+Ar.io Turbo is a candidate for the one-time canonical publication operation. Its documentation describes one-time credit consumption, a dynamic per-byte storage rate, a $0.00002 per-item fee and a variable infrastructure fee on top-ups. Its free allowance is limited by a 105 KiB per-item limit, a 10 MiB lifetime wallet allowance and a separate deployment/network cap. The wallet SDK's `getFreeStatus()` is advisory; `/info` reports deployment-wide limits, and the upload service makes the authoritative free/charge decision. Both wallet and network allowance plus per-item size must be checked; no order may assume either allowance remains unused. USDC on Solana is documented for just-in-time payment, but Token Studio has not connected the SDK, payment route or wallet authorization.
 
 R2 is evaluated separately for managed continuity mirrors and ordinary mutable service files. A Token Continuity lapse may stop AstroCrown-managed mirrors and monitoring, but it must not delete the Arweave canonical publication or affect the token.
 
@@ -113,6 +113,8 @@ Official sources:
 - [OpenAI image generation usage/cost guide](https://developers.openai.com/api/docs/guides/image-generation)
 - [Replicate MiniMax H3 Lite pricing](https://replicate.com/minimax/h3-lite)
 - [ar.io Turbo upload pricing and crypto methods](https://docs.ar.io/build/upload/turbo-credits)
+- [ar.io Turbo SDK free status and deployment caps](https://docs.ar.io/sdks/turbo-sdk/turboauthenticatedclient)
+- [ar.io upload verification and exact free-tier rules](https://docs.ar.io/build/upload/upload-and-verify/)
 - [Arweave live transaction price API](https://docs.arweave.org/developers/arweave-node-server/http-api)
 - [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/)
 - [Cloudflare Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
@@ -163,6 +165,7 @@ From the repository root:
 ```sh
 node --check development/token-generator/chain-capabilities.mjs
 node --check development/token-generator/pricing.mjs
+node --check development/token-generator/provider-cost-catalogue.mjs
 node --check development/token-generator/solana-token-config.mjs
 node --check development/token-generator/solana-devnet-rpc.mjs
 node --check development/token-generator/solana-devnet-wallet.mjs
