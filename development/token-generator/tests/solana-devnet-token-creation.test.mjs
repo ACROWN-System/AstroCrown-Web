@@ -5,6 +5,7 @@ import {
   SOLANA_DEVNET_TRANSACTION_OPTIONS,
   SOLANA_ACCOUNT_HEADER_SIZE,
   getMetadataAccountDataSpace,
+  supportsLegacySolanaTransactions,
   prepareSolanaDevnetTokenCreation,
   executeSolanaDevnetTokenCreation,
   inspectSolanaDevnetSubmission
@@ -32,6 +33,25 @@ test("transaction client options are pinned to the official Solana DevNet only",
     estimateResourceLimits: false,
     skipPreflight: false
   });
+});
+
+test("wallet capability gate uses connected account features and supported transaction versions", () => {
+  const legacyWallet = {
+    account: { features: ["solana:signTransaction"] },
+    supportedTransactionVersions: new Set(["legacy"])
+  };
+  const versionedOnlyWallet = {
+    account: { features: ["solana:signTransaction"] },
+    supportedTransactionVersions: new Set([0])
+  };
+  const readOnlyWallet = {
+    account: { features: [] },
+    supportedTransactionVersions: new Set()
+  };
+  assert.equal(supportsLegacySolanaTransactions(legacyWallet), true);
+  assert.equal(supportsLegacySolanaTransactions(versionedOnlyWallet), false);
+  assert.equal(supportsLegacySolanaTransactions(readOnlyWallet), false);
+  assert.equal(supportsLegacySolanaTransactions(null), false);
 });
 
 test("metadata account data space is derived from the Metaplex CreateV1 allocation delta", () => {
