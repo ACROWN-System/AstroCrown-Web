@@ -38,9 +38,10 @@ The DevNet transaction path does not request airdrops, generate or store a walle
 
 - The issuance adapter has one fixed DevNet RPC URL and re-verifies the DevNet genesis hash before signing and again before read-only recovery.
 - It rejects non-DevNet configuration, unsupported wallet transaction versions, oversized transactions, missing fee quotes and expired blockhashes.
-- The exact public signature, mint address, blockhash expiry and intended public token configuration are written to the current browser tab's session storage immediately after signing and before RPC submission. Wallet credentials, signer objects, keypairs and private keys are never stored.
+- The exact public signature, mint address, blockhash expiry and intended public token configuration are written to same-origin browser `localStorage` immediately after signing and before RPC submission. The record is available across Token Studio tabs and subsequent visits in the same browser profile. Wallet credentials, signer objects, keypairs and private keys are never stored.
+- The browser's Web Locks API is required for transaction issuance. An exclusive origin-wide lock is held across wallet signing, submission and finality polling, so two Token Studio tabs cannot start concurrent issuance flows. A tab that sees another tab's pending recovery record blocks further creation.
 - If submission or finality is uncertain, another creation is blocked. **Check previous transaction** performs a separate read-only reconciliation. The lock is cleared only when the transaction is proven failed, proven expired and unlanded, or finalized with the expected mint/metadata/supply state verified. Unknown, pending or mismatched results remain locked.
-- If browser storage is unavailable, the page reports that the public recovery information must be recorded and keeps the current page-session duplicate guard active.
+- If persistent browser storage or cross-tab locking is unavailable, the separate transaction-signing connection is refused; Token Studio will not submit a transaction that cannot be safely serialized and reconciled.
 - CI tests use local fakes and static checks. They must never submit a DevNet transaction or contact the public Solana RPC for mint creation.
 
 ## Explicitly unavailable
