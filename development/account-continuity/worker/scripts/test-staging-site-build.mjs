@@ -231,6 +231,11 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(solanaDevnetTokenCreation.includes("getInitializeMint2Instruction"));
   assert.ok(solanaDevnetTokenCreation.includes("getMintToCheckedInstruction"));
   assert.ok(solanaDevnetTokenCreation.includes("getFeeForMessage"));
+  assert.ok(solanaDevnetTokenCreation.includes("getBalance"));
+  assert.ok(solanaDevnetTokenCreation.includes("INSUFFICIENT_DEVNET_BALANCE"));
+  assert.ok(tokenGenerator.includes('id="review-wallet-balance"'));
+  assert.ok(tokenGenerator.includes('id="review-balance-status"'));
+  assert.ok(tokenComposer.includes("preparedDevnetCreation.quote.sufficientFunds !== true"));
   assert.ok(solanaDevnetTokenCreation.includes("getMinimumBalance"));
   assert.ok(solanaDevnetTokenCreation.includes("lastValidBlockHeight"));
   assert.ok(solanaDevnetTokenCreation.includes("assertIsTransactionMessageWithinSizeLimit"));
