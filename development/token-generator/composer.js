@@ -1121,7 +1121,15 @@ function renderProviderCostCatalogue() {
     item.append(append("p", row.reason, "provider-cost-reason"));
 
     for (const provider of summary.providers.filter((candidate) => candidate.featureId === row.featureId)) {
-      item.append(append("p", providerCostDetail(row.featureId, summary), "provider-cost-detail"));
+      if (row.sourceReviewStatus === "review-required") {
+        item.append(append(
+          "p",
+          "Published provider-rate details are hidden until the source review is completed. Revalidate the linked source records before relying on those rates.",
+          "provider-cost-detail"
+        ));
+      } else {
+        item.append(append("p", providerCostDetail(row.featureId, summary), "provider-cost-detail"));
+      }
       for (const sourceId of provider.sourceIds) {
         const source = summary.sources.find((entry) => entry.id === sourceId);
         if (!source) continue;

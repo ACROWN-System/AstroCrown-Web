@@ -347,11 +347,29 @@ test("cost-plus pricing remains pending until internal costs and reviewed surcha
   assert.equal(ready.amountUsd, "0.42");
 });
 
-test("catalogue readiness expires the video promotion and never creates a customer price book", () => {
-  const beforeExpiry = getProviderCostReadiness({ asOf: "2026-12-26T12:00:00Z" });
-  const afterExpiry = getProviderCostReadiness({ asOf: "2027-01-01T00:00:00Z" });
-  assert.equal(beforeExpiry.find((item) => item.featureId === "animation-generation").providerRateStatus, "temporary-promotion");
-  assert.equal(afterExpiry.find((item) => item.featureId === "animation-generation").providerRateStatus, "refresh-required");
+test("catalogue readiness expires promotions and enforces source review-by dates", () => {
+  const beforeReview = getProviderCostReadiness({ asOf: "2026-12-30T23:59:59Z" });
+  const onReviewDeadline = getProviderCostReadiness({ asOf: "2027-01-02T23:59:59Z" });
+  const afterReview = getProviderCostReadiness({ asOf: "2027-01-03T00:00:00Z" });
+  const beforeLogo = beforeReview.find((item) => item.featureId === "logo-generation");
+  const dueLogo = onReviewDeadline.find((item) => item.featureId === "logo-generation");
+  const staleLogo = afterReview.find((item) => item.featureId === "logo-generation");
+  const expiredAnimation = afterReview.find((item) => item.featureId === "animation-generation");
+  const stalePublication = afterReview.find((item) => item.featureId === "permanent-publication");
+  const staleContinuity = afterReview.find((item) => item.featureId === "token-continuity");
+
+  assert.equal(beforeLogo.sourceReviewStatus, "current");
+  assert.equal(beforeLogo.providerRateStatus, "published-metered-rate");
+  assert.equal(dueLogo.sourceReviewStatus, "current", "The inclusive review-by date remains valid for that UTC day.");
+  assert.equal(staleLogo.sourceReviewStatus, "review-required");
+  assert.equal(staleLogo.providerRateStatus, "source-review-required");
+  assert.match(staleLogo.reason, /review-by date 2027-01-02 has passed/);
+  assert.equal(expiredAnimation.sourceReviewStatus, "review-required");
+  assert.equal(expiredAnimation.providerRateStatus, "refresh-required", "An expired promotion retains its more specific status.");
+  assert.equal(stalePublication.providerRateStatus, "source-review-required");
+  assert.equal(staleContinuity.providerRateStatus, "source-review-required");
+  assert.equal(afterReview.find((item) => item.featureId === "token-generation").sourceReviewStatus, "not-applicable");
+
   const summary = getProviderCostCatalogueSummary({ asOf: "2026-12-26T12:00:00Z" });
   assert.equal(summary.customerPriceBookConfigured, false);
   assert.equal(summary.checkoutAvailable, false);
