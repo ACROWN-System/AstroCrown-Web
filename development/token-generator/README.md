@@ -86,7 +86,7 @@ npm ci --prefix development/token-generator
 npm run build --prefix development/token-generator
 ```
 
-The CI path must use the committed package lockfile. The staging qualification also runs the Worker tests, local-only D1 schema tests, restricted static-site build and published-asset regression tests. Browser qualification builds the same Token Studio bundle before building the restricted static site.
+Each clean CI and manual staging build generates an ephemeral npm lockfile from the exact direct-version pins in `package.json`, then installs that resolved tree with `npm ci` for the duration of the job. The generated lock is exposed as a short-lived CI artifact for review; it is not committed in this branch. The staging qualification also runs the Worker tests, local-only D1 schema tests, restricted static-site build and published-asset regression tests. Browser qualification builds the same Token Studio bundle before building the restricted static site.
 
 ## Official technical references
 
