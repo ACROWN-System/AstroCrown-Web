@@ -471,47 +471,53 @@ async function createDevnetToken() {
   prepareDevnetTokenButton.disabled = true;
   enableDevnetSigningButton.disabled = true;
   devnetCreationStatus.dataset.tone = "warning";
-  devnetCreationStatus.textContent = "The wallet will now be asked to sign the reviewed transaction. Do not close the page or repeat the action while submission or confirmation is in progress.";
+  devnetCreationStatus.textContent = "The wallet will now be asked to sign the reviewed transaction. A public signature reference will be saved before RPC submission. Do not repeat the action while confirmation is in progress.";
   try {
-    const result = await executeSolanaDevnetTokenCreation(prepared);
+    const result = await executeSolanaDevnetTokenCreation(prepared, {
+      onSigned: (record) => {
+        savePendingDevnetIssuance({
+          version: 1,
+          ...record
+        });
+        renderDevnetExplorerLinks(record.signature, record.mintAddress);
+      }
+    });
     if (result.signature) {
       lastDevnetSignature = result.signature;
       lastDevnetMintAddress = result.mintAddress;
       renderDevnetExplorerLinks(result.signature, result.mintAddress);
     }
     if (result.status === "verified") {
-      devnetSubmissionLocked = false;
-      sessionStorage.removeItem("astrocrown.token-studio.devnet-pending-issuance.v1");
+      clearPendingDevnetIssuance();
       devnetCreationStatus.dataset.tone = "success";
       devnetCreationStatus.textContent = "Success: the Solana DevNet transaction is finalized and the mint, metadata, configured authorities, supply and recipient token account were read back and verified. Mint: " + result.mintAddress;
     } else if (result.status === "pending") {
       devnetSubmissionLocked = true;
-      sessionStorage.setItem("astrocrown.token-studio.devnet-pending-issuance.v1", JSON.stringify({ signature:result.signature, mintAddress:result.mintAddress, network:"solana-devnet" }));
       devnetCreationStatus.dataset.tone = "warning";
-      devnetCreationStatus.textContent = "The transaction signature is known, but finality has not yet been confirmed. Do not submit again. Use the explorer link and verify the existing signature before taking another action. Signature: " + result.signature;
+      devnetCreationStatus.textContent = "The transaction signature is known, but finality has not yet been confirmed. Do not submit again. Use Check previous transaction when ready. Signature: " + result.signature;
+      renderDevnetPendingRecovery();
     } else if (result.status === "failed") {
-      devnetSubmissionLocked = false;
-      sessionStorage.removeItem("astrocrown.token-studio.devnet-pending-issuance.v1");
+      clearPendingDevnetIssuance();
       devnetCreationStatus.dataset.tone = "error";
-      devnetCreationStatus.textContent = "The DevNet network reports an on-chain transaction error. No token should be treated as created. Do not reuse this signature; inspect the explorer result before preparing a new attempt. Signature: " + result.signature;
+      devnetCreationStatus.textContent = "The DevNet network reports an on-chain transaction error. No token should be treated as created. The network fee may still have been charged. Review the explorer result before preparing another attempt. Signature: " + result.signature;
     } else {
       devnetSubmissionLocked = true;
-      sessionStorage.setItem("astrocrown.token-studio.devnet-pending-issuance.v1", JSON.stringify({ signature:result.signature, mintAddress:result.mintAddress, network:"solana-devnet" }));
       devnetCreationStatus.dataset.tone = "warning";
-      devnetCreationStatus.textContent = "The transaction was finalized, but the expected on-chain mint/metadata/supply readback could not be fully verified. Do not create another token. Mint: " + result.mintAddress + ". Signature: " + result.signature + (result.verificationError ? ". Readback: " + result.verificationError : ". Check results: " + JSON.stringify(result.verification?.checks ?? {}));
+      devnetCreationStatus.textContent = "The transaction is finalized, but the expected on-chain mint/metadata/supply readback could not be fully verified. Do not create another token. Use Check previous transaction to reconcile the existing mint. " + (result.verificationError ? result.verificationError : JSON.stringify(result.verification?.checks ?? {}));
+      renderDevnetPendingRecovery();
     }
   } catch (error) {
     if (prepared.signature) {
       devnetSubmissionLocked = true;
       lastDevnetSignature = prepared.signature;
       lastDevnetMintAddress = prepared.mintAddress;
-      sessionStorage.setItem("astrocrown.token-studio.devnet-pending-issuance.v1", JSON.stringify({ signature:prepared.signature, mintAddress:prepared.mintAddress, network:"solana-devnet" }));
-      renderDevnetExplorerLinks(prepared.signature, prepared.mintAddress);
       devnetCreationStatus.dataset.tone = "warning";
-      devnetCreationStatus.textContent = "A signature was produced. The submission/confirmation outcome needs verification before any retry. Do not create another token. " + (error instanceof Error ? error.message : "Status is uncertain.") + " Signature: " + prepared.signature;
+      devnetCreationStatus.textContent = "A signature was produced. The submission/confirmation outcome needs read-only reconciliation before any retry. Do not create another token. " + (error instanceof Error ? error.message : "Status is uncertain.") + " Signature: " + prepared.signature;
+      renderDevnetExplorerLinks(prepared.signature, prepared.mintAddress);
+      renderDevnetPendingRecovery();
     } else {
       devnetCreationStatus.dataset.tone = "error";
-      devnetCreationStatus.textContent = "Wallet signing was not completed; no transaction was submitted. " + (error instanceof Error ? error.message : "The wallet declined or could not sign.");
+      devnetCreationStatus.textContent = "The transaction was not signed or submitted. " + (error instanceof Error ? error.message : "The wallet declined or could not sign.");
       if (prepared.status === "prepared") updateDevnetCreationButton();
     }
   } finally {
@@ -524,6 +530,7 @@ async function createDevnetToken() {
       updateDevnetCreationButton();
     }
     renderDevnetIssuanceGate();
+    renderDevnetPendingRecovery();
   }
 }
 function renderDevnetWalletState() {
