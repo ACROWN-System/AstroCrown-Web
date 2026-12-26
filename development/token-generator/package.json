@@ -7,9 +7,19 @@
   },
   "dependencies": {
     "@solana/kit": "8.7.0",
-    "@solana/kit-plugin-wallet": "0.23.0"
+    "@solana/kit-plugin-wallet": "0.23.0",
+    "@solana/kit-plugin-rpc": "0.23.0",
+    "@solana-program/system": "0.16.0",
+    "@solana-program/token": "0.19.0",
+    "@metaplex-foundation/mpl-token-metadata-kit": "0.0.3"
   },
   "devDependencies": {
     "vite": "8.4.6"
+  },
+  "overrides": {
+    "@metaplex-foundation/mpl-token-metadata-kit": {
+      "@solana/kit": "$@solana/kit",
+      "@solana/program-client-core": "^8.6.0"
+    }
   }
 }
