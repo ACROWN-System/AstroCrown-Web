@@ -63,7 +63,7 @@ Official evidence:
 
 ## Provider cost catalogue and pricing gates
 
-The source-backed catalogue is implemented in `provider-cost-catalogue.mjs`. It records current vendor rates and the cost model for each candidate, but it deliberately does not populate `VERIFIED_PRICE_BOOK`. A vendor rate is not an AstroCrown customer price.
+The source-backed catalogue is implemented in `provider-cost-catalogue.mjs`. It records vendor rates and the cost model for each candidate, but it deliberately does not populate `VERIFIED_PRICE_BOOK`. A vendor rate is not an AstroCrown customer price. Each linked source's `reviewBy` date is enforced: after the inclusive UTC review date passes, the affected rate detail is hidden and readiness changes to `source-review-required` until the evidence is revalidated. Missing, malformed or future-dated source evidence also fails closed.
 
 ### Qualified cost-source candidates
 

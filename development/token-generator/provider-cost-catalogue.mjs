@@ -710,12 +710,51 @@ export function calculateCostPlusServicePrice({
   };
 }
 
+function isValidCatalogueDate(value) {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function getProviderSourceReviewState(featureId, catalogueDay) {
+  const sourceIds = [...new Set(PROVIDER_COST_CATALOGUE
+    .filter((provider) => provider.featureId === featureId)
+    .flatMap((provider) => provider.sourceIds ?? []))];
+  if (sourceIds.length === 0) return { status: "not-applicable", details: [] };
+
+  const details = [];
+  for (const sourceId of sourceIds) {
+    const source = PROVIDER_COST_SOURCES.find((item) => item.id === sourceId);
+    if (!source) {
+      details.push(sourceId + ": source record is missing");
+      continue;
+    }
+    if (!isValidCatalogueDate(source.verifiedAt)
+      || !isValidCatalogueDate(source.reviewBy)
+      || source.reviewBy < source.verifiedAt) {
+      details.push(source.title + ": verification/review date is missing or invalid");
+      continue;
+    }
+    if (source.verifiedAt > catalogueDay) {
+      details.push(source.title + ": verification date is later than the catalogue date");
+      continue;
+    }
+    if (catalogueDay > source.reviewBy) {
+      details.push(source.title + ": review-by date " + source.reviewBy + " has passed");
+    }
+  }
+  return {
+    status: details.length ? "review-required" : "current",
+    details
+  };
+}
+
 export function getProviderCostReadiness({ asOf = new Date() } = {}) {
   const date = asOf instanceof Date ? asOf : new Date(asOf);
   if (!Number.isFinite(date.getTime())) throw new TypeError("A valid catalogue date is required.");
   const day = date.toISOString().slice(0, 10);
   const videoPromotionActive = day <= "2026-12-31";
-  return [
+  const readiness = [
     {
       featureId: "logo-generation",
       providerCandidate: "OpenAI GPT Image 2.6",
@@ -775,6 +814,24 @@ export function getProviderCostReadiness({ asOf = new Date() } = {}) {
       reason: "No DEX/venue has been qualified; liquidity capital and protocol/network costs remain separate."
     }
   ];
+
+  return readiness.map((row) => {
+    const sourceReview = getProviderSourceReviewState(row.featureId, day);
+    if (sourceReview.status !== "review-required") {
+      return { ...row, sourceReviewStatus: sourceReview.status, sourceReviewDetails: [] };
+    }
+    const details = sourceReview.details.join("; ");
+    return {
+      ...row,
+      providerRateStatus: row.providerRateStatus === "refresh-required"
+        ? row.providerRateStatus
+        : "source-review-required",
+      sourceReviewStatus: "review-required",
+      sourceReviewDetails: sourceReview.details,
+      reason: "Supporting source review is required before relying on published rates: "
+        + details + ". " + row.reason
+    };
+  });
 }
 
 export function getProviderCostCatalogueSummary({ asOf = new Date() } = {}) {
