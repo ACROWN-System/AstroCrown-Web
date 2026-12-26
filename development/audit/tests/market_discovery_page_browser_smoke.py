@@ -190,7 +190,7 @@ def main() -> int:
                   len(tested_destinations) == 22 and all(item["popup_opened"] and item["details_correct"] for item in tested_destinations),
                   {"count": len(tested_destinations), "destinations": tested_destinations})
 
-            first_card = cards.first
+            first_card = coming_soon_cards.first
             first_card.click()
             page.wait_for_function("document.querySelector('#preview-dialog')?.open === true")
             destination = first_card.locator(".tile-title").inner_text()
