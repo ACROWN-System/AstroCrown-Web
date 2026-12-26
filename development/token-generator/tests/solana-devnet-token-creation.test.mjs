@@ -6,6 +6,7 @@ import {
   SOLANA_ACCOUNT_HEADER_SIZE,
   getMetadataAccountDataSpace,
   supportsLegacySolanaTransactions,
+  normalizeMetaplexPuffedString,
   prepareSolanaDevnetTokenCreation,
   executeSolanaDevnetTokenCreation,
   inspectSolanaDevnetSubmission
