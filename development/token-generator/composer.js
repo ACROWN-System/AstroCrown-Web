@@ -179,6 +179,204 @@ function renderDevnetIssuanceGate() {
     setDevnetSigningStatus("Public address connected. Enable transaction signing separately; no transaction will be signed by that action.", "neutral");
   }
 }
+function updateDevnetCreationButton() {
+  const requiresRevocationAck = preparedDevnetCreation?.config.mintAuthorityPolicy === "revoke-after-initial-mint";
+  const acknowledged = !requiresRevocationAck || acknowledgeMintRevocation.checked;
+  createDevnetTokenButton.disabled = !preparedDevnetCreation
+    || preparedDevnetCreation.status !== "prepared"
+    || !acknowledged
+    || devnetCreationInProgress
+    || devnetSubmissionLocked;
+}
+function renderDevnetExplorerLinks(signature, mintAddress) {
+  devnetIssuanceLinks.replaceChildren();
+  const addLink = (label, href) => {
+    const link = document.createElement("a");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = label;
+    devnetIssuanceLinks.append(link);
+  };
+  if (signature) addLink("Open transaction in Solana Explorer", "https://explorer.solana.com/tx/" + encodeURIComponent(signature) + "?cluster=devnet");
+  if (mintAddress) addLink("Open mint account in Solana Explorer", "https://explorer.solana.com/address/" + encodeURIComponent(mintAddress) + "?cluster=devnet");
+}
+function renderDevnetCreationReview(prepared) {
+  const { config, walletAddress, supply, quote } = prepared;
+  const text = (id, value) => { document.querySelector("#" + id).textContent = String(value); };
+  text("review-network", "Solana DevNet · official genesis hash verified");
+  text("review-identity", config.name + " (" + config.symbol + ")");
+  text("review-decimals", config.decimals);
+  text("review-supply", config.initialSupply + " " + config.symbol + " · " + supply.toString() + " base units");
+  text("review-wallet", walletAddress);
+  text("review-metadata-uri", config.metadataUri || "None · on-chain name and symbol only");
+  text("review-mint-authority", config.mintAuthorityPolicy === "revoke-after-initial-mint" ? "None · revoked in this transaction" : "Creator wallet · retained");
+  text("review-freeze-authority", config.freezeAuthority === "creator" ? "Creator wallet · retained" : "None");
+  text("review-mint-rent", formatSolFromLamports(quote.mintAccountRent));
+  text("review-metadata-rent", formatSolFromLamports(quote.metadataAccountRent));
+  text("review-ata-rent", quote.associatedTokenAccountRent > 0n ? formatSolFromLamports(quote.associatedTokenAccountRent) : "0 SOL · no recipient token account created");
+  text("review-network-fee", formatSolFromLamports(quote.networkFee));
+  text("review-total", formatSolFromLamports(quote.totalRequired));
+  text("review-expiry", "Exact fee is for this prepared legacy transaction. Quote valid through DevNet block " + prepared.lastValidBlockHeight + ". If it expires, prepare a new quote; no stale transaction will be signed.");
+  mintRevocationAcknowledgement.hidden = config.mintAuthorityPolicy !== "revoke-after-initial-mint";
+  acknowledgeMintRevocation.checked = false;
+  devnetTransactionReview.hidden = false;
+  updateDevnetCreationButton();
+}
+async function enableDevnetTransactionSigning() {
+  if (currentMode() !== "devnet" || !devnetIdentityVerified || !devnetWalletClient || devnetCreationInProgress) return;
+  const publicConnection = devnetWalletClient.wallet.getState().connected;
+  if (!publicConnection) {
+    setDevnetSigningStatus("Connect a public DevNet wallet before enabling transaction signing.", "error");
+    return;
+  }
+  if (devnetTransactionClient?.wallet.getState().connected?.account.address === publicConnection.account.address) {
+    renderDevnetIssuanceGate();
+    return;
+  }
+  disposeDevnetTransactionClient();
+  enableDevnetSigningButton.disabled = true;
+  enableDevnetSigningButton.textContent = "Requesting transaction-signing connection…";
+  setDevnetSigningStatus("Rechecking the DevNet genesis identity, then asking the selected wallet to expose its explicit transaction-signing capability. No transaction is being signed or sent.");
+  try {
+    const client = await createSolanaDevnetTransactionClient(publicConnection.wallet, publicConnection.account.address);
+    if (currentMode() !== "devnet" || !devnetIdentityVerified
+      || devnetWalletClient?.wallet.getState().connected?.account.address !== publicConnection.account.address) {
+      try { await client.wallet.disconnect(); } catch { /* stale connection is discarded */ }
+      client[Symbol.dispose]?.();
+      throw new Error("The selected network or wallet changed while the transaction-signing connection was being approved.");
+    }
+    devnetTransactionClient = client;
+    stopDevnetTransactionSubscription = client.wallet.subscribe(() => {
+      const currentAddress = devnetWalletClient?.wallet.getState().connected?.account.address;
+      const signerAddress = client.wallet.getState().connected?.account.address;
+      if (!signerAddress || signerAddress !== currentAddress || currentMode() !== "devnet") {
+        disposeDevnetTransactionClient();
+        setDevnetSigningStatus("The wallet account changed or disconnected. No pending transaction was sent; reconnect and prepare a new quote.", "warning");
+      } else {
+        renderDevnetIssuanceGate();
+      }
+    });
+    setDevnetSigningStatus("Transaction signing is enabled for this DevNet session only. No message or transaction has been signed; prepare and review a quote next.", "success");
+    renderDevnetIssuanceGate();
+  } catch (error) {
+    enableDevnetSigningButton.disabled = false;
+    setDevnetSigningStatus("Transaction-signing connection was not enabled: " + (error instanceof Error ? error.message : "Wallet approval was not completed."), "error");
+  } finally {
+    if (!devnetTransactionClient) {
+      enableDevnetSigningButton.textContent = "Enable DevNet transaction signing";
+      enableDevnetSigningButton.disabled = !devnetWalletClient?.wallet.getState().connected || currentMode() !== "devnet";
+    }
+  }
+}
+async function prepareDevnetToken() {
+  if (!devnetTransactionClient || currentMode() !== "devnet" || !devnetIdentityVerified) return;
+  if (devnetSubmissionLocked) {
+    devnetCreationStatus.dataset.tone = "warning";
+    devnetCreationStatus.textContent = "A token creation transaction has already been submitted in this page session. Do not create another token until the existing signature and mint result have been verified.";
+    return;
+  }
+  const validation = validateTokenConfiguration(configFromForm());
+  if (!validation.ok) {
+    devnetCreationStatus.dataset.tone = "error";
+    devnetCreationStatus.textContent = "Correct the token configuration errors before preparing a transaction: " + validation.errors.join(" ");
+    return;
+  }
+  const sequence = ++devnetPreparationSequence;
+  const inputSnapshot = JSON.stringify(validation.config);
+  prepareDevnetTokenButton.disabled = true;
+  devnetTransactionReview.hidden = true;
+  devnetIssuanceLinks.replaceChildren();
+  devnetCreationStatus.dataset.tone = "neutral";
+  devnetCreationStatus.textContent = "Building the exact DevNet mint, metadata, recipient-account and authority instructions. Fetching account rent and the network fee. No wallet signature or transaction submission occurs during preparation.";
+  try {
+    const prepared = await prepareSolanaDevnetTokenCreation(devnetTransactionClient, configFromForm(), devnetWalletClient.wallet.getState().connected?.account.address);
+    const latestConfig = validateTokenConfiguration(configFromForm());
+    if (sequence !== devnetPreparationSequence || currentMode() !== "devnet"
+      || !devnetIdentityVerified || !latestConfig.ok
+      || JSON.stringify(latestConfig.config) !== inputSnapshot
+      || devnetWalletClient?.wallet.getState().connected?.account.address !== prepared.walletAddress) {
+      prepared.status = "invalidated";
+      devnetCreationStatus.dataset.tone = "warning";
+      devnetCreationStatus.textContent = "The selected network, wallet or token settings changed during preparation. The quote was discarded; prepare again.";
+      return;
+    }
+    preparedDevnetCreation = prepared;
+    renderDevnetCreationReview(prepared);
+    devnetCreationStatus.dataset.tone = "success";
+    devnetCreationStatus.textContent = "Transaction prepared. Review every token setting and the live DevNet fee/rent breakdown. No wallet signature has been requested and nothing has been sent.";
+  } catch (error) {
+    devnetCreationStatus.dataset.tone = "error";
+    devnetCreationStatus.textContent = "Could not prepare the DevNet transaction: " + (error instanceof Error ? error.message : "The transaction quote failed.") + " No transaction was signed or sent.";
+  } finally {
+    if (sequence === devnetPreparationSequence) {
+      prepareDevnetTokenButton.disabled = !devnetTransactionClient || devnetSubmissionLocked || currentMode() !== "devnet";
+    }
+  }
+}
+async function createDevnetToken() {
+  const prepared = preparedDevnetCreation;
+  if (!prepared || prepared.status !== "prepared" || currentMode() !== "devnet"
+    || !devnetIdentityVerified || devnetCreationInProgress || devnetSubmissionLocked) return;
+  const latest = validateTokenConfiguration(configFromForm());
+  if (!latest.ok || JSON.stringify(latest.config) !== JSON.stringify(prepared.config)) {
+    invalidatePreparedDevnetCreation("The configuration no longer matches the quoted transaction. Prepare and review a new transaction.");
+    return;
+  }
+  if (prepared.config.mintAuthorityPolicy === "revoke-after-initial-mint" && !acknowledgeMintRevocation.checked) {
+    devnetCreationStatus.dataset.tone = "warning";
+    devnetCreationStatus.textContent = "Acknowledge the irreversible mint-authority revocation before creating this token.";
+    updateDevnetCreationButton();
+    return;
+  }
+  devnetCreationInProgress = true;
+  createDevnetTokenButton.disabled = true;
+  prepareDevnetTokenButton.disabled = true;
+  enableDevnetSigningButton.disabled = true;
+  devnetCreationStatus.dataset.tone = "warning";
+  devnetCreationStatus.textContent = "The wallet will now be asked to sign the reviewed transaction. Do not close the page or repeat the action while submission or confirmation is in progress.";
+  try {
+    const result = await executeSolanaDevnetTokenCreation(prepared);
+    if (result.signature) {
+      devnetSubmissionLocked = true;
+      renderDevnetExplorerLinks(result.signature, result.mintAddress);
+    }
+    if (result.status === "verified") {
+      devnetCreationStatus.dataset.tone = "success";
+      devnetCreationStatus.textContent = "Success: the Solana DevNet transaction is finalized and the mint, metadata, configured authorities, supply and recipient token account were read back and verified. Mint: " + result.mintAddress;
+    } else if (result.status === "pending") {
+      devnetCreationStatus.dataset.tone = "warning";
+      devnetCreationStatus.textContent = "The transaction signature is known, but finality has not yet been confirmed. Do not submit again. Use the explorer link and verify the existing signature before taking another action. Signature: " + result.signature;
+    } else if (result.status === "failed") {
+      devnetCreationStatus.dataset.tone = "error";
+      devnetCreationStatus.textContent = "The DevNet network reports an on-chain transaction error. No token should be treated as created. Do not reuse this signature; inspect the explorer result before preparing a new attempt. Signature: " + result.signature;
+    } else {
+      devnetCreationStatus.dataset.tone = "warning";
+      devnetCreationStatus.textContent = "The transaction was finalized, but the expected on-chain mint/metadata/supply readback could not be fully verified. Do not create another token. Mint: " + result.mintAddress + ". Signature: " + result.signature + (result.verificationError ? ". Readback: " + result.verificationError : ". Check results: " + JSON.stringify(result.verification?.checks ?? {}));
+    }
+  } catch (error) {
+    if (prepared.signature) {
+      devnetSubmissionLocked = true;
+      renderDevnetExplorerLinks(prepared.signature, prepared.mintAddress);
+      devnetCreationStatus.dataset.tone = "warning";
+      devnetCreationStatus.textContent = "A signature was produced. The submission/confirmation outcome needs verification before any retry. Do not create another token. " + (error instanceof Error ? error.message : "Status is uncertain.") + " Signature: " + prepared.signature;
+    } else {
+      devnetCreationStatus.dataset.tone = "error";
+      devnetCreationStatus.textContent = "Wallet signing was not completed; no transaction was submitted. " + (error instanceof Error ? error.message : "The wallet declined or could not sign.");
+      if (prepared.status === "prepared") updateDevnetCreationButton();
+    }
+  } finally {
+    devnetCreationInProgress = false;
+    if (devnetSubmissionLocked) {
+      prepareDevnetTokenButton.disabled = true;
+      createDevnetTokenButton.disabled = true;
+    } else {
+      prepareDevnetTokenButton.disabled = !devnetTransactionClient || currentMode() !== "devnet";
+      updateDevnetCreationButton();
+    }
+    renderDevnetIssuanceGate();
+  }
+}
 function renderDevnetWalletState() {
   if (!devnetWalletClient || !devnetIdentityVerified || currentMode() !== "devnet") return;
   const state = devnetWalletClient.wallet.getState();
