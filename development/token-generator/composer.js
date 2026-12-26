@@ -1065,7 +1065,7 @@ function providerCostDetail(featureId, summary) {
   }
   if (item.id === "ario-turbo-permanent-publication") {
     return "Live per-upload byte quote + $" + item.rates.perItemFeeUsd
-      + " per item + a variable top-up infrastructure fee. Each quote must match exact file bytes and check the remaining per-wallet/per-subnet free allowance (105 KiB per item, within a 10 MiB lifetime allowance). Crypto JIT payments include USDC on Solana; no payment is connected.";
+      + " per-item fee + a variable top-up infrastructure fee. Each quote must match exact file bytes, enforce the 105 KiB per-item limit, and check both wallet remaining bytes and the separate deployment/network cap from /info. Wallet free status is advisory; the upload service makes the authoritative decision. Crypto JIT payments include USDC on Solana; no payment is connected.";
   }
   if (item.id === "cloudflare-r2-standard-mirror") {
     const r = item.rates, f = item.freeTier;
