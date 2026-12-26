@@ -32,6 +32,11 @@ test("all staging/browser qualification workflows build Token Studio before copy
     assert.ok(buildPosition >= 0, relativePath + " must build the isolated Token Studio bundle");
     assert.ok(sitePosition > buildPosition, relativePath + " must build Token Studio before copying the restricted site");
   }
+  const deployScript = await readFile(resolve(workerRoot, "scripts/deploy-staging.mjs"), "utf8");
+  const tokenStudioBuildPosition = deployScript.indexOf('runNpm(["--prefix", "../../token-generator", "run", "build"]) ');
+  const restrictedSiteBuildPosition = deployScript.indexOf('runNpm(["run", "build:site"])');
+  assert.ok(tokenStudioBuildPosition >= 0, "manual Cloudflare staging deployment must build Token Studio");
+  assert.ok(restrictedSiteBuildPosition > tokenStudioBuildPosition, "manual Cloudflare staging deployment must build Token Studio before the restricted site");
 });
 
 test("Worker staging build publishes the account, Genesis and Coming Soon page-status experience", async () => {
