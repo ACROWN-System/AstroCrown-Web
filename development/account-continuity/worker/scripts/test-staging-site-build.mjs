@@ -141,6 +141,10 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   const tokenStudioPackage = JSON.parse(await readFile(resolve(tokenStudioSource, "package.json"), "utf8"));
   assert.equal(tokenStudioPackage.dependencies["@solana/kit"], "8.7.0");
   assert.equal(tokenStudioPackage.dependencies["@solana/kit-plugin-wallet"], "0.23.0");
+  assert.equal(tokenStudioPackage.dependencies["@solana/kit-plugin-rpc"], "0.23.0");
+  assert.equal(tokenStudioPackage.dependencies["@solana-program/system"], "0.16.0");
+  assert.equal(tokenStudioPackage.dependencies["@solana-program/token"], "0.19.0");
+  assert.equal(tokenStudioPackage.dependencies["@metaplex-foundation/mpl-token-metadata-kit"], "0.0.3");
   assert.equal(tokenStudioPackage.devDependencies.vite, "8.4.6");
   const tokenStudioPublishedFiles = (await readdir(resolve(publicRoot, "token-generator"))).sort();
   assert.deepEqual(tokenStudioPublishedFiles, ["assets", "index.html"], "only the bundled Token Studio page and static assets may be published");
@@ -217,10 +221,13 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "devnet-wallet-connection").state, "ENABLED");
   assert.match(stagedTokenConfig.availableActions.join(" "), /explicitly choose a compatible Solana DevNet Wallet Standard provider/i);
   assert.doesNotMatch(solanaDevnetRpc, /sendTransaction|sendRawTransaction|requestAirdrop|signTransaction/i);
+  assert.ok(solanaDevnetTokenCreation.includes("getMetadataAccountDataSpace"));
   assert.ok(solanaDevnetTokenCreation.includes("getCreateV1InstructionAsync"));
   assert.ok(solanaDevnetTokenCreation.includes("getInitializeMint2Instruction"));
   assert.ok(solanaDevnetTokenCreation.includes("getMintToCheckedInstruction"));
   assert.ok(solanaDevnetTokenCreation.includes("getFeeForMessage"));
+  assert.ok(solanaDevnetTokenCreation.includes("getMinimumBalance"));
+  assert.ok(solanaDevnetTokenCreation.includes("lastValidBlockHeight"));
   assert.ok(solanaDevnetTokenCreation.includes("assertIsTransactionMessageWithinSizeLimit"));
   assert.ok(solanaDevnetTokenCreation.includes("onSigned"));
   assert.ok(solanaDevnetTokenCreation.includes("inspectSolanaDevnetSubmission"));
