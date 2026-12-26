@@ -870,7 +870,12 @@ function renderSourcePreview(input) {
   const isProtectedPreview = input.network === "solana-mainnet-beta";
   sourcePanel.classList.toggle("is-protected", isProtectedPreview);
   sourceLinesElement.replaceChildren();
-  sourceRevision.textContent = previousSourceLines === null ? "GENERATED PREVIEW" : "LIVE · SETTINGS UPDATED";
+  const sourceChanged = previousSourceLines !== null
+    && (previousSourceLines.length !== preview.lines.length
+      || preview.lines.some((line, index) => previousSourceLines[index] !== line));
+  sourceRevision.textContent = previousSourceLines === null
+    ? "GENERATED PREVIEW"
+    : sourceChanged ? "LIVE · SOURCE UPDATED" : "LIVE · NO SOURCE CHANGE";
 
   if (!preview.ok) {
     const empty = document.createElement("span");
