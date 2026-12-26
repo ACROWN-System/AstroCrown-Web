@@ -248,7 +248,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(tokenStudioBundle.includes("solana:devnet"));
   assert.ok(tokenStudioBundle.includes("Connect "));
   assert.ok(tokenStudioBundle.includes("Create token on DevNet"));
-  assert.ok(tokenStudioBundle.includes("reconcilePendingDevnetIssuance"));
+  assert.ok(tokenStudioBundle.includes("Check previous transaction"));
   assert.doesNotMatch(tokenStudioBundle, /sourceMappingURL=/);
   assert.doesNotMatch(pricingModule, /\bfetch\s*\(/);
   assert.doesNotMatch(tokenGenerator, /name="astro-account-runtime"/);
