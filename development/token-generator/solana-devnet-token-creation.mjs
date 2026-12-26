@@ -51,11 +51,12 @@ export const MAX_FINALIZATION_POLLS = 40;
 export const FINALIZATION_POLL_INTERVAL_MS = 1500;
 
 /**
- * Metaplex CreateV1 reports its maximum byte delta for the accounts it may
- * allocate: mint data + metadata data + two 128-byte account headers.
- * Token Studio creates the mint separately, so remove the mint data and both
- * headers to recover the metadata account data space. rpcGetMinimumBalance
- * adds the one metadata account header when quoting rent.
+ * Metaplex CreateV1 reports a byte delta composed of mint data, metadata data
+ * and two 128-byte account-header allowances. Token Studio creates the classic
+ * mint separately, so remove the mint data and both header allowances to
+ * derive the metadata account's data length. getMinimumBalance passes that
+ * data length directly to getMinimumBalanceForRentExemption; it does not add
+ * another header.
  */
 export function getMetadataAccountDataSpace(createV1ByteDelta, mintDataSpace = getMintSize()) {
   if (!Number.isSafeInteger(createV1ByteDelta) || !Number.isSafeInteger(mintDataSpace)
