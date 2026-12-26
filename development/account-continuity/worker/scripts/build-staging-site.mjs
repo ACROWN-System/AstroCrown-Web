@@ -39,12 +39,7 @@ const allowlist = [
   "account-continuity/prototype/terms-of-use.html",
   "account-continuity/prototype/privacy-policy.html",
   "account-continuity/prototype/wallet-connection-terms.html",
-  "token-generator/index.html",
-  "token-generator/composer.js",
-  "token-generator/solana-token-config.mjs",
-  "token-generator/chain-capabilities.mjs",
-  "token-generator/pricing.mjs",
-  "token-generator/solana-devnet-rpc.mjs",
+
 ];
 
 await rm(publicRoot, { recursive: true, force: true });
@@ -102,27 +97,6 @@ for (const relativePath of allowlist) {
       "Genesis Programme footer navigation",
     );
     await writeFile(destination, html, "utf8");
-  } else if (relativePath === "token-generator/index.html") {
-    let html = await readFile(source, "utf8");
-    const sourceRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS</span></div>';
-    const stagingRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>STAGING · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS</span></div>';
-    html = replaceExactlyOnce(html, sourceRibbon, stagingRibbon, "Token Generator staging ribbon");
-    html = replaceExactlyOnce(html,
-      '<meta name="astro-page-environment" content="DEVELOPMENT">',
-      '<meta name="astro-page-environment" content="STAGING">',
-      "Token Generator hosting environment");
-    html = replaceExactlyOnce(html,
-      'content="token-generator-2026-12-25-v3"',
-      'content="token-generator-2026-12-25-v5"',
-      "Token Generator notice version");
-    html = updatePageStatusConfig(html, (config) => {
-      config.environment = "STAGING";
-      config.noticeVersion = "token-generator-2026-12-25-v5";
-      config.deploymentVersion = stagingBuildVersion;
-      config.readinessLabel = "STAGING · MAINNET DEFAULT · OPTIONAL DEVNET IDENTITY CHECK";
-      config.restrictedActions.push("Staging publication does not enable wallet signing, RPC access, token deployment, payments, permanent publication, external registration or liquidity.");
-    }, "Token Generator staging status");
-    await writeFile(destination, html, "utf8");
   } else if (relativePath === "coming-soon.html") {
     let html = await readFile(source, "utf8");
     if (!html.includes('name="astro-account-runtime"')) {
@@ -153,6 +127,32 @@ for (const relativePath of allowlist) {
     await cp(source, destination);
   }
 }
+
+const tokenStudioDist = join(developmentRoot, "token-generator/dist");
+const tokenStudioPublic = join(publicRoot, "token-generator");
+await cp(tokenStudioDist, tokenStudioPublic, { recursive: true });
+
+const tokenStudioHtmlSource = join(tokenStudioDist, "index.html");
+let tokenStudioHtml = await readFile(tokenStudioHtmlSource, "utf8");
+const tokenStudioSourceRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS</span></div>';
+const tokenStudioStagingRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>STAGING · MAINNET-FIRST CONFIGURATION · NO TRANSACTIONS</span></div>';
+tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml, tokenStudioSourceRibbon, tokenStudioStagingRibbon, "Token Studio staging ribbon");
+tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
+  '<meta name="astro-page-environment" content="DEVELOPMENT">',
+  '<meta name="astro-page-environment" content="STAGING">',
+  "Token Studio hosting environment");
+tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
+  'content="token-generator-2026-12-25-v3"',
+  'content="token-generator-2026-12-25-v6"',
+  "Token Studio notice version");
+tokenStudioHtml = updatePageStatusConfig(tokenStudioHtml, (config) => {
+  config.environment = "STAGING";
+  config.noticeVersion = "token-generator-2026-12-25-v6";
+  config.deploymentVersion = stagingBuildVersion;
+  config.readinessLabel = "STAGING · MAINNET DEFAULT · DEVNET IDENTITY + WALLET CONNECTION";
+  config.restrictedActions.push("Staging publication does not enable message or transaction signing, mint creation, token deployment, payments, permanent publication, external registration or liquidity.");
+}, "Token Studio staging status");
+await writeFile(join(tokenStudioPublic, "index.html"), tokenStudioHtml, "utf8");
 
 const walletLogoFiles = [
   "backpack.svg",
