@@ -190,6 +190,9 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(solanaDevnetWallet, /chain:\\s*"solana:devnet"/);
   assert.match(solanaDevnetWallet, /autoConnect:\\s*false/);
   assert.match(solanaDevnetWallet, /storage:\\s*null/);
+  assert.match(solanaDevnetWallet, /walletWithoutSigner/);
+  assert.doesNotMatch(solanaDevnetWallet, /walletSigner/);
+  assert.doesNotMatch(solanaDevnetWallet, /client\\.(?:sendTransaction|payer\\s*=|identity\\s*=)/);
   assert.doesNotMatch(solanaDevnetWallet, /signMessage|signTransaction|sendTransaction|requestAirdrop/i);
   assert.ok(tokenStudioBundles.length > 0, "the published Token Studio must include a bundled JavaScript entrypoint");
   assert.match(tokenGenerator, /<script type="module" crossorigin src="\\.\\/assets\\/[^"]+\\.js"><\\/script>/);
