@@ -38,6 +38,7 @@ const validConfig = (network = "solana-devnet", overrides = {}) => ({
 async function prepareWithMockRpc(config) {
   const payer = await generateKeyPairSigner();
   let plannedInstructions = null;
+  let quotedMessage = null;
   const client = {
     payer,
     wallet: {
@@ -76,7 +77,8 @@ async function prepareWithMockRpc(config) {
           }
         };
       },
-      getFeeForMessage() {
+      getFeeForMessage(message) {
+        quotedMessage = message;
         return { async send() { return { value: 5_000n }; } };
       },
       getBlockHeight() {
@@ -88,7 +90,7 @@ async function prepareWithMockRpc(config) {
     }
   };
   const prepared = await prepareSolanaDevnetTokenCreation(client, config, payer.address);
-  return { prepared, plannedInstructions, payer };
+  return { prepared, plannedInstructions, quotedMessage, payer };
 }
 
 test("wallet balance gate compares exact lamports without floating-point arithmetic", () => {
@@ -189,11 +191,13 @@ test("rejects invalid token configuration before contacting a wallet or RPC", as
 });
 
 test("builds a bounded classic SPL plus Metaplex transaction and quotes rent and fee without signing", async () => {
-  const { prepared, plannedInstructions, payer } = await prepareWithMockRpc(validConfig());
+  const { prepared, plannedInstructions, quotedMessage, payer } = await prepareWithMockRpc(validConfig());
   assert.equal(prepared.status, "prepared");
   assert.equal(prepared.walletAddress, payer.address);
   assert.equal(prepared.transactionMessage.lifetimeConstraint.lastValidBlockHeight, 123456n);
   assert.equal(prepared.lastValidBlockHeight, 123456n);
+  assert.equal(typeof quotedMessage, "string");
+  assert.match(quotedMessage, /^[A-Za-z0-9+/]+=*$/);
   assert.equal(plannedInstructions.length, 5);
   assert.deepEqual(plannedInstructions.map((instruction) => instruction.programAddress), [
     "11111111111111111111111111111111",
