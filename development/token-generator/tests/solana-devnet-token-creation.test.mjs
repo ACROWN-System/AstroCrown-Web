@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  SOLANA_DEVNET_TRANSACTION_OPTIONS,
+  SOLANA_ACCOUNT_HEADER_SIZE,
+  getMetadataAccountDataSpace,
+  prepareSolanaDevnetTokenCreation,
+  executeSolanaDevnetTokenCreation,
+  inspectSolanaDevnetSubmission
+} from "../solana-devnet-token-creation.mjs";
+
+const validConfig = (network = "solana-devnet", overrides = {}) => ({
+  network,
+  name: "Example Token",
+  symbol: "EXAMPLE",
+  decimals: 6,
+  initialSupply: "1000",
+  mintAuthorityPolicy: "retain",
+  freezeAuthority: "none",
+  metadataUri: "",
+  ...overrides
+});
+
+test("transaction client options are pinned to the official Solana DevNet only", () => {
+  assert.deepEqual(SOLANA_DEVNET_TRANSACTION_OPTIONS, {
+    chain: "solana:devnet",
+    autoConnect: false,
+    storage: null,
+    rpcUrl: "https://api.devnet.solana.com",
+    transactionVersion: "legacy",
+    estimateResourceLimits: false,
+    skipPreflight: false
+  });
+});
+
+test("metadata account data space is derived from the Metaplex CreateV1 allocation delta", () => {
+  assert.equal(SOLANA_ACCOUNT_HEADER_SIZE, 128);
+  // Metaplex CreateV1's fungible-token delta is mint(82) + metadata(607)
+  // + two 128-byte account headers = 945 bytes.
+  assert.equal(getMetadataAccountDataSpace(945, 82), 607);
+});
+
+test("rejects malformed or unsafe Metaplex allocation sizes", () => {
+  assert.throws(() => getMetadataAccountDataSpace(NaN), /invalid CreateV1 account-size estimate/);
+  assert.throws(() => getMetadataAccountDataSpace(945.5), /invalid CreateV1 account-size estimate/);
+  assert.throws(() => getMetadataAccountDataSpace(0), /invalid CreateV1 account-size estimate/);
+  assert.throws(() => getMetadataAccountDataSpace(200, 82), /could not be derived safely/);
+});
+
+test("refuses to prepare a Mainnet or Testnet token with the DevNet adapter", async () => {
+  await assert.rejects(
+    prepareSolanaDevnetTokenCreation({}, validConfig("solana-mainnet-beta"), "11111111111111111111111111111111"),
+    /only for the verified Solana DevNet/
+  );
+  await assert.rejects(
+    prepareSolanaDevnetTokenCreation({}, validConfig("solana-testnet"), "11111111111111111111111111111111"),
+    /only for the verified Solana DevNet/
+  );
+});
+
+test("rejects invalid token configuration before contacting a wallet or RPC", async () => {
+  await assert.rejects(
+    prepareSolanaDevnetTokenCreation({}, validConfig("solana-devnet", { name: "" }), "11111111111111111111111111111111"),
+    /Token name is required/
+  );
+});
+
+test("execution cannot proceed without a fresh prepared transaction", async () => {
+  await assert.rejects(
+    executeSolanaDevnetTokenCreation({ status: "submitted" }),
+    /No fresh prepared transaction is available/
+  );
+  await assert.rejects(
+    executeSolanaDevnetTokenCreation(null),
+    /No fresh prepared transaction is available/
+  );
+});
+
+test("read-only recovery rejects malformed signatures, mint addresses and expiry before network access", async () => {
+  const base = {
+    version: 1,
+    network: "solana-devnet",
+    signature: "invalid",
+    mintAddress: "11111111111111111111111111111111",
+    lastValidBlockHeight: "123456",
+    expected: {
+      walletAddress: "11111111111111111111111111111111",
+      config: validConfig()
+    }
+  };
+  await assert.rejects(inspectSolanaDevnetSubmission(base), /transaction signature is invalid/);
+  await assert.rejects(
+    inspectSolanaDevnetSubmission({ ...base, signature: "1".repeat(64), mintAddress: "invalid" }),
+    /mint address is invalid/
+  );
+  await assert.rejects(
+    inspectSolanaDevnetSubmission({ ...base, signature: "1".repeat(64), lastValidBlockHeight: 123456 }),
+    /blockhash expiry is invalid/
+  );
+  await assert.rejects(
+    inspectSolanaDevnetSubmission({ ...base, signature: "1".repeat(64), lastValidBlockHeight: "1e6" }),
+    /blockhash expiry is invalid/
+  );
+});
