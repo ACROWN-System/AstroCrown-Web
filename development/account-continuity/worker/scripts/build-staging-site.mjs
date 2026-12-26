@@ -113,11 +113,11 @@ for (const relativePath of allowlist) {
       "Token Generator hosting environment");
     html = replaceExactlyOnce(html,
       'content="token-generator-2026-12-25-v3"',
-      'content="token-generator-2026-12-25-v4"',
+      'content="token-generator-2026-12-25-v5"',
       "Token Generator notice version");
     html = updatePageStatusConfig(html, (config) => {
       config.environment = "STAGING";
-      config.noticeVersion = "token-generator-2026-12-25-v4";
+      config.noticeVersion = "token-generator-2026-12-25-v5";
       config.deploymentVersion = stagingBuildVersion;
       config.readinessLabel = "STAGING · MAINNET DEFAULT · MULTICHAIN CONFIGURATION PREVIEW";
       config.restrictedActions.push("Staging publication does not enable wallet signing, RPC access, token deployment, payments, permanent publication, external registration or liquidity.");
