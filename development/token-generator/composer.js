@@ -311,7 +311,7 @@ function renderDevnetIssuanceGate() {
   devnetTransactionControls.hidden = !activeSigner;
   enableDevnetSigningButton.disabled = activeSigner || devnetCreationInProgress;
   enableDevnetSigningButton.textContent = activeSigner ? "DevNet transaction signing enabled" : "Enable DevNet transaction signing";
-  prepareDevnetTokenButton.disabled = !activeSigner || devnetCreationInProgress;
+  prepareDevnetTokenButton.disabled = !activeSigner || devnetCreationInProgress || devnetSubmissionLocked;
   if (!activeSigner && !devnetCreationInProgress) {
     setDevnetSigningStatus("Public address connected. Enable transaction signing separately; no transaction will be signed by that action.", "neutral");
   }
@@ -644,6 +644,7 @@ async function verifySelectedDevnet() {
     devnetNetworkStatus.textContent = "Verified: the endpoint identifies as Solana DevNet. Read-only check completed at "
       + new Date(result.checkedAt).toLocaleString() + ". You may now choose a wallet for a public-address-only connection.";
     devnetIdentityVerified = true;
+    renderDevnetPendingRecovery();
     initializeDevnetWalletClient();
   } catch (error) {
     if (sequence !== devnetCheckSequence || currentMode() !== "devnet") return;
