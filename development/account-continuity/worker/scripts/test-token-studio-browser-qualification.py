@@ -313,6 +313,35 @@ def main() -> int:
             assert rpc_methods == [], "Provider catalogue rendering must not invoke blockchain RPC."
             record("Source-backed provider rates and quote blockers render without a live provider call or payment path.")
 
+            simulator = page.locator("#liquidity-simulation-result")
+            page.locator("#sim-asset-a-symbol").fill("TEST-A")
+            page.locator("#sim-asset-b-symbol").fill("TEST-B")
+            page.locator("#sim-decimals-a").fill("0")
+            page.locator("#sim-decimals-b").fill("0")
+            page.locator("#sim-reserve-a").fill("100000")
+            page.locator("#sim-reserve-b").fill("200000")
+            page.locator("#sim-amount-in").fill("1000")
+            page.locator("#sim-pool-fee-bps").fill("25")
+            page.locator("#sim-slippage-bps").fill("100")
+            page.locator("#sim-direction").select_option("a-to-b")
+            page.locator("#simulate-swap-button").click()
+            simulator.wait_for(state="visible", timeout=10000)
+            simulator_copy = simulator.inner_text()
+            assert "1974 TEST-B" in simulator_copy
+            assert "3 TEST-A" in simulator_copy
+            assert "1.00%" in simulator_copy
+            assert "1954 TEST-B" in simulator_copy
+            assert rpc_methods == [], "The local liquidity simulator must not invoke blockchain RPC."
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            record("The default local liquidity simulator calculates exact base-unit swap output without wallet, RPC or transaction access.")
+
+            page.locator("#sim-reserve-a").fill("0")
+            page.locator("#simulate-swap-button").click()
+            assert "greater than zero" in simulator.inner_text()
+            assert rpc_methods == [], "Invalid local simulation input must not invoke blockchain RPC."
+            record("The local simulator rejects invalid reserves and still performs no blockchain RPC.")
+
             verify_button = page.locator("#verify-devnet-button")
             assert page.locator('input[name="operating-mode"][value="mainnet"]').is_checked()
             assert verify_button.is_disabled(), "DevNet identity verification must be disabled in Mainnet mode."

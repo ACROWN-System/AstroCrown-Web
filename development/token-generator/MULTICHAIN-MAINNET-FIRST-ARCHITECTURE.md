@@ -103,6 +103,24 @@ AstroCrown Directory publication, permanent file publication and third-party reg
 
 Liquidity provision, external exchange registration and swap routing remain optional capabilities with their own costs, risks and readiness gates. A user must not have to buy those features merely to create a token or declare its reference price.
 
+### Local swap simulation and external venue boundaries
+
+The default no-provider swap-testing path is the AstroCrown Liquidity Simulator. It is a local-only constant-product model (x × y = k) using user-entered virtual reserves and asset labels. It uses BigInt base-unit arithmetic, explicitly separates pool-fee rounding from curve price impact, and reports modeled output, minimum output at the selected slippage cap and post-swap virtual reserves. It is not a market-price feed, external quote, token mint, pool creation or executable trade. It does not use a wallet, RPC, external API, real liquidity or network transaction.
+
+This simulator is intentionally independent from the optional paid Liquidity or exchange integration line item. Creating or declaring a token price does not create liquidity, and using a local simulator does not satisfy an external venue integration.
+
+Solana environment qualification must not conflate wallet network support with DEX program deployment:
+
+| Candidate | Mainnet | DevNet | Solana Testnet | Product decision |
+|---|---|---|---|---|
+| Orca Whirlpools | Documented | Documented DevNet swap example and sample pool | Not qualified | First external DevNet venue candidate; no adapter is integrated |
+| Raydium | Documented | Documented, but official quick start warns DevNet liquidity is sparse | Not qualified | Secondary DevNet candidate; require pool and liquidity verification |
+| Jupiter Swap API V2 | Production Solana routing documented | No DevNet path qualified in reviewed V2 transaction route | No Testnet path qualified | Retain as a later Mainnet candidate; do not use it as the DevNet/Testnet test route |
+
+Solana DevNet is the application-development target. Solana Testnet is primarily for validator, software-release and network stress testing; its public RPC does not provide the ordinary requestAirdrop flow, and it may reset. A wallet may support both DevNet and Testnet without the desired DEX program being deployed on both. Therefore the Testnet selector remains a configuration preview only; it must not advertise Testnet swaps, pools or token issuance until separate evidence exists.
+
+Before an external DevNet venue is enabled, qualify its exact program deployment, cluster genesis, pool lookup/state, token mint and decimal validation, quote arithmetic, fee schedule, slippage and price-impact disclosure, additional account/rent requirements, wallet signing review, finality, failure recovery and finalized on-chain readback. Mainnet routing, testnet network testing, local simulation and live DevNet execution are four distinct capabilities.
+
 ## 8. Isolation and staging boundary
 
 The Token Generator remains independent of the existing account and Genesis Worker, D1 identifiers, treasury, payment acceptance and credentials. Do not reuse the pinned account staging D1 or Genesis data stores for token generation, orders, quote records or financial accounting.

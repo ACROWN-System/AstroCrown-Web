@@ -3,6 +3,7 @@ import { getNetworkId, getSelectableChains, getCandidateChains, OPERATING_MODES 
 import { buildFeatureQuote, parseAssetAmount } from "./pricing.mjs";
 import { getAssetFormatCompatibility, ASSET_COMPATIBILITY_SOURCES } from "./asset-compatibility.mjs";
 import { getProviderCostCatalogueSummary, getProviderCostReadiness } from "./provider-cost-catalogue.mjs";
+import { simulateConstantProductSwap, parseTokenUnits, formatTokenUnits, formatBasisPoints } from "./liquidity-simulator.mjs";
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
 import { createSolanaDevnetWalletClient } from "./solana-devnet-wallet.mjs";
 import {
@@ -50,6 +51,8 @@ const assetCompatibilityDetails = document.querySelector("#asset-compatibility-d
 const assetCompatibilityCaveat = document.querySelector("#asset-compatibility-caveat");
 const quoteSummary = document.querySelector("#quote-summary");
 const providerCostCatalogue = document.querySelector("#provider-cost-catalogue");
+const simulateSwapButton = document.querySelector("#simulate-swap-button");
+const liquiditySimulationResult = document.querySelector("#liquidity-simulation-result");
 const saveButton = document.querySelector("#save-config-button");
 const saveStatus = document.querySelector("#save-status");
 const verifyDevnetButton = document.querySelector("#verify-devnet-button");
@@ -1151,6 +1154,98 @@ function renderProviderCostCatalogue() {
   ));
 }
 
+function simulationInteger(input, label, maximum) {
+  const value = input.value.trim();
+  if (!/^\d+$/.test(value)) throw new Error(label + " must be a whole number.");
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > maximum) {
+    throw new Error(label + " must be between 0 and " + maximum + ".");
+  }
+  return parsed;
+}
+
+function simulationSymbol(input, label) {
+  const value = input.value.trim().toUpperCase();
+  if (!/^[A-Z0-9._-]{1,12}$/.test(value)) {
+    throw new Error(label + " must be 1–12 letters, numbers, dots, underscores or hyphens.");
+  }
+  return value;
+}
+
+function renderLiquiditySimulationRow(labelText, valueText) {
+  const row = document.createElement("div");
+  row.className = "quote-total";
+  const label = document.createElement("span");
+  label.textContent = labelText;
+  const value = document.createElement("strong");
+  value.textContent = valueText;
+  row.append(label, value);
+  liquiditySimulationResult.append(row);
+}
+
+function runLiquiditySimulation() {
+  liquiditySimulationResult.replaceChildren();
+  try {
+    const symbolA = simulationSymbol(document.querySelector("#sim-asset-a-symbol"), "Asset A symbol");
+    const symbolB = simulationSymbol(document.querySelector("#sim-asset-b-symbol"), "Asset B symbol");
+    const decimalsA = simulationInteger(document.querySelector("#sim-decimals-a"), "Asset A decimals", 18);
+    const decimalsB = simulationInteger(document.querySelector("#sim-decimals-b"), "Asset B decimals", 18);
+    const feeBps = simulationInteger(document.querySelector("#sim-pool-fee-bps"), "Model pool fee", 9_999);
+    const slippageBps = simulationInteger(document.querySelector("#sim-slippage-bps"), "Slippage cap", 9_999);
+    const direction = document.querySelector("#sim-direction").value;
+    const reserveA = parseTokenUnits(document.querySelector("#sim-reserve-a").value, decimalsA);
+    const reserveB = parseTokenUnits(document.querySelector("#sim-reserve-b").value, decimalsB);
+    const amount = document.querySelector("#sim-amount-in").value;
+    const inputIsA = direction === "a-to-b";
+    const inputSymbol = inputIsA ? symbolA : symbolB;
+    const outputSymbol = inputIsA ? symbolB : symbolA;
+    const inputDecimals = inputIsA ? decimalsA : decimalsB;
+    const outputDecimals = inputIsA ? decimalsB : decimalsA;
+    const result = simulateConstantProductSwap({
+      reserveIn: inputIsA ? reserveA : reserveB,
+      reserveOut: inputIsA ? reserveB : reserveA,
+      amountIn: parseTokenUnits(amount, inputDecimals),
+      feeBps,
+      slippageBps
+    });
+
+    renderLiquiditySimulationRow(
+      "Model output",
+      formatTokenUnits(result.outputAmountUnits, outputDecimals) + " " + outputSymbol
+    );
+    renderLiquiditySimulationRow(
+      "Pool fee retained in the model reserve",
+      formatTokenUnits(result.poolFeeUnits, inputDecimals) + " " + inputSymbol
+    );
+    renderLiquiditySimulationRow(
+      "Curve price impact (excluding the fee)",
+      formatBasisPoints(result.priceImpactBps)
+    );
+    renderLiquiditySimulationRow(
+      "Minimum output at the configured slippage cap",
+      formatTokenUnits(result.minimumOutputUnits, outputDecimals) + " " + outputSymbol
+    );
+    renderLiquiditySimulationRow(
+      "Input reserve after the simulated swap",
+      formatTokenUnits(result.inputReserveAfterUnits, inputDecimals) + " " + inputSymbol
+    );
+    renderLiquiditySimulationRow(
+      "Output reserve after the simulated swap",
+      formatTokenUnits(result.outputReserveAfterUnits, outputDecimals) + " " + outputSymbol
+    );
+    const note = document.createElement("p");
+    note.className = "candidate-note";
+    note.textContent = "Calculated locally from the virtual reserves you entered. This is a constant-product model, not an external DEX quote or observed market price. No wallet, RPC, real token or transaction was used.";
+    liquiditySimulationResult.append(note);
+  } catch (error) {
+    const message = document.createElement("p");
+    message.className = "quote-note";
+    message.setAttribute("role", "alert");
+    message.textContent = error instanceof Error ? error.message : "The local liquidity simulation could not be calculated.";
+    liquiditySimulationResult.append(message);
+  }
+}
+
 function renderQuote() {
   const quote = buildFeatureQuote({
     optionalSelections:selectedFeatures(),
@@ -1343,6 +1438,7 @@ declaredPriceToggle.addEventListener("change", render);
 declaredPriceInput.addEventListener("input", render);
 declaredCurrency.addEventListener("change", render);
 featureInputs.forEach((input) => input.addEventListener("change", render));
+simulateSwapButton.addEventListener("click", runLiquiditySimulation);
 logoFormatInput.addEventListener("change", render);
 animationFormatInput.addEventListener("change", render);
 composeButton.addEventListener("click", () => playbackTimer !== null ? clearPlayback() : startPlayback());

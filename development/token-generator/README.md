@@ -120,6 +120,33 @@ Official sources:
 - [Cloudflare Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
 - [Pinata plans](https://pinata.cloud/pricing)
 
+## Local liquidity simulator
+
+Token Studio includes an AstroCrown Liquidity Simulator as its local, no-provider swap-testing path. It models an exact-input constant-product pool using user-supplied virtual reserves and asset symbols. The simulation is independent of token creation and is not a real DEX, live pool, market-price source, executable quote or liquidity service.
+
+The simulator:
+- accepts user-entered asset labels and 0–18 decimal precision for each side;
+- parses human amounts into exact integer base units and performs every calculation with JavaScript BigInt;
+- applies a configurable model fee in basis points, with the example default clearly labeled as an assumption rather than a venue quote;
+- keeps the modeled pool fee in the input-side reserve, rounds token output down, and reports fee, curve price impact (excluding the fee), minimum model output at the configured slippage cap and simulated post-trade reserves;
+- rejects malformed amounts, excess decimal precision, zero reserves, invalid fee/slippage ranges and trades that round to zero output.
+
+The model uses:
+
+- net input = floor(input × (10,000 − fee basis points) / 10,000);
+- output = floor(output reserve × net input / (input reserve + net input)).
+
+This is a deterministic educational CPMM model, not a live quote. Asset labels are not mint addresses and reserves are not read from any chain. The simulator makes no network request, does not connect or sign with a wallet, does not change a token configuration, does not persist a pool and cannot submit a transaction. A simulation result must never be represented as a market price or available liquidity.
+
+### External Solana DevNet venues
+
+Current documentation supports a cautious DevNet-first integration sequence:
+- Orca Whirlpools documents a DevNet swap example and sample DevNet pool. It is a research-qualified candidate, not integrated.
+- Raydium's quick start documents DevNet operation but warns that DevNet seed liquidity is sparse and may require creating pools with test assets. It is a research-qualified candidate, not integrated.
+- Solana Testnet is intended primarily for validator and network stress testing. No Testnet DEX venue has been qualified for this product.
+- Jupiter's current Swap API V2 is a production Solana routing candidate, but the reviewed transaction-landing route is Mainnet-specific. No DevNet/Testnet integration is claimed.
+
+External DEX integration remains a separate feature and must independently verify cluster identity, deployed program addresses, pool state, token mint/decimals, quote and slippage calculations, wallet transaction review, rent/network fees, finality and readback. The local simulator does not satisfy any of those gates.
 ## Transaction safety and recovery
 
 - The issuance adapter has one fixed DevNet RPC URL and re-verifies the DevNet genesis hash before signing and again before read-only recovery.
@@ -166,6 +193,7 @@ From the repository root:
 node --check development/token-generator/chain-capabilities.mjs
 node --check development/token-generator/pricing.mjs
 node --check development/token-generator/provider-cost-catalogue.mjs
+node --check development/token-generator/liquidity-simulator.mjs
 node --check development/token-generator/solana-token-config.mjs
 node --check development/token-generator/solana-devnet-rpc.mjs
 node --check development/token-generator/solana-devnet-wallet.mjs
@@ -186,3 +214,5 @@ Each clean CI and manual staging build generates an ephemeral npm lockfile from 
 - [Solana DevNet cluster and public RPC guidance](https://solana.com/developers/docs/references/clusters)
 - [Solana RPC: getGenesisHash](https://solana.com/developers/docs/rpc/http/getgenesishash)
 - [Solana Kit: sending transactions](https://www.solanakit.com/docs/guides/sending-transactions)
+- [Orca Whirlpools: executing a DevNet token swap](https://docs.orca.so/developers/sdks/trade)
+- [Raydium: DevNet quick start and liquidity notes](https://docs.raydium.io/quick-start)
