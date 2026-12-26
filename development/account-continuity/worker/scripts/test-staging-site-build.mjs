@@ -336,6 +336,11 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(solanaDevnetWallet.includes("storage: null"));
   assert.ok(solanaDevnetWallet.includes("walletSigner"));
   assert.ok(!solanaDevnetWallet.includes("walletWithoutSigner"));
+  assert.match(tokenComposer, /function initializeDevnetWalletClient\(\)/);
+  assert.match(tokenComposer, /async function connectDevnetWallet\(wallet\)/);
+  assert.match(tokenComposer, /client\.wallet\.subscribe\(renderDevnetWalletState\)/);
+  assert.match(tokenComposer, /await client\.wallet\.connect\(wallet\)/);
+  assert.doesNotMatch(tokenComposer, /separately enable transaction signing|separate transaction-signing setup step|public-address-only connection/);
   assert.ok(!/client\.(?:sendTransaction|payer\s*=|identity\s*=)/.test(solanaDevnetWallet));
   assert.doesNotMatch(solanaDevnetWallet, /signMessage|signTransaction|sendTransaction|requestAirdrop/i);
   assert.ok(tokenStudioBundles.length > 0, "the published Token Studio must include a bundled JavaScript entrypoint");

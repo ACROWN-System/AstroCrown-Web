@@ -675,6 +675,42 @@ function disposeDevnetWalletClient() {
     }
   }
 }
+async function connectDevnetWallet(wallet) {
+  const client = devnetWalletClient;
+  if (!client || !devnetIdentityVerified || currentMode() !== "devnet") return;
+  const sequence = ++devnetWalletSequence;
+  for (const button of devnetWalletList.querySelectorAll("button")) button.disabled = true;
+  setDevnetWalletStatus("Waiting for " + wallet.name + " to approve the wallet connection.");
+  try {
+    await client.wallet.connect(wallet);
+    if (sequence !== devnetWalletSequence || !devnetIdentityVerified || currentMode() !== "devnet") {
+      await client.wallet.disconnect();
+      return;
+    }
+    renderDevnetWalletState();
+  } catch (error) {
+    if (sequence !== devnetWalletSequence || !devnetIdentityVerified || currentMode() !== "devnet") return;
+    renderDevnetWalletState();
+    const message = error instanceof Error ? error.message : "The wallet connection was not approved.";
+    setDevnetWalletStatus("Wallet connection was not completed: " + message, "error");
+  }
+}
+function initializeDevnetWalletClient() {
+  if (!devnetIdentityVerified || currentMode() !== "devnet") return;
+  try {
+    devnetWalletClient = createSolanaDevnetWalletClient();
+    devnetWalletPanel.hidden = false;
+    stopDevnetWalletSubscription = devnetWalletClient.wallet.subscribe(renderDevnetWalletState);
+    renderDevnetWalletState();
+  } catch (error) {
+    devnetWalletPanel.hidden = false;
+    setDevnetWalletStatus(
+      "The Solana DevNet wallet layer could not be initialized. No wallet was connected. "
+      + (error instanceof Error ? error.message : "The wallet layer is unavailable."),
+      "error"
+    );
+  }
+}
 function resetDevnetIdentityCheck() {
   devnetCheckSequence += 1;
   devnetCheckInProgress = false;
@@ -699,7 +735,7 @@ async function verifySelectedDevnet() {
     if (sequence !== devnetCheckSequence || currentMode() !== "devnet") return;
     devnetNetworkStatus.dataset.tone = "success";
     devnetNetworkStatus.textContent = "Verified: the endpoint identifies as Solana DevNet. Read-only check completed at "
-      + new Date(result.checkedAt).toLocaleString() + ". You may now choose a wallet for a public-address-only connection.";
+      + new Date(result.checkedAt).toLocaleString() + ". You may now choose a wallet for a wallet session.";
     devnetIdentityVerified = true;
     renderDevnetPendingRecovery();
     initializeDevnetWalletClient();
@@ -864,7 +900,7 @@ function renderModeAndChain() {
     ? "Mainnet is the default configuration target only. Token Studio does not authorize or perform Mainnet transactions."
     : mode === "testnet"
       ? "Testnet is a separate configuration target. Token issuance remains unavailable until its own identity, wallet, fee, transaction and recovery path is qualified."
-      : "DevNet is the only live issuance environment currently enabled. Verify the official cluster, connect a wallet, separately enable transaction signing, review the quote and explicitly confirm token creation.";
+      : "DevNet is the only live issuance environment currently enabled. Verify the official cluster, select a compatible wallet, review the exact quote and explicitly confirm token creation. The wallet requests a transaction signature only for that final action.";
   document.querySelector("#deployment-mode-title").textContent = mode === "devnet"
     ? "DevNet token creation"
     : mode[0].toUpperCase() + mode.slice(1) + " deployment";
@@ -872,7 +908,7 @@ function renderModeAndChain() {
     ? "Mainnet remains configuration-only. No wallet transaction signing, network fee quote, token creation or deployment is enabled."
     : mode === "testnet"
       ? "Testnet remains configuration-only. It does not create or convert a Mainnet token; a dedicated Testnet adapter and independent qualification are still required."
-      : "Solana DevNet supports gated Classic SPL fungible-token creation with Metaplex metadata. It requires explicit cluster verification, public-wallet connection, a separate transaction-signing setup step, an exact live fee/rent/balance review and a final Create token confirmation. The wallet's actual transaction-signature prompt appears only after that final confirmation. DevNet assets have no real-world value.";
+      : "Solana DevNet supports gated Classic SPL fungible-token creation with Metaplex metadata. It requires explicit cluster verification, one compatible wallet connection, an exact live fee/rent/balance review and a final Create token confirmation. The wallet's transaction-signature prompt appears only after that final confirmation. DevNet assets have no real-world value.";
   document.querySelector("#selected-chain-label").textContent = getSelectableChains().map((item) => item.label).join(", ") + " · Solana DevNet issuance only";
 }
 function renderDeclaredPrice() {
@@ -1177,7 +1213,7 @@ function render() {
     renderPlan(currentPlan);
     highlightStep(-1);
     updateStatus(input.network === "solana-devnet"
-      ? "Configuration valid · live DevNet issuance is available after identity, wallet, signing and transaction review gates"
+      ? "Configuration valid · DevNet issuance is available after identity verification, wallet selection, exact transaction review and explicit confirmation"
       : "Configuration valid · local configuration preview only · no transaction created", "success");
   } else {
     renderPlan({ok:false});
