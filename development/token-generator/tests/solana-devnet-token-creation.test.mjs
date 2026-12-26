@@ -9,6 +9,7 @@ import {
   normalizeMetaplexPuffedString,
   classifySolanaSignatureStatus,
   getMetaplexFungibleTokenStandard,
+  hasSufficientDevnetBalance,
   prepareSolanaDevnetTokenCreation,
   executeSolanaDevnetTokenCreation,
   inspectSolanaDevnetSubmission
@@ -24,6 +25,14 @@ const validConfig = (network = "solana-devnet", overrides = {}) => ({
   freezeAuthority: "none",
   metadataUri: "",
   ...overrides
+});
+
+test("wallet balance gate compares exact lamports without floating-point arithmetic", () => {
+  assert.equal(hasSufficientDevnetBalance(1_000_000_000n, 1_000_000_000n), true);
+  assert.equal(hasSufficientDevnetBalance(1_000_000_001n, 1_000_000_000n), true);
+  assert.equal(hasSufficientDevnetBalance(999_999_999n, 1_000_000_000n), false);
+  assert.equal(hasSufficientDevnetBalance("0", "1"), false);
+  assert.equal(hasSufficientDevnetBalance("not-a-number", "1"), false);
 });
 
 test("transaction client options are pinned to the official Solana DevNet only", () => {
