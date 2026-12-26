@@ -32,6 +32,15 @@ test("all staging/browser qualification workflows build Token Studio before copy
     assert.ok(buildPosition >= 0, relativePath + " must build the isolated Token Studio bundle");
     assert.ok(sitePosition > buildPosition, relativePath + " must build Token Studio before copying the restricted site");
   }
+  const browserWorkflow = await readFile(resolve(repositoryRoot, ".github/workflows/account-browser-wallet-qualification.yml"), "utf8");
+  assert.ok(browserWorkflow.includes("python scripts/test-token-studio-browser-qualification.py"),
+    "Chromium wallet qualification must exercise the Token Studio DevNet UI");
+  const tokenStudioBrowserTest = await readFile(resolve(workerRoot, "scripts/test-token-studio-browser-qualification.py"), "utf8");
+  assert.match(tokenStudioBrowserTest, /getGenesisHash/);
+  assert.match(tokenStudioBrowserTest, /getFeeForMessage/);
+  assert.match(tokenStudioBrowserTest, /signTransaction/);
+  assert.match(tokenStudioBrowserTest, /transaction_submissions/);
+  assert.match(tokenStudioBrowserTest, /EXPECTED_GENESIS_HASH/);
   const deployScript = await readFile(resolve(workerRoot, "scripts/deploy-staging.mjs"), "utf8");
   const tokenStudioBuildPosition = deployScript.indexOf('runNpm(["--prefix", "../../token-generator", "run", "build"])');
   const restrictedSiteBuildPosition = deployScript.indexOf('runNpm(["run", "build:site"])');
