@@ -1030,7 +1030,7 @@ function restoreLocalSnapshot() {
       modeInputs.forEach((input) => { input.checked = input.value === snapshot.mode; });
     }
     const token = snapshot.token ?? {};
-    for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority"]) {
+    for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"]) {
       if (typeof token[key] === "string" && fields[key]) fields[key].value = token[key];
     }
     if (Number.isInteger(token.decimals) && token.decimals >= 0 && token.decimals <= 9) fields.decimals.value = String(token.decimals);
