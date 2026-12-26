@@ -138,7 +138,7 @@ def main() -> int:
             check("The 11 unfinished discovery cards lead to Coming Soon",
                   coming_soon_cards.count() == 11, {"cards": coming_soon_cards.count()})
             check("The Token Studio discovery card opens the public DevNet beta",
-                  token_studio_card.count() == 1 and "Public DevNet beta" in token_studio_card.inner_text())
+                  token_studio_card.count() == 1 and "Public DevNet beta" in (token_studio_card.locator(".tile-status").text_content() or ""))
             check("Desktop, mobile and feature-card navigation open Token Studio directly",
                   token_studio_links.count() == 3, {"links": token_studio_links.count()})
             check("All 22 unfinished Home navigation links lead to Coming Soon",
