@@ -4,6 +4,7 @@ import {
   compileTransactionMessage,
   assertIsTransactionMessageWithinSizeLimit,
   getBase64Encoder,
+  setTransactionMessageLifetimeUsingBlockhash,
   some,
   getSignatureFromTransaction,
   getBase64EncodedWireTransaction,
@@ -74,6 +75,29 @@ export function classifySolanaSignatureStatus(status) {
   if (!status) return "unknown";
   if (status.confirmationStatus !== "finalized") return "pending";
   return status.err ? "failed" : "finalized";
+}
+
+/**
+ * A transaction cannot be signed on the strength of a missing recovery record.
+ * Before signing, absence of a record is required; after signing, the exact
+ * public recovery record must already be persisted and match the signed output.
+ */
+export function isDevnetIssuanceRecoveryAuthorized({
+  requireRecoveryRecord = false,
+  storageValue,
+  pendingRecord,
+  signature,
+  mintAddress
+}) {
+  if (!requireRecoveryRecord) {
+    return storageValue === null && pendingRecord === null;
+  }
+  if (!pendingRecord || typeof storageValue !== "string") return false;
+  return storageValue === JSON.stringify(pendingRecord)
+    && pendingRecord.signature === signature
+    && pendingRecord.mintAddress === mintAddress
+    && pendingRecord.network === "solana-devnet"
+    && pendingRecord.version === 1;
 }
 
 /**
@@ -232,14 +256,18 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
     }));
   }
 
-  const transactionMessage = await client.planTransaction(instructions);
+  const plannedMessage = await client.planTransaction(instructions);
+  const { value: latestBlockhash } = await client.rpc.getLatestBlockhash({
+    commitment: "confirmed"
+  }).send();
+  const transactionMessage = setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, plannedMessage);
   assertIsTransactionMessageWithinSizeLimit(transactionMessage);
   const compiledMessage = compileTransactionMessage(transactionMessage);
   const base64Message = getBase64Encoder().encode(compiledMessage.messageBytes);
   const feeResponse = await client.rpc.getFeeForMessage(base64Message, { commitment: "confirmed" }).send();
   if (feeResponse.value === null) throw new Error("The DevNet RPC could not return a fee for this exact prepared transaction. No transaction was signed or sent.");
 
-  const lastValidBlockHeight = transactionMessage.lifetimeConstraint?.lastValidBlockHeight;
+  const lastValidBlockHeight = latestBlockhash.lastValidBlockHeight;
   if (lastValidBlockHeight === undefined || lastValidBlockHeight === null) {
     throw new Error("The prepared transaction has no verifiable blockhash expiry. No transaction was signed or sent.");
   }
@@ -351,7 +379,7 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
     prepared.status = "expired";
     throw new Error("The quoted transaction expired. Refresh the quote and review it again; no wallet signature was requested.");
   }
-  if (typeof isAuthorized === "function" && !isAuthorized()) {
+  if (!isAuthorized({ requireRecoveryRecord: false })) {
     prepared.status = "invalidated";
     throw new Error("The selected DevNet session is no longer authorized for this transaction. No wallet signature was requested.");
   }
@@ -407,7 +435,7 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
       recoverySaved: false
     };
   }
-  if (!isAuthorized()) {
+  if (!isAuthorized({ requireRecoveryRecord: true })) {
     prepared.status = "signed-not-submitted";
     return {
       status: "signed-not-submitted",
