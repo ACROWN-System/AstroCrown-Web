@@ -380,9 +380,11 @@ function updateDevnetCreationButton() {
   const acknowledged = !requiresRevocationAck || acknowledgeMintRevocation.checked;
   createDevnetTokenButton.disabled = !preparedDevnetCreation
     || preparedDevnetCreation.status !== "prepared"
+    || preparedDevnetCreation.quote.sufficientFunds !== true
     || !acknowledged
     || devnetCreationInProgress
-    || devnetSubmissionLocked;
+    || devnetSubmissionLocked
+    || pendingDevnetIssuance;
 }
 function renderDevnetExplorerLinks(signature, mintAddress) {
   devnetIssuanceLinks.replaceChildren();
@@ -412,6 +414,10 @@ function renderDevnetCreationReview(prepared) {
   text("review-metadata-rent", formatSolFromLamports(quote.metadataAccountRent));
   text("review-ata-rent", quote.associatedTokenAccountRent > 0n ? formatSolFromLamports(quote.associatedTokenAccountRent) : "0 SOL · no recipient token account created");
   text("review-network-fee", formatSolFromLamports(quote.networkFee));
+  text("review-wallet-balance", formatSolFromLamports(quote.walletBalance));
+  text("review-balance-status", quote.sufficientFunds
+    ? "Sufficient for the quoted rent and fee"
+    : "Insufficient · short by " + formatSolFromLamports(quote.totalRequired - quote.walletBalance));
   text("review-total", formatSolFromLamports(quote.totalRequired));
   text("review-expiry", "Exact fee is for this prepared legacy transaction. Quote valid through DevNet block " + prepared.lastValidBlockHeight + ". If it expires, prepare a new quote; no stale transaction will be signed.");
   mintRevocationAcknowledgement.hidden = config.mintAuthorityPolicy !== "revoke-after-initial-mint";
@@ -513,8 +519,10 @@ async function prepareDevnetToken() {
     }
     preparedDevnetCreation = prepared;
     renderDevnetCreationReview(prepared);
-    devnetCreationStatus.dataset.tone = "success";
-    devnetCreationStatus.textContent = "Transaction prepared. Review every token setting and the live DevNet fee/rent breakdown. No wallet signature has been requested and nothing has been sent.";
+    devnetCreationStatus.dataset.tone = prepared.quote.sufficientFunds ? "success" : "warning";
+    devnetCreationStatus.textContent = prepared.quote.sufficientFunds
+      ? "Transaction prepared. Review every token setting, your available DevNet SOL balance and the live fee/rent breakdown. No wallet signature has been requested and nothing has been sent."
+      : "The transaction is prepared, but the connected wallet does not have enough DevNet SOL to cover the quoted rent and network fee. Create token remains disabled. Add test SOL and prepare a fresh quote.";
   } catch (error) {
     devnetCreationStatus.dataset.tone = "error";
     devnetCreationStatus.textContent = "Could not prepare the DevNet transaction: " + (error instanceof Error ? error.message : "The transaction quote failed.") + " No transaction was signed or sent.";
@@ -610,8 +618,14 @@ async function createDevnetToken() {
       renderDevnetExplorerLinks(prepared.signature, prepared.mintAddress);
       renderDevnetPendingRecovery();
     } else {
-      devnetCreationStatus.dataset.tone = "error";
-      devnetCreationStatus.textContent = "The transaction was not signed or submitted. " + (error instanceof Error ? error.message : "The wallet declined or could not sign.");
+      if (error?.code === "INSUFFICIENT_DEVNET_BALANCE") {
+        devnetCreationStatus.dataset.tone = "warning";
+        devnetCreationStatus.textContent = "The wallet balance changed after the quote and is now insufficient. No wallet signature or transaction submission occurred. Prepare a fresh quote after adding DevNet SOL.";
+        renderDevnetCreationReview(prepared);
+      } else {
+        devnetCreationStatus.dataset.tone = "error";
+        devnetCreationStatus.textContent = "The transaction was not signed or submitted. " + (error instanceof Error ? error.message : "The wallet declined or could not sign.");
+      }
       if (prepared.status === "prepared") updateDevnetCreationButton();
     }
   } finally {
