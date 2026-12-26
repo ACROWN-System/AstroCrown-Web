@@ -352,3 +352,57 @@ export async function executeSolanaDevnetTokenCreation(prepared) {
     };
   }
 }
+
+
+export async function inspectSolanaDevnetSubmission(signature, mintAddress) {
+  if (typeof signature !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(signature)) {
+    throw new Error("The saved DevNet transaction signature is invalid.");
+  }
+  if (typeof mintAddress !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mintAddress)) {
+    throw new Error("The saved DevNet mint address is invalid.");
+  }
+  const identity = await verifySolanaDevnetEndpoint();
+  if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
+    throw new Error("The official Solana DevNet identity could not be verified. No status request was made.");
+  }
+  const client = createClient().use(solanaRpc({
+    rpcUrl: SOLANA_DEVNET_TRANSACTION_OPTIONS.rpcUrl,
+    transactionConfig: {
+      version: SOLANA_DEVNET_TRANSACTION_OPTIONS.transactionVersion,
+      estimateResourceLimits: false
+    },
+    skipPreflight: false
+  }));
+  try {
+    const statusResult = await client.rpc.getSignatureStatuses([signature], {
+      searchTransactionHistory: true
+    }).send();
+    const status = statusResult.value?.[0];
+    if (!status) return { status: "unknown", signature, mintAddress };
+    if (status.err) return { status: "failed", signature, mintAddress, error: status.err };
+    if (status.confirmationStatus !== "finalized") {
+      return { status: "pending", signature, mintAddress, confirmationStatus: status.confirmationStatus ?? "unknown" };
+    }
+    const [mintAccount, metadataAddress] = await Promise.all([
+      fetchMint(client.rpc, mintAddress, { commitment: "finalized" }),
+      findMetadataPda({ mint: mintAddress })
+    ]);
+    const metadata = await fetchMetadata(client.rpc, metadataAddress[0], { commitment: "finalized" });
+    return {
+      status: "verified",
+      signature,
+      mintAddress,
+      slot: status.slot,
+      decimals: mintAccount.data.decimals,
+      supply: BigInt(mintAccount.data.supply).toString(),
+      mintAuthority: mintAccount.data.mintAuthority ?? null,
+      freezeAuthority: mintAccount.data.freezeAuthority ?? null,
+      metadataAddress: metadataAddress[0],
+      name: metadata.data.name,
+      symbol: metadata.data.symbol,
+      uri: metadata.data.uri
+    };
+  } finally {
+    client[Symbol.dispose]?.();
+  }
+}
