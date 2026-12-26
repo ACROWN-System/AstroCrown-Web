@@ -169,15 +169,34 @@ function savePendingDevnetIssuance(record) {
   devnetSubmissionLocked = true;
   lastDevnetSignature = record.signature;
   lastDevnetMintAddress = record.mintAddress;
+  let persisted = false;
   try {
     sessionStorage.setItem(PENDING_DEVNET_ISSUANCE_KEY, JSON.stringify(record));
-    devnetRecoveryStatus.textContent = "A signed transaction reference is saved in this browser tab. Reconcile its on-chain status before preparing another token.";
+    persisted = sessionStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY) === JSON.stringify(record);
+    devnetRecoveryStatus.textContent = persisted
+      ? "A signed transaction reference is saved in this browser tab. Reconcile its on-chain status before preparing another token."
+      : "A signed transaction reference could not be verified in browser storage. Token Studio will not submit it.";
   } catch {
-    devnetRecoveryStatus.textContent = "A signed transaction exists, but this browser could not persist the recovery reference. Keep this tab open and record the public signature and mint address shown below.";
+    devnetRecoveryStatus.textContent = "A signed transaction exists, but this browser could not persist the recovery reference. Token Studio will not submit it.";
   }
   devnetRecoveryStatus.dataset.tone = "warning";
   renderDevnetRecoveryLinks(record);
   renderDevnetPendingRecovery();
+  return persisted;
+}
+function ensureDevnetRecoveryStorageAvailable() {
+  const probeKey = PENDING_DEVNET_ISSUANCE_KEY + ".probe";
+  const probeValue = "token-studio-recovery-check";
+  try {
+    sessionStorage.setItem(probeKey, probeValue);
+    const available = sessionStorage.getItem(probeKey) === probeValue;
+    sessionStorage.removeItem(probeKey);
+    if (!available) throw new Error("The browser could not read back the recovery test value.");
+    return true;
+  } catch {
+    try { sessionStorage.removeItem(probeKey); } catch { /* storage may be unavailable */ }
+    return false;
+  }
 }
 function clearPendingDevnetIssuance() {
   pendingDevnetIssuance = null;
@@ -190,6 +209,11 @@ function clearPendingDevnetIssuance() {
 function restorePendingDevnetIssuance() {
   let raw;
   try { raw = sessionStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY); } catch {
+    devnetSubmissionLocked = true;
+    pendingDevnetIssuance = null;
+    devnetRecoveryStatus.dataset.tone = "error";
+    devnetRecoveryStatus.textContent = "This browser tab cannot read the DevNet recovery store. Token creation remains blocked until the previous transaction status can be safely checked.";
+    renderDevnetPendingRecovery();
     return;
   }
   if (!raw) return;
@@ -367,6 +391,10 @@ function renderDevnetCreationReview(prepared) {
 }
 async function enableDevnetTransactionSigning() {
   if (currentMode() !== "devnet" || !devnetIdentityVerified || !devnetWalletClient || devnetCreationInProgress) return;
+  if (!ensureDevnetRecoveryStorageAvailable()) {
+    setDevnetSigningStatus("This browser tab cannot safely store the public transaction recovery reference. Enable session storage and reload Token Studio before authorizing transaction signing.", "error");
+    return;
+  }
   const publicConnection = devnetWalletClient.wallet.getState().connected;
   if (!publicConnection) {
     setDevnetSigningStatus("Connect a public DevNet wallet before enabling transaction signing.", "error");
@@ -480,15 +508,18 @@ async function createDevnetToken() {
   try {
     const result = await executeSolanaDevnetTokenCreation(prepared, {
       onSigned: (record) => {
-        savePendingDevnetIssuance({
+        const persisted = savePendingDevnetIssuance({
           version: 1,
           ...record
         });
-        renderDevnetExplorerLinks(record.signature, record.mintAddress);
+        if (persisted) renderDevnetExplorerLinks(record.signature, record.mintAddress);
+        return persisted;
       },
       isAuthorized: () => currentMode() === "devnet"
         && devnetIdentityVerified
         && devnetTransactionClient === prepared.client
+        && preparedDevnetCreation === prepared
+        && JSON.stringify(validateTokenConfiguration(configFromForm()).config) === JSON.stringify(prepared.config)
         && devnetWalletClient?.wallet.getState().connected?.account.address === prepared.walletAddress
         && prepared.client.wallet.getState().connected?.account.address === prepared.walletAddress
     });
@@ -497,7 +528,18 @@ async function createDevnetToken() {
       lastDevnetMintAddress = result.mintAddress;
       renderDevnetExplorerLinks(result.signature, result.mintAddress);
     }
-    if (result.status === "verified") {
+    if (result.status === "signed-not-submitted") {
+      if (result.reason === "recovery-record-not-saved") {
+        clearPendingDevnetIssuance();
+        devnetCreationStatus.dataset.tone = "error";
+        devnetCreationStatus.textContent = "The wallet signed the transaction, but Token Studio did not broadcast it because the recovery reference could not be safely saved. No network transaction was submitted and no network fee was incurred. Enable browser session storage, prepare a fresh quote and review it again.";
+      } else {
+        devnetSubmissionLocked = true;
+        devnetCreationStatus.dataset.tone = "warning";
+        devnetCreationStatus.textContent = "The wallet signed the reviewed transaction, but the selected mode, form or wallet session changed before submission. Token Studio did not broadcast it. Its public signature is saved; keep creation blocked and reconcile after the blockhash expiry.";
+        renderDevnetPendingRecovery();
+      }
+    } else if (result.status === "verified") {
       clearPendingDevnetIssuance();
       devnetCreationStatus.dataset.tone = "success";
       devnetCreationStatus.textContent = "Success: the Solana DevNet transaction is finalized and the mint, metadata, configured authorities, supply and recipient token account were read back and verified. Mint: " + result.mintAddress;
