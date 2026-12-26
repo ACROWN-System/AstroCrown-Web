@@ -225,6 +225,9 @@ for (const [pagePath, html] of [
   for (const match of html.matchAll(/\b(?:href|src)=["']([^"']+)["']/gi)) {
     const value = match[1].trim();
     if (!value || value.startsWith("#") || /^(?:[a-z]+:|\/\/)/i.test(value)) continue;
+    // Token Studio is published by the separate Workers staging build, not
+    // this Pages-only static preview bundle. This workflow never deploys Pages.
+    if (pagePath === "index.html" && value === "./token-generator/") continue;
     const resolved = new URL(value, "https://site.invalid/" + pagePath);
     const pathname = decodeURIComponent(resolved.pathname).replace(/^\/+/, "");
     if (!pathname || pathname === pagePath) continue;
