@@ -53,6 +53,15 @@ export const PROVIDER_COST_SOURCES = Object.freeze([
     scope: "Dynamic per-byte storage rate, per-item fee, variable top-up infrastructure fee, free allowance and crypto JIT payment support."
   }),
   Object.freeze({
+    id: "ario-turbo-free-status",
+    provider: "ar.io / Turbo",
+    title: "TurboAuthenticatedClient — free status and upload APIs",
+    url: "https://docs.ar.io/sdks/turbo-sdk/turboauthenticatedclient",
+    verifiedAt: "2026-12-26",
+    reviewBy: "2027-01-02",
+    scope: "Wallet-side remaining free bytes are advisory; a separate deployment/network cap may apply and must be checked."
+  }),
+  Object.freeze({
     id: "arweave-live-price-api",
     provider: "Arweave",
     title: "Arweave HTTP API — live transaction pricing",
@@ -155,8 +164,8 @@ export const PROVIDER_COST_CATALOGUE = Object.freeze([
       status: "documented-not-integrated"
     }),
     exactCustomerQuote: false,
-    sourceIds: Object.freeze(["ario-turbo-upload-pricing", "arweave-live-price-api"]),
-    notes: "Exact file bytes, current free allowance, live storage rate, per-item fee, quote expiry and payment/top-up fee must be known before publication. Turbo credits are non-refundable; no top-up or upload is initiated here."
+    sourceIds: Object.freeze(["ario-turbo-upload-pricing", "ario-turbo-free-status", "arweave-live-price-api"]),
+    notes: "Exact file bytes, per-item limit, wallet getFreeStatus(), deployment/network free-tier cap from /info, live storage rate, per-item fee, quote expiry and payment/top-up fee must be known before publication. Wallet free status is advisory; the upload service makes the authoritative decision. Turbo credits are non-refundable; no top-up or upload is initiated here."
   }),
   Object.freeze({
     id: "cloudflare-r2-standard-mirror",
