@@ -364,13 +364,30 @@ export async function executeSolanaDevnetTokenCreation(prepared) {
 }
 
 
-export async function inspectSolanaDevnetSubmission(signature, mintAddress) {
+export async function inspectSolanaDevnetSubmission(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    throw new Error("The saved DevNet transaction record is invalid.");
+  }
+  const { signature, mintAddress, lastValidBlockHeight } = record;
   if (typeof signature !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(signature)) {
     throw new Error("The saved DevNet transaction signature is invalid.");
   }
   if (typeof mintAddress !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mintAddress)) {
     throw new Error("The saved DevNet mint address is invalid.");
   }
+  if (typeof lastValidBlockHeight !== "string" || !/^\\d{1,20}$/.test(lastValidBlockHeight)) {
+    throw new Error("The saved DevNet blockhash expiry is invalid; keep the transaction locked and inspect its signature manually.");
+  }
+  const expected = record.expected;
+  const expectedConfig = expected?.config;
+  if (!expected || typeof expected.walletAddress !== "string" || !expectedConfig) {
+    throw new Error("The saved transaction does not contain enough public configuration to verify its intended mint.");
+  }
+  const validation = assertDevnetConfiguration({
+    ...expectedConfig,
+    network: "solana-devnet"
+  });
+  const expectedSupply = BigInt(validation.supply.baseUnits);
   const identity = await verifySolanaDevnetEndpoint();
   if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
     throw new Error("The official Solana DevNet identity could not be verified. No status request was made.");
@@ -388,8 +405,23 @@ export async function inspectSolanaDevnetSubmission(signature, mintAddress) {
       searchTransactionHistory: true
     }).send();
     const status = statusResult.value?.[0];
-    if (!status) return { status: "unknown", signature, mintAddress };
-    if (status.err) return { status: "failed", signature, mintAddress, error: status.err };
+    if (status?.err) return { status: "failed", signature, mintAddress, error: status.err };
+    if (!status) {
+      const [blockHeight, mintAccount] = await Promise.all([
+        client.rpc.getBlockHeight({ commitment: "finalized" }).send(),
+        client.rpc.getAccountInfo(mintAddress, { encoding: "base64", commitment: "finalized" }).send()
+      ]);
+      if (blockHeight > BigInt(lastValidBlockHeight) && mintAccount.value === null) {
+        return { status: "expired-unlanded", signature, mintAddress, blockHeight: String(blockHeight) };
+      }
+      return {
+        status: "unknown",
+        signature,
+        mintAddress,
+        blockHeight: String(blockHeight),
+        mintAccountExists: mintAccount.value !== null
+      };
+    }
     if (status.confirmationStatus !== "finalized") {
       return { status: "pending", signature, mintAddress, confirmationStatus: status.confirmationStatus ?? "unknown" };
     }
@@ -398,19 +430,43 @@ export async function inspectSolanaDevnetSubmission(signature, mintAddress) {
       findMetadataPda({ mint: mintAddress })
     ]);
     const metadata = await fetchMetadata(client.rpc, metadataAddress[0], { commitment: "finalized" });
+    const expectedMintAuthority = expectedConfig.mintAuthorityPolicy === "revoke-after-initial-mint"
+      ? null
+      : expected.walletAddress;
+    const expectedFreezeAuthority = expectedConfig.freezeAuthority === "creator"
+      ? expected.walletAddress
+      : null;
+    const checks = {
+      decimals: mintAccount.data.decimals === validation.config.decimals,
+      supply: BigInt(mintAccount.data.supply) === expectedSupply,
+      mintAuthority: (mintAccount.data.mintAuthority ?? null) === expectedMintAuthority,
+      freezeAuthority: (mintAccount.data.freezeAuthority ?? null) === expectedFreezeAuthority,
+      metadataName: metadata.data.name === validation.config.name,
+      metadataSymbol: metadata.data.symbol === validation.config.symbol,
+      metadataUri: metadata.data.uri === validation.config.metadataUri
+    };
+    let associatedTokenAddress = null;
+    if (expectedSupply > 0n) {
+      [associatedTokenAddress] = await findAssociatedTokenPda({
+        owner: expected.walletAddress,
+        tokenProgram: TOKEN_PROGRAM_ADDRESS,
+        mint: mintAddress
+      });
+      const tokenAccount = await fetchToken(client.rpc, associatedTokenAddress, { commitment: "finalized" });
+      checks.recipientMint = tokenAccount.data.mint === mintAddress;
+      checks.recipientOwner = tokenAccount.data.owner === expected.walletAddress;
+      checks.recipientSupply = BigInt(tokenAccount.data.amount) === expectedSupply;
+    }
+    const verified = Object.values(checks).every(Boolean);
     return {
-      status: "verified",
+      status: verified ? "verified" : "verification-failed",
       signature,
       mintAddress,
       slot: status.slot,
-      decimals: mintAccount.data.decimals,
-      supply: BigInt(mintAccount.data.supply).toString(),
-      mintAuthority: mintAccount.data.mintAuthority ?? null,
-      freezeAuthority: mintAccount.data.freezeAuthority ?? null,
+      checks,
+      associatedTokenAddress,
       metadataAddress: metadataAddress[0],
-      name: metadata.data.name,
-      symbol: metadata.data.symbol,
-      uri: metadata.data.uri
+      mintSupply: BigInt(mintAccount.data.supply).toString()
     };
   } finally {
     client[Symbol.dispose]?.();
