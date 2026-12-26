@@ -144,6 +144,13 @@ jobs:
             --base-url https://127.0.0.1:8787/token-generator/ \
             --output-dir "$RUNNER_TEMP/account-browser-qualification/token-studio"
 
+      - name: Run read-only browser qualification against deployed staging Token Studio
+        run: |
+          mkdir -p "$RUNNER_TEMP/account-browser-qualification/token-studio-staging"
+          python scripts/test-token-studio-staging-browser-qualification.py \
+            --base-url https://astrocrown-account-staging-staging.sylvainbradford3.workers.dev/token-generator/ \
+            --output-dir "$RUNNER_TEMP/account-browser-qualification/token-studio-staging"
+
       - name: Stop the local Worker
         if: always()
         shell: bash
