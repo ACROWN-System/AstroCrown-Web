@@ -67,6 +67,19 @@ export function validateTokenConfiguration(input) {
   if (!name) errors.push("Token name is required.");
   if (new TextEncoder().encode(name).length > 32) errors.push("Token name must use no more than 32 UTF-8 bytes for on-chain metadata.");
   if (/[\u0000-\u001f\u007f]/.test(name)) errors.push("Token name cannot contain control characters.");
+  if (metadataUri) {
+    try {
+      const uri = new URL(metadataUri);
+      if (uri.protocol !== "https:" || uri.username || uri.password || /[\\u0000-\\u001f\\u007f]/.test(metadataUri)) {
+        errors.push("Metadata URI must be an absolute HTTPS URL without credentials or control characters.");
+      }
+      if (new TextEncoder().encode(metadataUri).length > 200) {
+        errors.push("Metadata URI must use no more than 200 UTF-8 bytes for Metaplex on-chain metadata.");
+      }
+    } catch {
+      errors.push("Metadata URI must be a valid absolute HTTPS URL, or left blank.");
+    }
+  }
   if (!/^[A-Z0-9._-]{1,10}$/.test(symbol)) errors.push("Symbol must contain 1–10 letters, digits, dots, underscores or hyphens.");
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS_MVP) errors.push(`Decimals must be an integer from 0 to ${MAX_DECIMALS_MVP} in this MVP.`);
   if (!["retain", "revoke-after-initial-mint"].includes(mintAuthorityPolicy)) errors.push("Choose a supported mint-authority policy.");
