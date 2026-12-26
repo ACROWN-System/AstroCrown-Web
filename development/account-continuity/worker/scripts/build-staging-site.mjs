@@ -119,7 +119,7 @@ for (const relativePath of allowlist) {
       config.environment = "STAGING";
       config.noticeVersion = "token-generator-2026-12-25-v5";
       config.deploymentVersion = stagingBuildVersion;
-      config.readinessLabel = "STAGING · MAINNET DEFAULT · MULTICHAIN CONFIGURATION PREVIEW";
+      config.readinessLabel = "STAGING · MAINNET DEFAULT · OPTIONAL DEVNET IDENTITY CHECK";
       config.restrictedActions.push("Staging publication does not enable wallet signing, RPC access, token deployment, payments, permanent publication, external registration or liquidity.");
     }, "Token Generator staging status");
     await writeFile(destination, html, "utf8");
