@@ -183,7 +183,8 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "payments").state, "NOT_YET_AVAILABLE");
   assert.match(tokenGenerator, /Mainnet and Testnet issuance remain unavailable/i);
   assert.match(tokenGenerator, /public address/i);
-  assert.match(tokenGenerator, /separate transaction-signing approval/i);
+  assert.match(tokenGenerator, /separate transaction-signing setup step/i);
+  assert.match(tokenGenerator, /transaction-signature prompt is requested only at that final step/i);
   assert.match(tokenComposer, /buildSolanaInstructionPlan/);
   assert.match(tokenComposer, /buildFeatureQuote/);
   assert.match(tokenComposer, /getNetworkId/);
