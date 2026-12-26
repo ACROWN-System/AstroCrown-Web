@@ -346,8 +346,7 @@ function invalidatePreparedDevnetCreation(message = "Configuration changed. Prep
     return;
   }
   devnetIssuanceLinks.replaceChildren();
-  prepareDevnetTokenButton.disabled = !devnetWalletClient?.wallet.getState().connected
-    || !devnetIdentityVerified || currentMode() !== "devnet";
+  renderDevnetIssuanceGate();
   devnetCreationStatus.dataset.tone = "neutral";
   devnetCreationStatus.textContent = message;
 }
@@ -432,6 +431,16 @@ async function prepareDevnetToken() {
     devnetCreationStatus.textContent = "A token creation transaction has already been submitted in this page session. Do not create another token until the existing signature and mint result have been verified.";
     return;
   }
+  if (!hasDevnetCrossTabLockSupport()) {
+    devnetCreationStatus.dataset.tone = "error";
+    devnetCreationStatus.textContent = "This browser does not support secure cross-tab transaction locking. Use an up-to-date browser with the Web Locks API before preparing or creating a token.";
+    return;
+  }
+  if (!ensureDevnetRecoveryStorageAvailable()) {
+    devnetCreationStatus.dataset.tone = "error";
+    devnetCreationStatus.textContent = "This browser cannot safely store the public transaction recovery reference. Enable browser local storage before preparing or creating a token.";
+    return;
+  }
   const validation = validateTokenConfiguration(configFromForm());
   if (!validation.ok) {
     devnetCreationStatus.dataset.tone = "error";
@@ -467,10 +476,7 @@ async function prepareDevnetToken() {
     devnetCreationStatus.dataset.tone = "error";
     devnetCreationStatus.textContent = "Could not prepare the DevNet transaction: " + (error instanceof Error ? error.message : "The transaction quote failed.") + " No transaction was signed or sent.";
   } finally {
-    if (sequence === devnetPreparationSequence) {
-      prepareDevnetTokenButton.disabled = !devnetWalletClient?.wallet.getState().connected
-        || !devnetIdentityVerified || devnetSubmissionLocked || currentMode() !== "devnet";
-    }
+    if (sequence === devnetPreparationSequence) renderDevnetIssuanceGate();
   }
 }
 async function createDevnetToken() {
