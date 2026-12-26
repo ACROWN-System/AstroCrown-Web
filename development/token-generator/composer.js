@@ -864,7 +864,9 @@ function render() {
   if (currentPlan) {
     renderPlan(currentPlan);
     highlightStep(-1);
-    updateStatus("Configuration valid · " + input.network + " · local preview only · no transaction created", "success");
+    updateStatus(input.network === "solana-devnet"
+      ? "Configuration valid · live DevNet issuance is available after identity, wallet, signing and transaction review gates"
+      : "Configuration valid · local configuration preview only · no transaction created", "success");
   } else {
     renderPlan({ok:false});
     rawSupply.textContent = "—";
