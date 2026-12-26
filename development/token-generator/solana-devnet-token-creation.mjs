@@ -55,6 +55,13 @@ export function normalizeMetaplexPuffedString(value) {
   return value.replace(/\\u0000+$/u, "");
 }
 
+export function getMetaplexFungibleTokenStandard(decimals) {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 9) {
+    throw new RangeError("Solana DevNet issuance supports integer decimals from 0 to 9.");
+  }
+  return decimals === 0 ? TokenStandard.FungibleAsset : TokenStandard.Fungible;
+}
+
 export function classifySolanaSignatureStatus(status) {
   if (!status) return "unknown";
   if (status.confirmationStatus !== "finalized") return "pending";
@@ -156,7 +163,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
     symbol: config.symbol,
     uri: config.metadataUri,
     sellerFeeBasisPoints: 0,
-    tokenStandard: TokenStandard.Fungible,
+    tokenStandard: getMetaplexFungibleTokenStandard(config.decimals),
     decimals: some(config.decimals),
     splTokenProgram: TOKEN_PROGRAM_ADDRESS,
     isMutable: true
