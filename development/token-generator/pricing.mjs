@@ -29,7 +29,7 @@ export function parseAssetAmount(value, decimals) {
   assertDecimals(decimals);
   if (typeof value !== "string") throw new TypeError("Asset amounts must be decimal strings.");
   const text = value.trim();
-  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d+)?$/.test(text)) {
+  if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text)) {
     throw new Error("Use a non-negative decimal amount without separators or scientific notation.");
   }
   const [whole, fraction = ""] = text.split(".");
