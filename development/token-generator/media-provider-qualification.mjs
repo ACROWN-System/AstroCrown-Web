@@ -12,7 +12,7 @@ export const MEDIA_PROVIDER_CANDIDATES = Object.freeze([
     id:"blockrun", displayName:"BlockRun", evaluationPriority:1,
     evaluationRole:"preferred-evaluation-candidate", qualificationStatus:"research-candidate",
     paymentProtocol:"x402-v2", paymentAsset:"USDC",
-    supportedPaymentNetworks:Object.freeze(["solana-mainnet","base-mainnet"]),
+    candidatePaymentNetworks:Object.freeze(["solana-mainnet","base-mainnet"]),
     featureNetworks:Object.freeze({
       "logo-generation":Object.freeze(["solana-mainnet","base-mainnet"]),
       "animation-generation":Object.freeze(["base-mainnet"])
@@ -22,7 +22,7 @@ export const MEDIA_PROVIDER_CANDIDATES = Object.freeze([
     features:Object.freeze(["logo-generation","animation-generation"]),
     capabilities:Object.freeze({
       imageGeneration:true,imageEditing:true,videoGeneration:true,
-      imageOutput:Object.freeze(["provider-hosted-url"]),videoOutput:Object.freeze(["provider-response"]),
+      imageOutput:Object.freeze(["provider-hosted-url"]),videoOutput:Object.freeze(["provider-hosted-url"]),
       imageFailureSettles:false,videoFailureSettles:false,failedOrStalledImageJobCharged:false,
       idempotentJobRecovery:true,dynamic402Pricing:true,resellOrEmbedDocumented:true,
       mediaSpecificAutomaticFailoverQualified:false
@@ -47,7 +47,7 @@ export const MEDIA_PROVIDER_CANDIDATES = Object.freeze([
     id:"agent402",displayName:"Agent402",evaluationPriority:2,
     evaluationRole:"alternative-evaluation-candidate",qualificationStatus:"research-candidate",
     paymentProtocol:"x402-or-mpp",paymentAsset:"USDC",
-    supportedPaymentNetworks:Object.freeze([
+    candidatePaymentNetworks:Object.freeze([
       "base-mainnet","solana-mainnet","polygon-mainnet","arbitrum-one-mainnet",
       "monad-mainnet","celo-mainnet","arc-mainnet","ink-mainnet","stellar-mainnet","algorand-mainnet"
     ]),
@@ -90,7 +90,7 @@ export const MEDIA_PROVIDER_CANDIDATES = Object.freeze([
 export function getMediaProviderCandidates({featureId,networkId}={}) {
   return MEDIA_PROVIDER_CANDIDATES
     .filter((provider)=>(!featureId||provider.features.includes(featureId))
-      &&(!networkId||(provider.featureNetworks?.[featureId]??provider.supportedPaymentNetworks).includes(networkId)))
+      &&(!networkId||(provider.featureNetworks?.[featureId]??provider.candidatePaymentNetworks).includes(networkId)))
     .sort((a,b)=>a.evaluationPriority-b.evaluationPriority);
 }
 
