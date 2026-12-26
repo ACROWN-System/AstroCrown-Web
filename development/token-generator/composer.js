@@ -233,7 +233,7 @@ function restorePendingDevnetIssuance() {
     devnetSubmissionLocked = true;
     pendingDevnetIssuance = null;
     devnetRecoveryStatus.dataset.tone = "error";
-    devnetRecoveryStatus.textContent = "This browser tab cannot read the DevNet recovery store. Token creation remains blocked until the previous transaction status can be safely checked.";
+    devnetRecoveryStatus.textContent = "This browser cannot read the DevNet recovery store. Token creation remains blocked until the previous transaction status can be safely checked.";
     renderDevnetPendingRecovery();
     return;
   }
@@ -574,7 +574,7 @@ async function createDevnetToken() {
       if (result.reason === "recovery-record-not-saved") {
         clearPendingDevnetIssuance();
         devnetCreationStatus.dataset.tone = "error";
-        devnetCreationStatus.textContent = "The wallet signed the transaction, but Token Studio did not broadcast it because the recovery reference could not be safely saved. No network transaction was submitted and no network fee was incurred. Enable browser session storage, prepare a fresh quote and review it again.";
+        devnetCreationStatus.textContent = "The wallet signed the transaction, but Token Studio did not broadcast it because the recovery reference could not be safely saved. No network transaction was submitted and no network fee was incurred. Enable browser local storage, prepare a fresh quote and review it again.";
       } else {
         devnetSubmissionLocked = true;
         devnetCreationStatus.dataset.tone = "warning";
