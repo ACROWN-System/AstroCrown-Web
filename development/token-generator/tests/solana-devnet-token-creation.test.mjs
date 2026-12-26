@@ -75,11 +75,11 @@ test("Metaplex selects FungibleAsset for zero decimals and Fungible for fraction
 });
 
 test("Metaplex fixed-width string padding is normalized only at the end", () => {
-  assert.equal(normalizeMetaplexPuffedString("Example Token" + "\\0".repeat(19)), "Example Token");
-  assert.equal(normalizeMetaplexPuffedString("EXAMPLE" + "\\0".repeat(3)), "EXAMPLE");
-  assert.equal(normalizeMetaplexPuffedString("https://example.com/token.json" + "\\0".repeat(170)), "https://example.com/token.json");
+  assert.equal(normalizeMetaplexPuffedString("Example Token" + "\0".repeat(19)), "Example Token");
+  assert.equal(normalizeMetaplexPuffedString("EXAMPLE" + "\0".repeat(3)), "EXAMPLE");
+  assert.equal(normalizeMetaplexPuffedString("https://example.com/token.json" + "\0".repeat(170)), "https://example.com/token.json");
   assert.equal(normalizeMetaplexPuffedString(" Example "), " Example ");
-  assert.equal(normalizeMetaplexPuffedString("A\\0B\\0"), "A\\0B");
+  assert.equal(normalizeMetaplexPuffedString("A\0B\0"), "A\0B");
   assert.throws(() => normalizeMetaplexPuffedString(null), /metadata string is invalid/);
 });
 
