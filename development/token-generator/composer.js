@@ -1129,7 +1129,7 @@ function renderProviderCostCatalogue() {
         link.href = source.url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.textContent = source.title;
+        link.textContent = source.title + " · checked " + source.verifiedAt + " · review by " + source.reviewBy;
         item.append(link);
       }
     }
@@ -1232,7 +1232,6 @@ function render() {
     updateStatus("Configuration requires attention", "warning");
   }
   renderQuote();
-  renderProviderCostCatalogue();
 }
 function advanceStep() {
   if (!currentPlan?.ok) return;
@@ -1355,3 +1354,4 @@ restoreLocalSnapshot();
 restorePendingDevnetIssuance();
 resetDevnetIdentityCheck();
 render();
+renderProviderCostCatalogue();
