@@ -69,6 +69,10 @@ Token Studio uses a dedicated package rather than adding blockchain SDK dependen
 
 The Vite build bundles the page and SDK dependencies into local static assets. The restricted staging publisher copies only the bundled page and assets; it does not publish the unbundled composer or SDK modules. These dependencies do not change the account Worker, its database bindings, treasury or payment credentials.
 
+## Browser-level DevNet qualification
+
+The Account Browser Wallet Qualification workflow also runs `scripts/test-token-studio-browser-qualification.py` against the isolated local HTTPS Worker. It injects a synthetic Wallet Standard DevNet provider and intercepts every Solana DevNet RPC request with local fixtures. It verifies that Mainnet remains the default, DevNet selection alone does not issue a request, identity verification requires an explicit click, public-address connection and transaction-signing setup are separate approvals, and preparation displays a fee/rent/balance review without invoking wallet signing or transaction submission. The test deliberately stops before the final Create action; it uses no real wallet, live DevNet endpoint, funded account or blockchain transaction.
+
 ## Deterministic local tests
 
 From the repository root:
