@@ -79,20 +79,21 @@ function assertDevnetConfiguration(input) {
   return validation;
 }
 
+export function supportsLegacySolanaTransactions(connected) {
+  return Boolean(
+    connected?.account?.features?.includes("solana:signTransaction")
+    && connected?.supportedTransactionVersions?.has?.("legacy")
+  );
+}
+
 function requireConnectedWallet(client, expectedAddress) {
   const connected = client.wallet.getState().connected;
   if (!connected || !client.payer) throw new Error("Connect the DevNet wallet before preparing token creation.");
   if (connected.account.address !== expectedAddress || client.payer.address !== expectedAddress) {
     throw new Error("The transaction-signing wallet no longer matches the explicitly connected DevNet wallet. Reconnect before continuing.");
   }
-  const account = connected.account;
-  if (!account.features?.includes("solana:signTransaction")) {
-    throw new Error("This wallet account does not expose the Wallet Standard transaction-signing feature needed for creation. No transaction was sent.");
-  }
-  const signTransactionFeature = connected.wallet.features?.["solana:signTransaction"];
-  const supportedVersions = signTransactionFeature?.supportedTransactionVersions ?? [];
-  if (!Array.from(supportedVersions, String).includes("legacy")) {
-    throw new Error("This wallet does not advertise legacy Solana transaction support. Token Studio will not guess or downgrade the transaction format.");
+  if (!supportsLegacySolanaTransactions(connected)) {
+    throw new Error("This wallet account must expose the Wallet Standard transaction-signing feature and explicitly support legacy Solana transactions. Token Studio will not guess or downgrade the transaction format.");
   }
   return connected;
 }
