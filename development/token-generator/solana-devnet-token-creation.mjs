@@ -50,6 +50,11 @@ export const SOLANA_ACCOUNT_HEADER_SIZE = 128;
 export const MAX_FINALIZATION_POLLS = 40;
 export const FINALIZATION_POLL_INTERVAL_MS = 1500;
 
+export function normalizeMetaplexPuffedString(value) {
+  if (typeof value !== "string") throw new TypeError("Metaplex metadata string is invalid.");
+  return value.replace(/\\u0000+$/u, "");
+}
+
 /**
  * Metaplex CreateV1 reports a byte delta composed of mint data, metadata data
  * and two 128-byte account-header allowances. Token Studio creates the classic
@@ -278,9 +283,9 @@ async function verifyCreatedToken(prepared) {
     mintSupply: BigInt(mintAccount.data.supply) === supply,
     mintAuthority: (mintAccount.data.mintAuthority ?? null) === expectedMintAuthority,
     freezeAuthority: (mintAccount.data.freezeAuthority ?? null) === expectedFreezeAuthority,
-    metadataName: metadataAccount.data.name === config.name,
-    metadataSymbol: metadataAccount.data.symbol === config.symbol,
-    metadataUri: metadataAccount.data.uri === config.metadataUri
+    metadataName: normalizeMetaplexPuffedString(metadataAccount.data.name) === config.name,
+    metadataSymbol: normalizeMetaplexPuffedString(metadataAccount.data.symbol) === config.symbol,
+    metadataUri: normalizeMetaplexPuffedString(metadataAccount.data.uri) === config.metadataUri
   };
   let tokenAccount = null;
   if (supply > 0n) {
@@ -505,9 +510,9 @@ export async function inspectSolanaDevnetSubmission(record) {
       supply: BigInt(mintAccount.data.supply) === expectedSupply,
       mintAuthority: (mintAccount.data.mintAuthority ?? null) === expectedMintAuthority,
       freezeAuthority: (mintAccount.data.freezeAuthority ?? null) === expectedFreezeAuthority,
-      metadataName: metadata.data.name === validation.config.name,
-      metadataSymbol: metadata.data.symbol === validation.config.symbol,
-      metadataUri: metadata.data.uri === validation.config.metadataUri
+      metadataName: normalizeMetaplexPuffedString(metadata.data.name) === validation.config.name,
+      metadataSymbol: normalizeMetaplexPuffedString(metadata.data.symbol) === validation.config.symbol,
+      metadataUri: normalizeMetaplexPuffedString(metadata.data.uri) === validation.config.metadataUri
     };
     let associatedTokenAddress = null;
     if (expectedSupply > 0n) {
