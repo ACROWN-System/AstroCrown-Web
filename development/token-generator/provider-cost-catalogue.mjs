@@ -146,7 +146,7 @@ export const PROVIDER_COST_CATALOGUE = Object.freeze([
     freeTier: Object.freeze({
       eligibleItemBytes: 107520,
       lifetimeAllowanceBytes: 10485760,
-      scope: "per-wallet-and-per-subnet; current remaining balance must be queried"
+      scope: "per-wallet remaining bytes plus a separate deployment/network (IP-range) cap; both must be checked live"
     }),
     preferredPaymentCandidate: Object.freeze({
       token: "USDC",
@@ -629,17 +629,27 @@ export function validateArIoTurboUploadQuote(quote, {
   const allowance = quote.freeAllowance;
   if (!allowance || typeof allowance !== "object" || Array.isArray(allowance)
     || !Number.isFinite(Date.parse(allowance.checkedAt ?? ""))) {
-    reasons.push("The current wallet/subnet free-upload allowance has not been checked.");
+    reasons.push("The wallet and deployment/network free-upload allowances have not both been checked.");
   } else {
-    const remainingBytes = allowance.remainingBytes;
-    const appliedBytes = allowance.appliedBytes;
+    const walletRemaining = allowance.walletRemainingBytes;
+    const networkRemaining = allowance.networkRemainingBytes;
+    const perItemLimit = allowance.perItemLimitBytes;
+    const unlimitedOrEnough = (remaining) => remaining === null
+      || (Number.isSafeInteger(remaining) && remaining >= expectedBytes);
+    const validRemaining = (remaining) => remaining === null
+      || (Number.isSafeInteger(remaining) && remaining >= 0);
+    const canUseFreeAllowance = Number.isSafeInteger(perItemLimit) && perItemLimit > 0
+      && expectedBytes <= perItemLimit
+      && unlimitedOrEnough(walletRemaining)
+      && unlimitedOrEnough(networkRemaining);
+    const expectedFreeBytes = canUseFreeAllowance ? expectedBytes : 0;
+    const appliedBytes = quote.freeAllowanceAppliedBytes;
     const billableBytes = quote.billableBytes;
-    if (!Number.isSafeInteger(remainingBytes) || remainingBytes < 0
-      || !Number.isSafeInteger(appliedBytes) || appliedBytes < 0 || appliedBytes > expectedBytes
-      || !Number.isSafeInteger(billableBytes) || billableBytes < 0
-      || appliedBytes + billableBytes !== expectedBytes
-      || appliedBytes !== Math.min(expectedBytes, remainingBytes)) {
-      reasons.push("The provider quote must reconcile exact file bytes, remaining free allowance, credited bytes and billable bytes.");
+    if (!validRemaining(walletRemaining) || !validRemaining(networkRemaining)
+      || !Number.isSafeInteger(perItemLimit) || perItemLimit <= 0
+      || !Number.isSafeInteger(appliedBytes) || appliedBytes !== expectedFreeBytes
+      || !Number.isSafeInteger(billableBytes) || billableBytes !== expectedBytes - expectedFreeBytes) {
+      reasons.push("The provider quote must reconcile exact file bytes, per-item limit, wallet allowance, network allowance, free bytes and billable bytes.");
     }
   }
   if (typeof quote.providerQuoteId !== "string" || !quote.providerQuoteId.trim()) {
