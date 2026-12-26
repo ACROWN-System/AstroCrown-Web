@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createTransactionMessage } from "@solana/kit";
+import {
+  appendTransactionMessageInstructions,
+  createTransactionMessage,
+  generateKeyPairSigner,
+  setTransactionMessageFeePayerSigner
+} from "@solana/kit";
 
 import {
   SOLANA_DEVNET_TRANSACTION_OPTIONS,
@@ -29,6 +34,62 @@ const validConfig = (network = "solana-devnet", overrides = {}) => ({
   metadataUri: "",
   ...overrides
 });
+
+async function prepareWithMockRpc(config) {
+  const payer = await generateKeyPairSigner();
+  let plannedInstructions = null;
+  const client = {
+    payer,
+    wallet: {
+      getState() {
+        return {
+          connected: {
+            account: {
+              address: payer.address,
+              features: ["solana:signTransaction"]
+            },
+            wallet: { name: "Local Test Wallet" },
+            supportedTransactionVersions: new Set(["legacy"])
+          }
+        };
+      }
+    },
+    async getMinimumBalance(space) {
+      return BigInt(space) * 10_000n;
+    },
+    async planTransaction(instructions) {
+      plannedInstructions = instructions;
+      const message = createTransactionMessage({ version: "legacy" });
+      const withPayer = setTransactionMessageFeePayerSigner(payer, message);
+      return appendTransactionMessageInstructions(instructions, withPayer);
+    },
+    rpc: {
+      getLatestBlockhash() {
+        return {
+          async send() {
+            return {
+              value: {
+                blockhash: "11111111111111111111111111111111",
+                lastValidBlockHeight: 123456n
+              }
+            };
+          }
+        };
+      },
+      getFeeForMessage() {
+        return { async send() { return { value: 5_000n }; } };
+      },
+      getBlockHeight() {
+        return { async send() { return 10n; } };
+      },
+      getBalance() {
+        return { async send() { return { value: 10_000_000_000n }; } };
+      }
+    }
+  };
+  const prepared = await prepareSolanaDevnetTokenCreation(client, config, payer.address);
+  return { prepared, plannedInstructions, payer };
+}
 
 test("wallet balance gate compares exact lamports without floating-point arithmetic", () => {
   assert.equal(hasSufficientDevnetBalance(1_000_000_000n, 1_000_000_000n), true);
@@ -125,6 +186,45 @@ test("rejects invalid token configuration before contacting a wallet or RPC", as
     prepareSolanaDevnetTokenCreation({}, validConfig("solana-devnet", { name: "" }), "11111111111111111111111111111111"),
     /Token name is required/
   );
+});
+
+test("builds a bounded classic SPL plus Metaplex transaction and quotes rent and fee without signing", async () => {
+  const { prepared, plannedInstructions, payer } = await prepareWithMockRpc(validConfig());
+  assert.equal(prepared.status, "prepared");
+  assert.equal(prepared.walletAddress, payer.address);
+  assert.equal(prepared.transactionMessage.lifetimeConstraint.lastValidBlockHeight, 123456n);
+  assert.equal(prepared.lastValidBlockHeight, 123456n);
+  assert.equal(plannedInstructions.length, 5);
+  assert.deepEqual(plannedInstructions.map((instruction) => instruction.programAddress), [
+    "11111111111111111111111111111111",
+    "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s",
+    "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+    "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+  ]);
+  assert.equal(prepared.supply, 1_000_000_000n);
+  assert.equal(prepared.quote.mintAccountRent, 820_000n);
+  assert.equal(prepared.quote.metadataAccountRent, 6_070_000n);
+  assert.equal(prepared.quote.associatedTokenAccountRent, 1_650_000n);
+  assert.equal(prepared.quote.networkFee, 5_000n);
+  assert.equal(prepared.quote.totalRequired, 8_545_000n);
+  assert.equal(prepared.quote.sufficientFunds, true);
+});
+
+test("builds zero-supply and authority-revocation variants without an unnecessary recipient account", async () => {
+  const { prepared, plannedInstructions } = await prepareWithMockRpc(validConfig("solana-devnet", {
+    initialSupply: "0",
+    mintAuthorityPolicy: "revoke-after-initial-mint",
+    freezeAuthority: "creator"
+  }));
+  assert.equal(prepared.supply, 0n);
+  assert.equal(prepared.associatedTokenAddress, null);
+  assert.equal(prepared.quote.associatedTokenAccountRent, 0n);
+  assert.equal(plannedInstructions.length, 4);
+  assert.equal(plannedInstructions[0].programAddress, "11111111111111111111111111111111");
+  assert.equal(plannedInstructions[1].programAddress, "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+  assert.equal(plannedInstructions[2].programAddress, "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s");
+  assert.equal(plannedInstructions[3].programAddress, "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 });
 
 test("execution cannot proceed without a fresh prepared transaction", async () => {
