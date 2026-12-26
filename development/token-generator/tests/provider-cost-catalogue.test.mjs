@@ -212,8 +212,9 @@ test("Turbo permanent publication requires an exact live quote and current free 
     feeComponents: { storage: "0.02", perItem: "0.00002", infrastructure: "0.00498" },
     quotedAt: "2026-12-26T10:00:00Z",
     expiresAt: "2026-12-26T10:05:00Z",
-    freeAllowance: { checkedAt: "2026-12-26T10:00:00Z", remainingBytes: 1000, appliedBytes: 1000 },
-    billableBytes: 499000,
+    freeAllowance: { checkedAt: "2026-12-26T10:00:00Z", walletRemainingBytes: 1000, networkRemainingBytes: 2000000, perItemLimitBytes: 107520 },
+    freeAllowanceAppliedBytes: 0,
+    billableBytes: 500000,
     providerQuoteId: "turbo-quote-123"
   }, {
     expectedBytes: 500000,
@@ -222,6 +223,50 @@ test("Turbo permanent publication requires an exact live quote and current free 
   assert.equal(quote.complete, true);
   assert.equal(quote.status, "valid-live-provider-quote");
   assert.equal(quote.exactCustomerQuote, false);
+});
+
+test("Turbo free tier requires the per-item limit and both wallet and network allowances", () => {
+  const quote = {
+    providerId: "ario-turbo",
+    bytes: 100000,
+    paymentToken: "USDC",
+    paymentNetwork: "solana",
+    amount: "0",
+    currency: "USDC",
+    feeComponents: { storage: "0", perItem: "0", infrastructure: "0" },
+    quotedAt: "2026-12-26T10:00:00Z",
+    expiresAt: "2026-12-26T10:05:00Z",
+    freeAllowance: {
+      checkedAt: "2026-12-26T10:00:00Z",
+      walletRemainingBytes: 500000,
+      networkRemainingBytes: 250000,
+      perItemLimitBytes: 107520
+    },
+    freeAllowanceAppliedBytes: 100000,
+    billableBytes: 0,
+    providerQuoteId: "turbo-free-quote"
+  };
+  assert.equal(validateArIoTurboUploadQuote(quote, {
+    expectedBytes: 100000, now: "2026-12-26T10:01:00Z"
+  }).complete, true);
+
+  const exhaustedNetwork = {
+    ...quote,
+    freeAllowance: { ...quote.freeAllowance, networkRemainingBytes: 0 },
+    freeAllowanceAppliedBytes: 0,
+    billableBytes: 100000
+  };
+  assert.equal(validateArIoTurboUploadQuote(exhaustedNetwork, {
+    expectedBytes: 100000, now: "2026-12-26T10:01:00Z"
+  }).complete, true);
+
+  const missingNetworkAllowance = {
+    ...quote,
+    freeAllowance: { ...quote.freeAllowance, networkRemainingBytes: undefined }
+  };
+  assert.equal(validateArIoTurboUploadQuote(missingNetworkAllowance, {
+    expectedBytes: 100000, now: "2026-12-26T10:01:00Z"
+  }).complete, false);
 });
 
 test("Turbo quote rejects changed bytes, unsupported payment routes and expired quotes", () => {
@@ -235,8 +280,9 @@ test("Turbo quote rejects changed bytes, unsupported payment routes and expired 
     feeComponents: { storage: "0.02", perItem: "0.00002", infrastructure: "0.00498" },
     quotedAt: "2026-12-26T10:00:00Z",
     expiresAt: "2026-12-26T10:05:00Z",
-    freeAllowance: { checkedAt: "2026-12-26T10:00:00Z", remainingBytes: 1000, appliedBytes: 1000 },
-    billableBytes: 499000,
+    freeAllowance: { checkedAt: "2026-12-26T10:00:00Z", walletRemainingBytes: 1000, networkRemainingBytes: 2000000, perItemLimitBytes: 107520 },
+    freeAllowanceAppliedBytes: 0,
+    billableBytes: 500000,
     providerQuoteId: "turbo-quote-123"
   };
   assert.equal(validateArIoTurboUploadQuote(base, {
@@ -262,8 +308,9 @@ test("Turbo quote rejects currency mismatch, missing byte reconciliation and fut
     feeComponents: { storage: "0.02", perItem: "0.00002", infrastructure: "0.00498" },
     quotedAt: "2026-12-26T10:00:00Z",
     expiresAt: "2026-12-26T10:05:00Z",
-    freeAllowance: { checkedAt: "2026-12-26T10:00:00Z", remainingBytes: 1000, appliedBytes: 1000 },
-    billableBytes: 499000,
+    freeAllowance: { checkedAt: "2026-12-26T10:00:00Z", walletRemainingBytes: 1000, networkRemainingBytes: 2000000, perItemLimitBytes: 107520 },
+    freeAllowanceAppliedBytes: 0,
+    billableBytes: 500000,
     providerQuoteId: "turbo-quote-123"
   };
   assert.equal(validateArIoTurboUploadQuote({
