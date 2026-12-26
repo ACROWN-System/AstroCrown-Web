@@ -154,6 +154,7 @@ def main() -> int:
         "result": "NOT_COMPLETED",
     }
     browser_errors: list[str] = []
+    browser_console_errors: list[str] = []
     unexpected_rpc_methods: list[str] = []
     rpc_methods: list[str] = []
     balance_lamports = 10_000_000_000
@@ -261,6 +262,11 @@ def main() -> int:
             context.route("**/*", guard_and_route)
             page = context.new_page()
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
+            page.on(
+                "console",
+                lambda message: browser_console_errors.append(message.text)
+                if message.type == "error" else None,
+            )
 
             response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
             assert response is not None and response.status == 200, "Token Studio did not load from the local Worker."
@@ -365,7 +371,26 @@ def main() -> int:
             record("Selecting DevNet alone does not invoke the identity RPC.")
 
             verify_button.click()
-            page.get_by_text(re.compile(r"Verified: the endpoint identifies as Solana DevNet")).wait_for(timeout=15000)
+            page.wait_for_function(
+                """() => {
+                  const status = document.querySelector("#devnet-network-status");
+                  return status && ["success", "error"].includes(status.dataset.tone);
+                }""",
+                timeout=15000,
+            )
+            identity_status = page.locator("#devnet-network-status").inner_text()
+            if page.locator("#devnet-network-status").get_attribute("data-tone") != "success":
+                report["identity_check_failure"] = {
+                    "status": identity_status,
+                    "rpc_methods": rpc_methods,
+                    "unexpected_rpc_methods": unexpected_rpc_methods,
+                    "browser_errors": browser_errors,
+                    "browser_console_errors": browser_console_errors,
+                    "verify_button_disabled": verify_button.is_disabled(),
+                }
+                page.screenshot(path=str(output_dir / "token-studio-devnet-identity-check-failure.png"), full_page=True)
+                raise AssertionError("Explicit DevNet identity verification failed: " + identity_status)
+            assert re.search(r"Verified: the endpoint identifies as Solana DevNet", identity_status)
             assert rpc_methods.count("getGenesisHash") == 1
             record("The explicit identity button sends one bounded getGenesisHash request to the mocked official endpoint.")
 
@@ -480,6 +505,8 @@ def main() -> int:
     except Exception:
         report["result"] = "FAIL"
         report["error"] = traceback.format_exc()
+        report["browser_errors"] = browser_errors
+        report["browser_console_errors"] = browser_console_errors
         print(report["error"], file=sys.stderr, flush=True)
         if "browser" in locals():
             try:
