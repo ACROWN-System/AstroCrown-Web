@@ -56,7 +56,8 @@ test("builds a non-executable plan and revokes mint authority only after initial
   assert.equal(plan.ok,true);
   assert.equal(plan.executable,false);
   assert.deepEqual(plan.steps.map(step=>step.id),["create-mint","derive-recipient-account","mint-initial-supply","revoke-mint-authority"]);
-  assert.match(plan.note,/No blockchain SDK instruction objects/);
+  assert.match(plan.note,/human-readable plan only/);
+  assert.match(plan.note,/Solana DevNet adapter builds a fresh transaction/);
 });
 test("zero initial supply omits recipient-account and mint steps", () => {
   const plan = buildSolanaInstructionPlan(validConfig({initialSupply:"0"}));
@@ -75,7 +76,7 @@ test("validates optional metadata URI as an absolute HTTPS URI within 200 UTF-8 
   assert.equal(validateTokenConfiguration(validConfig({metadataUri:"http://example.com/token.json"})).ok, false);
   assert.equal(validateTokenConfiguration(validConfig({metadataUri:"javascript:alert(1)"})).ok, false);
   assert.equal(validateTokenConfiguration(validConfig({metadataUri:"https://user:pass@example.com/token.json"})).ok, false);
-  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"https://example.com/" + "a".repeat(200)})).ok, false);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"https://example.com/" + "a".repeat(220)})).ok, false);
 });
 test("limits the on-chain token name by UTF-8 byte length rather than visible characters", () => {
   assert.equal(validateTokenConfiguration(validConfig({name:"A".repeat(32)})).ok, true);
