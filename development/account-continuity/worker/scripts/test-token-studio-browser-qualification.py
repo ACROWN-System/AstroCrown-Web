@@ -299,19 +299,30 @@ def main() -> int:
             assert rpc_methods == [], "Compatibility filtering must not invoke a blockchain RPC."
             record("Logo and animation format choices fail closed against the selected Metaplex standard; no RPC is issued.")
 
-            # Provider rates must be visible as sourced cost inputs, not presented as
-            # customer prices. Rendering the catalogue must not call any external API.
-            provider_costs = page.locator("#provider-cost-catalogue")
-            provider_costs.wait_for(state="visible", timeout=10000)
-            cost_copy = provider_costs.inner_text()
-            assert "OpenAI GPT Image 2.6" in cost_copy
-            assert "$30" in cost_copy and "1M image output tokens" in cost_copy
-            assert "50% promotional rates through 2026-12-31" in cost_copy
-            assert "per-item fee" in cost_copy
-            assert "$0.0185" in cost_copy
-            assert "customer prices" in cost_copy
-            assert rpc_methods == [], "Provider catalogue rendering must not invoke blockchain RPC."
-            record("Source-backed provider rates and quote blockers render without a live provider call or payment path.")
+            # Supplier economics remain internal. The customer sees only AstroCrown
+            # fixed service prices and the scope of each service.
+            assert page.locator("#provider-cost-catalogue").count() == 0
+            quote_summary = page.locator("#quote-summary").inner_text()
+            assert "Token Studio service" in quote_summary
+            assert "Blockchain network fee" not in quote_summary
+            assert "Shared production infrastructure contribution" not in quote_summary
+            logo_hosting = page.locator('[data-feature="logo-hosting"]')
+            assert logo_hosting.is_enabled()
+            logo_hosting.check()
+            domain_config = page.locator("#domain-config")
+            domain_config.wait_for(state="visible", timeout=10000)
+            preferred_domain = page.locator("#preferred-domain")
+            preferred_domain.fill("mybrand.example")
+            domain_note = page.locator("#domain-availability-note").inner_text()
+            assert "Live domain availability checks" in domain_note
+            assert "does not reserve it" in domain_note
+            page.locator("#save-config-button").click()
+            page.reload()
+            assert page.locator('[data-feature="logo-hosting"]').is_checked()
+            assert page.locator("#preferred-domain").input_value() == "mybrand.example"
+            assert page.locator("#domain-config").is_visible()
+            assert rpc_methods == [], "Service pricing and local domain preference must not invoke blockchain RPC."
+            record("Fixed customer service pricing hides supplier costs; included-domain preference saves locally without claiming live availability.")
 
             simulator = page.locator("#liquidity-simulation-result")
             page.locator("#sim-asset-a-symbol").fill("TEST-A")
