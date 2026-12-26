@@ -45,6 +45,14 @@ test("rejects invalid symbol, decimals and unsupported authority policy", () => 
   assert.match(result.errors.join(" "),/Decimals/);
   assert.match(result.errors.join(" "),/mint-authority/);
 });
+test("always discloses mutable Metaplex metadata and retained creator update authority", () => {
+  const result = validateTokenConfiguration(validConfig());
+  assert.equal(result.ok, true);
+  assert.match(result.warnings.join(" "), /metadata remains mutable/);
+  assert.match(result.warnings.join(" "), /creator wallet retains metadata update authority/);
+  assert.match(result.warnings.join(" "), /change the token name, symbol and URI/);
+});
+
 test("reports retained mint and freeze authority as explicit warnings", () => {
   const result = validateTokenConfiguration(validConfig({freezeAuthority:"creator"}));
   assert.equal(result.ok,true);
