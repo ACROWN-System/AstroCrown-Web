@@ -35,6 +35,32 @@ The DevNet transaction path does not request airdrops, generate or store a walle
 - The optional metadata URI must be an absolute HTTPS URL and comply with the on-chain URI byte limit. Token Studio stores the supplied URI but does not upload, host, pin or guarantee its JSON or artwork. When the URI is blank, the on-chain name and symbol remain available but no off-chain image/description is supplied.
 - Creating a token or writing metadata does not guarantee wallet display, registry approval, exchange listing, liquidity, market value or trading availability.
 
+## Asset-format compatibility
+
+Token Studio filters identity formats against the selected Solana token metadata profile. The current DevNet adapter explicitly selects Metaplex `FungibleAsset` when decimals are zero and `Fungible` when decimals are one through nine; the compatibility registry mirrors that adapter rule and fails closed for unqualified chains, token programs or metadata programs.
+
+| Current metadata profile | Metadata fields relevant to identity | Phantom surface documented by Phantom | Formats exposed by the current compatibility gate |
+|---|---|---|---|
+| `Fungible` (decimals 1–9) | `name`, `symbol`, `description`, `image` | Home tab; the fungible guide documents the `image` field | Logo: PNG, JPG, GIF. Animation: unavailable because this profile does not define `animation_url`. |
+| `FungibleAsset` (decimals 0) | `name`, `description`, `image`, `animation_url`, `external_url`, `attributes`, `properties.files` | Collectibles tab; Phantom documents `animation_url` as the first media source | Logo: PNG, JPG, GIF. Animation: MP4, MOV. |
+
+The format list is deliberately conservative: PNG/JPG/GIF for images and MP4/MOV for animation are documented in both the Phantom and Solflare media references used by this registry. This is evidence of documented format handling, not a guarantee that every wallet will display a token.
+
+- **Phantom:** its official documentation describes the `image` field for standard Fungible tokens, places `FungibleAsset` tokens in Collectibles, and prioritizes `animation_url` when rendering collectible media. Phantom may still hide a token or show a warning through its trust-and-safety systems; metadata compatibility does not guarantee visibility, verification or a price.
+- **Solflare:** its official URI schema documents SPL-token metadata URIs, `image` and `animation_url`, and the listed file types. Its wallet guide is NFT-oriented, so Token Studio labels this evidence partial and does not claim that a particular Fungible/FungibleAsset token view is confirmed.
+- **Other wallets and platforms:** not yet qualified. Token Studio does not infer media display support from wallet connection support or from another wallet's documentation.
+
+Zero decimals means indivisible token units and changes the metadata profile and Phantom display category. Do not change decimals solely to unlock animation. If the configured token is a conventional fractional fungible token, the animation feature remains unavailable rather than silently switching its standard or economics.
+
+This compatibility view is documentation-based, not a live wallet UI qualification. The selected format is saved only in this browser configuration. This slice does not generate artwork, upload files, host metadata, pin content, publish permanent data, or modify the token's metadata URI. Those remain separate future capabilities and charges.
+
+Official evidence:
+- [Metaplex Token Standard](https://www.metaplex.com/docs/smart-contracts/token-metadata/token-standard)
+- [Phantom: Display fungible tokens](https://docs.phantom.com/best-practices/tokens/home-tab-fungibles)
+- [Phantom: NFTs and semi-fungibles media rendering](https://docs.phantom.com/best-practices/tokens/collectibles-nfts-and-semi-fungibles)
+- [Phantom: Supported media types](https://docs.phantom.com/best-practices/tokens/supported-media-types)
+- [Solflare: URI JSON Schema](https://docs.solflare.com/solflare/technical/our-nft-standard/uri-json-schema)
+
 ## Transaction safety and recovery
 
 - The issuance adapter has one fixed DevNet RPC URL and re-verifies the DevNet genesis hash before signing and again before read-only recovery.

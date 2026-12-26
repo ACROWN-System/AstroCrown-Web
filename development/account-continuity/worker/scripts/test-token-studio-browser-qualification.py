@@ -276,6 +276,29 @@ def main() -> int:
                     timeout=10000,
                 )
 
+            # Compatibility filtering follows the actual Metaplex token standard.
+            # The default six-decimal Fungible profile must not offer animation_url.
+            decimals = page.locator("#token-decimals")
+            animation_feature = page.locator('[data-feature="animation-generation"]')
+            assert page.locator("#logo-format").is_enabled()
+            assert page.locator("#logo-format").locator("option").all_text_contents() == ["PNG", "JPG", "GIF"]
+            assert animation_feature.is_disabled()
+            assert page.locator("#animation-format").is_disabled()
+            assert "Fungible" in page.locator("#asset-compatibility-summary").inner_text()
+
+            # Zero decimals selects FungibleAsset, where animation_url is defined.
+            # This is only a local metadata-profile preview; it does not issue a transaction.
+            decimals.select_option("0")
+            assert animation_feature.is_enabled()
+            assert page.locator("#animation-format").is_enabled()
+            assert page.locator("#animation-format").locator("option").all_text_contents() == ["MP4", "MOV"]
+            assert "FungibleAsset" in page.locator("#asset-compatibility-summary").inner_text()
+            decimals.select_option("6")
+            assert animation_feature.is_disabled()
+            assert page.locator("#animation-format").is_disabled()
+            assert rpc_methods == [], "Compatibility filtering must not invoke a blockchain RPC."
+            record("Logo and animation format choices fail closed against the selected Metaplex standard; no RPC is issued.")
+
             verify_button = page.locator("#verify-devnet-button")
             assert page.locator('input[name="operating-mode"][value="mainnet"]').is_checked()
             assert verify_button.is_disabled(), "DevNet identity verification must be disabled in Mainnet mode."

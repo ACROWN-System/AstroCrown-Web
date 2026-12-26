@@ -1,6 +1,7 @@
 import { buildSolanaInstructionPlan, validateTokenConfiguration } from "./solana-token-config.mjs";
 import { getNetworkId, getSelectableChains, getCandidateChains, OPERATING_MODES } from "./chain-capabilities.mjs";
 import { buildFeatureQuote, parseAssetAmount } from "./pricing.mjs";
+import { getAssetFormatCompatibility, ASSET_COMPATIBILITY_SOURCES } from "./asset-compatibility.mjs";
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
 import { createSolanaDevnetWalletClient } from "./solana-devnet-wallet.mjs";
 import {
@@ -39,6 +40,13 @@ const declaredPriceInput = document.querySelector("#declared-price");
 const declaredCurrency = document.querySelector("#declared-currency");
 const declaredPriceExplanation = document.querySelector("#declared-price-explanation");
 const featureInputs = [...document.querySelectorAll("[data-feature]")];
+const logoFormatInput = document.querySelector("#logo-format");
+const animationFormatInput = document.querySelector("#animation-format");
+const logoFormatNote = document.querySelector("#logo-format-note");
+const animationFormatNote = document.querySelector("#animation-format-note");
+const assetCompatibilitySummary = document.querySelector("#asset-compatibility-summary");
+const assetCompatibilityDetails = document.querySelector("#asset-compatibility-details");
+const assetCompatibilityCaveat = document.querySelector("#asset-compatibility-caveat");
 const quoteSummary = document.querySelector("#quote-summary");
 const saveButton = document.querySelector("#save-config-button");
 const saveStatus = document.querySelector("#save-status");
@@ -106,7 +114,7 @@ function configFromForm() {
   };
 }
 function selectedFeatures() {
-  return Object.fromEntries(featureInputs.map((input) => [input.dataset.feature, input.checked]));
+  return Object.fromEntries(featureInputs.map((input) => [input.dataset.feature, !input.disabled && input.checked]));
 }
 function clearPlayback() {
   if (playbackTimer !== null) {
@@ -912,6 +920,119 @@ function renderDeclaredPrice() {
     declaredPriceExplanation.textContent = "Reference price needs attention: " + error.message;
   }
 }
+function replaceFormatOptions(select, formats) {
+  const current = select.value;
+  select.replaceChildren();
+  if (!formats.length) {
+    const unavailable = document.createElement("option");
+    unavailable.value = "";
+    unavailable.textContent = "Not supported by this profile";
+    select.append(unavailable);
+    select.disabled = true;
+    return;
+  }
+  for (const format of formats) {
+    const option = document.createElement("option");
+    option.value = format;
+    option.textContent = format;
+    select.append(option);
+  }
+  select.disabled = false;
+  select.value = formats.includes(current) ? current : formats[0];
+}
+
+function renderAssetCompatibility() {
+  const compatibility = getAssetFormatCompatibility({
+    chainId: "solana",
+    tokenProgram: "classic-spl",
+    metadataProgram: "metaplex-token-metadata",
+    decimals: Number(fields.decimals.value)
+  });
+  const logoFeature = featureInputs.find((input) => input.dataset.feature === "logo-generation");
+  const animationFeature = featureInputs.find((input) => input.dataset.feature === "animation-generation");
+
+  logoFeature.disabled = !compatibility.logo.available;
+  if (logoFeature.disabled) logoFeature.checked = false;
+  animationFeature.disabled = !compatibility.animation.available;
+  if (animationFeature.disabled) animationFeature.checked = false;
+
+  replaceFormatOptions(logoFormatInput, compatibility.logo.formats);
+  replaceFormatOptions(animationFormatInput, compatibility.animation.formats);
+
+  assetCompatibilityDetails.replaceChildren();
+  if (!compatibility.standard) {
+    assetCompatibilitySummary.textContent = "Media options are unavailable until a qualified chain, token program, metadata program and valid decimals profile are selected.";
+    assetCompatibilityCaveat.textContent = compatibility.reason + " No format is enabled by assumption.";
+    logoFormatNote.textContent = compatibility.reason;
+    animationFormatNote.textContent = compatibility.reason;
+    return;
+  }
+
+  assetCompatibilitySummary.textContent = "Solana Classic SPL + Metaplex · " + compatibility.standard
+    + " · Phantom surface: " + compatibility.phantomSurface
+    + " · decimals: " + compatibility.decimals;
+
+  const appendEvidence = (title, detail) => {
+    const item = document.createElement("div");
+    item.className = "asset-compatibility-item";
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    const paragraph = document.createElement("p");
+    paragraph.textContent = detail;
+    item.append(heading, paragraph);
+    assetCompatibilityDetails.append(item);
+  };
+
+  appendEvidence(
+    "Token metadata fields",
+    compatibility.metadataFields.join(", ") + ". The selected token standard is derived from decimals by the current DevNet adapter."
+  );
+  appendEvidence(
+    "Logo image formats",
+    compatibility.logo.available
+      ? compatibility.logo.formats.join(", ") + " · metadata field: image."
+      : "No documented image field is available for this configuration."
+  );
+  appendEvidence(
+    "Animated identity",
+    compatibility.animation.available
+      ? compatibility.animation.formats.join(", ") + " · metadata field: animation_url. Phantom places FungibleAsset tokens in Collectibles."
+      : compatibility.animation.reason
+  );
+
+  for (const platform of compatibility.platforms) {
+    const level = platform.status === "documented" ? "OFFICIAL DOCUMENTATION" : "PARTIAL DOCUMENTATION";
+    const animationText = platform.animationFormats.length
+      ? " Animation: " + platform.animationFormats.join(", ") + "."
+      : " Animation field: not documented for this metadata profile.";
+    appendEvidence(
+      platform.name + " · " + level,
+      platform.tokenSurface + ". Logo formats: " + platform.logoFormats.join(", ") + "." + animationText + " " + platform.caveat
+    );
+  }
+
+  appendEvidence(
+    "Other wallet/platform support",
+    "Not yet verified. Token Studio will not infer compatibility from Wallet Standard connectivity or from another wallet's documentation."
+  );
+
+  logoFormatNote.textContent = "Filtered to documented image formats for the current Metaplex profile. This format choice is stored locally only.";
+  animationFormatNote.textContent = compatibility.animation.available
+    ? "MP4/MOV only for this FungibleAsset profile. Zero decimals makes token units indivisible; do not change decimals solely to enable animation."
+    : "Disabled: " + compatibility.animation.reason + " The current token remains a standard Fungible profile.";
+
+  const standardNote = compatibility.standard === "FungibleAsset"
+    ? " Zero decimals means indivisible token units; Phantom documents this profile in Collectibles, not the ordinary Fungible Home list."
+    : " The current Fungible profile supports an image field but has no animation_url field.";
+  assetCompatibilityCaveat.textContent = compatibility.reason + standardNote
+    + " Platform evidence is documentation-based, not a live wallet UI test. Trust/safety filters can still hide or warn on a token; visibility and verification are never guaranteed. Other wallets remain unverified. Selecting a format does not generate, upload, host or publish media.";
+
+  const sourceLinks = document.createElement("span");
+  sourceLinks.className = "candidate-note";
+  sourceLinks.textContent = "Evidence sources recorded in the compatibility registry: " + ASSET_COMPATIBILITY_SOURCES.map((source) => source.title).join(" · ") + ".";
+  assetCompatibilityDetails.append(sourceLinks);
+}
+
 function renderQuote() {
   const quote = buildFeatureQuote({
     optionalSelections:selectedFeatures(),
@@ -978,6 +1099,7 @@ function render() {
   renderChainOptions();
   renderModeAndChain();
   renderDeclaredPrice();
+  renderAssetCompatibility();
   const input = configFromForm();
   const validation = validateTokenConfiguration(input);
   renderMessages(errorList, validation.errors, "error");
@@ -1022,13 +1144,17 @@ function startPlayback() {
 }
 function saveLocally() {
   const snapshot = {
-    version:1,
+    version:2,
     savedAt:new Date().toISOString(),
     mode:currentMode(),
     chain:"solana",
     token:configFromForm(),
     declaredPrice:declaredPriceToggle.checked ? { amount:declaredPriceInput.value, currency:declaredCurrency.value } : null,
-    optionalFeatures:selectedFeatures()
+    optionalFeatures:selectedFeatures(),
+    mediaSelections:{
+      logoFormat:logoFormatInput.value,
+      animationFormat:animationFormatInput.value
+    }
   };
   try {
     window.localStorage.setItem(LOCAL_SAVE_KEY, JSON.stringify(snapshot));
@@ -1042,7 +1168,7 @@ function restoreLocalSnapshot() {
     const raw = window.localStorage.getItem(LOCAL_SAVE_KEY);
     if (!raw) return;
     const snapshot = JSON.parse(raw);
-    if (!snapshot || snapshot.version !== 1 || snapshot.chain !== "solana") return;
+    if (!snapshot || ![1,2].includes(snapshot.version) || snapshot.chain !== "solana") return;
     if (OPERATING_MODES.some((item) => item.id === snapshot.mode)) {
       modeInputs.forEach((input) => { input.checked = input.value === snapshot.mode; });
     }
@@ -1057,6 +1183,8 @@ function restoreLocalSnapshot() {
       declaredCurrency.value = snapshot.declaredPrice.currency;
     }
     for (const input of featureInputs) input.checked = snapshot.optionalFeatures?.[input.dataset.feature] === true;
+    if (typeof snapshot.mediaSelections?.logoFormat === "string") logoFormatInput.value = snapshot.mediaSelections.logoFormat;
+    if (typeof snapshot.mediaSelections?.animationFormat === "string") animationFormatInput.value = snapshot.mediaSelections.animationFormat;
     saveStatus.textContent = "Restored a configuration previously saved in this browser. Review it before continuing.";
   } catch {
     saveStatus.textContent = "A previously saved configuration could not be read; the current defaults are unchanged.";
@@ -1097,6 +1225,8 @@ declaredPriceToggle.addEventListener("change", render);
 declaredPriceInput.addEventListener("input", render);
 declaredCurrency.addEventListener("change", render);
 featureInputs.forEach((input) => input.addEventListener("change", render));
+logoFormatInput.addEventListener("change", render);
+animationFormatInput.addEventListener("change", render);
 composeButton.addEventListener("click", () => playbackTimer !== null ? clearPlayback() : startPlayback());
 nextButton.addEventListener("click", () => {
   clearPlayback();

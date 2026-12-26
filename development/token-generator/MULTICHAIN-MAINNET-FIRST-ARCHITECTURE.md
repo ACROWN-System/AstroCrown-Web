@@ -1,7 +1,7 @@
 # AI/SI Token Generator — Multichain, Mainnet-First Architecture
 
-**Status:** Candidate product workstream; current delivery is a local, non-executable configuration and quote-interface preview.  
-**Date:** 2026-12-25  
+**Status:** Product architecture and implementation constraints; current delivery status is summarized in Section 9. The development source includes gated Solana DevNet issuance but has not been deployed to staging.  
+**Date:** 2026-12-26  
 **Capability:** CAP-0016  
 **Roadmap:** RM-0011 (foundation), RM-0012 (ACROWN-DEV follow-on)
 
@@ -105,21 +105,25 @@ Liquidity provision, external exchange registration and swap routing remain opti
 
 ## 8. Isolation and staging boundary
 
-The Token Generator remains independent of the existing account and Genesis Worker, D1 identifiers, treasury, payment acceptance and credentials. Do not reuse the pinned account staging D1 or Genesis data stores for token generation, orders, quote records or financial accounting. No production resource, paid provider or live network operation is introduced by the current preview.
+The Token Generator remains independent of the existing account and Genesis Worker, D1 identifiers, treasury, payment acceptance and credentials. Do not reuse the pinned account staging D1 or Genesis data stores for token generation, orders, quote records or financial accounting.
 
-The current page is included in the static staging asset allowlist only after its source status is transformed to an explicit STAGING label. The preview has no wallet connector, RPC request, payment route or transaction method.
+The development source includes a gated Solana DevNet Classic SPL + Metaplex adapter and an explicit Wallet Standard connection/signing flow. The adapter is pinned to the official DevNet endpoint and verifies the expected genesis hash; Mainnet and Testnet remain configuration-only. This does not authorize a live transaction outside the user's explicit DevNet Create flow. The browser and CI qualifications use synthetic wallet providers and intercepted local RPC fixtures, not live transaction submission.
+
+The current implementation has not been deployed to the staging site. Publishing remains subject to the existing manual Cloudflare staging workflow and its restricted static-asset allowlist/STAGING-label transformation. No payment route, provider billing, production D1 or mainnet transaction path is introduced.
 
 ## 9. Current implementation and next gates
 
-The current slice implements:
-- Mainnet-first mode selection with Testnet and DevNet alternatives;
-- a capability registry that permits only the local Solana configuration preview and identifies other candidates without enabling them;
-- exact Solana supply validation and a non-executable network-specific instruction-plan preview;
+The current development source implements:
+- Mainnet-first mode selection with Testnet and DevNet alternatives; only Solana is selectable;
+- a capability registry that keeps unqualified candidate chains unavailable;
+- exact Solana supply validation and a network-specific instruction-plan preview;
+- gated Solana DevNet Classic SPL fungible-token creation with Metaplex metadata, explicit network-identity verification, separate wallet connection/signing approvals, exact rent/fee/balance review, a final Create confirmation, transaction-rejection handling, pending-submission recovery and finalized on-chain readback;
+- a documentation-backed asset compatibility registry for the current Metaplex `Fungible` and `FungibleAsset` profiles, filtering logo/animation file formats and reporting Phantom/Solflare evidence levels without guaranteeing wallet visibility;
 - creator-declared reference-price input, explicitly distinguished from market price;
 - a transparent feature quote interface and exact BigInt quote calculator;
-- local browser saving of the token configuration and chosen options;
-- tests for chain eligibility, pricing arithmetic, required/optional items, recurring cost separation and staging publication boundaries.
+- local browser saving of token configuration, feature selection and chosen media formats;
+- deterministic unit, Worker and synthetic-browser qualifications, with no live DevNet mint transaction in CI.
 
-The current slice does **not** include provider rate ingestion, live market-price data, RPC access, wallets, signatures, transaction submission, deployment, payment, provider billing, permanent publication, subscription billing, external registration or liquidity creation. No actual production pricing amount is configured.
+The current implementation does **not** include a trusted production provider price book or provider-rate ingestion, live market-price data, Mainnet or Testnet issuance, checkout/payment, provider billing, artwork generation, artwork upload/hosting/pinning, permanent publication, subscription billing, external registration or liquidity creation. No actual production pricing amount is configured. Media compatibility is based on official documentation; only Phantom has a directly documented fungible-token display path in this registry, Solflare evidence is partial for the current fungible profiles, and other wallets remain unverified.
 
-Next, qualify the launch chain matrix, then implement and independently test each adapter and its trusted fee/price sources. Mainnet deployment and payments remain unavailable until all gates above are satisfied.
+The next gates are to qualify a launch chain matrix and trusted provider fee/price sources, then independently implement and test any additional adapter or media-delivery integration. Mainnet deployment and payments remain unavailable until all technical, security, fee, recovery, operational and release gates above are satisfied.
