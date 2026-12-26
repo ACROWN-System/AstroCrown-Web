@@ -234,7 +234,13 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(solanaDevnetTokenCreation.includes("getMintToCheckedInstruction"));
   assert.ok(solanaDevnetTokenCreation.includes("getFeeForMessage"));
   assert.ok(solanaDevnetTokenCreation.includes("getBalance"));
-  assert.ok(solanaDevnetTokenCreation.split("!isAuthorized()").length - 1 >= 2, "authorization must be checked before and after the awaited balance RPC");
+  const preBalanceAuthorization = solanaDevnetTokenCreation.indexOf('isAuthorized({ requireRecoveryRecord: false })');
+  const postBalanceAuthorization = solanaDevnetTokenCreation.indexOf('isAuthorized({ requireRecoveryRecord: true })');
+  const balanceCheck = solanaDevnetTokenCreation.indexOf('getBalance(prepared.walletAddress');
+  assert.ok(preBalanceAuthorization >= 0 && postBalanceAuthorization > balanceCheck && balanceCheck > preBalanceAuthorization,
+    "session authorization must be checked before balance retrieval and persisted recovery must be checked after the wallet signature");
+  assert.match(solanaDevnetTokenCreation, /attachSolanaDevnetBlockhash/);
+  assert.match(solanaDevnetTokenCreation, /getLatestBlockhash/);
   assert.ok(tokenComposer.includes("acknowledgeMintRevocation.checked"), "the final signing gate must preserve the mint-authority revocation acknowledgement");
   assert.ok(solanaDevnetTokenCreation.includes("INSUFFICIENT_DEVNET_BALANCE"));
   assert.ok(tokenGenerator.includes('id="review-wallet-balance"'));
