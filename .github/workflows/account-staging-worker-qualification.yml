@@ -64,6 +64,24 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Generate the isolated Token Studio dependency lock
+        run: npm --prefix ../../token-generator install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Install isolated Token Studio dependencies
+        run: npm --prefix ../../token-generator ci --no-audit --no-fund
+
+      - name: Build the isolated Token Studio browser bundle
+        run: npm --prefix ../../token-generator run build
+
+      - name: Upload generated Token Studio lockfile for review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: token-studio-package-lock
+          path: development/token-generator/package-lock.json
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Run wallet-only Worker invariant tests
         run: npm test
 
@@ -81,6 +99,7 @@ jobs:
           node scripts/test-staging-site-build.mjs
           node --check ../../token-generator/solana-token-config.mjs
           node --check ../../token-generator/solana-devnet-rpc.mjs
+          node --check ../../token-generator/solana-devnet-wallet.mjs
           node --check ../../token-generator/chain-capabilities.mjs
           node --check ../../token-generator/pricing.mjs
           node --check ../../token-generator/composer.js
