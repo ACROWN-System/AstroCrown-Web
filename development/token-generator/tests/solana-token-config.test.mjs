@@ -9,6 +9,7 @@ const validConfig = (overrides = {}) => ({
   initialSupply:"1000000",
   mintAuthorityPolicy:"retain",
   freezeAuthority:"none",
+  metadataUri:"",
   ...overrides
 });
 
@@ -66,4 +67,17 @@ test("invalid configuration never produces a plan", () => {
   assert.equal(plan.ok,false);
   assert.equal(plan.executable,false);
   assert.deepEqual(plan.steps,[]);
+});
+
+test("validates optional metadata URI as an absolute HTTPS URI within 200 UTF-8 bytes", () => {
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:""})).ok, true);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"https://example.com/token.json"})).ok, true);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"http://example.com/token.json"})).ok, false);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"javascript:alert(1)"})).ok, false);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"https://user:pass@example.com/token.json"})).ok, false);
+  assert.equal(validateTokenConfiguration(validConfig({metadataUri:"https://example.com/" + "a".repeat(200)})).ok, false);
+});
+test("limits the on-chain token name by UTF-8 byte length rather than visible characters", () => {
+  assert.equal(validateTokenConfiguration(validConfig({name:"A".repeat(32)})).ok, true);
+  assert.equal(validateTokenConfiguration(validConfig({name:"😀".repeat(9)})).ok, false);
 });
