@@ -98,6 +98,7 @@ jobs:
           node --check public/account-continuity/prototype/account-ui.js
           node scripts/test-staging-site-build.mjs
           node --check ../../token-generator/solana-token-config.mjs
+          node --check ../../token-generator/source-preview.mjs
           node --check ../../token-generator/solana-devnet-rpc.mjs
           node --check ../../token-generator/solana-devnet-wallet.mjs
           node --check ../../token-generator/solana-devnet-token-creation.mjs
