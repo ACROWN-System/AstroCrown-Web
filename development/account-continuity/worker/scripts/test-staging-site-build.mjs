@@ -106,7 +106,10 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(homepage, /data-page-status-dialog/);
   assert.match(homepage, /data-page-status-actions/);
-  assert.equal((homepage.match(/coming-soon\.html\?destination=/g) || []).length, 24);
+  assert.equal((homepage.match(/coming-soon\\.html\\?destination=/g) || []).length, 22);
+  assert.equal((homepage.match(/href="\\.\\/token-generator\\/"/g) || []).length, 3, "desktop, mobile and feature-card navigation must open Token Studio directly");
+  assert.match(homepage, /Public DevNet beta/);
+  assert.match(homepage, /Mainnet issuance remains locked/);
   assert.equal((homepage.match(/class="discovery-card"/g) || []).length, 12);
   assert.doesNotMatch(homepage, /data-concept=/);
   assert.match(homepage, /Market Discovery is a pre-launch preview/);
