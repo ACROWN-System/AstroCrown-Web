@@ -46,9 +46,28 @@ export const SOLANA_DEVNET_TRANSACTION_OPTIONS = Object.freeze({
   skipPreflight: false
 });
 
-export const METADATA_ACCOUNT_DATA_SPACE = 607;
+export const SOLANA_ACCOUNT_HEADER_SIZE = 128;
 export const MAX_FINALIZATION_POLLS = 40;
 export const FINALIZATION_POLL_INTERVAL_MS = 1500;
+
+/**
+ * Metaplex CreateV1 reports its maximum byte delta for the accounts it may
+ * allocate: mint data + metadata data + two 128-byte account headers.
+ * Token Studio creates the mint separately, so remove the mint data and both
+ * headers to recover the metadata account data space. rpcGetMinimumBalance
+ * adds the one metadata account header when quoting rent.
+ */
+export function getMetadataAccountDataSpace(createV1ByteDelta, mintDataSpace = getMintSize()) {
+  if (!Number.isSafeInteger(createV1ByteDelta) || !Number.isSafeInteger(mintDataSpace)
+    || createV1ByteDelta <= 0 || mintDataSpace <= 0) {
+    throw new TypeError("Metaplex returned an invalid CreateV1 account-size estimate.");
+  }
+  const metadataDataSpace = createV1ByteDelta - mintDataSpace - (2 * SOLANA_ACCOUNT_HEADER_SIZE);
+  if (!Number.isSafeInteger(metadataDataSpace) || metadataDataSpace <= 0) {
+    throw new RangeError("The Metaplex metadata allocation size could not be derived safely.");
+  }
+  return metadataDataSpace;
+}
 
 function assertDevnetConfiguration(input) {
   const validation = validateTokenConfiguration(input);
@@ -115,9 +134,24 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
   const supply = BigInt(validation.supply.baseUnits);
 
   const mintSigner = await generateKeyPairSigner();
+  const metadataInstruction = await getCreateV1InstructionAsync({
+    mint: mintSigner.address,
+    authority: client.payer,
+    payer: client.payer,
+    updateAuthority: walletAddress,
+    name: config.name,
+    symbol: config.symbol,
+    uri: config.metadataUri,
+    sellerFeeBasisPoints: 0,
+    tokenStandard: TokenStandard.Fungible,
+    decimals: some(config.decimals),
+    splTokenProgram: TOKEN_PROGRAM_ADDRESS,
+    isMutable: true
+  });
+  const metadataDataSpace = getMetadataAccountDataSpace(metadataInstruction.byteDelta);
   const [mintRent, metadataRent, associatedTokenRent] = await Promise.all([
     client.getMinimumBalance(getMintSize()),
-    client.getMinimumBalance(METADATA_ACCOUNT_DATA_SPACE),
+    client.getMinimumBalance(metadataDataSpace),
     supply > 0n ? client.getMinimumBalance(getTokenSize()) : Promise.resolve(0n)
   ]);
 
@@ -135,20 +169,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
       mintAuthority: walletAddress,
       freezeAuthority: config.freezeAuthority === "creator" ? walletAddress : null
     }),
-    await getCreateV1InstructionAsync({
-      mint: mintSigner.address,
-      authority: client.payer,
-      payer: client.payer,
-      updateAuthority: walletAddress,
-      name: config.name,
-      symbol: config.symbol,
-      uri: config.metadataUri,
-      sellerFeeBasisPoints: 0,
-      tokenStandard: TokenStandard.Fungible,
-      decimals: some(config.decimals),
-      splTokenProgram: TOKEN_PROGRAM_ADDRESS,
-      isMutable: true
-    })
+    metadataInstruction
   ];
 
   let associatedTokenAddress = null;
