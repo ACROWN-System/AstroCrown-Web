@@ -3,6 +3,11 @@ import { getNetworkId, getSelectableChains, getCandidateChains, OPERATING_MODES 
 import { buildFeatureQuote, parseAssetAmount } from "./pricing.mjs";
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
 import { createSolanaDevnetWalletClient } from "./solana-devnet-wallet.mjs";
+import {
+  createSolanaDevnetTransactionClient,
+  prepareSolanaDevnetTokenCreation,
+  executeSolanaDevnetTokenCreation
+} from "./solana-devnet-token-creation.mjs";
 
 const form = document.querySelector("#token-config-form");
 const fields = {
@@ -11,7 +16,8 @@ const fields = {
   decimals: document.querySelector("#token-decimals"),
   initialSupply: document.querySelector("#token-initial-supply"),
   mintAuthorityPolicy: document.querySelector("#mint-authority-policy"),
-  freezeAuthority: document.querySelector("#freeze-authority")
+  freezeAuthority: document.querySelector("#freeze-authority"),
+  metadataUri: document.querySelector("#token-metadata-uri")
 };
 const errorList = document.querySelector("#validation-errors");
 const warningList = document.querySelector("#validation-warnings");
@@ -43,6 +49,17 @@ const devnetWalletName = document.querySelector("#devnet-wallet-name");
 const devnetWalletAddress = document.querySelector("#devnet-wallet-address");
 const devnetWalletDisconnect = document.querySelector("#devnet-wallet-disconnect");
 const devnetWalletStatus = document.querySelector("#devnet-wallet-status");
+const devnetIssuancePanel = document.querySelector("#devnet-issuance-panel");
+const enableDevnetSigningButton = document.querySelector("#enable-devnet-signing");
+const devnetSigningStatus = document.querySelector("#devnet-signing-status");
+const devnetTransactionControls = document.querySelector("#devnet-transaction-controls");
+const prepareDevnetTokenButton = document.querySelector("#prepare-devnet-token");
+const devnetTransactionReview = document.querySelector("#devnet-transaction-review");
+const createDevnetTokenButton = document.querySelector("#create-devnet-token");
+const devnetCreationStatus = document.querySelector("#devnet-creation-status");
+const devnetIssuanceLinks = document.querySelector("#devnet-issuance-links");
+const mintRevocationAcknowledgement = document.querySelector("#mint-revocation-acknowledgement");
+const acknowledgeMintRevocation = document.querySelector("#acknowledge-mint-revocation");
 const LOCAL_SAVE_KEY = "astrocrown.token-generator.configuration.v1";
 const VERIFIED_PRICE_BOOK = Object.freeze({});
 
@@ -55,6 +72,11 @@ let devnetIdentityVerified = false;
 let devnetWalletClient = null;
 let stopDevnetWalletSubscription = null;
 let devnetWalletSequence = 0;
+let devnetTransactionClient = null;
+let stopDevnetTransactionSubscription = null;
+let preparedDevnetCreation = null;
+let devnetPreparationSequence = 0;
+let devnetCreationInProgress = false;
 
 function currentMode() {
   return modeInputs.find((input) => input.checked)?.value ?? "mainnet";
@@ -68,6 +90,7 @@ function configFromForm() {
     initialSupply: fields.initialSupply.value,
     mintAuthorityPolicy: fields.mintAuthorityPolicy.value,
     freezeAuthority: fields.freezeAuthority.value,
+    metadataUri: fields.metadataUri.value,
     network
   };
 }
