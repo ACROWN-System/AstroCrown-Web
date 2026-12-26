@@ -30,6 +30,7 @@ The DevNet transaction path does not request airdrops, generate or store a walle
 
 - Retained mint authority means the connected creator wallet can mint additional supply later. That capability is disclosed in the review.
 - Retained freeze authority can freeze token accounts under the Token Program rules. It is optional and disclosed separately.
+- Metaplex metadata is created mutable, with the creator wallet retained as metadata update authority. The review discloses that this wallet can later change the on-chain name, symbol and URI. Finalized verification checks the metadata account's mint, update authority and mutability.
 - Revoke-after-initial-mint removes mint authority in the same transaction, after the initial supply is minted. It is irreversible and requires a separate acknowledgement in the review.
 - The optional metadata URI must be an absolute HTTPS URL and comply with the on-chain URI byte limit. Token Studio stores the supplied URI but does not upload, host, pin or guarantee its JSON or artwork. When the URI is blank, the on-chain name and symbol remain available but no off-chain image/description is supplied.
 - Creating a token or writing metadata does not guarantee wallet display, registry approval, exchange listing, liquidity, market value or trading availability.
