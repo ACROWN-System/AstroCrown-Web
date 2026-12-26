@@ -386,7 +386,7 @@ export async function inspectSolanaDevnetSubmission(record) {
   if (typeof mintAddress !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mintAddress)) {
     throw new Error("The saved DevNet mint address is invalid.");
   }
-  if (typeof lastValidBlockHeight !== "string" || !/^\\d{1,20}$/.test(lastValidBlockHeight)) {
+  if (typeof lastValidBlockHeight !== "string" || !/^\d{1,20}$/.test(lastValidBlockHeight)) {
     throw new Error("The saved DevNet blockhash expiry is invalid; keep the transaction locked and inspect its signature manually.");
   }
   const expected = record.expected;
