@@ -192,6 +192,7 @@ function resetDevnetIdentityCheck() {
 }
 async function verifySelectedDevnet() {
   if (currentMode() !== "devnet" || devnetCheckInProgress) return;
+  disposeDevnetWalletClient();
   const sequence = ++devnetCheckSequence;
   devnetCheckInProgress = true;
   verifyDevnetButton.disabled = true;
