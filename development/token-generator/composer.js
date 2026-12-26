@@ -7,7 +7,8 @@ import {
   createSolanaDevnetTransactionClient,
   prepareSolanaDevnetTokenCreation,
   executeSolanaDevnetTokenCreation,
-  inspectSolanaDevnetSubmission
+  inspectSolanaDevnetSubmission,
+  isDevnetIssuanceRecoveryAuthorized
 } from "./solana-devnet-token-creation.mjs";
 
 const form = document.querySelector("#token-config-form");
@@ -564,15 +565,30 @@ async function createDevnetToken() {
         if (persisted) renderDevnetExplorerLinks(record.signature, record.mintAddress);
         return persisted;
       },
-      isAuthorized: () => currentMode() === "devnet"
-        && devnetIdentityVerified
-        && devnetTransactionClient === prepared.client
-        && preparedDevnetCreation === prepared
-        && JSON.stringify(validateTokenConfiguration(configFromForm()).config) === JSON.stringify(prepared.config)
-        && (prepared.config.mintAuthorityPolicy !== "revoke-after-initial-mint" || acknowledgeMintRevocation.checked)
-        && devnetWalletClient?.wallet.getState().connected?.account.address === prepared.walletAddress
-        && prepared.client.wallet.getState().connected?.account.address === prepared.walletAddress
-        && localStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY) === JSON.stringify(pendingDevnetIssuance)
+      isAuthorized: ({ requireRecoveryRecord = false } = {}) => {
+        const sessionAuthorized = currentMode() === "devnet"
+          && devnetIdentityVerified
+          && devnetTransactionClient === prepared.client
+          && preparedDevnetCreation === prepared
+          && JSON.stringify(validateTokenConfiguration(configFromForm()).config) === JSON.stringify(prepared.config)
+          && (prepared.config.mintAuthorityPolicy !== "revoke-after-initial-mint" || acknowledgeMintRevocation.checked)
+          && devnetWalletClient?.wallet.getState().connected?.account.address === prepared.walletAddress
+          && prepared.client.wallet.getState().connected?.account.address === prepared.walletAddress;
+        if (!sessionAuthorized) return false;
+        let storageValue;
+        try {
+          storageValue = localStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY);
+        } catch {
+          return false;
+        }
+        return isDevnetIssuanceRecoveryAuthorized({
+          requireRecoveryRecord,
+          storageValue,
+          pendingRecord: pendingDevnetIssuance,
+          signature: prepared.signature,
+          mintAddress: prepared.mintAddress
+        });
+      }
     }));
     if (result.signature) {
       lastDevnetSignature = result.signature;
