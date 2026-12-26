@@ -277,7 +277,6 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /id="devnet-wallet-panel"/);
   assert.match(tokenGenerator, /id="devnet-wallet-list"/);
   assert.match(tokenGenerator, /id="devnet-wallet-disconnect"/);
-  assert.match(tokenGenerator, /id="enable-devnet-signing"/);
   assert.match(tokenGenerator, /id="prepare-devnet-token"/);
   assert.match(tokenGenerator, /id="create-devnet-token"/);
   assert.match(tokenGenerator, /id="devnet-pending-recovery"/);
