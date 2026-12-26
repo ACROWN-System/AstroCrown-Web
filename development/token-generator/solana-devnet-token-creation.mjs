@@ -55,6 +55,12 @@ export function normalizeMetaplexPuffedString(value) {
   return value.replace(/\\u0000+$/u, "");
 }
 
+export function classifySolanaSignatureStatus(status) {
+  if (!status) return "unknown";
+  if (status.confirmationStatus !== "finalized") return "pending";
+  return status.err ? "failed" : "finalized";
+}
+
 /**
  * Metaplex CreateV1 reports a byte delta composed of mint data, metadata data
  * and two 128-byte account-header allowances. Token Studio creates the classic
@@ -258,10 +264,11 @@ async function waitForFinalized(client, signature) {
       searchTransactionHistory: true
     }).send();
     const status = result.value?.[0];
-    if (status?.err) {
-      return { status: "failed", error: status.err, confirmationStatus: status.confirmationStatus ?? "unknown" };
+    const classification = classifySolanaSignatureStatus(status);
+    if (classification === "failed") {
+      return { status: "failed", error: status.err, confirmationStatus: status.confirmationStatus };
     }
-    if (status?.confirmationStatus === "finalized") {
+    if (classification === "finalized") {
       return { status: "finalized", slot: status.slot, confirmationStatus: status.confirmationStatus };
     }
     await new Promise((resolve) => setTimeout(resolve, FINALIZATION_POLL_INTERVAL_MS));
@@ -474,7 +481,10 @@ export async function inspectSolanaDevnetSubmission(record) {
       searchTransactionHistory: true
     }).send();
     const status = statusResult.value?.[0];
-    if (status?.err) return { status: "failed", signature, mintAddress, error: status.err };
+    const classification = classifySolanaSignatureStatus(status);
+    if (classification === "failed") {
+      return { status: "failed", signature, mintAddress, error: status.err };
+    }
     if (!status) {
       const [blockHeight, mintAccount] = await Promise.all([
         client.rpc.getBlockHeight({ commitment: "finalized" }).send(),
@@ -491,8 +501,14 @@ export async function inspectSolanaDevnetSubmission(record) {
         mintAccountExists: mintAccount.value !== null
       };
     }
-    if (status.confirmationStatus !== "finalized") {
-      return { status: "pending", signature, mintAddress, confirmationStatus: status.confirmationStatus ?? "unknown" };
+    if (classification === "pending") {
+      return {
+        status: "pending",
+        signature,
+        mintAddress,
+        confirmationStatus: status.confirmationStatus ?? "unknown",
+        transactionError: status.err ?? null
+      };
     }
     const [mintAccount, metadataAddress] = await Promise.all([
       fetchMint(client.rpc, mintAddress, { commitment: "finalized" }),
