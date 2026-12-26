@@ -303,9 +303,14 @@ def main() -> int:
             page.locator("#prepare-devnet-token").click()
             page.locator("#devnet-transaction-review").wait_for(state="visible", timeout=20000)
             page.get_by_text(re.compile(r"Transaction prepared")).wait_for(timeout=20000)
-            assert page.locator("#review-network-fee").inner_text().endswith("SOL")
-            assert page.locator("#review-total").inner_text().endswith("SOL")
-            assert page.locator("#review-wallet-balance").inner_text().endswith("SOL")
+            assert page.locator("#review-mint-rent").inner_text() == "0.010000000 SOL"
+            assert page.locator("#review-metadata-rent").inner_text() == "0.010000000 SOL"
+            assert page.locator("#review-ata-rent").inner_text() == "0.010000000 SOL"
+            assert page.locator("#review-network-fee").inner_text() == "0.000005000 SOL"
+            assert page.locator("#review-wallet-balance").inner_text() == "10.000000000 SOL"
+            assert page.locator("#review-total").inner_text() == "0.030005000 SOL"
+            assert "Quote valid through DevNet block 123456." in page.locator("#review-expiry").inner_text()
+            assert "Sufficient for the quoted rent and fee" in page.locator("#review-balance-status").inner_text()
             assert not page.locator("#create-devnet-token").is_disabled()
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             assert "getLatestBlockhash" in rpc_methods
