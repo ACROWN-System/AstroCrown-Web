@@ -77,6 +77,17 @@ test("execution cannot proceed without a fresh prepared transaction", async () =
   );
 });
 
+test("execution requires recovery persistence and a live authorization callback before signing", async () => {
+  await assert.rejects(
+    executeSolanaDevnetTokenCreation({ status: "prepared" }, { onSigned() { return true; } }),
+    /recovery-record callback and a live authorization guard/
+  );
+  await assert.rejects(
+    executeSolanaDevnetTokenCreation({ status: "prepared" }, { isAuthorized() { return true; } }),
+    /recovery-record callback and a live authorization guard/
+  );
+});
+
 test("read-only recovery rejects malformed signatures, mint addresses and expiry before network access", async () => {
   const base = {
     version: 1,
