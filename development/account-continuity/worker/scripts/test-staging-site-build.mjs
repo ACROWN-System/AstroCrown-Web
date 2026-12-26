@@ -234,6 +234,8 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(solanaDevnetTokenCreation.includes("getMintToCheckedInstruction"));
   assert.ok(solanaDevnetTokenCreation.includes("getFeeForMessage"));
   assert.ok(solanaDevnetTokenCreation.includes("getBalance"));
+  assert.ok(solanaDevnetTokenCreation.split("!isAuthorized()").length - 1 >= 2, "authorization must be checked before and after the awaited balance RPC");
+  assert.ok(tokenComposer.includes("acknowledgeMintRevocation.checked"), "the final signing gate must preserve the mint-authority revocation acknowledgement");
   assert.ok(solanaDevnetTokenCreation.includes("INSUFFICIENT_DEVNET_BALANCE"));
   assert.ok(tokenGenerator.includes('id="review-wallet-balance"'));
   assert.ok(tokenGenerator.includes('id="review-balance-status"'));
