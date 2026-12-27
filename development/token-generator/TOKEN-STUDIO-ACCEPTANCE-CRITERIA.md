@@ -201,7 +201,7 @@ Token Studio is multi-chain by architecture, but it must never turn a candidate 
 
 The product must demonstrate meaningful user preference through measured friction reduction, not slogans or unverified comparisons.
 
-- [ ] Benchmark equivalent supported tasks against the five competitive reference products used in product research: Smithii, Bitbond Token Tool, PinkSale, CoinFactory and CreateMyToken. Compare only tasks and networks those products actually support.
+- [ ] Maintain an explicit candidate competitor set for reproducible benchmarking: Smithii, Bitbond Token Tool, PinkSale, CoinFactory and CreateMyToken. This is a selected research cohort, not a verified popularity or market-share ranking; record the selection rationale, dated primary-source register and task scope in `COMPETITIVE-BENCHMARK.md` before claiming benchmark coverage.
 - [ ] Measure completion time, steps, external site/context switches, repeated data entry, wallet prompts, unclear decisions, unexpected costs, errors, recovery and confidence after completion.
 - [ ] Test a first-time flow where a user can explore and configure before connecting a wallet.
 - [ ] Test a return flow where a user reopens a saved project and continues without reconstructing configuration or re-entering known information.
