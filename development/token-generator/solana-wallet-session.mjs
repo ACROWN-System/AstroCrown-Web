@@ -12,6 +12,7 @@ import { getOrCreateUiWalletAccountForStandardWalletAccount } from "@wallet-stan
 import { createTransactionSignerFromWalletAccount } from "@solana/wallet-account-signer";
 import { createClient, extendClient } from "@solana/kit";
 import { solanaRpc } from "@solana/kit-plugin-rpc";
+import { SOLANA_DEVNET_RPC_URL } from "./solana-devnet-rpc.mjs";
 
 export const ACCOUNT_WALLET_SESSION_STORAGE_KEY = "astrocrown.wallet-session.v3";
 export const ACCOUNT_WORKSPACE_STORAGE_KEY = "astrocrown.account.workspace.v1";
@@ -313,6 +314,9 @@ export function createSolanaWalletSessionRegistry({
   }
 
   function createSignerSession(wallet, account, chain) {
+    if (chain !== "solana:devnet") {
+      throw new Error("This wallet bridge currently enables transaction signing only for the separately verified Solana DevNet adapter. Mainnet and Testnet signing are not enabled here.");
+    }
     if (!wallets.has(wallet) || !Array.isArray(wallet.accounts) ||
         !wallet.accounts.some((candidate) => candidate === account || candidate.address === account?.address)) {
       throw new Error("The wallet account is no longer active in this browser session. Select it again.");
@@ -328,9 +332,7 @@ export function createSolanaWalletSessionRegistry({
     const client = createClient()
       .use((current) => extendClient(current, { payer: signer, identity: signer }))
       .use(solanaRpc({
-        rpcUrl: chain === "solana:devnet"
-          ? "https://api.devnet.solana.com"
-          : "https://api.mainnet.solana.com",
+        rpcUrl: SOLANA_DEVNET_RPC_URL,
         transactionConfig: {
           version: "legacy",
           estimateResourceLimits: false,

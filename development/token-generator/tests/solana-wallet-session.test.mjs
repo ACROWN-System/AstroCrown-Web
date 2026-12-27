@@ -214,6 +214,20 @@ test("connecting an unavailable wallet is initiated only by an explicit Connect 
   assert.equal(wallet.disconnectCalls, 0);
 });
 
+test("Mainnet and Testnet signer clients remain unavailable until their RPC adapters are qualified", async () => {
+  const windowObject = createWindow();
+  const mainnetAccount = createAccount("11111111111111111111111111111111", ["solana:mainnet"]);
+  const wallet = createWallet({ accounts: [mainnetAccount], chains: ["solana:mainnet"] });
+  const registry = createSolanaWalletSessionRegistry({ windowObject });
+  await registry.start();
+  windowObject.registerWallet(wallet);
+  assert.throws(
+    () => registry.createSignerSession(wallet, mainnetAccount, "solana:mainnet"),
+    /only for the separately verified Solana DevNet adapter/
+  );
+  registry.dispose();
+});
+
 test("a provider account/network change invalidates the selected signer session", async () => {
   const windowObject = createWindow();
   const account = createAccount("11111111111111111111111111111111");
