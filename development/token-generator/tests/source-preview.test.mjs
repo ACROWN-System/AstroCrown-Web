@@ -53,7 +53,7 @@ test("uses the zero-decimal Metaplex profile and reflects authority changes", ()
   assert.ok(preview.text.includes('name: ' + JSON.stringify('Orbit "One"')));
   assert.ok(preview.text.includes('tokenStandard: "FungibleAsset"'));
   assert.ok(preview.text.includes('mintAfterCreation: "none"'));
-  assert.ok(preview.text.includes('freeze: "creator wallet"'));
+  assert.ok(preview.text.includes('freeze: "transaction signer"'));
   assert.ok(preview.text.includes('operation: "Revoke mint authority"'));
   assert.ok(preview.text.includes('timing: "after initial mint"'));
 });
