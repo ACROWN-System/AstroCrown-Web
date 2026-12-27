@@ -312,6 +312,17 @@ async function rateLimit(db, env, request, action, subject, maximum, seconds) {
   ).bind(b64u(bytes(16)), action, subjectHash, now, action, subjectHash, now - seconds, maximum).run();
   if (Number(result.meta?.changes || 0) !== 1) throw fail(429, "Too many attempts. Please try again later.");
 }
+async function rateLimitGlobal(db, env, action, maximum, seconds) {
+  const secret = env.RATE_LIMIT_HMAC_KEY || (env.ENVIRONMENT === "local" ? "local-development-only-not-for-staging" : "");
+  if (!secret) throw fail(503, "The staging rate-limit key is not configured.");
+  const subjectHash = await hmac(secret, "astro-provider-global\\0" + action);
+  const now = Math.floor(Date.now() / 1000);
+  const result = await db.prepare(
+    "INSERT INTO auth_rate_events(event_id, action, subject_hash, created_at) " +
+    "SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM auth_rate_events WHERE action = ? AND subject_hash = ? AND created_at >= ?) < ?"
+  ).bind(b64u(bytes(16)), action, subjectHash, now, action, subjectHash, now - seconds, maximum).run();
+  if (Number(result.meta?.changes || 0) !== 1) throw fail(429, "Token Studio Mainnet RPC capacity is busy. Retry after a short pause.");
+}
 async function activeAccount(db, request) {
   // Browser recognition is never consulted here. Only a server session created
   // after a fresh, verified primary-wallet signature grants account access.
@@ -2462,12 +2473,15 @@ async function api(request, env, config) {
     const account = await activeAccount(db, request);
     if (!account) throw fail(401, "Sign in to AstroCrown before using the Mainnet token deployment service.");
     await rateLimit(db, env, request, "token-studio-solana-mainnet-rpc", account.account_id, 60, 60);
-    let rpcMethod = "";
-    try { rpcMethod = (await request.clone().json())?.method || ""; } catch { /* the proxy returns the format error */ }
-    if (rpcMethod === "sendTransaction") {
-      await rateLimit(db, env, request, "token-studio-solana-mainnet-send", account.account_id, 1, 30);
-    }
-    const result = await proxySolanaMainnetRpc(request, env.TOKEN_STUDIO_SOLANA_MAINNET_RPC_URL);
+    const result = await proxySolanaMainnetRpc(request, env.TOKEN_STUDIO_SOLANA_MAINNET_RPC_URL, {
+      beforeForward: async (rpcPayload) => {
+        await rateLimitGlobal(db, env, "token-studio-solana-mainnet-provider-rpc", 8, 1);
+        if (rpcPayload.method === "sendTransaction") {
+          await rateLimit(db, env, request, "token-studio-solana-mainnet-send", account.account_id, 1, 30);
+          await rateLimitGlobal(db, env, "token-studio-solana-mainnet-provider-send", 1, 1);
+        }
+      },
+    });
     return json(result.status, result.payload);
   }
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());

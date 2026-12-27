@@ -182,15 +182,15 @@ test("upstream status, response envelope, content type and body size are validat
     });
     assert.equal(result.status, 502);
   });
-  await t.test("RPC errors are passed back without upstream data fields", async () => {
+  await t.test("RPC errors are passed back without upstream data fields or provider error text", async () => {
     const result = await proxySolanaMainnetRpc(validRequest(), endpoint, {
       fetchImpl: async () => jsonResponse({
         jsonrpc: "2.0", id: 17,
-        error: { code: -32005, message: "Rate limit exceeded", data: { secret: "omit" } },
+        error: { code: -32005, message: "Rate limit exceeded at https://mainnet.helius-rpc.com/?api-key=server-secret", data: { secret: "omit" } },
       }),
     });
     assert.equal(result.status, 200);
-    assert.deepEqual(result.payload.error, { code: -32005, message: "Rate limit exceeded" });
+    assert.deepEqual(result.payload.error, { code: -32005, message: "The Mainnet RPC provider rejected the request." });
     assert.doesNotMatch(JSON.stringify(result), /omit/);
   });
 });
@@ -218,7 +218,7 @@ test("sendTransaction requires preflight and returns only a validated signature"
   });
 });
 
-test("provider timeouts fail without exposing endpoint details", async () => {
+test("the authorization hook runs only after the RPC request has passed validation", async () => {\n  let seen = [];\n  const good = await proxySolanaMainnetRpc(validRequest("getGenesisHash"), endpoint, {\n    beforeForward: async (payload) => { seen.push(payload.method); },\n    fetchImpl: async () => jsonResponse({ jsonrpc: "2.0", id: 17, result: "ok" }),\n  });\n  assert.equal(good.status, 200);\n  assert.deepEqual(seen, ["getGenesisHash"]);\n  const bad = await proxySolanaMainnetRpc(validRequest("requestAirdrop"), endpoint, {\n    beforeForward: async () => { throw new Error("must not run"); },\n    fetchImpl: async () => { throw new Error("must not fetch"); },\n  });\n  assert.equal(bad.status, 400);\n});\n\ntest("provider timeouts fail without exposing endpoint details", async () => {
   const result = await proxySolanaMainnetRpc(validRequest(), endpoint, {
     timeoutMs: 100,
     fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {

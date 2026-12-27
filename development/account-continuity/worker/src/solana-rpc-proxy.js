@@ -14,7 +14,7 @@ const ALLOWED_PROVIDER_SUFFIXES = Object.freeze([
   "quiknode.pro",
   "alchemy.com",
 ]);
-const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,90}$/;
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;\nconst BASE58_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 function errorResponse(status, message, id = null, code = -32000) {
@@ -53,7 +53,7 @@ function parseProviderEndpoint(value) {
   return endpoint;
 }
 
-async function readBoundedText(response, maximumBytes) {
+async function readBoundedText(response, maximumBytes, signal = null) {
   if (!response.body || typeof response.body.getReader !== "function") {
     throw new Error("The upstream RPC response body is not stream-readable.");
   }
@@ -176,7 +176,7 @@ function validateRpcRequest(payload) {
         "getSignatureStatuses", "sendTransaction"].includes(payload.method)) {
     return "This Solana RPC method is not enabled for Token Studio.";
   }
-  if (!validRpcMethodParams(payload.method, payload.params ?? [])) {
+  if (!validRpcMethodParams(payload.method, payload.params === undefined ? [] : payload.params)) {
     return "The RPC method parameters are invalid or exceed the permitted scope.";
   }
   return null;
@@ -236,7 +236,7 @@ export async function proxySolanaMainnetRpc(request, endpointValue, {
         !(response.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
       return errorResponse(502, "The Mainnet RPC provider did not return a valid JSON response.", payload.id);
     }
-    const upstreamText = await readBoundedText(response, MAX_RESPONSE_BYTES);
+    const upstreamText = await readBoundedText(response, MAX_RESPONSE_BYTES, controller.signal);
     let upstream;
     try {
       upstream = JSON.parse(upstreamText);
@@ -260,13 +260,13 @@ export async function proxySolanaMainnetRpc(request, endpointValue, {
           id: payload.id,
           error: {
             code: rpcError.code,
-            message: rpcError.message.slice(0, 300),
+            message: "The Mainnet RPC provider rejected the request.",
           },
         },
       };
     }
     if (payload.method === "sendTransaction" &&
-        (typeof upstream.result !== "string" || !BASE58.test(upstream.result))) {
+        (typeof upstream.result !== "string" || !BASE58_SIGNATURE.test(upstream.result))) {
       return errorResponse(502, "The Mainnet RPC provider did not confirm a valid transaction signature.", payload.id);
     }
     return { status: 200, payload: { jsonrpc: "2.0", id: payload.id, result: upstream.result } };
