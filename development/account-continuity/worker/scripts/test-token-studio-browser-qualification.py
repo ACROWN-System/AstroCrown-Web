@@ -2,10 +2,11 @@
 """Local-only Chromium qualification for Token Studio's Solana DevNet flow.
 
 This test uses a synthetic Wallet Standard provider and a mocked public Solana
-RPC endpoint. It exercises explicit DevNet identity verification, one explicit wallet
-connection, transaction preparation,
-the rent/fee review, post-quote balance revalidation and wallet-signature
-rejection. No valid wallet signature is produced and no transaction is broadcast.
+RPC endpoint. It exercises explicit DevNet identity verification, read-only mint
+inspection and public owner balance lookup without wallet access, one explicit
+wallet connection, transaction preparation, the rent/fee review, post-quote
+balance revalidation and wallet-signature rejection. No valid wallet signature
+is produced and no transaction is broadcast.
 """
 
 from __future__ import annotations
@@ -184,6 +185,40 @@ def main() -> int:
         + bytes(36)
     )
     asset_mint_account_base64 = base64.b64encode(asset_mint_account_data).decode("ascii")
+    asset_owner_address = base58_encode(bytes(range(96, 128)))
+    empty_owner_address = base58_encode(bytes(range(192, 224)))
+    asset_token_account_a = base58_encode(bytes(range(128, 160)))
+    asset_token_account_b = base58_encode(bytes(range(160, 192)))
+
+    def make_asset_token_account(pubkey: str, amount: str, state: str) -> dict[str, Any]:
+        return {
+            "pubkey": pubkey,
+            "account": {
+                "data": {
+                    "program": "spl-token",
+                    "parsed": {
+                        "type": "account",
+                        "info": {
+                            "mint": asset_mint_address,
+                            "owner": asset_owner_address,
+                            "state": state,
+                            "tokenAmount": {
+                                "amount": amount,
+                                "decimals": 6,
+                                "uiAmount": 999999999.99,
+                                "uiAmountString": "untrusted float fixture",
+                            },
+                        },
+                    },
+                    "space": 165,
+                },
+                "executable": False,
+                "lamports": 2_039_280,
+                "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                "rentEpoch": 0,
+                "space": 165,
+            },
+        }
 
     def record(step: str, **details: Any) -> None:
         entry = {"step": step}
@@ -237,6 +272,24 @@ def main() -> int:
                     }
                 else:
                     result = {"context": {"slot": 987654}, "value": None}
+            elif method == "getTokenAccountsByOwner":
+                params = payload.get("params") or []
+                if len(params) != 3:
+                    raise AssertionError("getTokenAccountsByOwner did not receive owner, mint filter and config.")
+                queried_owner, token_filter, token_config = params
+                if token_filter != {"mint": asset_mint_address}:
+                    raise AssertionError("Token balance lookup must be scoped to the selected mint.")
+                if not isinstance(token_config, dict) or token_config.get("encoding") != "jsonParsed" or token_config.get("commitment", "finalized") != "finalized":
+                    raise AssertionError("Token balance lookup must use finalized jsonParsed account data; Solana RPC defaults an omitted commitment to finalized. Received config: " + repr(token_config))
+                accounts = []
+                if queried_owner == asset_owner_address:
+                    accounts = [
+                        make_asset_token_account(asset_token_account_a, "12345678", "initialized"),
+                        make_asset_token_account(asset_token_account_b, "23456789", "frozen"),
+                    ]
+                elif queried_owner != empty_owner_address:
+                    accounts = []
+                result = {"context": {"slot": 987655}, "value": accounts}
             elif method == "getMinimumBalanceForRentExemption":
                 result = 10_000_000
             elif method == "getFeeForMessage":
@@ -740,6 +793,54 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_inspection
             assert len(rpc_methods) > rpc_calls_before_inspection
             record("The read-only Asset Workspace verifies a public Classic SPL mint, reports missing metadata separately, and requires no wallet connection or signature.")
+
+            # Balance lookup uses a user-entered public owner address. Typing is
+            # local only; the user must explicitly request finalized RPC state.
+            rpc_calls_before_owner_entry = len(rpc_methods)
+            page.locator("#asset-owner-address").fill("not-a-solana-owner")
+            assert not page.locator("#asset-balance-result").is_visible()
+            assert len(rpc_methods) == rpc_calls_before_owner_entry
+            page.locator("#inspect-token-balance").click()
+            assert "valid 32-byte Solana owner address" in page.locator("#asset-balance-status").inner_text()
+            assert "getTokenAccountsByOwner" not in rpc_methods
+
+            rpc_calls_before_balance = len(rpc_methods)
+            page.locator("#asset-owner-address").fill(asset_owner_address)
+            assert len(rpc_methods) == rpc_calls_before_balance
+            connect_calls_before_balance = page.evaluate("window.__tokenStudioWalletCalls.connect")
+            signature_calls_before_balance = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
+            assert len(rpc_methods) == rpc_calls_before_balance
+            page.locator("#inspect-token-balance").click()
+            page.locator("#asset-balance-result").wait_for(state="visible", timeout=20000)
+            assert page.locator("#asset-balance-total").inner_text() == "35.802467 (base units: 35802467)"
+            assert page.locator("#asset-balance-account-count").inner_text() == "2"
+            assert page.locator("#asset-balance-frozen-count").inner_text() == "1"
+            assert page.locator("#asset-balance-slot").inner_text() == "987655"
+            account_rows = page.locator("#asset-balance-accounts").inner_text()
+            assert asset_token_account_a in account_rows
+            assert asset_token_account_b in account_rows
+            assert "12.345678 tokens" in account_rows
+            assert "23.456789 tokens" in account_rows
+            assert "Frozen account" in account_rows
+            assert rpc_methods.count("getTokenAccountsByOwner") == 1
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_balance
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_balance
+            assert rpc_methods.count("sendTransaction") == 0
+            record("The public owner balance is summed exactly from raw BigInt amounts, with individual account addresses, amounts, frozen state and finalized slot; no wallet action is requested.")
+
+            page.locator("#asset-owner-address").fill(empty_owner_address)
+            assert page.locator("#asset-balance-result").is_hidden()
+            rpc_calls_before_zero = rpc_methods.count("getTokenAccountsByOwner")
+            page.locator("#inspect-token-balance").click()
+            page.locator("#asset-balance-result").wait_for(state="visible", timeout=20000)
+            assert page.locator("#asset-balance-total").inner_text() == "0 (base units: 0)"
+            assert page.locator("#asset-balance-account-count").inner_text() == "0"
+            assert "No Classic SPL token account exists" in page.locator("#asset-balance-accounts").inner_text()
+            assert rpc_methods.count("getTokenAccountsByOwner") == rpc_calls_before_zero + 1
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            record("A public owner with no account for the selected mint is reported as a verified zero balance, not an RPC failure.")
+
             page.locator("#save-token-asset").click()
             assert page.locator("#saved-token-assets option").count() == 2
             assert not page.locator("#export-token-assets").is_disabled()
