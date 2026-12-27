@@ -1,3 +1,5 @@
+import { createClient } from "@solana/kit";
+import { solanaRpc } from "@solana/kit-plugin-rpc";
 import {
   compileTransactionMessage,
   assertIsTransactionMessageWithinSizeLimit,
@@ -34,6 +36,17 @@ import {
 
 const U64_MAX = (1n << 64n) - 1n;
 const MAX_MINT_AMOUNT_INPUT = 512;
+
+function createReadOnlyClient() {
+  return createClient().use(solanaRpc({
+    rpcUrl: SOLANA_DEVNET_RPC_URL,
+    transactionConfig: {
+      version: "legacy",
+      estimateResourceLimits: false
+    },
+    skipPreflight: false
+  }));
+}
 
 function requirePayer(client, expectedAddress) {
   if (!client?.payer || typeof client.payer.address !== "string") {
@@ -242,7 +255,7 @@ async function getFinalizedMintInstruction(client, signature, expected) {
     encoding: "jsonParsed",
     maxSupportedTransactionVersion: 0
   }).send();
-  if (!result || result.meta?.err !== null) return { verified: false, reason: "The finalized transaction details are unavailable or contain an error." };
+  if (!result || !result.meta || result.meta.err !== null) return { verified: false, reason: "The finalized transaction details are unavailable or contain an error." };
   const instructions = result.transaction?.message?.instructions;
   if (!Array.isArray(instructions)) return { verified: false, reason: "The finalized transaction has no readable instruction list." };
   const matched = instructions.some((instruction) => {
@@ -286,7 +299,10 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
   isAuthorized,
   verifyEndpoint = verifySolanaDevnetEndpoint,
   fetchMintImpl = fetchMint,
-  getFinalizedMintInstructionImpl = getFinalizedMintInstruction
+  getFinalizedMintInstructionImpl = getFinalizedMintInstruction,
+  signTransactionMessageWithSignersImpl = signTransactionMessageWithSigners,
+  getSignatureFromTransactionImpl = getSignatureFromTransaction,
+  getBase64EncodedWireTransactionImpl = getBase64EncodedWireTransaction
 } = {}) {
   if (!prepared || prepared.status !== "prepared") {
     throw new Error("No fresh mint-management review is available. Prepare and review a new transaction.");
@@ -350,12 +366,12 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
     prepared.status = "signing";
     let signed;
     try {
-      signed = await signTransactionMessageWithSigners(prepared.transactionMessage);
+      signed = await signTransactionMessageWithSignersImpl(prepared.transactionMessage);
     } catch (error) {
       prepared.status = "prepared";
       throw error;
     }
-    const signature = getSignatureFromTransaction(signed);
+    const signature = getSignatureFromTransactionImpl(signed);
     prepared.signature = signature;
     prepared.status = "signed";
     const record = {
@@ -383,7 +399,7 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
       prepared.status = "signed-not-submitted";
       return { status: "signed-not-submitted", reason: "session-changed", signature, mintAddress: prepared.mintAddress };
     }
-    const wire = getBase64EncodedWireTransaction(signed);
+    const wire = getBase64EncodedWireTransactionImpl(signed);
     let rpcSignature = null;
     try {
       rpcSignature = await prepared.client.rpc.sendTransaction(wire, {
@@ -451,7 +467,7 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
 /** Reconcile a previously signed additional-supply transaction; this never submits. */
 export async function inspectSolanaDevnetAdditionalMintSubmission(record, {
   verifyEndpoint = verifySolanaDevnetEndpoint,
-  createClientImpl,
+  createClientImpl = createReadOnlyClient,
   getFinalizedMintInstructionImpl = getFinalizedMintInstruction,
   fetchMintImpl = fetchMint
 } = {}) {
@@ -514,13 +530,22 @@ export async function inspectSolanaDevnetAdditionalMintSubmission(record, {
     if (mint.data.decimals !== record.decimals) {
       return { status: "verification-failed", signature: record.signature, mintAddress: record.mintAddress, error: "The mint decimals differ from the saved transaction review." };
     }
+    const finalSupply = BigInt(mint.data.supply);
+    if (finalSupply < BigInt(record.expectedSupply)) {
+      return {
+        status: "verification-failed",
+        signature: record.signature,
+        mintAddress: record.mintAddress,
+        error: "The finalized mint supply is below the expected post-mint supply."
+      };
+    }
     return {
       status: "verified",
       signature: record.signature,
       mintAddress: record.mintAddress,
       recipientAddress: record.recipientAddress,
       additionalSupply: record.additionalSupply,
-      finalSupply: BigInt(mint.data.supply).toString()
+      finalSupply: finalSupply.toString()
     };
   } finally {
     client?.[Symbol.dispose]?.();
