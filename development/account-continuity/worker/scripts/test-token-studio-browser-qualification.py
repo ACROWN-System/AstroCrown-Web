@@ -56,7 +56,21 @@ def build_wallet_fixture_script() -> tuple[str, str]:
     features: ["solana:signTransaction"]
   };
   const listeners = new Set();
-  let accounts = [];
+  // Model the public address that Account has already connected to this origin.
+  // Token Studio must reuse this live Wallet Standard account without a second connect prompt.
+  let accounts = [account];
+  try {
+    localStorage.setItem("astrocrown.wallet-session.v3", JSON.stringify([{
+      providerId: "synthetic-solana-wallet",
+      providerKey: "solana:astrocrown synthetic devnet wallet",
+      providerName: __WALLET_NAME__,
+      family: "solana",
+      familyLabel: "Solana · Mainnet",
+      address: __ADDRESS__,
+      chainNamespace: "solana",
+      chainReference: "mainnet"
+    }]));
+  } catch { /* the browser harness reports storage failures in the app */ }
   window.__tokenStudioWalletCalls = {
     connect: 0,
     disconnect: 0,
@@ -394,23 +408,28 @@ def main() -> int:
             assert rpc_methods.count("getGenesisHash") == 1
             record("The explicit identity button sends one bounded getGenesisHash request to the mocked official endpoint.")
 
-            wallet_connect = page.get_by_role("button", name="Connect " + "AstroCrown Synthetic DevNet Wallet")
-            wallet_connect.wait_for(state="visible", timeout=15000)
-            wallet_connect.click()
+            wallet_select = page.get_by_role(
+                "button",
+                name=re.compile(r"Use AstroCrown Synthetic DevNet Wallet"),
+            )
+            wallet_select.wait_for(state="visible", timeout=15000)
+            wallet_select.click()
             page.locator("#devnet-wallet-connected").wait_for(state="visible", timeout=15000)
             page.locator("#devnet-issuance-panel").wait_for(state="visible", timeout=10000)
             assert page.locator("#devnet-wallet-address").inner_text() == expected_wallet_address
-            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 1
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0, (
+                "Selecting an Account-authorized Wallet Standard account must not prompt for a second connection."
+            )
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
-            record("The user-selected Wallet Standard provider connects a public address without signing.")
+            record("Token Studio reuses the live Wallet Standard account already authorized by Account; selecting it triggers no duplicate connection prompt.")
 
             page.get_by_role("button", name="Prepare token and live fee review").wait_for(state="visible", timeout=15000)
             page.locator("#prepare-devnet-token").wait_for(state="visible")
-            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 1
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             assert page.locator("#enable-devnet-signing").count() == 0
             assert page.locator("#devnet-transaction-controls").count() == 0
-            record("The selected wallet connects once; the same client prepares the transaction without requesting a signature.")
+            record("The existing wallet permission is reused; preparation does not request a connection or transaction signature.")
 
             page.locator("#prepare-devnet-token").click()
             page.locator("#devnet-transaction-review").wait_for(state="visible", timeout=20000)
