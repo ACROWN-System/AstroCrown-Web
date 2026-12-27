@@ -1557,10 +1557,11 @@ async function importLocalProject(event) {
       name:blueprint.name,
       snapshot:blueprint.snapshot
     });
+    applyLocalSnapshot(project.snapshot, "Imported “" + project.name + "”. The imported configuration is now loaded for review; no wallet or transaction was used.");
     activeLocalProjectId = project.id;
     projectNameInput.value = project.name;
     renderSavedProjects();
-    saveStatus.textContent = "Imported “" + project.name + "” into this browser. It remains a draft until you review it; no wallet or transaction was used.";
+    saveStatus.textContent = "Imported and opened “" + project.name + "”. Review its settings before preparing or signing any transaction.";
   } catch (error) {
     saveStatus.textContent = error instanceof Error ? error.message : "The selected Token Blueprint could not be imported.";
   } finally {
