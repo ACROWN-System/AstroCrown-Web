@@ -16,6 +16,15 @@ import {
 } from "./solana-devnet-token-creation.mjs";
 import { buildSolanaSourcePreview } from "./source-preview.mjs";
 import { initializeSharedSiteHeader } from "./site-header.mjs";
+import {
+  deleteTokenStudioProject,
+  exportTokenStudioBlueprint,
+  getTokenStudioProject,
+  listTokenStudioProjects,
+  parseTokenStudioBlueprint,
+  saveTokenStudioProject,
+  TOKEN_STUDIO_PROJECTS_STORAGE_KEY
+} from "./project-workspace.mjs";
 
 const form = document.querySelector("#token-config-form");
 const fields = {
@@ -64,7 +73,14 @@ const assetCompatibilityCaveat = document.querySelector("#asset-compatibility-ca
 const quoteSummary = document.querySelector("#quote-summary");
 const simulateSwapButton = document.querySelector("#simulate-swap-button");
 const liquiditySimulationResult = document.querySelector("#liquidity-simulation-result");
-const saveButton = document.querySelector("#save-config-button");
+const saveButton = document.querySelector("#save-project-button");
+const newProjectButton = document.querySelector("#new-project-button");
+const projectNameInput = document.querySelector("#project-name");
+const savedProjectsSelect = document.querySelector("#saved-projects");
+const openProjectButton = document.querySelector("#open-project-button");
+const deleteProjectButton = document.querySelector("#delete-project-button");
+const exportProjectButton = document.querySelector("#export-project-button");
+const importProjectInput = document.querySelector("#import-project-input");
 const saveStatus = document.querySelector("#save-status");
 const preferredDomainInput = document.querySelector("#preferred-domain");
 const domainConfig = document.querySelector("#domain-config");
@@ -95,6 +111,7 @@ const acknowledgeMintRevocation = document.querySelector("#acknowledge-mint-revo
 const LOCAL_SAVE_KEY = "astrocrown.token-generator.configuration.v1";
 const VERIFIED_SERVICE_PRICE_BOOK = Object.freeze({});
 
+let activeLocalProjectId = null;
 let currentPlan = null;
 let activeStep = -1;
 let playbackTimer = null;
@@ -1377,8 +1394,8 @@ function startPlayback() {
   advanceStep();
   if (activeStep < currentPlan.steps.length - 1) playbackTimer = window.setInterval(advanceStep, 1050);
 }
-function saveLocally() {
-  const snapshot = {
+function captureLocalSnapshot() {
+  return {
     version:3,
     savedAt:new Date().toISOString(),
     mode:currentMode(),
@@ -1392,11 +1409,82 @@ function saveLocally() {
       animationFormat:animationFormatInput.value
     }
   };
+}
+function applyLocalSnapshot(snapshot, statusMessage) {
+  if (!snapshot || ![1,2,3].includes(snapshot.version) || snapshot.chain !== "solana") {
+    throw new Error("This local project uses an unsupported configuration format.");
+  }
+  if (OPERATING_MODES.some((item) => item.id === snapshot.mode)) {
+    modeInputs.forEach((input) => { input.checked = input.value === snapshot.mode; });
+  }
+  const token = snapshot.token ?? {};
+  for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"]) {
+    if (typeof token[key] === "string" && fields[key]) fields[key].value = token[key];
+  }
+  if (Number.isInteger(token.decimals) && token.decimals >= 0 && token.decimals <= 9) fields.decimals.value = String(token.decimals);
+  declaredPriceToggle.checked = Boolean(snapshot.declaredPrice);
+  declaredPriceInput.disabled = !declaredPriceToggle.checked;
+  declaredCurrency.disabled = !declaredPriceToggle.checked;
+  if (snapshot.declaredPrice && typeof snapshot.declaredPrice.amount === "string" && ["USDT","USDC","SOL"].includes(snapshot.declaredPrice.currency)) {
+    declaredPriceInput.value = snapshot.declaredPrice.amount;
+    declaredCurrency.value = snapshot.declaredPrice.currency;
+  }
+  for (const input of featureInputs) input.checked = snapshot.optionalFeatures?.[input.dataset.feature] === true;
+  if (typeof snapshot.preferredDomain === "string") preferredDomainInput.value = snapshot.preferredDomain;
+  if (typeof snapshot.mediaSelections?.logoFormat === "string") logoFormatInput.value = snapshot.mediaSelections.logoFormat;
+  if (typeof snapshot.mediaSelections?.animationFormat === "string") animationFormatInput.value = snapshot.mediaSelections.animationFormat;
+  resetMainnetIdentityCheck();
+  resetDevnetIdentityCheck();
+  invalidatePreparedDevnetCreation("A local project was opened. Review the configuration and prepare a fresh transaction before signing.");
+  render();
+  renderDevnetWalletState();
+  saveStatus.textContent = statusMessage;
+}
+function renderSavedProjects() {
+  let projects;
   try {
-    window.localStorage.setItem(LOCAL_SAVE_KEY, JSON.stringify(snapshot));
-    saveStatus.textContent = "Saved locally in this browser at " + snapshot.savedAt + ". No account or server record was created.";
-  } catch {
-    saveStatus.textContent = "This browser could not save the configuration locally. No server copy was created.";
+    projects = listTokenStudioProjects(window.localStorage);
+  } catch (error) {
+    saveStatus.textContent = error instanceof Error ? error.message : "Saved local projects could not be read.";
+    openProjectButton.disabled = true;
+    deleteProjectButton.disabled = true;
+    exportProjectButton.disabled = true;
+    return;
+  }
+  if (activeLocalProjectId && !projects.some((project) => project.id === activeLocalProjectId)) {
+    activeLocalProjectId = null;
+    projectNameInput.value = "";
+  }
+  savedProjectsSelect.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = projects.length ? "Select a saved project" : "No saved projects in this browser";
+  savedProjectsSelect.append(placeholder);
+  for (const project of projects) {
+    const option = document.createElement("option");
+    option.value = project.id;
+    option.textContent = project.name + " · " + new Date(project.updatedAt).toLocaleString();
+    savedProjectsSelect.append(option);
+  }
+  savedProjectsSelect.value = activeLocalProjectId ?? "";
+  const hasSelection = Boolean(savedProjectsSelect.value);
+  openProjectButton.disabled = !hasSelection;
+  deleteProjectButton.disabled = !hasSelection;
+  exportProjectButton.disabled = !hasSelection;
+}
+function saveLocally() {
+  try {
+    const project = saveTokenStudioProject(window.localStorage, {
+      id:activeLocalProjectId,
+      name:projectNameInput.value,
+      snapshot:captureLocalSnapshot()
+    });
+    activeLocalProjectId = project.id;
+    projectNameInput.value = project.name;
+    renderSavedProjects();
+    saveStatus.textContent = "Saved “" + project.name + "” in this browser. Local projects are not synced to your AstroCrown Account or other devices.";
+  } catch (error) {
+    saveStatus.textContent = error instanceof Error ? error.message : "This browser could not save the project locally.";
   }
 }
 function restoreLocalSnapshot() {
@@ -1404,27 +1492,79 @@ function restoreLocalSnapshot() {
     const raw = window.localStorage.getItem(LOCAL_SAVE_KEY);
     if (!raw) return;
     const snapshot = JSON.parse(raw);
-    if (!snapshot || ![1,2,3].includes(snapshot.version) || snapshot.chain !== "solana") return;
-    if (OPERATING_MODES.some((item) => item.id === snapshot.mode)) {
-      modeInputs.forEach((input) => { input.checked = input.value === snapshot.mode; });
-    }
-    const token = snapshot.token ?? {};
-    for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"]) {
-      if (typeof token[key] === "string" && fields[key]) fields[key].value = token[key];
-    }
-    if (Number.isInteger(token.decimals) && token.decimals >= 0 && token.decimals <= 9) fields.decimals.value = String(token.decimals);
-    if (snapshot.declaredPrice && typeof snapshot.declaredPrice.amount === "string" && ["USDT","USDC","SOL"].includes(snapshot.declaredPrice.currency)) {
-      declaredPriceToggle.checked = true;
-      declaredPriceInput.value = snapshot.declaredPrice.amount;
-      declaredCurrency.value = snapshot.declaredPrice.currency;
-    }
-    for (const input of featureInputs) input.checked = snapshot.optionalFeatures?.[input.dataset.feature] === true;
-    if (typeof snapshot.preferredDomain === "string") preferredDomainInput.value = snapshot.preferredDomain;
-    if (typeof snapshot.mediaSelections?.logoFormat === "string") logoFormatInput.value = snapshot.mediaSelections.logoFormat;
-    if (typeof snapshot.mediaSelections?.animationFormat === "string") animationFormatInput.value = snapshot.mediaSelections.animationFormat;
-    saveStatus.textContent = "Restored a configuration previously saved in this browser. Review it before continuing.";
+    applyLocalSnapshot(snapshot, "Restored the older single saved configuration from this browser. Save it as a named project to add it to your local workspace.");
   } catch {
-    saveStatus.textContent = "A previously saved configuration could not be read; the current defaults are unchanged.";
+    saveStatus.textContent = "A previous local configuration could not be read; the current defaults are unchanged.";
+  }
+}
+function openSelectedProject() {
+  try {
+    const project = getTokenStudioProject(window.localStorage, savedProjectsSelect.value);
+    if (!project) throw new Error("Select a saved project first.");
+    applyLocalSnapshot(project.snapshot, "Opened “" + project.name + "”. Review its settings before preparing or signing any transaction.");
+    activeLocalProjectId = project.id;
+    projectNameInput.value = project.name;
+    renderSavedProjects();
+  } catch (error) {
+    saveStatus.textContent = error instanceof Error ? error.message : "The selected local project could not be opened.";
+  }
+}
+function deleteSelectedProject() {
+  const id = savedProjectsSelect.value;
+  if (!id) return;
+  try {
+    const project = getTokenStudioProject(window.localStorage, id);
+    if (!project) throw new Error("The selected project no longer exists.");
+    if (!window.confirm("Delete the local project “" + project.name + "”? This removes only this browser's saved draft, not any deployed token or wallet data.")) return;
+    deleteTokenStudioProject(window.localStorage, id);
+    if (activeLocalProjectId === id) {
+      activeLocalProjectId = null;
+      projectNameInput.value = "";
+    }
+    renderSavedProjects();
+    saveStatus.textContent = "Deleted the local draft. No deployed token or wallet was changed.";
+  } catch (error) {
+    saveStatus.textContent = error instanceof Error ? error.message : "The local project could not be deleted.";
+  }
+}
+function exportSelectedProject() {
+  try {
+    const project = getTokenStudioProject(window.localStorage, savedProjectsSelect.value);
+    if (!project) throw new Error("Select a saved project to export.");
+    const contents = exportTokenStudioBlueprint(project);
+    const blob = new Blob([contents], { type:"application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    const safeName = project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "token-project";
+    anchor.href = url;
+    anchor.download = "astrocrown-" + safeName + ".token-blueprint.json";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveStatus.textContent = "Exported a portable Token Blueprint for “" + project.name + "”. It contains configuration only, not wallet credentials or signing authority.";
+  } catch (error) {
+    saveStatus.textContent = error instanceof Error ? error.message : "The selected project could not be exported.";
+  }
+}
+async function importLocalProject(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > 65536) throw new Error("The Token Blueprint exceeds the 64 KB import limit.");
+    const blueprint = parseTokenStudioBlueprint(await file.text());
+    const project = saveTokenStudioProject(window.localStorage, {
+      name:blueprint.name,
+      snapshot:blueprint.snapshot
+    });
+    activeLocalProjectId = project.id;
+    projectNameInput.value = project.name;
+    renderSavedProjects();
+    saveStatus.textContent = "Imported “" + project.name + "” into this browser. It remains a draft until you review it; no wallet or transaction was used.";
+  } catch (error) {
+    saveStatus.textContent = error instanceof Error ? error.message : "The selected Token Blueprint could not be imported.";
+  } finally {
+    importProjectInput.value = "";
   }
 }
 
@@ -1434,6 +1574,10 @@ modeInputs.forEach((input) => input.addEventListener("change", () => { resetMain
 verifyMainnetButton.addEventListener("click", verifySelectedMainnet);
 verifyDevnetButton.addEventListener("click", verifySelectedDevnet);
 window.addEventListener("storage", (event) => {
+  if (event.storageArea === window.localStorage && event.key === TOKEN_STUDIO_PROJECTS_STORAGE_KEY) {
+    renderSavedProjects();
+    return;
+  }
   if (event.key !== PENDING_DEVNET_ISSUANCE_KEY || event.storageArea !== window.localStorage) return;
   if (devnetCreationInProgress) {
     devnetSubmissionLocked = true;
@@ -1474,7 +1618,26 @@ replayButton.addEventListener("click", () => {
   startPlayback();
 });
 saveButton.addEventListener("click", saveLocally);
+newProjectButton.addEventListener("click", () => {
+  activeLocalProjectId = null;
+  projectNameInput.value = "";
+  savedProjectsSelect.value = "";
+  renderSavedProjects();
+  projectNameInput.focus();
+  saveStatus.textContent = "New local draft. Saving it creates a separate named project in this browser.";
+});
+openProjectButton.addEventListener("click", openSelectedProject);
+deleteProjectButton.addEventListener("click", deleteSelectedProject);
+exportProjectButton.addEventListener("click", exportSelectedProject);
+importProjectInput.addEventListener("change", importLocalProject);
+savedProjectsSelect.addEventListener("change", () => {
+  const hasSelection = Boolean(savedProjectsSelect.value);
+  openProjectButton.disabled = !hasSelection;
+  deleteProjectButton.disabled = !hasSelection;
+  exportProjectButton.disabled = !hasSelection;
+});
 initializeSharedSiteHeader();
+renderSavedProjects();
 restoreLocalSnapshot();
 restorePendingDevnetIssuance();
 resetMainnetIdentityCheck();
