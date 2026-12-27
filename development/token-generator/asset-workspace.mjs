@@ -166,6 +166,7 @@ export function importTokenStudioAssetLibrary(storage, serialized, options = {})
   const imported = parseTokenStudioAssetLibrary(serialized);
   const assets = readReferences(storage);
   const byMint = new Set(assets.map((item) => item.mintAddress));
+  const byId = new Set(assets.map((item) => item.id));
   const added = [];
   for (const reference of imported) {
     if (byMint.has(reference.mintAddress)) continue;
@@ -179,8 +180,10 @@ export function importTokenStudioAssetLibrary(storage, serialized, options = {})
       createdAt: timestamp,
       updatedAt: timestamp
     });
+    if (byId.has(next.id)) throw new Error("The imported asset reference identifier already exists.");
     assets.push(next);
     byMint.add(next.mintAddress);
+    byId.add(next.id);
     added.push(next);
   }
   if (added.length) writeReferences(storage, assets);
