@@ -13,6 +13,7 @@ import {
 import {
   TOKEN_PROGRAM_ADDRESS,
   fetchMint,
+  fetchToken,
   findAssociatedTokenPda,
   getCreateAssociatedTokenIdempotentInstructionAsync,
   getMintToCheckedInstruction,
@@ -300,6 +301,7 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
   verifyEndpoint = verifySolanaDevnetEndpoint,
   fetchMintImpl = fetchMint,
   getFinalizedMintInstructionImpl = getFinalizedMintInstruction,
+  fetchTokenImpl = fetchToken,
   signTransactionMessageWithSignersImpl = signTransactionMessageWithSigners,
   getSignatureFromTransactionImpl = getSignatureFromTransaction,
   getBase64EncodedWireTransactionImpl = getBase64EncodedWireTransaction
@@ -450,12 +452,31 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
         verificationError: "The finalized mint's decimals, current authority or resulting supply does not satisfy the reviewed transaction."
       };
     }
+    const recipientTokenAccount = await fetchTokenImpl(
+      prepared.client.rpc,
+      prepared.associatedTokenAddress,
+      { commitment: "finalized" }
+    );
+    const recipientTokenData = recipientTokenAccount?.data;
+    if (recipientTokenData?.mint !== prepared.mintAddress
+      || recipientTokenData?.owner !== prepared.recipientAddress
+      || BigInt(recipientTokenData.amount) > U64_MAX) {
+      prepared.status = "verification-failed";
+      return {
+        status: "verification-failed",
+        signature,
+        mintAddress: prepared.mintAddress,
+        finality,
+        verificationError: "The finalized recipient token account did not match the reviewed mint and owner."
+      };
+    }
     prepared.status = "verified";
     return {
       status: "verified",
       signature,
       mintAddress: prepared.mintAddress,
       recipientAddress: prepared.recipientAddress,
+      recipientBalanceBaseUnits: BigInt(recipientTokenData.amount).toString(),
       additionalSupply: prepared.additionalSupply.toString(),
       finalSupply: BigInt(finalMint.data.supply).toString(),
       finality
@@ -471,7 +492,8 @@ export async function inspectSolanaDevnetAdditionalMintSubmission(record, {
   verifyEndpoint = verifySolanaDevnetEndpoint,
   createClientImpl = createReadOnlyClient,
   getFinalizedMintInstructionImpl = getFinalizedMintInstruction,
-  fetchMintImpl = fetchMint
+  fetchMintImpl = fetchMint,
+  fetchTokenImpl = fetchToken
 } = {}) {
   if (!record || typeof record !== "object" || record.action !== "mint-additional-supply"
     || record.version !== 1 || record.network !== "solana-devnet"
@@ -541,11 +563,27 @@ export async function inspectSolanaDevnetAdditionalMintSubmission(record, {
         error: "The finalized mint supply is below the expected post-mint supply."
       };
     }
+    const recipientTokenAccount = await fetchTokenImpl(
+      client.rpc,
+      record.associatedTokenAddress,
+      { commitment: "finalized" }
+    );
+    if (recipientTokenAccount?.data?.mint !== record.mintAddress
+      || recipientTokenAccount?.data?.owner !== record.recipientAddress
+      || BigInt(recipientTokenAccount.data.amount) > U64_MAX) {
+      return {
+        status: "verification-failed",
+        signature: record.signature,
+        mintAddress: record.mintAddress,
+        error: "The finalized recipient token account did not match the saved mint and recipient."
+      };
+    }
     return {
       status: "verified",
       signature: record.signature,
       mintAddress: record.mintAddress,
       recipientAddress: record.recipientAddress,
+      recipientBalanceBaseUnits: BigInt(recipientTokenAccount.data.amount).toString(),
       additionalSupply: record.additionalSupply,
       finalSupply: finalSupply.toString()
     };
