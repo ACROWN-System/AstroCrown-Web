@@ -164,5 +164,6 @@ test("exact token-unit formatting never uses floating-point arithmetic", () => {
   assert.equal(formatSolanaTokenAmount("7", 4), "0.0007");
   assert.equal(formatSolanaTokenAmount("42", 0), "42");
   assert.throws(() => formatSolanaTokenAmount("1e6", 6), /base-unit amount/);
-  assert.throws(() => formatSolanaTokenAmount("1", 19), /decimal count/);
+  assert.equal(formatSolanaTokenAmount("1", 255), "0." + "0".repeat(254) + "1");
+  assert.throws(() => formatSolanaTokenAmount("1", 256), /decimal count/);
 });
