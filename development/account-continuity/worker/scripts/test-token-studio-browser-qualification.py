@@ -871,6 +871,41 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             record("Token Studio reuses the live Wallet Standard account already authorized by Account; selecting it triggers no duplicate connection prompt.")
 
+            # Reinspect the imported mint after selecting the live wallet. The
+            # wallet is eligible only because this mint's current authority is
+            # the exact selected account.
+            page.locator("#inspect-token-asset").click()
+            page.wait_for_function(
+                "() => document.querySelector('#asset-inspection-status')?.dataset.tone === 'success'",
+                timeout=20000,
+            )
+            assert page.locator("#additional-mint-eligibility").get_attribute("data-tone") == "success"
+            assert not page.locator("#prepare-additional-mint").is_disabled()
+            page.locator("#additional-mint-amount").fill("2.5")
+            page.locator("#additional-mint-recipient").fill(recipient_address)
+            rpc_calls_before_additional_mint_prepare = len(rpc_methods)
+            signature_calls_before_additional_mint_prepare = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
+            page.locator("#prepare-additional-mint").click()
+            page.locator("#additional-mint-review").wait_for(state="visible", timeout=20000)
+            assert page.locator("#additional-mint-mint").inner_text() == asset_mint_address
+            assert page.locator("#additional-mint-authority").inner_text() == expected_wallet_address
+            assert page.locator("#additional-mint-signer").inner_text() == expected_wallet_address
+            assert page.locator("#additional-mint-recipient-review").inner_text() == recipient_address
+            assert page.locator("#additional-mint-current-supply").inner_text() == "123.456789"
+            assert page.locator("#additional-mint-amount-review").inner_text() == "2.5 (2500000 base units)"
+            assert page.locator("#additional-mint-expected-supply").inner_text() == "125.956789"
+            assert page.locator("#additional-mint-ata-state").inner_text() == "New associated token account · rent required"
+            assert page.locator("#additional-mint-ata-rent").inner_text() == "0.010000000 SOL"
+            assert page.locator("#additional-mint-fee").inner_text() == "0.000005000 SOL"
+            assert page.locator("#additional-mint-wallet-balance").inner_text() == "10.000000000 SOL"
+            assert page.locator("#additional-mint-total").inner_text() == "0.010005000 SOL"
+            assert "Sufficient for the quoted rent and fee" in page.locator("#additional-mint-balance-status").inner_text()
+            assert not page.locator("#confirm-additional-mint").is_disabled()
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_additional_mint_prepare
+            assert rpc_methods.count("sendTransaction") == 0
+            assert len(rpc_methods) > rpc_calls_before_additional_mint_prepare
+            record("Additional-supply review verifies the current mint authority, keeps signer and recipient distinct, quotes new ATA rent and the exact fee, and does not request a signature or submit.")
+
             page.get_by_role("button", name="Prepare token and live fee review").wait_for(state="visible", timeout=15000)
             page.locator("#prepare-devnet-token").wait_for(state="visible")
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
