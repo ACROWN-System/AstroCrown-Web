@@ -11,7 +11,7 @@ The gateway is not a general-purpose proxy. It accepts only the methods needed f
 - `getGenesisHash`, `getLatestBlockhash`, `getMinimumBalanceForRentExemption`, `getFeeForMessage`, `getBlockHeight`, `getBalance`, `getAccountInfo`, `getSignatureStatuses`, and `sendTransaction`.
 - Request bodies and upstream response bodies are bounded. Unsupported methods, parameter shapes, endpoint hosts, redirects and non-HTTPS endpoints are rejected.
 - Transaction submission must use Base64, keep preflight enabled and use a bounded retry count. No transaction is signed by the Worker; only the already user-signed transaction bytes can reach the upstream node.
-- The route requires a valid AstroCrown Account session, same-origin request checks and the existing staging acknowledgement gate. It has account/IP request limits and a tighter per-account send limit.
+- The route requires a valid AstroCrown Account session, same-origin request checks and the existing staging acknowledgement gate. It uses Cloudflare's built-in Worker rate-limit bindings rather than writing a D1 rate-event row for every RPC call, protecting the existing Account/Genesis database's free daily write allowance. Account RPC, provider RPC, account send and provider send are limited separately. Cloudflare documents these bindings as approximate per-location limits, so the provider's own quota remains the hard upstream cap; the Worker edge limiter is abuse mitigation, not a globally strict quota.
 
 Only the Helius RPC, QuickNode and Alchemy provider host families are currently accepted by the endpoint validator. The secret must point to a Solana Mainnet endpoint from one of these providers. Solana's shared public Mainnet RPC endpoints are deliberately rejected.
 
@@ -31,7 +31,11 @@ No provider has been selected or configured on the Worker. No provider key is co
 
 A permanent free plan can support a controlled, low-volume test phase, but a free-tier limit is not a contractual uptime commitment. Public Mainnet launch must define what happens at quota exhaustion or provider outage: stop new preparation/submission, show an accurate service-unavailable state, preserve pending transaction recovery and never upgrade or incur a charge automatically. A paid provider/SLA may be considered only after funding and explicit approval.
 
-## Manual secret configuration gate
+## Manual secret and rate-limit configuration gate
+
+The Wrangler configuration defines separate local and staging Worker rate-limit namespaces for account RPC traffic, provider RPC traffic and token submissions. These are edge-level limits, not additional D1 tables or a new paid service. Keep the local and staging namespace identifiers separate. The documented limits are conservative starting points and must be validated against provider terms and observed traffic before launch.
+
+
 
 When a provider has been selected and its account has been qualified, its HTTPS Mainnet RPC endpoint must be stored as a secret in the existing staging Worker environment using the Worker secret mechanism, under the exact name:
 

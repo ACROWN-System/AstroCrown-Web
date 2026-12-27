@@ -59,7 +59,75 @@
           "database_id": "00000000-0000-0000-0000-000000000000",
           "migrations_dir": "migrations/supporters"
         }
+      ],
+      "ratelimits": [
+        {
+          "name": "TOKEN_STUDIO_ACCOUNT_RPC_LIMITER",
+          "namespace_id": "2026122791",
+          "simple": {
+            "limit": 60,
+            "period": 60
+          }
+        },
+        {
+          "name": "TOKEN_STUDIO_PROVIDER_RPC_LIMITER",
+          "namespace_id": "2026122792",
+          "simple": {
+            "limit": 10,
+            "period": 10
+          }
+        },
+        {
+          "name": "TOKEN_STUDIO_ACCOUNT_SEND_LIMITER",
+          "namespace_id": "2026122793",
+          "simple": {
+            "limit": 1,
+            "period": 10
+          }
+        },
+        {
+          "name": "TOKEN_STUDIO_PROVIDER_SEND_LIMITER",
+          "namespace_id": "2026122794",
+          "simple": {
+            "limit": 1,
+            "period": 10
+          }
+        }
       ]
     }
-  }
+  },
+  "ratelimits": [
+    {
+      "name": "TOKEN_STUDIO_ACCOUNT_RPC_LIMITER",
+      "namespace_id": "2026122781",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "TOKEN_STUDIO_PROVIDER_RPC_LIMITER",
+      "namespace_id": "2026122782",
+      "simple": {
+        "limit": 10,
+        "period": 10
+      }
+    },
+    {
+      "name": "TOKEN_STUDIO_ACCOUNT_SEND_LIMITER",
+      "namespace_id": "2026122783",
+      "simple": {
+        "limit": 1,
+        "period": 10
+      }
+    },
+    {
+      "name": "TOKEN_STUDIO_PROVIDER_SEND_LIMITER",
+      "namespace_id": "2026122784",
+      "simple": {
+        "limit": 1,
+        "period": 10
+      }
+    }
+  ]
 }

@@ -323,6 +323,15 @@ async function rateLimitGlobal(db, env, action, maximum, seconds) {
   ).bind(b64u(bytes(16)), action, subjectHash, now, action, subjectHash, now - seconds, maximum).run();
   if (Number(result.meta?.changes || 0) !== 1) throw fail(429, "Token Studio Mainnet RPC capacity is busy. Retry after a short pause.");
 }
+async function enforceWorkerRateLimit(binding, key, message) {
+  if (!binding || typeof binding.limit !== "function") {
+    throw fail(503, "Token Studio RPC rate limiting is not configured. No provider request was sent.");
+  }
+  const result = await binding.limit({ key });
+  if (!result || result.success !== true) {
+    throw fail(429, message || "Token Studio request limit reached. Please retry later.");
+  }
+}
 async function activeAccount(db, request) {
   // Browser recognition is never consulted here. Only a server session created
   // after a fresh, verified primary-wallet signature grants account access.
@@ -2472,13 +2481,30 @@ async function api(request, env, config) {
     if (request.method !== "POST") throw fail(405, "The Token Studio Mainnet RPC gateway requires POST.");
     const account = await activeAccount(db, request);
     if (!account) throw fail(401, "Sign in to AstroCrown before using the Mainnet token deployment service.");
-    await rateLimit(db, env, request, "token-studio-solana-mainnet-rpc", account.account_id, 60, 60);
+    const accountKey = String(account.account_id);
+    await enforceWorkerRateLimit(
+      env.TOKEN_STUDIO_ACCOUNT_RPC_LIMITER,
+      accountKey,
+      "This AstroCrown account has reached its Token Studio RPC request limit. Retry later."
+    );
+    await enforceWorkerRateLimit(
+      env.TOKEN_STUDIO_PROVIDER_RPC_LIMITER,
+      "solana-mainnet",
+      "Token Studio Mainnet RPC capacity is busy. Retry after a short pause."
+    );
     const result = await proxySolanaMainnetRpc(request, env.TOKEN_STUDIO_SOLANA_MAINNET_RPC_URL, {
       beforeForward: async (rpcPayload) => {
-        await rateLimitGlobal(db, env, "token-studio-solana-mainnet-provider-rpc", 8, 1);
         if (rpcPayload.method === "sendTransaction") {
-          await rateLimit(db, env, request, "token-studio-solana-mainnet-send", account.account_id, 1, 30);
-          await rateLimitGlobal(db, env, "token-studio-solana-mainnet-provider-send", 1, 1);
+          await enforceWorkerRateLimit(
+            env.TOKEN_STUDIO_ACCOUNT_SEND_LIMITER,
+            accountKey,
+            "This AstroCrown account has reached its token-submission limit. Retry later."
+          );
+          await enforceWorkerRateLimit(
+            env.TOKEN_STUDIO_PROVIDER_SEND_LIMITER,
+            "solana-mainnet",
+            "Token Studio Mainnet submission capacity is busy. Retry later."
+          );
         }
       },
     });
