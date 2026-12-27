@@ -329,7 +329,7 @@ function renderAdditionalMintRecoveryLinks(record) {
   }
 }
 function renderAdditionalMintRecovery() {
-  additionalMintRecovery.hidden = !additionalMintSubmissionLocked || currentMode() !== "devnet";
+  additionalMintRecovery.hidden = !additionalMintSubmissionLocked;
   reconcileAdditionalMintButton.disabled = !devnetIdentityVerified
     || currentMode() !== "devnet"
     || !pendingDevnetAdditionalMint
@@ -2238,6 +2238,8 @@ function clearAssetInspectionResult() {
   saveTokenAssetButton.disabled = true;
   assetExplorerLink.hidden = true;
   assetBalanceTokenLabel.textContent = "Inspect a mint first";
+  additionalMintAmountInput.value = "";
+  additionalMintRecipientInput.value = "";
   clearAssetBalanceResult();
   renderAdditionalMintManagementGate();
 }
@@ -2613,6 +2615,15 @@ exportProjectButton.addEventListener("click", exportSelectedProject);
 importProjectInput.addEventListener("change", importLocalProject);
 inspectTokenAssetButton.addEventListener("click", inspectTokenAsset);
 inspectTokenBalanceButton.addEventListener("click", inspectTokenOwnerBalance);
+prepareAdditionalMintButton.addEventListener("click", prepareAdditionalMint);
+confirmAdditionalMintButton.addEventListener("click", submitAdditionalMint);
+reconcileAdditionalMintButton.addEventListener("click", reconcilePendingDevnetAdditionalMint);
+additionalMintAmountInput.addEventListener("input", () => {
+  clearPreparedAdditionalMintReview("Additional amount changed. Prepare a fresh quote and review the exact transaction again.");
+});
+additionalMintRecipientInput.addEventListener("input", () => {
+  clearPreparedAdditionalMintReview("Recipient address changed. Prepare a fresh quote and review the exact recipient account again.");
+});
 assetOwnerAddressInput.addEventListener("input", () => {
   clearAssetBalanceResult();
   assetBalanceStatus.dataset.tone = "neutral";
