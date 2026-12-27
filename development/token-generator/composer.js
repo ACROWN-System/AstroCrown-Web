@@ -67,7 +67,6 @@ const guidedStepProgress = document.querySelector("#guided-step-progress");
 const guidedStepFeedback = document.querySelector("#guided-step-feedback");
 const guidedPreviousButton = document.querySelector("#guided-previous-step");
 const guidedNextButton = document.querySelector("#guided-next-step");
-const guidedOpenWalletButton = document.querySelector("#guided-open-wallet");
 let guidedCurrentStep = 1;
 const declaredPriceToggle = document.querySelector("#declared-price-enabled");
 const declaredPriceFields = document.querySelector("#declared-price-fields");
@@ -1721,11 +1720,6 @@ guidedPreviousButton.addEventListener("click", () => moveGuidedStep(guidedCurren
 guidedNextButton.addEventListener("click", () => moveGuidedStep(guidedCurrentStep + 1));
 guidedNavButtons.forEach((button) => {
   button.addEventListener("click", () => moveGuidedStep(Number(button.dataset.guidedNavStep)));
-});
-guidedOpenWalletButton.addEventListener("click", () => {
-  const sharedWalletTrigger = document.querySelector("#wallet-connect-trigger");
-  if (sharedWalletTrigger) sharedWalletTrigger.click();
-  else guidedStepFeedback.textContent = "Open Wallet from the AstroCrown header. No connection has been requested.";
 });
 fields.metadataUri.addEventListener("input", () => {
   invalidatePreparedDevnetCreation("Metadata changed. Review the configuration and prepare a fresh transaction before signing.");
