@@ -451,7 +451,7 @@ function renderDevnetCreationReview(prepared) {
   text("review-wallet", walletAddress);
   text("review-recipient", recipientAddress);
   text("review-metadata-uri", config.metadataUri || "None · on-chain name and symbol only");
-  text("review-mint-authority", config.mintAuthorityPolicy === "revoke-after-initial-mint" ? "None · revoked in this transaction" : "Creator wallet · retained");
+  text("review-mint-authority", config.mintAuthorityPolicy === "revoke-after-initial-mint" ? "None · revoked in this transaction" : "Transaction signer · retained");
   text("review-freeze-authority", config.freezeAuthority === "creator" ? "Transaction signer · retained" : "None");
   text("review-mint-rent", formatSolFromLamports(quote.mintAccountRent));
   text("review-metadata-rent", formatSolFromLamports(quote.metadataAccountRent));
