@@ -21,6 +21,7 @@ class MemoryStorage {
 const MINT_A = "11111111111111111111111111111111";
 const MINT_B = "11111111111111111111111111111112";
 const MINT_C = "11111111111111111111111111111113";
+const MINT_D = "11111111111111111111111111111114";
 const NOW = "2026-12-28T01:00:00.000Z";
 
 test("stores only public DevNet mint references and does not duplicate the same mint", () => {
@@ -80,7 +81,7 @@ test("exports and imports portable references while deduplicating by mint addres
     exportedAt: NOW,
     assets: [
       { id: "archive-mint-c", network: "solana-devnet", mintAddress: MINT_C, createdAt: NOW, updatedAt: NOW },
-      { id: "archive-mint-b", network: "solana-devnet", mintAddress: MINT_B, createdAt: NOW, updatedAt: NOW }
+      { id: "archive-mint-d", network: "solana-devnet", mintAddress: MINT_D, createdAt: NOW, updatedAt: NOW }
     ]
   });
   assert.throws(() => importTokenStudioAssetLibrary(destination, twoNewArchive, {
