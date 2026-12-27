@@ -137,17 +137,25 @@ let tokenStudioHtml = await readFile(tokenStudioHtmlSource, "utf8");
 const tokenStudioSourceRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED</span></div>';
 const tokenStudioStagingRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED</span></div>';
 tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml, tokenStudioSourceRibbon, tokenStudioStagingRibbon, "Token Studio staging ribbon");
+if (!tokenStudioHtml.includes('<meta name="astro-account-runtime"')) {
+  tokenStudioHtml = replaceExactlyOnce(
+    tokenStudioHtml,
+    '<meta name="theme-color" content="#081426">',
+    '<meta name="theme-color" content="#081426">' + String.fromCharCode(10) + '  <meta name="astro-account-runtime" content="worker-staging">',
+    "Token Studio Account runtime marker"
+  );
+}
 tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
   '<meta name="astro-page-environment" content="DEVELOPMENT">',
   '<meta name="astro-page-environment" content="STAGING">',
   "Token Studio hosting environment");
 tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
-  'content="token-generator-2026-12-27-v8"',
   'content="token-generator-2026-12-27-v9"',
+  'content="token-generator-2026-12-27-v10"',
   "Token Studio notice version");
 tokenStudioHtml = updatePageStatusConfig(tokenStudioHtml, (config) => {
   config.environment = "STAGING";
-  config.noticeVersion = "token-generator-2026-12-27-v9";
+  config.noticeVersion = "token-generator-2026-12-27-v10";
   config.deploymentVersion = stagingBuildVersion;
   config.readinessLabel = "STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET + TESTNET LOCKED";
   config.restrictedActions.push("Staging publication does not enable Solana Testnet or Mainnet signing or issuance, payments, permanent metadata hosting, external registration or liquidity. Solana DevNet issuance is limited to the gated Classic SPL + Metaplex flow described in the page.");

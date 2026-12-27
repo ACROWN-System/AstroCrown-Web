@@ -7,9 +7,12 @@
   <meta name="description" content="AstroCrown Token Studio — gated Solana DevNet fungible-token creation with explicit wallet authorization, live fee review and on-chain verification; Mainnet remains locked.">
   <meta name="astro-page-id" content="token-generator">
   <meta name="astro-page-environment" content="DEVELOPMENT">
-  <meta name="astro-page-notice-version" content="token-generator-2026-12-27-v8">
-  <script type="application/json" id="astro-page-status-config">{"schemaVersion":1,"pageId":"token-generator","pageName":"Token Studio","environment":"DEVELOPMENT","noticeVersion":"token-generator-2026-12-27-v8","deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD","readinessState":"DEVNET_TEST_ISSUANCE_AVAILABLE_MAINNET_AND_TESTNET_LOCKED","readinessLabel":"MAINNET CONFIGURATION PREVIEW · LIVE SOLANA DEVNET TEST ISSUANCE","availableActions":["Choose Mainnet by default or deliberately switch to Testnet or DevNet.","Preview the Solana configuration for the selected operating mode.","Declare a reference price per token without creating an exchange or liquidity pool.","Select optional identity and managed-service features and inspect their individual quote status.","Check logo and animation format compatibility against the selected Solana Metaplex token standard and documented Phantom/Solflare metadata behavior.","Save the current configuration and feature selections in this browser.","When DevNet is selected, explicitly verify the identity of the official Solana DevNet RPC endpoint with one read-only request.","Select an already-authorized live Solana DevNet Wallet Standard account, or explicitly connect a compatible wallet when no account is active.","Create a Classic SPL fungible token on Solana DevNet with Metaplex metadata after live rent/fee/balance review, a final Create confirmation and finalized on-chain readback.","Reconcile an uncertain DevNet transaction through a separate read-only signature and mint-account check before any retry.","View source-backed provider cost rates and quote requirements for logo, animation, permanent publication and managed continuity.","Run a local constant-product liquidity simulation using user-supplied virtual reserves and exact integer base-unit arithmetic.","Inspect a live-generated Solana token source blueprint that updates as configuration changes."],"restrictedActions":["Live token issuance is available only on Solana DevNet for Classic SPL fungible tokens with Metaplex metadata. A live Wallet Standard account already authorized for this website is reused for preparation; a new wallet connection is requested only when the user explicitly chooses Connect; the wallet is asked to sign only after the exact transaction is reviewed and the user explicitly confirms Create token. Mainnet and Testnet issuance remain unavailable.","No verified provider price book is connected; required and selected feature prices remain pending.","Wallet display is not guaranteed; only documented format evidence is shown, and other wallet/platform compatibility remains unverified.","Checkout and payment are unavailable. Mainnet selection is not transaction or production authorization.","Candidate chains remain unavailable until their adapters and capabilities are independently qualified.","Declared reference prices are not observed market prices, guaranteed redemption values or executable trading quotes.","Published provider rates are not AstroCrown customer prices. Exact provider usage/live quotes, internal delivery costs, shared-cost allocation, a reviewed surcharge and a live crypto conversion source are required; checkout and payments remain unavailable.","The liquidity simulator uses only user-supplied virtual reserves and a constant-product model. It does not query live prices or on-chain reserves, connect a wallet, create liquidity, contact an external DEX or submit a transaction. External DevNet DEX adapters and Solana Testnet DEX support remain unqualified.","The generated source view is a reference blueprint, not standalone executable program source; DevNet transaction signing remains separately gated and Mainnet/Testnet signing remain unavailable."],"actionCapabilities":[{"id":"configure-token","label":"Configure token","state":"ENABLED"},{"id":"operating-mode","label":"Choose Mainnet, Testnet or DevNet","state":"ENABLED"},{"id":"chain-selection","label":"Select a qualified chain configuration","state":"ENABLED"},{"id":"declared-reference-price","label":"Set a creator-declared reference price","state":"ENABLED"},{"id":"feature-pricing-preview","label":"Review feature-by-feature quote","state":"ENABLED"},{"id":"asset-format-compatibility","label":"Filter logo and animation formats by metadata and wallet evidence","state":"ENABLED","detail":"Documentation-based Solana Metaplex, Phantom and partial Solflare evidence only; no wallet display guarantee or media upload."},{"id":"local-save","label":"Save configuration in this browser","state":"ENABLED"},{"id":"wallet-connection","label":"Select or connect wallet","state":"ENABLED","detail":"Solana DevNet only · passively reuses a live Wallet Standard account already authorized for this website · a new connect prompt is opened only after explicit user selection · no signature on connection."},{"id":"mainnet-deployment","label":"Deploy token on Mainnet","state":"NOT_YET_AVAILABLE"},{"id":"payments","label":"Pay for token generation","state":"NOT_YET_AVAILABLE"},{"id":"liquidity","label":"Create liquidity pool","state":"NOT_YET_AVAILABLE"},{"id":"devnet-identity-check","label":"Verify Solana DevNet endpoint identity","state":"ENABLED","detail":"Available only when DevNet is selected. One explicit read-only getGenesisHash request; it does not authorize or perform token creation."},{"id":"devnet-wallet-connection","label":"Select or connect Solana DevNet wallet","state":"ENABLED","detail":"Live account reuse through Wallet Standard; one explicit Connect request only when no account is already active. Selection does not sign a message or transaction, submit a transaction, or disconnect the shared Account wallet session."},{"id":"devnet-token-creation","label":"Create Solana DevNet fungible token","state":"ENABLED","detail":"Classic SPL Token + Metaplex metadata · explicit wallet selection · exact transaction-size check · live rent/fee/balance review · final wallet signature only after Create confirmation · finalized mint/metadata/supply readback · no automatic retry"},{"id":"testnet-deployment","label":"Deploy token on Solana Testnet","state":"NOT_YET_AVAILABLE","detail":"Requires an independently qualified Testnet identity, transaction, fee, recovery and on-chain verification path."},{"id":"provider-cost-catalogue","label":"View provider-cost catalogue","state":"ENABLED","detail":"Source-backed vendor cost models only; no customer prices, checkout, payment, provider API integration or paid-plan activation."},{"id":"liquidity-simulator","label":"Run a local liquidity simulation","state":"ENABLED","detail":"Local constant-product model using synthetic reserves and BigInt base-unit arithmetic only; no external price, wallet, RPC, DEX, liquidity pool or transaction."},{"id":"source-blueprint-preview","label":"Inspect the live-generated Solana token source blueprint","state":"ENABLED","detail":"Configuration-bound reference view; standard Solana programs are used rather than custom per-token program source."}],"technicalBoundary":"Mainnet remains the default configuration target only and is not transaction authorization. Token Studio supports real Classic SPL fungible-token creation on Solana DevNet after explicit cluster verification, reuse of an existing live Wallet Standard account (or a separately user-initiated connection when none is active), exact transaction preparation, rent/fee/balance review and a final Create token confirmation. Token Studio does not own or revoke the website's Wallet Standard permission. It reuses the selected live account and requests a transaction signature only after that final review and Create confirmation. Transactions are checked for size, expiry, preflight and finality; uncertain submissions block duplicate creation until read-only reconciliation. Solana Testnet and Mainnet issuance, payments, identity artwork uploads, permanent off-chain metadata hosting, exchange integrations and liquidity remain unavailable. The local liquidity simulator uses only user-supplied virtual reserves and exact constant-product calculations; it does not query a market, connect a wallet, call an RPC, create liquidity or submit a transaction. External DevNet DEX adapters and Solana Testnet venue support remain unqualified."}</script>
+  <meta name="astro-page-notice-version" content="token-generator-2026-12-27-v9">
+  <meta name="astro-staging-ack-version" content="token-generator-staging-2026-12-27-v1">
+  <script type="application/json" id="astro-page-status-config">{"schemaVersion":1,"pageId":"token-generator","pageName":"Token Studio","environment":"DEVELOPMENT","noticeVersion":"token-generator-2026-12-27-v9","stagingNoticeVersion":"token-generator-staging-2026-12-27-v1","deploymentVersion":"DEVELOPMENT_SOURCE · NOT A RELEASE BUILD","readinessState":"TEST_ONLY","readinessLabel":"DEVELOPMENT · SOLANA DEVNET TEST ISSUANCE · MAINNET + TESTNET UNAVAILABLE","readinessDescription":"Token Studio supports a qualified Solana DevNet Classic SPL + Metaplex test-issuance path. Mainnet is a configuration target only; Testnet and Mainnet issuance remain unavailable.","launchRelationshipState":"PRE_LAUNCH_INFORMATION_ONLY","launchLabel":"PRE-LAUNCH INFORMATION ONLY","launchDescription":"This development workspace does not activate Mainnet issuance or commercial checkout. Launch Day alone will not enable a feature whose technical, security and operating gates have not passed.","audience":"AstroCrown visitors and Token Studio creators using the development or isolated staging workspace.","sourceOfTruth":"Token Studio development source, Solana DevNet adapter, Account Worker and its staging build/qualification workflow.","effectiveDate":"2026-12-27","lastVerified":"2026-12-27","availableActions":["Configure Solana token identity and authority settings.","Choose Mainnet as a configuration preview or deliberately select DevNet for qualified test issuance.","Review token instruction plans, the local liquidity simulator and source blueprint.","Use an existing AstroCrown Account session and already-authorized Wallet Standard account; an additional connection prompt is only user-initiated."],"restrictedActions":["Mainnet and Testnet token issuance, transaction signing and submission are unavailable.","Payments, checkout, paid artwork generation, metadata upload/hosting, permanent publication, registrar procurement and external DEX/liquidity creation are unavailable.","A local liquidity simulation is not a live quote, market feed, DEX route or pool.","A wallet connection or account session does not authorize token creation; the DevNet transaction requires a separate final review and signature."],"actionCapabilities":[{"id":"configure-token","label":"Configure token identity and settings","state":"ENABLED","detail":"Local configuration and validation; no chain transaction."},{"id":"operating-mode","label":"Choose Mainnet, Testnet or DevNet","state":"ENABLED","detail":"Mainnet is configuration-only; only Solana DevNet issuance is qualified."},{"id":"chain-selection","label":"Select a blockchain","state":"ENABLED","detail":"Solana is the only selectable chain; other networks remain unqualified."},{"id":"declared-reference-price","label":"Set a creator-declared reference price","state":"ENABLED","detail":"A statement by the creator, not an exchange price or redemption promise."},{"id":"feature-pricing-preview","label":"Review optional feature quote status","state":"ENABLED","detail":"No verified customer price book or payment processing is connected."},{"id":"asset-format-compatibility","label":"Review artwork/metadata format evidence","state":"ENABLED","detail":"Documentation-based evidence only; artwork generation and upload are unavailable."},{"id":"local-save","label":"Save configuration in this browser","state":"ENABLED","detail":"Browser-local snapshot only; not an Account server record."},{"id":"wallet-connection","label":"Select or connect a wallet","state":"ENABLED","detail":"Uses live Wallet Standard accounts; connection is never requested automatically."},{"id":"mainnet-deployment","label":"Deploy a token on Mainnet","state":"NOT_YET_AVAILABLE","detail":"No Mainnet signer, transaction submission or qualified production provider path."},{"id":"payments","label":"Pay for Token Studio services","state":"NOT_YET_AVAILABLE","detail":"Checkout and provider procurement are not connected."},{"id":"liquidity","label":"Create liquidity","state":"NOT_YET_AVAILABLE","detail":"No on-chain pool creation or swap execution."},{"id":"devnet-identity-check","label":"Verify Solana DevNet identity","state":"ENABLED","detail":"One explicit read-only getGenesisHash request against the fixed DevNet endpoint."},{"id":"devnet-wallet-connection","label":"Select or connect a Solana DevNet wallet","state":"ENABLED","detail":"Reuses live Account-authorized Wallet Standard accounts; a new connection requires a user click."},{"id":"devnet-token-creation","label":"Create a Solana DevNet fungible token","state":"ENABLED","detail":"Classic SPL Token + Metaplex; exact fee/rent review, final signature, finality and readback."},{"id":"testnet-deployment","label":"Deploy a token on Testnet","state":"NOT_YET_AVAILABLE","detail":"Testnet has no independently qualified signer, RPC, fee, recovery or verification path."},{"id":"provider-cost-catalogue","label":"Review internal provider cost sources","state":"ENABLED","detail":"Internal cost evidence only; not a customer price or supplier order."},{"id":"liquidity-simulator","label":"Run a local liquidity simulation","state":"ENABLED","detail":"User-supplied virtual reserves and deterministic constant-product arithmetic; no external DEX or RPC."},{"id":"source-blueprint-preview","label":"Inspect the live-generated source blueprint","state":"ENABLED","detail":"A configuration-bound reference view, not standalone custom program source."}],"technicalBoundary":"Token Studio currently supports real Classic SPL fungible-token creation on Solana DevNet only. Mainnet and Testnet signing and issuance are unavailable. Existing Account wallet permissions are reused through live Wallet Standard accounts; Token Studio does not disconnect or revoke the site-wide permission. Wallet selection and account sign-in do not authorize transactions. Each DevNet creation requires a fresh exact fee/rent/balance review and a separate final wallet signature.","noticeTitle":"Review Token Studio availability and safety","noticeIntro":"This page combines a local configuration workspace with a qualified Solana DevNet test-issuance path. The visible mode selector does not mean every network is operational.","warningTitle":"Mainnet is not enabled","warningText":"Do not treat Mainnet selection as permission or ability to broadcast a token transaction. Mainnet and Testnet signers, RPC submission, transaction validation, recovery and production qualification are not complete. DevNet token creation remains a separate explicit operation with network identity verification, live fee/rent/balance review and final wallet signature. No transaction is signed when you only open Account, Wallet or Token Studio.","walletInteraction":"AstroCrown Account and Wallet controls use the shared same-origin Account service. The immutable Account owner wallet is distinct from the wallet explicitly selected as a token transaction signer. Selecting an already-authorized Wallet Standard account does not prompt for another connection or request a signature. Token Studio only clears its own selection; it does not disconnect the shared wallet permission.","privacyText":"Token configuration snapshots are saved in this browser only. Account authentication and the wallet session are handled by the existing Account Worker and current-tab workspace. The public wallet address is not a private key. Never share a seed phrase, private key or recovery phrase. Token Studio does not upload or host artwork or metadata in this release.","acknowledgementText":"I have read the current Token Studio readiness, Mainnet/Testnet restrictions and separate wallet-transaction authorization requirements.","lastVerificationScope":"Source and CI qualification, including Worker, Account browser and isolated Token Studio Chromium tests. No Mainnet provider secret, Mainnet transaction or production deployment is configured."}</script>
   <title>AstroCrown — Token Studio</title>
+  <link rel="stylesheet" href="/account-continuity/prototype/account-prototype.css">
+  <link rel="stylesheet" href="/page-status-notice.css">
   <style>
     :root{color-scheme:dark;--bg:#050914;--panel:#0b192c;--panel2:#10233b;--line:rgba(153,178,213,.19);--ink:#f2f5fb;--muted:#a3b1c5;--gold:#ffd700;--green:#20c878;--yellow:#ffd24a;--red:#e5484d}
     *{box-sizing:border-box}html{min-width:320px;background:var(--bg)}body{margin:0;min-width:320px;color:var(--ink);background:radial-gradient(ellipse at 14% 0%,rgba(22,52,90,.28),transparent 34rem),linear-gradient(180deg,#050914,#081426 55%,#050914);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -94,13 +97,407 @@
     .field input:disabled,.field select:disabled{opacity:.6}
     @media(max-width:560px){.mode-grid{grid-template-columns:1fr}.chain-list{grid-template-columns:1fr}.price-entry{grid-template-columns:1fr}}
 
+  
+
+    :root{--quiet:#74859d;--gold-soft:#ffeaa0;--warning:var(--yellow);--line-strong:rgba(153,178,213,.29);--space-900:#081426}
+    .skip-link{position:fixed;left:12px;top:8px;z-index:100;padding:9px 14px;border-radius:8px;background:var(--gold);color:#131722;transform:translateY(-150%);font-weight:750}
+    .skip-link:focus{transform:translateY(0)}
+    .site-header {
+      position: sticky; top: 0; z-index: 30; width: 100%; min-height: 62px;
+      display: flex; align-items: center; gap: clamp(9px, 1.3vw, 22px);
+      padding: 7px clamp(14px, 1.5vw, 23px);
+      background: rgba(8, 20, 38, .97); border-bottom: 1px solid rgba(61, 94, 139, .68);
+      box-shadow: 0 5px 19px rgba(0,0,0,.11); backdrop-filter: blur(14px);
+    }
+    .brand-group { display: flex; align-items: center; flex: 0 0 auto; gap: 7px; min-width: 162px; }
+    .brand-link {
+      height: 44px; display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 10px; transition: background .16s ease, transform .16s ease, color .16s ease;
+    }
+    .brand-mark-link { width: 43px; }
+    .brand-word-link { padding: 0 4px; }
+    .brand-group:hover .brand-link, .brand-group:focus-within .brand-link { background: rgba(255,215,0,.07); }
+    .brand-link:active { transform: scale(.97); }
+    .brand-mark { display: block; width: 40px; height: 40px; }
+    .brand-word { font-size: 15px; line-height: 1; font-weight: 800; letter-spacing: .045em; white-space: nowrap; }
+    .brand-word span { color: var(--gold); }
+    .primary-nav { display: flex; align-items: center; gap: 1px; flex: 1 1 auto; min-width: 0; }
+    .menu-slot { position: relative; min-width: 0; }
+    .nav-trigger {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 42px; padding: 0 clamp(5px, .68vw, 11px); white-space: nowrap;
+      border: 1px solid transparent; border-radius: 9px; background: transparent;
+      color: #dce5f3; font-size: 12px; font-weight: 650; cursor: pointer;
+      transition: background .15s ease, border-color .15s ease, transform .15s ease, color .15s ease;
+    }
+    .nav-trigger:hover, .nav-trigger[aria-expanded="true"] { background: rgba(255,255,255,.055); border-color: var(--line); color: #fff; }
+    .nav-trigger:active { transform: scale(.97); }
+    .chevron { width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); opacity: .7; flex: 0 0 6px; }
+    .nav-panel, .control-panel {
+      position: absolute; z-index: 50; top: calc(100% + 9px); left: 0;
+      display: none; min-width: 225px; padding: 9px; border: 1px solid var(--line-strong);
+      border-radius: 13px; background: #0b192b; box-shadow: 0 18px 40px rgba(0,0,0,.34);
+    }
+    .menu-slot.is-open > .nav-panel, .menu-slot.is-open > .control-panel { display: block; }
+    .panel-label { padding: 7px 9px 8px; color: var(--quiet); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .nav-panel a, .control-panel a, .panel-action {
+      width: 100%; min-height: 37px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      border: 0; border-radius: 8px; padding: 8px 10px; text-align: left;
+      background: transparent; color: #dce5f3; font-size: 12px; cursor: pointer;
+    }
+    .nav-panel a:hover, .control-panel a:hover, .panel-action:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .search-wrap { position: relative; display: flex; align-items: center; flex: 1 1 175px; min-width: 95px; max-width: 255px; }
+    .search-field {
+      width: 100%; height: 36px; padding: 0 34px 0 34px; border-radius: 10px; border: 1px solid var(--line);
+      color: var(--ink); background: rgba(3,9,17,.42); font-size: 12px;
+    }
+    .search-field::placeholder { color: #75869e; }
+    .search-glass { position: absolute; left: 12px; width: 12px; height: 12px; border: 1.7px solid #8fa1ba; border-radius: 50%; pointer-events: none; }
+    .search-glass:after { content:""; position:absolute; width:5px; height:1.7px; background:#8fa1ba; right:-4px; bottom:-2px; transform:rotate(45deg); border-radius:2px; }
+    .search-shortcut { position:absolute; right:9px; color:#71829a; font-size:10px; pointer-events:none; }
+    .search-results {
+      position:absolute; top:calc(100% + 8px); left:0; right:0; z-index:60; display:none;
+      padding:7px; background:#0b192b; border:1px solid var(--line-strong); border-radius:12px; box-shadow:0 18px 36px rgba(0,0,0,.32);
+    }
+    .search-results.is-visible { display:block; }
+    .search-result {
+      display:flex; align-items:center; gap:9px; width:100%; padding:9px 8px; border:0; border-radius:8px;
+      color:var(--ink); background:transparent; text-align:left; cursor:pointer; font-size:12px;
+    }
+    .search-result:hover, .search-result[aria-selected="true"] { background:rgba(255,255,255,.07); }
+    .search-result small { display:block; color:var(--muted); font-size:10px; }
+    .search-empty { padding:11px 9px; color:var(--muted); font-size:11px; }
+    .right-controls { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+    .avatar-trigger {
+      width:35px; height:35px; display:grid; place-items:center; border-radius:50%; border:1px solid rgba(255,215,0,.35);
+      background:linear-gradient(145deg, rgba(255,215,0,.16), rgba(22,52,90,.8)); color:var(--gold-soft); cursor:pointer;
+    }
+    .avatar-trigger svg { width:17px; height:17px; }
+    .wallet-trigger {
+      display:inline-flex; align-items:center; gap:7px; height:36px; padding:0 12px; white-space:nowrap;
+      color:#171b23; background:var(--gold); border:1px solid #ffe45b; border-radius:9px; font-size:11px; font-weight:850; cursor:pointer;
+      transition:transform .15s ease, filter .15s ease;
+    }
+    .wallet-trigger:hover { filter:brightness(1.06); }
+    .wallet-trigger:active { transform:scale(.97); }
+    .wallet-trigger svg { width:13px; height:13px; }
+    .right-controls .control-panel { left:auto; right:0; width:255px; }
+
+    .communications-trigger{position:relative;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.035);color:#dce5f3;cursor:pointer}
+    .communications-trigger svg{width:19px;height:19px}
+    .communications-unread-count{position:absolute;right:-4px;top:-4px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;border-radius:999px;background:#e5484d;color:white;font-size:9px;font-weight:850}
+    .mode-chip{flex:0 0 auto;white-space:nowrap}
+    .token-main{width:min(1440px,100%);margin:0 auto;padding:clamp(20px,3vw,38px) clamp(14px,3vw,36px) 52px}
+    @media(max-width:1320px){.site-header{gap:8px}.brand-group{min-width:150px;gap:4px}.primary-nav{gap:0}.nav-trigger{font-size:11px;padding-inline:6px}}
+    @media(max-width:1100px){.optional-nav{display:none}.mobile-more{display:block}.brand-group{min-width:140px}.brand-word{font-size:14px}}
+    @media(max-width:820px){.site-header{flex-wrap:wrap;padding:8px 13px;gap:7px}.brand-group{min-width:0;flex:1 1 auto}.primary-nav{order:3;flex:1 1 100%;overflow:visible}.primary-nav .nav-trigger{min-height:34px}.right-controls{gap:6px}.nav-panel{top:calc(100% + 5px)}}
+    @media(max-width:560px){.site-header{gap:7px}.brand-word{font-size:13px}.brand-mark-link{width:36px}.brand-mark{width:35px;height:35px}.brand-link{height:38px}.right-controls{margin-left:auto}.primary-nav{gap:0;justify-content:space-between}.nav-trigger{padding-inline:5px;font-size:10px}.primary-nav .nav-slot:not(.mobile-more){display:none}.mobile-more{display:block}.wallet-trigger{height:33px;padding:0 9px}.mode-chip{font-size:9px;padding:5px 7px;letter-spacing:.035em}.token-main{padding-inline:13px;padding-bottom:34px}}
+    .account-session-warning-overlay {
+      position:fixed;
+      inset:0;
+      z-index:20;
+      pointer-events:none;
+      background:rgba(118,18,28,var(--session-warning-alpha,0));
+      opacity:0;
+      visibility:hidden;
+      transition:opacity .24s ease,visibility .24s ease,background-color .9s linear;
+    }
+    
+    /* A separate viewport hairline stays at the visible page edge without covering controls. */
+    html::after {
+      content:"";
+      position:fixed;
+      inset:2px;
+      z-index:2147483647;
+      box-sizing:border-box;
+      border:3px solid rgba(229,72,77,var(--session-warning-viewport-border-alpha,0));
+      pointer-events:none;
+      transition:border-color .45s ease;
+      animation:astro-session-viewport-breathe 6s ease-in-out infinite;
+    }
+    .account-session-warning-overlay.is-active {
+      opacity:1;
+      visibility:visible;
+    }
+    .site-header .account-session-warning {
+      position:absolute;
+      top:calc(100% + 4px);
+      right:calc(clamp(14px,1.5vw,23px) + clamp(82px,7vw,94px));
+      z-index:85;
+      display:grid;
+      grid-template-columns:minmax(0,1fr) auto;
+      align-items:center;
+      gap:9px;
+      width:min(320px,calc(100vw - 110px));
+      min-height:34px;
+      padding:4px 7px;
+      border:1px solid transparent;
+      border-radius:7px;
+      background:rgba(118,18,28,var(--session-warning-panel-alpha,0));
+      color:var(--ink,#f2f5fb);
+      text-shadow:0 1px 7px rgba(0,0,0,.72);
+      transition:border-color .45s ease,background-color .45s ease;
+    }
+    .site-header .account-session-warning[hidden] {
+      display:none!important;
+    }
+    /* Move the page content, not the sticky header, clear of the absolute session panel. */
+    body:has(#account-session-warning:not([hidden]) #account-session-continue:not([hidden])) .page-shell {
+      padding-top:8px;
+    }
+    body:has(#account-session-warning:not([hidden]) #account-session-warning-feedback:not(:empty)) .page-shell {
+      padding-top:40px;
+    }
+    .account-session-warning-copy {
+      grid-column:1;
+      grid-row:1;
+      display:inline-flex;
+      align-items:baseline;
+      justify-content:flex-end;
+      gap:6px;
+      min-width:0;
+      white-space:nowrap;
+    }
+    .account-session-warning-label {
+      color:var(--ink,#f2f5fb);
+      font-size:10px;
+      font-weight:750;
+      letter-spacing:.015em;
+    }
+    .account-session-countdown {
+      color:var(--green,#20c878);
+      text-shadow:0 0 8px rgba(32,200,120,.22);
+      font-size:12px;
+      font-weight:850;
+      font-variant-numeric:tabular-nums;
+      letter-spacing:.035em;
+    }
+    .account-session-continue {
+      grid-column:2;
+      grid-row:1;
+      min-height:29px;
+      padding:0 9px;
+      border:1px solid rgba(255,210,74,.56);
+      border-radius:8px;
+      background:rgba(255,210,74,.075);
+      color:var(--warning,#ffd24a);
+      font-family:inherit;
+      font-size:10px;
+      font-weight:850;
+      white-space:nowrap;
+      cursor:pointer;
+      text-shadow:none;
+      transition:background .15s ease,border-color .15s ease,transform .15s ease;
+    }
+    .account-session-continue:hover {
+      border-color:rgba(255,210,74,.82);
+      background:rgba(255,210,74,.13);
+    }
+    .account-session-continue:active {
+      transform:scale(.98);
+    }
+    .account-session-continue:focus-visible {
+      outline:2px solid var(--warning,#ffd24a);
+      outline-offset:3px;
+    }
+    .account-session-continue[data-state="critical"] {
+      border-color:rgba(229,72,77,.78);
+      background:rgba(229,72,77,.12);
+      color:var(--red,#e5484d);
+    }
+    .account-session-continue[data-state="critical"]:hover {
+      border-color:rgba(229,72,77,.96);
+      background:rgba(229,72,77,.19);
+    }
+    .account-session-continue[data-state="critical"]:focus-visible {
+      outline-color:var(--red,#e5484d);
+    }
+    .account-session-countdown[data-state="warning"] {
+      color:var(--warning,#ffd24a);
+      text-shadow:0 0 8px rgba(255,210,74,.22);
+    }
+    .account-session-countdown[data-state="critical"] {
+      color:var(--red,#e5484d);
+      text-shadow:0 0 8px rgba(229,72,77,.28);
+    }
+    .account-session-warning-feedback {
+      grid-column:1 / -1;
+      width:100%;
+      color:#ffd0d0;
+      font-size:9px;
+      font-weight:650;
+      line-height:1.35;
+      text-align:right;
+    }
+    .account-session-warning-feedback:empty {
+      display:none;
+    }
+    @media (max-width:820px) {
+      body:has(#account-session-warning:not([hidden]) #account-session-continue:not([hidden])) .page-shell {
+        padding-top:22px;
+      }
+      body:has(#account-session-warning:not([hidden]) #account-session-warning-feedback:not(:empty)) .page-shell {
+        padding-top:54px;
+      }
+      .site-header .account-session-warning {
+        top:calc(100% + 3px);
+        right:calc(13px + 82px);
+        width:min(260px,calc(100vw - 110px));
+        gap:7px;
+      }
+    }
+    @media (max-width:560px) {
+      body:has(#account-session-warning:not([hidden]) #account-session-continue:not([hidden])) .page-shell {
+        padding-top:24px;
+      }
+      body:has(#account-session-warning:not([hidden]) #account-session-warning-feedback:not(:empty)) .page-shell {
+        padding-top:54px;
+      }
+      .site-header .account-session-warning {
+        right:calc(13px + 82px);
+        width:min(230px,calc(100vw - 110px));
+        gap:6px;
+        min-height:31px;
+        padding:3px 0;
+      }
+      .account-session-warning-copy { gap:4px; }
+      .account-session-warning-label { font-size:9px; }
+      .account-session-countdown { font-size:11px; }
+      .account-session-continue {
+        min-height:27px;
+        padding:0 7px;
+        font-size:9px;
+      }
+    }
+    @keyframes astro-session-viewport-breathe{0%,100%{opacity:.55}50%{opacity:1}}
   </style>
 </head>
 
 <body>
+  <div class="page-status-failsafe" role="alert">
+    <strong>AstroCrown page notice unavailable</strong>
+    <p>Token Studio is blocked until its current status notice can be verified.</p>
+    <a href="../">Return to AstroCrown</a>
+  </div>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED</span></div>
-  <header><a class="brand" href="../" aria-label="AstroCrown home">ASTRO<span>CROWN</span></a><span class="mode-chip" id="header-mode">MAINNET MODE · CONFIGURATION PREVIEW</span></header>
-  <main>
+  <div id="account-session-warning-overlay" class="account-session-warning-overlay" aria-hidden="true"></div>
+  <header class="site-header">
+    <div class="brand-group" aria-label="AstroCrown brand">
+      <a class="brand-link brand-mark-link" href="../" aria-label="AstroCrown home">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <defs><linearGradient id="crownGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a5"/><stop offset=".52" stop-color="#ffd700"/><stop offset="1" stop-color="#b88620"/></linearGradient></defs>
+          <circle cx="24" cy="24" r="20.2" fill="none" stroke="rgba(255,215,0,.26)" stroke-width="1"/>
+          <circle cx="24" cy="24" r="15" fill="none" stroke="rgba(255,215,0,.15)" stroke-width="1" stroke-dasharray="2 4"/>
+          <path d="M24 5.5 27.5 18.2 40.8 13.8 32.1 24 40.8 34.2 27.5 29.8 24 42.5 20.5 29.8 7.2 34.2 15.9 24 7.2 13.8 20.5 18.2Z" fill="url(#crownGold)" stroke="#fff1af" stroke-width=".7" stroke-linejoin="round"/>
+          <circle cx="24" cy="24" r="4.1" fill="#081426" stroke="#ffe88a" stroke-width="1.2"/>
+          <circle cx="37.3" cy="8.8" r="1.7" fill="#f6f8ff"/>
+        </svg>
+      </a>
+      <a class="brand-link brand-word-link" href="../" aria-label="AstroCrown home"><span class="brand-word">ASTRO<span>CROWN</span></span></a>
+    </div>
+
+    <nav class="primary-nav" aria-label="Primary navigation">
+      <div class="menu-slot nav-slot">
+        <button class="nav-trigger" type="button" data-menu="markets-menu" aria-expanded="false" aria-controls="markets-menu">Markets &amp; Data <span class="chevron" aria-hidden="true"></span></button>
+        <div class="nav-panel" id="markets-menu">
+          <div class="panel-label">Market workspace</div>
+          <a href="../#market-context">Market overview <span>↗</span></a>
+          <a href="../#market-directory">Asset directory <span>↗</span></a>
+          <a href="../#sentiment-card">Sentiment insights <span>↗</span></a>
+        </div>
+      </div>
+      <div class="menu-slot nav-slot optional-nav">
+        <button class="nav-trigger" type="button" data-menu="swap-menu" aria-expanded="false" aria-controls="swap-menu">Swap &amp; Trade <span class="chevron" aria-hidden="true"></span></button>
+        <div class="nav-panel" id="swap-menu">
+          <div class="panel-label">Exchange concepts</div>
+          <a href="../coming-soon.html?destination=Swap%20discovery&amp;route=%2Fexchange-swap%2F">Swap discovery <span>↗</span></a>
+          <a href="../coming-soon.html?destination=Execution%20comparison&amp;route=%2Fexecution-comparison%2F">Execution comparison <span>↗</span></a>
+        </div>
+      </div>
+      <div class="menu-slot nav-slot optional-nav">
+        <button class="nav-trigger" type="button" data-menu="tracker-menu" aria-expanded="false" aria-controls="tracker-menu">Wallet Tracker <span class="chevron" aria-hidden="true"></span></button>
+        <div class="nav-panel" id="tracker-menu">
+          <div class="panel-label">Tracking concepts</div>
+          <a href="../coming-soon.html?destination=Watchlists&amp;route=%2Fwatchlists%2F">Watchlists <span>↗</span></a>
+          <a href="../coming-soon.html?destination=On-chain%20activity&amp;route=%2Fchain-activity%2F">On-chain activity <span>↗</span></a>
+        </div>
+      </div>
+      <div class="menu-slot nav-slot optional-nav">
+        <button class="nav-trigger" type="button" data-menu="studio-menu" aria-expanded="false" aria-controls="studio-menu">Token Studio <span class="chevron" aria-hidden="true"></span></button>
+        <div class="nav-panel" id="studio-menu">
+          <div class="panel-label">Creation studio</div>
+          <a href="./">Open Token Studio <span>↗</span></a>
+          <a href="../coming-soon.html?destination=Token%20design&amp;route=%2Ftoken-design%2F">Token design <span>↗</span></a>
+          <a href="../coming-soon.html?destination=Logo%20generator%20concept&amp;route=%2Flogo-generator%2F">Logo generator concept <span>↗</span></a>
+        </div>
+      </div>
+      <div class="menu-slot nav-slot optional-nav">
+        <button class="nav-trigger" type="button" data-menu="nova-menu" aria-expanded="false" aria-controls="nova-menu">NOVA <span class="chevron" aria-hidden="true"></span></button>
+        <div class="nav-panel" id="nova-menu">
+          <div class="panel-label">Coordination systems</div>
+          <a href="../coming-soon.html?destination=NOVA%20systems&amp;route=%2Fnova-systems%2F">NOVA systems <span>↗</span></a>
+          <a href="#page-status-notice">Page status notice <span>↗</span></a>
+        </div>
+      </div>
+      <div class="menu-slot nav-slot mobile-more">
+        <button class="nav-trigger" type="button" data-menu="more-menu" aria-expanded="false" aria-controls="more-menu">More <span class="chevron" aria-hidden="true"></span></button>
+        <div class="nav-panel" id="more-menu">
+          <div class="panel-label">Explore AstroCrown</div>
+          <a href="../coming-soon.html?destination=Swap%20%26%20Trade%20concepts&amp;route=%2Fexchange-swap%2F">Swap &amp; Trade concepts <span>↗</span></a>
+          <a href="../coming-soon.html?destination=Wallet%20Tracker%20concepts&amp;route=%2Fwallet-tracker%2F">Wallet Tracker concepts <span>↗</span></a>
+          <a href="./">Open Token Studio <span>↗</span></a>
+          <a href="../coming-soon.html?destination=NOVA%20systems&amp;route=%2Fnova-systems%2F">NOVA systems <span>↗</span></a>
+          <a href="#page-status-notice">Development notice <span>↗</span></a>
+        </div>
+      </div>
+    </nav>
+
+
+
+    <div class="right-controls">
+      <div class="menu-slot">
+        <button class="communications-trigger" id="open-communications" type="button" aria-label="Open Alerts and Messages" title="Alerts and Messages">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          <span id="communications-unread-count" class="communications-unread-count" hidden></span>
+        </button>
+      </div>
+      <div class="menu-slot account-menu-slot">
+        <button class="avatar-trigger" id="open-account-dialog" type="button" aria-haspopup="dialog" aria-controls="account-dialog" aria-label="Open your AstroCrown account">
+          <span>Account</span>
+        </button>
+        <div class="account-menu-panel" id="account-menu" role="menu" aria-label="AstroCrown account" hidden>
+          <button type="button" role="menuitem" data-account-menu-action="profile">Dashboard</button>
+          <button type="button" role="menuitem" data-account-menu-action="settings">Settings</button>
+          <a href="#" role="menuitem" data-account-menu-action="new-workspace" target="_blank" rel="noopener noreferrer">Open another workspace</a>
+          <div class="account-menu-separator" role="separator"></div>
+          <button type="button" role="menuitem" data-account-menu-action="signout">Sign out</button>
+        </div>
+      </div>
+      <div class="menu-slot">
+        <button class="wallet-trigger" id="wallet-connect-trigger" type="button" data-menu="wallet-menu" aria-expanded="false" aria-controls="account-dialog" aria-haspopup="dialog" aria-label="Connect your wallet">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 9h18M16 14h2"/></svg>
+          Wallet
+        </button>
+        <div class="control-panel" id="wallet-menu">
+          <div class="panel-label">Wallet connection</div>
+          <div style="padding:4px 9px 9px;"><span class="menu-status" id="wallet-menu-status">Available on request</span><p id="wallet-menu-note" style="margin:6px 0 0;color:#c2cede;font-size:11px;"></p></div>
+          <a href="../coming-soon.html?destination=Explore%20wallet%20concepts&amp;route=%2Fwallet-tracker%2F">Explore wallet concepts <span>↗</span></a>
+        </div>
+      </div>
+    </div>
+    <section id="account-session-warning" class="account-session-warning" aria-label="Account session expiry warning" hidden>
+      <span class="account-session-warning-copy">
+        <span id="account-session-warning-label" class="account-session-warning-label">Session expires in</span>
+        <time id="account-session-countdown" class="account-session-countdown" aria-label="Time remaining in your account session">15:00</time>
+      </span>
+      <button id="account-session-continue" class="account-session-continue" type="button">Continue session</button>
+      <span id="account-session-warning-feedback" class="account-session-warning-feedback" role="status" aria-live="polite"></span>
+    </section>
+  </header>  </header>
+  <main id="main-content" class="page-shell token-main">
+    <div id="top"></div>
+
     <section class="intro">
       <div><p class="eyebrow">NOVA · TOKEN CREATION</p><h1>Token Studio</h1><p class="subtitle">Create a token configuration with Mainnet selected by default, choose a qualified blockchain adapter, set a declared reference price, and control which optional features add to the quote.</p></div>
       <div class="network-card"><small>Current configuration adapter</small><strong id="selected-chain-label">Solana · configuration preview</strong><small style="margin-top:7px" id="selected-network-label">Solana Mainnet Beta</small></div>
@@ -290,6 +687,127 @@
     </section>
     <p class="footer-note">A creator-declared reference price is not an observed market price, guaranteed redemption value or executable trading quote. Creating a token or setting its declared price does not require an exchange or liquidity pool. The AI website generator for token projects is a separate future capability.</p>
   </main>
+  <div id="account" aria-hidden="true"></div>
+  <section id="account-dashboard" class="account-dashboard-page" hidden aria-labelledby="account-dashboard-title">
+    <div class="account-dashboard-shell">
+      <div class="account-dashboard-header">
+        <div>
+          <p class="account-dashboard-kicker">ASTROCROWN · USER DASHBOARD</p>
+          <h1 id="account-dashboard-title" tabindex="-1">User dashboard</h1>
+          <p class="account-dashboard-intro">Your main AstroCrown workspace for user-facing services, personal activity and account settings. This dashboard is shared by ordinary users and administrators; administrative work is handled separately. Wallets remain optional unless a specific feature explains why it needs one.</p>
+        </div>
+      </div>
+      <div id="account-dashboard-content" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="account-settings-page" class="account-dashboard-page" hidden aria-labelledby="account-settings-title">
+    <div class="account-dashboard-shell">
+      <div class="account-dashboard-header">
+        <div>
+          <p class="account-dashboard-kicker">ASTROCROWN · PRIVATE ACCOUNT SETTINGS</p>
+          <h1 id="account-settings-title" tabindex="-1">Settings</h1>
+          <p class="account-dashboard-intro">Manage your Profile &amp; identity details. These settings are private to your account. Saving a public handle or other profile details does not publish a public profile; publication will require a separate choice.</p>
+        </div>
+      </div>
+      <div id="account-settings-content" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="communications-page" class="account-dashboard-page" hidden aria-labelledby="communications-title">
+    <div class="account-dashboard-shell">
+      <div class="account-dashboard-header">
+        <div>
+          <p class="account-dashboard-kicker">ASTROCROWN · PRIVATE COMMUNICATIONS</p>
+          <h1 id="communications-title" tabindex="-1">Communications</h1>
+          <p class="account-dashboard-intro">Alerts contain important account or service notices and remain pending until acknowledged. Messages are private in-app correspondence and can be marked as read. No external email or SMS delivery is used.</p>
+        </div>
+        <a class="account-dashboard-home" href="#account" id="communications-return-account">Return to User dashboard</a>
+      </div>
+      <div id="communications-content" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="admin-dashboard" class="account-dashboard-page account-admin-dashboard" hidden aria-labelledby="admin-dashboard-title">
+    <div class="account-dashboard-shell">
+      <div class="account-dashboard-header">
+        <div>
+          <p class="account-dashboard-kicker">ASTROCROWN · ADMINISTRATION</p>
+          <h1 id="admin-dashboard-title" tabindex="-1">Administrator dashboard</h1>
+          <p class="account-dashboard-intro">This separate development dashboard opens only after the backend confirms the administrator role and a valid, short-lived wallet step-up.</p>
+        </div>
+        <a class="account-dashboard-home" href="#account" id="admin-return-account">Return to user dashboard</a>
+      </div>
+      <div id="admin-dashboard-content" aria-live="polite"></div>
+    </div>
+  </section>
+
+
+  <dialog id="page-status-notice" class="page-status-dialog" aria-labelledby="page-status-title" aria-describedby="page-status-intro" data-page-status-dialog>
+    <div class="page-status-accent" aria-hidden="true"></div>
+    <div class="page-status-shell">
+      <p class="page-status-kicker"><span class="page-status-icon" aria-hidden="true">!</span> ASTROCROWN · PAGE STATUS NOTICE</p>
+      <h1 class="page-status-title" id="page-status-title" tabindex="-1" data-page-status-copy="noticeTitle">Page status</h1>
+      <p class="page-status-intro" id="page-status-intro" data-page-status-copy="noticeIntro"></p>
+      <div class="page-status-grid">
+        <section class="page-status-card">
+          <h2>Hosting environment</h2>
+          <span class="page-status-value" data-page-status-environment>DEVELOPMENT</span>
+          <p>The hosting environment identifies this deployment only. It does not mean every page or service is operational.</p>
+        </section>
+        <section class="page-status-card">
+          <h2>Page readiness</h2>
+          <span class="page-status-value" data-page-status-copy="readinessLabel"></span>
+          <p data-page-status-copy="readinessDescription"></p>
+        </section>
+        <section class="page-status-card">
+          <h2>ACROWN Launch Day</h2>
+          <span class="page-status-value" data-page-status-copy="launchLabel"></span>
+          <p data-page-status-copy="launchDescription"></p>
+        </section>
+        <section class="page-status-card">
+          <h2>Individual action availability</h2>
+          <ul class="page-status-action-list" data-page-status-actions></ul>
+        </section>
+      </div>
+      <section class="page-status-warning">
+        <h2 data-page-status-copy="warningTitle"></h2>
+        <p data-page-status-copy="restrictedActions"></p>
+        <p data-page-status-copy="warningText"></p>
+      </section>
+      <section class="page-status-card">
+        <h2>Wallet interaction</h2>
+        <p data-page-status-copy="walletInteraction"></p>
+      </section>
+      <p class="page-status-privacy" data-page-status-copy="privacyText"></p>
+      <p class="page-status-effective" data-page-status-effective></p>
+      <label class="page-status-ack" for="token-generator-status-ack">
+        <input id="token-generator-status-ack" type="checkbox" data-page-status-ack>
+        <span data-page-status-copy="acknowledgementText"></span>
+      </label>
+      <button class="page-status-continue" type="button" data-page-status-continue disabled>Continue to Token Studio</button>
+      <p class="page-status-feedback" role="status" aria-live="polite" data-page-status-feedback hidden></p>
+      <a class="page-status-leave" href="../">Return to AstroCrown</a>
+    </div>
+  </dialog>
+  <dialog id="account-dialog" class="account-dialog" aria-labelledby="account-dialog-title">
+    <div class="account-dialog-shell">
+      <div class="account-dialog-header">
+        <div>
+          <h2 class="account-dialog-title" id="account-dialog-title" aria-label="AstroCrown account">
+            <span class="account-dialog-wordmark" aria-hidden="true"><span class="account-dialog-astro">ASTRO</span><span class="account-dialog-crown">CROWN</span></span>
+            <span class="account-dialog-context" id="account-dialog-context">Wallet account</span>
+          </h2>
+        </div>
+        <button class="account-dialog-close" id="account-dialog-close" type="button" aria-label="Close account dialog">×</button>
+      </div>
+      <div class="account-feedback" id="account-feedback" role="status" aria-live="polite"></div>
+      <div id="account-content"></div>
+    </div>
+  </dialog>
+  <script src="/page-status-notice.js" defer></script>
+  <script src="/account-continuity/prototype/account-ui.js" defer></script>
+  <script src="/account-continuity/prototype/admin-wallet-ui.js" defer></script>
   <script type="module" src="./composer.js"></script>
 </body>
 </html>
