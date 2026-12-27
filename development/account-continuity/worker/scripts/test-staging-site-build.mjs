@@ -231,7 +231,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /name="operating-mode" value="testnet"/);
   assert.match(tokenGenerator, /name="operating-mode" value="devnet"/);
   assert.match(tokenGenerator, /creator-declared reference price/i);
-  assert.match(tokenGenerator, /id="project-workspace-title"/);
+  assert.match(tokenGenerator, /id="project-workspace"/);
   assert.match(tokenGenerator, /id="save-project-button"/);
   assert.match(tokenGenerator, /Save project locally/);
   assert.match(tokenGenerator, /id="saved-projects"/);
