@@ -7,6 +7,7 @@ const tokenPage = readFileSync(new URL("../index.html", import.meta.url), "utf8"
 
 test("Token Studio reuses the shared Account runtime and canonical header controls", () => {
   for (const id of [
+    "header-mode",
     "open-account-dialog",
     "account-menu",
     "wallet-connect-trigger",

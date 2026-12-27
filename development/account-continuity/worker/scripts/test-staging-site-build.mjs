@@ -372,6 +372,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.doesNotMatch(pricingModule, /\bfetch\s*\(/);
   assert.match(tokenGenerator, /name="astro-account-runtime" content="worker-staging"/);
   assert.match(tokenGenerator, /class="site-header"/);
+  assert.match(tokenGenerator, /id="header-mode"/);
   assert.match(tokenGenerator, /id="open-account-dialog"/);
   assert.match(tokenGenerator, /id="wallet-connect-trigger"/);
   assert.match(tokenGenerator, /id="account-dialog"/);
