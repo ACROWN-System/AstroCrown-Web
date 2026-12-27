@@ -500,6 +500,7 @@ def main() -> int:
             domain_note = page.locator("#domain-availability-note").inner_text()
             assert "Live domain availability checks" in domain_note
             assert "does not reserve it" in domain_note
+            page.locator("#project-workspace > summary").click()
             page.locator("#project-name").fill("Browser qualification project")
             page.locator("#save-project-button").click()
             assert "Saved" in page.locator("#save-status").inner_text()
@@ -509,6 +510,7 @@ def main() -> int:
             assert first_project_id
             page.reload()
             project_select = page.locator("#saved-projects")
+            page.locator("#project-workspace > summary").click()
             assert project_select.locator("option").count() == 2, "Named projects must survive a page reload."
             project_select.select_option(first_project_id)
             page.locator("#open-project-button").click()
