@@ -628,8 +628,22 @@ async function createDevnetToken() {
       }
     } else if (result.status === "verified") {
       clearPendingDevnetIssuance();
+      let assetReferenceSaved = false;
+      try {
+        saveTokenStudioAsset(window.localStorage, {
+          network: "solana-devnet",
+          mintAddress: result.mintAddress
+        });
+        renderSavedTokenAssets();
+        assetReferenceSaved = true;
+      } catch (assetError) {
+        assetInspectionStatus.dataset.tone = "warning";
+        assetInspectionStatus.textContent = "The token was verified on-chain, but its local asset reference could not be saved: "
+          + (assetError instanceof Error ? assetError.message : "browser storage is unavailable.");
+      }
       devnetCreationStatus.dataset.tone = "success";
-      devnetCreationStatus.textContent = "Success: the Solana DevNet transaction is finalized and the mint, metadata, configured authorities, supply and recipient token account were read back and verified. Mint: " + result.mintAddress;
+      devnetCreationStatus.textContent = "Success: the Solana DevNet transaction is finalized and the mint, metadata, configured authorities, supply and recipient token account were read back and verified. Mint: "
+        + result.mintAddress + (assetReferenceSaved ? " · Added to the local Token Asset Workspace; inspect again for fresh chain state." : " · The verified mint remains available in the explorer result.");
     } else if (result.status === "pending") {
       devnetSubmissionLocked = true;
       devnetCreationStatus.dataset.tone = "warning";
