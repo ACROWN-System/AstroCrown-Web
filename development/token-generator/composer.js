@@ -484,16 +484,24 @@ async function withExclusiveDevnetIssuanceLock(task) {
   });
 }
 function ensureDevnetRecoveryStorageAvailable() {
-  const probeKey = PENDING_DEVNET_ISSUANCE_KEY + ".probe";
+  const probeKeys = [
+    PENDING_DEVNET_ISSUANCE_KEY + ".probe",
+    PENDING_DEVNET_ADDITIONAL_MINT_KEY + ".probe"
+  ];
   const probeValue = "token-studio-recovery-check";
   try {
-    localStorage.setItem(probeKey, probeValue);
-    const available = localStorage.getItem(probeKey) === probeValue;
-    localStorage.removeItem(probeKey);
-    if (!available) throw new Error("The browser could not read back the recovery test value.");
+    for (const probeKey of probeKeys) {
+      localStorage.setItem(probeKey, probeValue);
+      if (localStorage.getItem(probeKey) !== probeValue) {
+        throw new Error("The browser could not read back a recovery test value.");
+      }
+    }
+    for (const probeKey of probeKeys) localStorage.removeItem(probeKey);
     return true;
   } catch {
-    try { localStorage.removeItem(probeKey); } catch { /* storage may be unavailable */ }
+    for (const probeKey of probeKeys) {
+      try { localStorage.removeItem(probeKey); } catch { /* storage may be unavailable */ }
+    }
     return false;
   }
 }
@@ -897,6 +905,8 @@ async function createDevnetToken() {
   }
 }
 function renderDevnetWalletState() {
+  renderAdditionalMintManagementGate();
+  renderAdditionalMintRecovery();
   if (!devnetWalletRegistry || !devnetWalletPanel) return;
   const enabled = devnetIdentityVerified && currentMode() === "devnet";
   devnetWalletPanel.hidden = !enabled;
@@ -996,6 +1006,7 @@ function selectDevnetWalletAccount(wallet, account) {
     const session = devnetWalletRegistry.createSignerSession(wallet, account, "solana:devnet");
     devnetWalletSession = session;
     devnetWalletClient = session.client;
+    clearPreparedAdditionalMintReview("A Wallet Standard account was selected. Prepare a fresh management review if it is the current mint authority.");
     invalidatePreparedDevnetCreation("A Wallet Standard account was selected. Prepare and review the exact transaction before signing.");
     setDevnetWalletStatus(
       "Selected " + wallet.name + " · " + shortenAddress(session.address)
@@ -1012,8 +1023,10 @@ function clearDevnetWalletSelection(message = "Token Studio is no longer using a
   devnetWalletSequence += 1;
   devnetWalletSession = null;
   devnetWalletClient = null;
+  clearPreparedAdditionalMintReview(message);
   invalidatePreparedDevnetCreation(message);
   devnetWalletConnected.hidden = true;
+  renderAdditionalMintManagementGate();
   devnetWalletName.textContent = "—";
   devnetWalletAddress.textContent = "";
   devnetWalletDisconnect.disabled = true;
@@ -2226,6 +2239,7 @@ function clearAssetInspectionResult() {
   assetExplorerLink.hidden = true;
   assetBalanceTokenLabel.textContent = "Inspect a mint first";
   clearAssetBalanceResult();
+  renderAdditionalMintManagementGate();
 }
 function renderAssetInspectionResult(asset) {
   setAssetInspectionText("asset-network", "Solana DevNet · finalized commitment");
@@ -2535,6 +2549,16 @@ window.addEventListener("storage", (event) => {
     renderSavedProjects();
     return;
   }
+  if (event.storageArea === window.localStorage && event.key === PENDING_DEVNET_ADDITIONAL_MINT_KEY) {
+    if (additionalMintInProgress) {
+      additionalMintSubmissionLocked = true;
+      additionalMintRecoveryStatus.dataset.tone = "warning";
+      additionalMintRecoveryStatus.textContent = "Another Token Studio tab changed the additional-mint recovery record. Keep token writes locked and reconcile the saved signature.";
+    }
+    restorePendingDevnetAdditionalMint();
+    renderAdditionalMintManagementGate();
+    return;
+  }
   if (event.key !== PENDING_DEVNET_ISSUANCE_KEY || event.storageArea !== window.localStorage) return;
   if (devnetCreationInProgress) {
     devnetSubmissionLocked = true;
@@ -2632,6 +2656,9 @@ renderSavedProjects();
 renderSavedTokenAssets();
 restoreLocalSnapshot();
 restorePendingDevnetIssuance();
+restorePendingDevnetAdditionalMint();
+renderAdditionalMintRecovery();
+renderAdditionalMintManagementGate();
 resetMainnetIdentityCheck();
 resetDevnetIdentityCheck();
 void initializeSolanaWalletRegistry();
