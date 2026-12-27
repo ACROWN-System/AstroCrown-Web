@@ -1706,7 +1706,7 @@ function renderAssetBalanceResult(result) {
   assetBalanceStatus.dataset.tone = result.status === "zero-balance" ? "neutral" : "success";
   assetBalanceStatus.textContent = result.status === "zero-balance"
     ? "Verified finalized state: this address has zero of the selected token. Token accounts found: " + result.tokenAccountCount + "."
-    : "Verified finalized state: " + result.tokenAccountCount + " token account(s), including " + result.frozenAccountCount + " frozen account(s), at slot " + result.slot + ".";
+    : "Verified finalized state: " + result.tokenAccountCount + " token account(s), including " + result.frozenAccountCount + " frozen account(s), at slot " + result.slot + ". Frozen balances are included in the total and are not transferable while frozen.";
 }
 async function inspectTokenOwnerBalance() {
   const owner = assetOwnerAddressInput.value.trim();
