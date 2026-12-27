@@ -3,6 +3,7 @@ import { solanaRpc } from "@solana/kit-plugin-rpc";
 import { TOKEN_PROGRAM_ADDRESS, fetchMint } from "@solana-program/token";
 import { fetchMetadata, findMetadataPda } from "@metaplex-foundation/mpl-token-metadata-kit";
 import { isValidSolanaPublicKey } from "./solana-token-config.mjs";
+import { unwrapSolanaOption } from "./solana-token-state.mjs";
 import {
   SOLANA_DEVNET_GENESIS_HASH,
   SOLANA_DEVNET_RPC_URL,
@@ -180,8 +181,8 @@ export async function inspectSolanaDevnetMint(mintAddress, {
       programAddress: TOKEN_PROGRAM_ADDRESS,
       supplyBaseUnits: BigInt(mint.supply).toString(),
       decimals: mint.decimals,
-      mintAuthority: mint.mintAuthority ?? null,
-      freezeAuthority: mint.freezeAuthority ?? null,
+      mintAuthority: unwrapSolanaOption(mint.mintAuthority, "mint authority"),
+      freezeAuthority: unwrapSolanaOption(mint.freezeAuthority, "freeze authority"),
       initialized: true,
       metadata,
       checkedAt: now().toISOString(),
