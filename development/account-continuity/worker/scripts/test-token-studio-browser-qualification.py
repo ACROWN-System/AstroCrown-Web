@@ -287,7 +287,8 @@ def main() -> int:
 
             response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
             assert response is not None and response.status == 200, "Token Studio did not load from the local Worker."
-            page.locator("#token-config-form").wait_for(state="visible", timeout=20000)
+            page.locator("#guided-flow").wait_for(state="visible", timeout=20000)
+            assert page.locator("#token-config-form").count() == 1, "Token configuration form must be present for progressive guided validation."
 
             notice = page.locator("[data-page-status-dialog]")
             if notice.count() and notice.is_visible():
