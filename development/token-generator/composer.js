@@ -4,7 +4,7 @@ import { buildFeatureQuote, parseAssetAmount } from "./pricing.mjs";
 import { getAssetFormatCompatibility, ASSET_COMPATIBILITY_SOURCES } from "./asset-compatibility.mjs";
 import { simulateConstantProductSwap, parseTokenUnits, formatTokenUnits, formatBasisPoints } from "./liquidity-simulator.mjs";
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
-import { createSolanaWalletSessionRegistry, readAccountSessionContext } from "./solana-wallet-session.mjs";
+import { createSolanaWalletSessionRegistry, readAccountSessionContext, accountSupportsLegacySolanaTransactions } from "./solana-wallet-session.mjs";
 import {
   supportsLegacySolanaTransactions,
   prepareSolanaDevnetTokenCreation,

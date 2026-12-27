@@ -141,13 +141,13 @@ export function supportsLegacySolanaTransactions(wallet, account, chain = "solan
 }
 
 function requireConnectedWallet(client, expectedAddress) {
-  if (!client || !payer || typeof payer.address !== "string") {
+  if (!client?.payer || typeof client.payer.address !== "string") {
     throw new Error("Select an already connected Wallet Standard account before preparing token creation.");
   }
-  if (payer.address !== expectedAddress) {
+  if (client.payer.address !== expectedAddress) {
     throw new Error("The transaction-signing wallet no longer matches the explicitly selected Wallet Standard account.");
   }
-  return payer;
+  return client.payer;
 }
 
 export async function prepareSolanaDevnetTokenCreation(client, input, expectedWalletAddress) {
