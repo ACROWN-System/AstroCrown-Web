@@ -197,7 +197,7 @@ export async function inspectSolanaDevnetMint(mintAddress, {
 /** Exact, non-floating-point supply formatting for the read-only inspector. */
 export function formatSolanaTokenAmount(baseUnits, decimals) {
   if (typeof baseUnits !== "string" || !/^\\d{1,40}$/.test(baseUnits)
-    || !Number.isInteger(decimals) || decimals < 0 || decimals > 18) {
+    || !Number.isInteger(decimals) || decimals < 0 || decimals > 255) {
     throw new TypeError("A non-negative base-unit amount and valid decimal count are required.");
   }
   if (decimals === 0) return BigInt(baseUnits).toString();
