@@ -367,14 +367,39 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             record("Token Studio shares the canonical navigation, Account dialog and Wallet dialog; opening either dialog does not trigger a wallet connection or signature.")
 
-            # Mainnet identity verification is explicit, Account-gated and read-only.
+            # The six stages render progressively; entering the wallet stage never connects or signs.
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "1"
+            assert page.locator("#mode-title").is_visible()
+            assert page.locator("#guided-workspace").is_hidden()
+            assert page.locator("#configuration-card").is_hidden()
             page.locator('input[name="operating-mode"][value="mainnet"]').check()
             page.locator("#token-purpose").select_option("community")
-            for expected_step in range(2, 7):
-                page.locator("#guided-next-step").click()
-                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step), (
-                    "Guided creation must advance sequentially through each required step."
-                )
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "2"
+            assert page.locator("#guided-wallet-title").is_visible()
+            assert page.locator("#guided-workspace").is_hidden()
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "3"
+            assert page.locator("#configuration-card").is_visible()
+            assert page.locator("#guided-token-identity").is_visible()
+            assert page.locator("#guided-token-behaviour").is_hidden()
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "4"
+            assert page.locator("#guided-token-identity").is_hidden()
+            assert page.locator("#guided-token-behaviour").is_visible()
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "5"
+            assert page.locator("#pricing-title").is_visible()
+            assert page.locator("#guided-workspace").is_hidden()
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "6"
+            assert page.locator("#configuration-card").is_hidden()
+            assert page.locator("#composer-title").is_visible()
+            assert page.locator("#pricing-title").is_hidden()
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             mainnet_button = page.locator("#verify-mainnet-button")
             mainnet_status = page.locator("#mainnet-network-status")
             assert mainnet_button.is_visible()
@@ -561,9 +586,8 @@ def main() -> int:
             assert rpc_methods == [], "Invalid local simulation input must not invoke blockchain RPC."
             record("The local simulator rejects invalid reserves and still performs no blockchain RPC.")
 
-            for expected_step in range(4, 7):
-                page.locator("#guided-next-step").click()
-                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "6"
             verify_button = page.locator("#verify-devnet-button")
             assert page.locator('input[name="operating-mode"][value="mainnet"]').is_checked()
             assert verify_button.is_disabled(), "DevNet identity verification must be disabled in Mainnet mode."
