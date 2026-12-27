@@ -526,6 +526,9 @@ def main() -> int:
 
             # Saving a second name creates a separate project rather than replacing the first.
             page.locator("#new-project-button").click()
+            page.locator("#guided-previous-step").click()
+            page.locator("#guided-previous-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "3"
             page.locator("#project-name").fill("Second browser project")
             page.locator("#token-name").fill("Second token")
             page.locator("#save-project-button").click()
