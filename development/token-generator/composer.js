@@ -383,6 +383,13 @@ function restorePendingDevnetAdditionalMint() {
     return;
   }
   if (!raw) {
+    if (additionalMintSubmissionLocked && pendingDevnetAdditionalMint) {
+      additionalMintRecoveryStatus.dataset.tone = "warning";
+      additionalMintRecoveryStatus.textContent = "The stored recovery reference disappeared from this browser, but this tab retains the previously signed transaction details. Management and token creation remain blocked; reconcile the same signature before proceeding.";
+      renderAdditionalMintRecovery();
+      renderAdditionalMintManagementGate();
+      return;
+    }
     if (!additionalMintInProgress) {
       pendingDevnetAdditionalMint = null;
       additionalMintSubmissionLocked = false;
