@@ -257,6 +257,7 @@ export function createSolanaWalletSessionRegistry({
           : [];
         return Object.freeze({
           address: account.address,
+          walletAccount: account,
           label: account.label || null,
           chains: Object.freeze(supportedChains),
           transactionSigningAvailable: Boolean(
@@ -336,7 +337,7 @@ export function createSolanaWalletSessionRegistry({
       !disposed && session && wallets.has(session.wallet) &&
       Array.isArray(session.wallet.accounts) &&
       session.wallet.accounts.some((account) =>
-        account === session.account && account.address === session.address &&
+        account && account.address === session.address &&
         accountSupportsLegacySolanaTransactions(session.wallet, account, session.chain)
       )
     );
