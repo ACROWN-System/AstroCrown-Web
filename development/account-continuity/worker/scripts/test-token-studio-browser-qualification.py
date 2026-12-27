@@ -313,9 +313,35 @@ def main() -> int:
             assert page.locator("#animation-format").is_enabled()
             assert page.locator("#animation-format").locator("option").all_text_contents() == ["MP4"]
             assert "FungibleAsset" in page.locator("#asset-compatibility-summary").inner_text()
+            compatibility_events = page.evaluate("""() => {
+              const decimals = document.querySelector("#token-decimals");
+              const animation = document.querySelector('[data-feature="animation-generation"]');
+              const form = document.querySelector("#token-config-form");
+              window.__tokenCompatibilityEvents = [];
+              form.addEventListener("input", (event) => {
+                if (event.target === decimals) window.__tokenCompatibilityEvents.push({
+                  type: "input", value: decimals.value, disabled: animation.disabled
+                });
+              });
+              form.addEventListener("change", (event) => {
+                if (event.target === decimals) window.__tokenCompatibilityEvents.push({
+                  type: "change", value: decimals.value, disabled: animation.disabled
+                });
+              });
+              return { decimals: decimals.value, disabled: animation.disabled, formFound: Boolean(form) };
+            }""")
             decimals.select_option("6")
-            assert animation_feature.is_disabled()
-            assert page.locator("#animation-format").is_disabled()
+            page.wait_for_timeout(100)
+            compatibility_state = page.evaluate("""() => ({
+              decimals: document.querySelector("#token-decimals")?.value,
+              animationDisabled: document.querySelector('[data-feature="animation-generation"]')?.disabled,
+              formatDisabled: document.querySelector("#animation-format")?.disabled,
+              standard: document.querySelector("#asset-compatibility-summary")?.textContent,
+              events: window.__tokenCompatibilityEvents || []
+            })""")
+            report["decimals_fungible_transition"] = compatibility_state
+            assert animation_feature.is_disabled(), "Expected the six-decimal Fungible profile to disable animation; state=" + json.dumps(compatibility_state) + "; browser_errors=" + json.dumps(browser_errors)
+            assert page.locator("#animation-format").is_disabled(), "Expected the animation format selector to be disabled for Fungible; state=" + json.dumps(compatibility_state)
             assert rpc_methods == [], "Compatibility filtering must not invoke a blockchain RPC."
             record("Logo and animation format choices fail closed against the selected Metaplex standard; no RPC is issued.")
 
