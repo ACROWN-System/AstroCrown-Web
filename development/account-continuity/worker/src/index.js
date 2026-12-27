@@ -2476,11 +2476,6 @@ async function api(request, env, config) {
       accountKey,
       "This AstroCrown account has reached its Token Studio RPC request limit. Retry later."
     );
-    await enforceWorkerRateLimit(
-      env.TOKEN_STUDIO_PROVIDER_RPC_LIMITER,
-      "solana-mainnet",
-      "Token Studio Mainnet RPC capacity is busy. Retry after a short pause."
-    );
     const result = await proxySolanaMainnetRpc(request, env.TOKEN_STUDIO_SOLANA_MAINNET_RPC_URL, {
       beforeForward: async () => {
         await enforceWorkerRateLimit(
