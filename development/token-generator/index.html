@@ -739,6 +739,39 @@
           <div class="review-item"><small>Read time</small><strong id="asset-checked-at">—</strong></div>
         </div>
         <p class="candidate-note" id="asset-metadata-uri"></p>
+        <section class="asset-balance-lookup" aria-labelledby="asset-balance-title">
+          <h4 id="asset-balance-title">Check a public address's token balance</h4>
+          <p class="candidate-note">Enter a public Solana DevNet owner address to check its balance of this verified mint. This is a read-only lookup: no wallet connection, signature or transaction is requested.</p>
+          <div class="fields-two">
+            <div class="field">
+              <label for="asset-owner-address">Public owner address</label>
+              <input id="asset-owner-address" type="text" maxlength="44" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Paste a public Solana address">
+            </div>
+            <div class="field">
+              <span class="candidate-note">Token</span>
+              <strong id="asset-balance-token-label">Inspect a mint first</strong>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="button secondary" type="button" id="inspect-token-balance" disabled>Check token balance</button>
+            <a class="button secondary" id="asset-owner-explorer-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open owner in Solana Explorer</a>
+          </div>
+          <p class="status" id="asset-balance-status" data-tone="neutral" role="status" aria-live="polite">Inspect a mint and enter an owner address. No balance request runs automatically.</p>
+          <section id="asset-balance-result" class="transaction-review" hidden aria-labelledby="asset-balance-result-title">
+            <h4 id="asset-balance-result-title">Finalized token balance</h4>
+            <div class="review-grid">
+              <div class="review-item"><small>Owner address</small><strong id="asset-balance-owner">—</strong></div>
+              <div class="review-item"><small>Verified mint</small><strong id="asset-balance-mint">—</strong></div>
+              <div class="review-item"><small>Total balance</small><strong id="asset-balance-total">—</strong></div>
+              <div class="review-item"><small>Token accounts</small><strong id="asset-balance-account-count">—</strong></div>
+              <div class="review-item"><small>Frozen token accounts</small><strong id="asset-balance-frozen-count">—</strong></div>
+              <div class="review-item"><small>Observed slot</small><strong id="asset-balance-slot">—</strong></div>
+              <div class="review-item"><small>Read time</small><strong id="asset-balance-checked-at">—</strong></div>
+            </div>
+            <h5>Token accounts for this mint</h5>
+            <div id="asset-balance-accounts" class="asset-balance-accounts" aria-live="polite"></div>
+          </section>
+        </section>
         <div class="actions"><a class="button secondary" id="asset-explorer-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open mint in Solana Explorer</a></div>
       </section>
       <p class="candidate-note">Saved references contain only the public network and mint address, not cached supply, metadata, balances, wallet permissions or secrets. Every inspection fetches fresh finalized chain state. Export the list to keep your own portable backup.</p>
