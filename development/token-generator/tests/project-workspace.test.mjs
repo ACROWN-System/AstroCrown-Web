@@ -18,8 +18,9 @@ class MemoryStorage {
 }
 
 const snapshot = (overrides = {}) => ({
-  version: 3,
+  version: 4,
   savedAt: "2026-12-28T00:00:00.000Z",
+  purpose: "community",
   mode: "devnet",
   chain: "solana",
   token: {
@@ -52,6 +53,21 @@ test("stores multiple named projects and sorts the project list by most recently
   assert.equal(first.name, "First");
   assert.deepEqual(listTokenStudioProjects(storage).map((project) => project.id), [second.id, first.id]);
   assert.equal(getTokenStudioProject(storage, first.id).snapshot.token.name, "Example Token");
+});
+
+test("upgrades version 3 drafts and preserves a declared creation purpose", () => {
+  const storage = new MemoryStorage();
+  const legacy = snapshot({ version: 3 });
+  const savedLegacy = saveTokenStudioProject(storage, { name: "Legacy", snapshot: legacy }, {
+    createId: () => "project-identifier-legacy"
+  });
+  assert.equal(savedLegacy.snapshot.version, 4);
+  assert.equal(savedLegacy.snapshot.purpose, "");
+  const current = saveTokenStudioProject(storage, { name: "Current", snapshot: snapshot({ purpose: "utility-access" }) }, {
+    createId: () => "project-identifier-current"
+  });
+  const blueprint = parseTokenStudioBlueprint(exportTokenStudioBlueprint(current));
+  assert.equal(blueprint.snapshot.purpose, "utility-access");
 });
 
 test("updates the selected project without changing its identity or creation timestamp", () => {
