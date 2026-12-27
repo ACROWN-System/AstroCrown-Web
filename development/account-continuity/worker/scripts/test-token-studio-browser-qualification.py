@@ -856,6 +856,20 @@ def main() -> int:
             assert "getAccountInfo" in rpc_methods
             record("Saved asset references store only the public mint address; loading one does not trigger RPC or reuse cached chain values.")
 
+            # A verified mint may be inspected before a wallet is selected,
+            # but authority alone does not authorize a management transaction.
+            page.locator("#inspect-token-asset").click()
+            page.wait_for_function(
+                "() => document.querySelector('#asset-inspection-status')?.dataset.tone === 'success'",
+                timeout=20000,
+            )
+            assert page.locator("#additional-mint-management").is_visible()
+            assert "Select a live Wallet Standard DevNet account" in page.locator("#additional-mint-eligibility").inner_text()
+            assert page.locator("#prepare-additional-mint").is_disabled()
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            record("A verified mint does not enable management until the current live authority wallet is explicitly selected.")
+
             wallet_select = page.get_by_role(
                 "button",
                 name=re.compile(r"Use AstroCrown Synthetic DevNet Wallet"),
