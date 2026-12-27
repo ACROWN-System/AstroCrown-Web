@@ -89,6 +89,7 @@
     .simulator-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.simulator-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}.simulator-output{margin-top:12px}.simulator-output .quote-total{gap:12px}.simulator-output .quote-total strong{overflow-wrap:anywhere;text-align:right}
     @media(max-width:480px){.simulator-grid{grid-template-columns:1fr}}
     .save-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}
+    .project-workspace{display:grid;gap:10px;margin-top:15px;padding:13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02)}.project-workspace .fields-two{margin:0}.project-workspace .field{margin:0}.project-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.project-actions .button{margin:0}.project-actions input[type=file]{max-width:220px;color:var(--muted);font-size:10px}.project-workspace select{width:100%;min-height:38px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#07111f;color:var(--ink);font-size:11px}
     .candidate-note{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
     .asset-compatibility{margin-bottom:12px;padding:13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}.asset-compatibility h3{margin:0 0 6px;font-size:12px}.asset-compatibility>p{margin:5px 0;color:var(--muted);font-size:10px;line-height:1.5}.asset-compatibility-grid{display:grid;gap:7px;margin-top:9px}.asset-compatibility-item{padding:9px;border:1px solid rgba(153,178,213,.13);border-radius:8px}.asset-compatibility-item strong{display:block;font-size:10px}.asset-compatibility-item p{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.45}.asset-compatibility-links a{color:#cfdbeb;text-decoration:underline;text-underline-offset:3px}.domain-config[hidden]{display:none!important}.domain-config small{grid-column:1/-1}
     .feature-config{display:grid;grid-template-columns:125px minmax(120px,1fr);gap:8px;align-items:center;margin:0 0 8px 32px}.feature-config label{font-size:10px;color:var(--muted)}.feature-config select{width:100%;min-height:34px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#07111f;color:var(--ink);font-size:11px}.feature-config small{grid-column:2;color:var(--muted);font-size:9px;line-height:1.4}.feature-choice input:disabled{opacity:.45}.feature-choice:has(input:disabled){opacity:.58}
@@ -555,7 +556,24 @@
           </form>
           <div class="message-panel errors"><h3>Validation</h3><ul id="validation-errors"><li>No validation errors.</li></ul></div>
           <div class="message-panel warnings"><h3>Configuration notes</h3><ul id="validation-warnings"><li>Warnings will appear here.</li></ul></div>
-          <div class="save-row"><button class="button secondary" type="button" id="save-config-button">Save configuration locally</button><span class="candidate-note" id="save-status" aria-live="polite">Saved only in this browser; no account or server record is created.</span></div>
+          <section class="project-workspace" aria-labelledby="project-workspace-title">
+            <h3 id="project-workspace-title">Local project workspace</h3>
+            <div class="fields-two">
+              <div class="field"><label for="project-name">Project name</label><input id="project-name" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Community token"></div>
+              <div class="field"><label for="saved-projects">Saved projects in this browser</label><select id="saved-projects"><option value="">No saved projects in this browser</option></select></div>
+            </div>
+            <div class="project-actions">
+              <button class="button" type="button" id="save-project-button">Save project locally</button>
+              <button class="button secondary" type="button" id="new-project-button">New project</button>
+              <button class="button secondary" type="button" id="open-project-button" disabled>Open selected</button>
+              <button class="button secondary" type="button" id="delete-project-button" disabled>Delete selected</button>
+              <button class="button secondary" type="button" id="export-project-button" disabled>Export blueprint</button>
+              <label class="button secondary" for="import-project-input">Import blueprint</label>
+              <input id="import-project-input" type="file" accept="application/json,.json" aria-label="Import a Token Blueprint file">
+            </div>
+            <p class="candidate-note">Named drafts are stored only in this browser. They are not synced to your AstroCrown Account or other devices. Export a Token Blueprint to move a project or keep your own backup. Drafts contain configuration only, never wallet credentials or private keys.</p>
+            <p class="candidate-note" id="save-status" aria-live="polite">No project is saved yet.</p>
+          </section>
         </div>
       </section>
 
