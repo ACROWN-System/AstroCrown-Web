@@ -1749,6 +1749,8 @@ function saveInspectedTokenAsset() {
     });
     renderSavedTokenAssets();
     savedTokenAssetsSelect.value = saved.id;
+    openTokenAssetButton.disabled = false;
+    deleteTokenAssetButton.disabled = false;
     assetInspectionStatus.dataset.tone = "success";
     assetInspectionStatus.textContent = "Saved this public DevNet mint reference in this browser. Chain details are not cached; inspect it again to refresh.";
   } catch (error) {
