@@ -795,15 +795,17 @@ def main() -> int:
 
             # Balance lookup uses a user-entered public owner address. Typing is
             # local only; the user must explicitly request finalized RPC state.
+            rpc_calls_before_owner_entry = len(rpc_methods)
             page.locator("#asset-owner-address").fill("not-a-solana-owner")
             assert not page.locator("#asset-balance-result").is_visible()
-            assert "balance" not in rpc_methods
+            assert len(rpc_methods) == rpc_calls_before_owner_entry
             page.locator("#inspect-token-balance").click()
             assert "valid 32-byte Solana owner address" in page.locator("#asset-balance-status").inner_text()
             assert "getTokenAccountsByOwner" not in rpc_methods
 
-            page.locator("#asset-owner-address").fill(asset_owner_address)
             rpc_calls_before_balance = len(rpc_methods)
+            page.locator("#asset-owner-address").fill(asset_owner_address)
+            assert len(rpc_methods) == rpc_calls_before_balance
             connect_calls_before_balance = page.evaluate("window.__tokenStudioWalletCalls.connect")
             signature_calls_before_balance = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
             assert len(rpc_methods) == rpc_calls_before_balance
