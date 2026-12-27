@@ -224,6 +224,7 @@ test("builds a bounded classic SPL plus Metaplex transaction and quotes rent and
   const { prepared, plannedInstructions, quotedMessage, payer } = await prepareWithMockRpc(validConfig());
   assert.equal(prepared.status, "prepared");
   assert.equal(prepared.walletAddress, payer.address);
+  assert.equal(prepared.recipientAddress, payer.address, "the signer remains the default initial recipient");
   assert.equal(prepared.transactionMessage.lifetimeConstraint.lastValidBlockHeight, 123456n);
   assert.equal(prepared.lastValidBlockHeight, 123456n);
   assert.equal(typeof quotedMessage, "string");
