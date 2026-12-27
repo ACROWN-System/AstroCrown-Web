@@ -6,6 +6,7 @@ import { simulateConstantProductSwap, parseTokenUnits, formatTokenUnits, formatB
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
 import { verifySolanaMainnetEndpoint } from "./solana-mainnet-rpc.mjs";
 import { createSolanaWalletSessionRegistry, readAccountSessionContext, readAccountWorkspaceId, accountSupportsLegacySolanaTransactions } from "./solana-wallet-session.mjs";
+import { readAccountSessionContextWithDeadline } from "./account-session-deadline.mjs";
 import {
   supportsLegacySolanaTransactions,
   prepareSolanaDevnetTokenCreation,
@@ -808,7 +809,7 @@ async function verifySelectedMainnet() {
     if (!workspaceId) {
       throw new Error("An AstroCrown Account workspace is not available in this tab. Open Account and sign in; no provider request was sent.");
     }
-    const accountContext = await readAccountSessionContext();
+    const accountContext = await readAccountSessionContextWithDeadline();
     if (sequence !== mainnetCheckSequence || currentMode() !== "mainnet") return;
     if (!accountContext.authenticated) {
       throw new Error("An authenticated AstroCrown Account session could not be confirmed. Open Account and sign in; no provider request was sent.");

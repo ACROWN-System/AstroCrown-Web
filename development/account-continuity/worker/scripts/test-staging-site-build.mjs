@@ -209,6 +209,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   const pricingModule = await readFile(resolve(tokenStudioSource, "pricing.mjs"), "utf8");
   const solanaDevnetRpc = await readFile(resolve(tokenStudioSource, "solana-devnet-rpc.mjs"), "utf8");
   const solanaMainnetRpc = await readFile(resolve(tokenStudioSource, "solana-mainnet-rpc.mjs"), "utf8");
+  const accountSessionDeadline = await readFile(resolve(tokenStudioSource, "account-session-deadline.mjs"), "utf8");
   const solanaDevnetWallet = await readFile(resolve(tokenStudioSource, "solana-devnet-wallet.mjs"), "utf8");
   const solanaDevnetTokenCreation = await readFile(resolve(tokenStudioSource, "solana-devnet-token-creation.mjs"), "utf8");
   const solanaWalletSession = await readFile(resolve(tokenStudioSource, "solana-wallet-session.mjs"), "utf8");
@@ -261,6 +262,9 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(solanaMainnetRpc, /getGenesisHash/);
   assert.match(solanaMainnetRpc, /credentials: "same-origin"/);
   assert.match(solanaMainnetRpc, /No public RPC fallback/);
+  assert.match(tokenComposer, /readAccountSessionContextWithDeadline/);
+  assert.match(accountSessionDeadline, /AbortController/);
+  assert.match(accountSessionDeadline, /Account session verification timed out/);
   assert.match(solanaMainnetRpc, /readOnly: true/);
   assert.match(solanaMainnetRpc, /5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d/);
   assert.match(tokenComposer, /verifyDevnetButton\.addEventListener\("click", verifySelectedDevnet\)/);
