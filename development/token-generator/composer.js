@@ -57,6 +57,18 @@ const progress = document.querySelector("#composer-progress");
 const progressLabel = document.querySelector("#composer-progress-label");
 const liveRegion = document.querySelector("#composer-live");
 const modeInputs = [...document.querySelectorAll('input[name="operating-mode"]')];
+const tokenPurposeInput = document.querySelector("#token-purpose");
+const guidedFlow = document.querySelector("#guided-flow");
+const guidedStepPanels = [...document.querySelectorAll("[data-guided-step-panel]")];
+const guidedNavButtons = [...document.querySelectorAll("[data-guided-nav-step]")];
+const guidedStepNumber = document.querySelector("#guided-step-number");
+const guidedNetworkSummary = document.querySelector("#guided-network-summary");
+const guidedStepDescription = document.querySelector("#guided-step-description");
+const guidedStepProgress = document.querySelector("#guided-step-progress");
+const guidedStepFeedback = document.querySelector("#guided-step-feedback");
+const guidedPreviousButton = document.querySelector("#guided-previous-step");
+const guidedNextButton = document.querySelector("#guided-next-step");
+let guidedCurrentStep = 1;
 const declaredPriceToggle = document.querySelector("#declared-price-enabled");
 const declaredPriceFields = document.querySelector("#declared-price-fields");
 const declaredPriceInput = document.querySelector("#declared-price");
@@ -1394,11 +1406,90 @@ function startPlayback() {
   advanceStep();
   if (activeStep < currentPlan.steps.length - 1) playbackTimer = window.setInterval(advanceStep, 1050);
 }
+const GUIDED_STEP_DETAILS = [
+  { title:"Network and purpose", description:"Choose the blockchain environment and record the intended use for this project." },
+  { title:"Wallet session", description:"Wallet access is optional while you configure. You may open the shared Wallet dialog or continue without connecting." },
+  { title:"Token identity and supply", description:"Define the token name, symbol, decimals and initial supply. These values are validated before you move on." },
+  { title:"Token behaviour and authorities", description:"Choose which powers remain after deployment. Review irreversible changes before signing." },
+  { title:"Artwork, metadata and services", description:"Review metadata compatibility and choose optional artwork or service features. Nothing is purchased by selecting an option." },
+  { title:"Review and create", description:"Inspect the chain-specific plan, wallet roles, network status and exact transaction costs before any signing action." }
+];
+function canAdvanceGuidedStep(step) {
+  if (step === 1 && !modeInputs.some((input) => input.checked)) {
+    guidedStepFeedback.textContent = "Choose a blockchain environment before continuing.";
+    return false;
+  }
+  if ([3, 4, 5].includes(step)) {
+    const config = { ...configFromForm(), metadataUri: step === 5 ? fields.metadataUri.value.trim() : "" };
+    const validation = validateTokenConfiguration(config);
+    if (!validation.ok) {
+      render();
+      guidedStepFeedback.textContent = "Resolve the configuration issues shown below before continuing.";
+      errorList.setAttribute("tabindex", "-1");
+      errorList.focus();
+      return false;
+    }
+  }
+  return true;
+}
+function setGuidedStep(step, focusPanel = false) {
+  if (!Number.isInteger(step) || step < 1 || step > GUIDED_STEP_DETAILS.length) return;
+  guidedCurrentStep = step;
+  guidedFlow.dataset.currentStep = String(step);
+  guidedStepPanels.forEach((panel) => {
+    panel.hidden = Number(panel.dataset.guidedStepPanel) !== step;
+  });
+  guidedNavButtons.forEach((button) => {
+    const buttonStep = Number(button.dataset.guidedNavStep);
+    button.disabled = buttonStep > step;
+    button.dataset.state = buttonStep < step ? "complete" : buttonStep === step ? "active" : "pending";
+    if (buttonStep === step) button.setAttribute("aria-current", "step");
+    else button.removeAttribute("aria-current");
+  });
+  const details = GUIDED_STEP_DETAILS[step - 1];
+  guidedStepNumber.textContent = "Step " + step + " of " + GUIDED_STEP_DETAILS.length + " · " + details.title;
+  const modeLabel = currentMode().charAt(0).toUpperCase() + currentMode().slice(1);
+  guidedNetworkSummary.textContent = "Solana · " + modeLabel;
+  guidedStepDescription.textContent = details.description;
+  guidedStepProgress.value = step;
+  guidedPreviousButton.disabled = step === 1;
+  guidedNextButton.hidden = step === GUIDED_STEP_DETAILS.length;
+  guidedNextButton.textContent = step === 5 ? "Review token" : "Continue";
+  const workspace = document.querySelector("#guided-workspace");
+  if (workspace) {
+    workspace.hidden = ![3, 4, 6].includes(step);
+    workspace.classList.toggle("guided-single-column", step !== 6);
+  }
+  const configurationCard = document.querySelector("#configuration-card");
+  if (configurationCard) configurationCard.hidden = ![3, 4].includes(step);
+  if (focusPanel) {
+    const panel = guidedStepPanels.find((item) => Number(item.dataset.guidedStepPanel) === step);
+    const heading = panel?.querySelector("h2, h3");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll:true });
+      heading.scrollIntoView({ block:"start" });
+    }
+  }
+}
+function moveGuidedStep(targetStep) {
+  if (targetStep < guidedCurrentStep) {
+    setGuidedStep(targetStep, true);
+    return;
+  }
+  if (targetStep !== guidedCurrentStep + 1 || !canAdvanceGuidedStep(guidedCurrentStep)) return;
+  setGuidedStep(targetStep, true);
+  guidedStepFeedback.textContent = targetStep === 2
+    ? "You may open the shared Wallet dialog now, or continue without a connection. No signer is selected for a token transaction yet."
+    : "Continue when you have reviewed this step. Going back never clears your entries.";
+}
+
 function captureLocalSnapshot() {
   return {
-    version:3,
+    version:4,
     savedAt:new Date().toISOString(),
     mode:currentMode(),
+    purpose:tokenPurposeInput.value,
     chain:"solana",
     token:configFromForm(),
     declaredPrice:declaredPriceToggle.checked ? { amount:declaredPriceInput.value, currency:declaredCurrency.value } : null,
@@ -1411,12 +1502,13 @@ function captureLocalSnapshot() {
   };
 }
 function applyLocalSnapshot(snapshot, statusMessage) {
-  if (!snapshot || ![1,2,3].includes(snapshot.version) || snapshot.chain !== "solana") {
+  if (!snapshot || ![1,2,3,4].includes(snapshot.version) || snapshot.chain !== "solana") {
     throw new Error("This local project uses an unsupported configuration format.");
   }
   if (OPERATING_MODES.some((item) => item.id === snapshot.mode)) {
     modeInputs.forEach((input) => { input.checked = input.value === snapshot.mode; });
   }
+  tokenPurposeInput.value = typeof snapshot.purpose === "string" ? snapshot.purpose : "";
   const token = snapshot.token ?? {};
   for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"]) {
     if (typeof token[key] === "string" && fields[key]) fields[key].value = token[key];
@@ -1438,6 +1530,7 @@ function applyLocalSnapshot(snapshot, statusMessage) {
   invalidatePreparedDevnetCreation("A local project was opened. Review the configuration and prepare a fresh transaction before signing.");
   render();
   renderDevnetWalletState();
+  setGuidedStep(3);
   saveStatus.textContent = statusMessage;
 }
 function renderSavedProjects() {
@@ -1569,6 +1662,10 @@ async function importLocalProject(event) {
   }
 }
 
+modeInputs.forEach((input) => input.addEventListener("change", () => {
+  const modeLabel = currentMode().charAt(0).toUpperCase() + currentMode().slice(1);
+  guidedNetworkSummary.textContent = "Solana · " + modeLabel;
+}));
 form.addEventListener("input", () => { invalidatePreparedDevnetCreation(); render(); });
 form.addEventListener("change", () => { invalidatePreparedDevnetCreation(); render(); });
 modeInputs.forEach((input) => input.addEventListener("change", () => { resetMainnetIdentityCheck(); resetDevnetIdentityCheck(); render(); renderDevnetWalletState(); }));
@@ -1631,6 +1728,15 @@ openProjectButton.addEventListener("click", openSelectedProject);
 deleteProjectButton.addEventListener("click", deleteSelectedProject);
 exportProjectButton.addEventListener("click", exportSelectedProject);
 importProjectInput.addEventListener("change", importLocalProject);
+guidedPreviousButton.addEventListener("click", () => moveGuidedStep(guidedCurrentStep - 1));
+guidedNextButton.addEventListener("click", () => moveGuidedStep(guidedCurrentStep + 1));
+guidedNavButtons.forEach((button) => {
+  button.addEventListener("click", () => moveGuidedStep(Number(button.dataset.guidedNavStep)));
+});
+fields.metadataUri.addEventListener("input", () => {
+  invalidatePreparedDevnetCreation("Metadata changed. Review the configuration and prepare a fresh transaction before signing.");
+  render();
+});
 savedProjectsSelect.addEventListener("change", () => {
   const hasSelection = Boolean(savedProjectsSelect.value);
   openProjectButton.disabled = !hasSelection;
@@ -1638,6 +1744,7 @@ savedProjectsSelect.addEventListener("change", () => {
   exportProjectButton.disabled = !hasSelection;
 });
 initializeSharedSiteHeader();
+setGuidedStep(1);
 renderSavedProjects();
 restoreLocalSnapshot();
 restorePendingDevnetIssuance();

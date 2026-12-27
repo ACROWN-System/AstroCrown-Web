@@ -287,7 +287,8 @@ def main() -> int:
 
             response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
             assert response is not None and response.status == 200, "Token Studio did not load from the local Worker."
-            page.locator("#token-config-form").wait_for(state="visible", timeout=20000)
+            page.locator("#guided-flow").wait_for(state="visible", timeout=20000)
+            assert page.locator("#token-config-form").count() == 1, "Token configuration form must be present for progressive guided validation."
 
             notice = page.locator("[data-page-status-dialog]")
             if notice.count() and notice.is_visible():
@@ -366,8 +367,39 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             record("Token Studio shares the canonical navigation, Account dialog and Wallet dialog; opening either dialog does not trigger a wallet connection or signature.")
 
-            # Mainnet identity verification is explicit, Account-gated and read-only.
+            # The six stages render progressively; entering the wallet stage never connects or signs.
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "1"
+            assert page.locator("#mode-title").is_visible()
+            assert page.locator("#guided-workspace").is_hidden()
+            assert page.locator("#configuration-card").is_hidden()
             page.locator('input[name="operating-mode"][value="mainnet"]').check()
+            page.locator("#token-purpose").select_option("community")
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "2"
+            assert page.locator("#guided-wallet-title").is_visible()
+            assert page.locator("#guided-workspace").is_hidden()
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "3"
+            assert page.locator("#configuration-card").is_visible()
+            assert page.locator("#guided-token-identity").is_visible()
+            assert page.locator("#guided-token-behaviour").is_hidden()
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "4"
+            assert page.locator("#guided-token-identity").is_hidden()
+            assert page.locator("#guided-token-behaviour").is_visible()
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "5"
+            assert page.locator("#pricing-title").is_visible()
+            assert page.locator("#guided-workspace").is_hidden()
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "6"
+            assert page.locator("#configuration-card").is_hidden()
+            assert page.locator("#composer-title").is_visible()
+            assert page.locator("#pricing-title").is_hidden()
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             mainnet_button = page.locator("#verify-mainnet-button")
             mainnet_status = page.locator("#mainnet-network-status")
             assert mainnet_button.is_visible()
@@ -389,6 +421,9 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             record("Mainnet identity check is explicit, same-origin and Account-gated; unavailable gateway or session state fails closed without public RPC fallback, wallet connection or transaction signing.")
 
+            for expected_step in range(5, 2, -1):
+                page.locator("#guided-previous-step").click()
+                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
             # Compatibility filtering follows the actual Metaplex token standard.
             # The default six-decimal Fungible profile must not offer animation_url.
             decimals = page.locator("#token-decimals")
@@ -438,6 +473,16 @@ def main() -> int:
             assert rpc_methods == [], "Compatibility filtering must not invoke a blockchain RPC."
             record("Logo and animation format choices fail closed against the selected Metaplex standard; no RPC is issued.")
 
+            for expected_step in range(4, 6):
+                page.locator("#guided-next-step").click()
+                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
+            page.locator("#token-metadata-uri").fill("not-a-valid-uri")
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "5", (
+                "Invalid metadata must stop the guided flow before final review."
+            )
+            assert "Resolve" in page.locator("#guided-step-feedback").inner_text()
+            page.locator("#token-metadata-uri").fill("")
             # Supplier economics remain internal. The customer sees only AstroCrown
             # fixed service prices and the scope of each service.
             assert page.locator("#provider-cost-catalogue").count() == 0
@@ -455,6 +500,7 @@ def main() -> int:
             domain_note = page.locator("#domain-availability-note").inner_text()
             assert "Live domain availability checks" in domain_note
             assert "does not reserve it" in domain_note
+            page.locator("#project-workspace > summary").click()
             page.locator("#project-name").fill("Browser qualification project")
             page.locator("#save-project-button").click()
             assert "Saved" in page.locator("#save-status").inner_text()
@@ -464,9 +510,15 @@ def main() -> int:
             assert first_project_id
             page.reload()
             project_select = page.locator("#saved-projects")
+            page.locator("#project-workspace > summary").click()
             assert project_select.locator("option").count() == 2, "Named projects must survive a page reload."
             project_select.select_option(first_project_id)
             page.locator("#open-project-button").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "3"
+            page.locator("#guided-next-step").click()
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "5"
+            assert page.locator("#token-purpose").input_value() == "community"
             assert page.locator('[data-feature="logo-hosting"]').is_checked()
             assert page.locator("#preferred-domain").input_value() == "mybrand.example"
             assert page.locator("#domain-config").is_visible()
@@ -474,6 +526,9 @@ def main() -> int:
 
             # Saving a second name creates a separate project rather than replacing the first.
             page.locator("#new-project-button").click()
+            page.locator("#guided-previous-step").click()
+            page.locator("#guided-previous-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "3"
             page.locator("#project-name").fill("Second browser project")
             page.locator("#token-name").fill("Second token")
             page.locator("#save-project-button").click()
@@ -499,12 +554,14 @@ def main() -> int:
             assert page.locator("#saved-projects option").count() == 4
             assert page.locator("#save-status").inner_text().startswith("Imported and opened")
             assert page.locator("#project-name").input_value() == "Imported browser qualification project"
-            assert page.locator("#token-name").input_value() == "Example Token", (
-                "Import must load the imported token configuration before making that project active."
+            assert page.locator("#token-name").input_value() == "Example Token"
+            assert page.locator("#token-purpose").input_value() == "community", (
+                "Token purpose must be retained by the Token Blueprint."
             )
             assert rpc_methods == [], "Local project save/import/export must not invoke blockchain RPC."
             record("Named Token Studio projects survive reload, remain separate, and export/import as portable validated blueprints without blockchain RPC.")
 
+            page.locator("#advanced-tools > summary").click()
             simulator = page.locator("#liquidity-simulation-result")
             page.locator("#sim-asset-a-symbol").fill("TEST-A")
             page.locator("#sim-asset-b-symbol").fill("TEST-B")
@@ -534,13 +591,22 @@ def main() -> int:
             assert rpc_methods == [], "Invalid local simulation input must not invoke blockchain RPC."
             record("The local simulator rejects invalid reserves and still performs no blockchain RPC.")
 
+            for expected_step in range(4, 7):
+                page.locator("#guided-next-step").click()
+                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
             verify_button = page.locator("#verify-devnet-button")
             assert page.locator('input[name="operating-mode"][value="mainnet"]').is_checked()
             assert verify_button.is_disabled(), "DevNet identity verification must be disabled in Mainnet mode."
             assert rpc_methods == [], "Page load must not issue a blockchain RPC request."
             record("Mainnet remains the configuration default and page load performs no blockchain RPC request.")
 
+            for expected_step in range(5, 0, -1):
+                page.locator("#guided-previous-step").click()
+                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
             page.locator('input[name="operating-mode"][value="devnet"]').check()
+            for expected_step in range(2, 7):
+                page.locator("#guided-next-step").click()
+                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
             assert not verify_button.is_disabled()
             assert rpc_methods == [], "Selecting DevNet must not automatically invoke the identity RPC."
             record("Selecting DevNet alone does not invoke the identity RPC.")
@@ -570,10 +636,22 @@ def main() -> int:
             record("The explicit identity button sends one bounded getGenesisHash request to the mocked official endpoint.")
 
             # Changing operating mode invalidates the earlier identity result.
+            for expected_step in range(5, 0, -1):
+                page.locator("#guided-previous-step").click()
+                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
             page.locator('input[name="operating-mode"][value="mainnet"]').check()
+            for expected_step in range(2, 7):
+                page.locator("#guided-next-step").click()
+                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
             assert page.locator("#devnet-wallet-panel").is_hidden()
             assert page.locator("#devnet-issuance-panel").is_hidden()
+            for expected_step in range(5, 0, -1):
+                page.locator("#guided-previous-step").click()
+                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
             page.locator('input[name="operating-mode"][value="devnet"]').check()
+            for expected_step in range(2, 7):
+                page.locator("#guided-next-step").click()
+                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
             assert page.locator("#devnet-wallet-panel").is_hidden()
             assert page.locator("#devnet-issuance-panel").is_hidden()
             assert "No identity check has been run" in page.locator("#devnet-network-status").inner_text()

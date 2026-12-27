@@ -11,6 +11,7 @@ const NETWORK_BY_MODE = Object.freeze({
   devnet: "solana-devnet"
 });
 const ALLOWED_CURRENCIES = new Set(["USDT", "USDC", "SOL"]);
+const ALLOWED_PURPOSES = new Set(["", "community", "utility-access", "governance", "rewards", "gaming", "asset-representation", "other"]);
 
 function isRecord(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
@@ -51,7 +52,7 @@ function makeProjectId() {
 }
 
 function validateSnapshot(snapshot) {
-  if (!isRecord(snapshot) || snapshot.version !== 3 || snapshot.chain !== "solana") {
+  if (!isRecord(snapshot) || ![3, 4].includes(snapshot.version) || snapshot.chain !== "solana") {
     throw new Error("This project does not use a supported Token Studio draft format.");
   }
   if (!Object.hasOwn(NETWORK_BY_MODE, snapshot.mode)) {
@@ -59,6 +60,10 @@ function validateSnapshot(snapshot) {
   }
   if (typeof snapshot.savedAt !== "string" || !Number.isFinite(Date.parse(snapshot.savedAt))) {
     throw new Error("The project save timestamp is invalid.");
+  }
+  const purpose = snapshot.version === 3 ? "" : snapshot.purpose;
+  if (typeof purpose !== "string" || !ALLOWED_PURPOSES.has(purpose)) {
+    throw new Error("The project purpose selection is invalid.");
   }
 
   const token = snapshot.token;
@@ -122,8 +127,9 @@ function validateSnapshot(snapshot) {
   }
 
   const sanitized = {
-    version: 3,
+    version: 4,
     savedAt: normalizeTimestamp(snapshot.savedAt),
+    purpose,
     mode: snapshot.mode,
     chain: "solana",
     token: {

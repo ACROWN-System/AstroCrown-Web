@@ -18,8 +18,9 @@ class MemoryStorage {
 }
 
 const snapshot = (overrides = {}) => ({
-  version: 3,
+  version: 4,
   savedAt: "2026-12-28T00:00:00.000Z",
+  purpose: "community",
   mode: "devnet",
   chain: "solana",
   token: {
@@ -54,6 +55,21 @@ test("stores multiple named projects and sorts the project list by most recently
   assert.equal(getTokenStudioProject(storage, first.id).snapshot.token.name, "Example Token");
 });
 
+test("upgrades version 3 drafts and preserves a declared creation purpose", () => {
+  const storage = new MemoryStorage();
+  const legacy = snapshot({ version: 3 });
+  const savedLegacy = saveTokenStudioProject(storage, { name: "Legacy", snapshot: legacy }, {
+    createId: () => "project-identifier-legacy"
+  });
+  assert.equal(savedLegacy.snapshot.version, 4);
+  assert.equal(savedLegacy.snapshot.purpose, "");
+  const current = saveTokenStudioProject(storage, { name: "Current", snapshot: snapshot({ purpose: "utility-access" }) }, {
+    createId: () => "project-identifier-current"
+  });
+  const blueprint = parseTokenStudioBlueprint(exportTokenStudioBlueprint(current));
+  assert.equal(blueprint.snapshot.purpose, "utility-access");
+});
+
 test("updates the selected project without changing its identity or creation timestamp", () => {
   const storage = new MemoryStorage();
   const created = saveTokenStudioProject(storage, { name: "Example", snapshot: snapshot() }, {
@@ -67,6 +83,14 @@ test("updates the selected project without changing its identity or creation tim
   assert.equal(updated.createdAt, created.createdAt);
   assert.equal(updated.name, "Renamed");
   assert.equal(updated.snapshot.token.name, "Renamed Token");
+});
+
+test("rejects an unknown token purpose in imported or saved project data", () => {
+  const storage = new MemoryStorage();
+  assert.throws(() => saveTokenStudioProject(storage, {
+    name: "Invalid purpose",
+    snapshot: snapshot({ purpose: "unknown-purpose" })
+  }, { createId: () => "project-identifier-invalid" }), /purpose selection is invalid/);
 });
 
 test("rejects duplicate names, unsupported mode/network pairs and malformed project names", () => {
