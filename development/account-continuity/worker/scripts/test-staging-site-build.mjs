@@ -380,7 +380,7 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.ok(solanaDevnetOwnerTokenBalance.includes("MAX_TOKEN_ACCOUNTS = 1024"));
   assert.ok(solanaDevnetOwnerTokenBalance.includes("mintInspection.programAddress !== TOKEN_PROGRAM_ADDRESS"));
   assert.ok(solanaDevnetOwnerTokenBalance.includes("mintInspection.initialized !== true"));
-  assert.ok(solanaDevnetOwnerTokenBalance.includes("BigInt(mintInspection.supplyBaseUnits) > U64_MAX"));
+  assert.doesNotMatch(solanaDevnetOwnerTokenBalance, /mintInspection\.supplyBaseUnits/);
   assert.doesNotMatch(solanaDevnetOwnerTokenBalance, /standard:connect|signTransaction|sendTransaction|sendRawTransaction|requestAirdrop|signAndSend/);
   assert.ok(tokenGenerator.includes('id="token-assets-workspace"'));
   assert.ok(tokenGenerator.includes('id="asset-mint-address"'));
