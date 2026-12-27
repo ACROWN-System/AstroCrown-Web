@@ -33,6 +33,7 @@ const validConfig = (network = "solana-devnet", overrides = {}) => ({
   mintAuthorityPolicy: "retain",
   freezeAuthority: "none",
   metadataUri: "",
+  initialRecipientAddress: "",
   ...overrides
 });
 
@@ -201,6 +202,24 @@ test("rejects invalid token configuration before contacting a wallet or RPC", as
   );
 });
 
+test("derives the recipient associated token account separately from the transaction signer", async () => {
+  const recipientSigner = await generateKeyPairSigner();
+  const { prepared, payer, plannedInstructions } = await prepareWithMockRpc(validConfig("solana-devnet", {
+    initialRecipientAddress: recipientSigner.address
+  }));
+  assert.equal(prepared.walletAddress, payer.address);
+  assert.equal(prepared.recipientAddress, recipientSigner.address);
+  assert.notEqual(prepared.recipientAddress, prepared.walletAddress);
+  const [expectedRecipientAta] = await findAssociatedTokenPda({
+    owner: recipientSigner.address,
+    tokenProgram: TOKEN_PROGRAM_ADDRESS,
+    mint: prepared.mintAddress
+  });
+  assert.equal(prepared.associatedTokenAddress, expectedRecipientAta);
+  assert.equal(plannedInstructions.length, 5);
+  assert.equal(prepared.quote.walletBalance, 10_000_000_000n, "the transaction signer remains the fee payer");
+});
+
 test("builds a bounded classic SPL plus Metaplex transaction and quotes rent and fee without signing", async () => {
   const { prepared, plannedInstructions, quotedMessage, payer } = await prepareWithMockRpc(validConfig());
   assert.equal(prepared.status, "prepared");
@@ -241,6 +260,15 @@ test("builds zero-supply and authority-revocation variants without an unnecessar
   assert.equal(plannedInstructions[1].programAddress, "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
   assert.equal(plannedInstructions[2].programAddress, "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s");
   assert.equal(plannedInstructions[3].programAddress, "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+});
+
+test("rejects an invalid initial recipient before wallet or RPC preparation", async () => {
+  await assert.rejects(
+    prepareSolanaDevnetTokenCreation({}, validConfig("solana-devnet", {
+      initialRecipientAddress: "not-a-solana-key"
+    }), "11111111111111111111111111111111"),
+    /valid 32-byte Solana public address/
+  );
 });
 
 test("execution cannot proceed without a fresh prepared transaction", async () => {
@@ -289,6 +317,25 @@ test("read-only recovery rejects malformed signatures, mint addresses and expiry
   await assert.rejects(
     inspectSolanaDevnetSubmission({ ...base, signature: "1".repeat(64), lastValidBlockHeight: "1e6" }),
     /blockhash expiry is invalid/
+  );
+});
+
+test("recovery rejects an initial recipient that differs from the saved token configuration", async () => {
+  const base = {
+    version: 1,
+    network: "solana-devnet",
+    signature: "1".repeat(64),
+    mintAddress: "11111111111111111111111111111111",
+    lastValidBlockHeight: "123456",
+    expected: {
+      walletAddress: "11111111111111111111111111111111",
+      recipientAddress: "So11111111111111111111111111111111111111112",
+      config: validConfig()
+    }
+  };
+  await assert.rejects(
+    inspectSolanaDevnetSubmission(base),
+    /does not match the token configuration/
   );
 });
 
