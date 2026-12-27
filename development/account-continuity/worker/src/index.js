@@ -1,6 +1,7 @@
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
+import { proxySolanaMainnetRpc } from "./solana-rpc-proxy.js";
 import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature } from "./solana-auth.js";
 import { normalizeBitcoinMainnetAddress, createBitcoinPrimaryWalletSignInMessage, verifyBitcoinBip322SimpleSignature, BITCOIN_MAINNET_CHAIN_REFERENCE, BITCOIN_MAINNET_CHAIN_NAMESPACE, BITCOIN_BIP322_PROOF_METHOD, BITCOIN_WALLET_FAMILY } from "./bitcoin-auth.js";
 import { normalizeTronPrimaryWalletAddress, createTronPrimaryWalletSignInMessage, verifyTronPrimaryWalletSignature, TRON_MAINNET_CHAIN_REFERENCE, TRON_MAINNET_CHAIN_NAMESPACE, TRON_TIP191_PROOF_METHOD, TRON_WALLET_FAMILY, TRON_ADDRESS_FORMAT } from "./tron-auth.js";
@@ -310,6 +311,15 @@ async function rateLimit(db, env, request, action, subject, maximum, seconds) {
     "SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM auth_rate_events WHERE action = ? AND subject_hash = ? AND created_at >= ?) < ?"
   ).bind(b64u(bytes(16)), action, subjectHash, now, action, subjectHash, now - seconds, maximum).run();
   if (Number(result.meta?.changes || 0) !== 1) throw fail(429, "Too many attempts. Please try again later.");
+}
+async function enforceWorkerRateLimit(binding, key, message) {
+  if (!binding || typeof binding.limit !== "function") {
+    throw fail(503, "Token Studio RPC rate limiting is not configured. No provider request was sent.");
+  }
+  const result = await binding.limit({ key });
+  if (!result || result.success !== true) {
+    throw fail(429, message || "Token Studio request limit reached. Please retry later.");
+  }
 }
 async function activeAccount(db, request) {
   // Browser recognition is never consulted here. Only a server session created
@@ -2456,6 +2466,39 @@ async function api(request, env, config) {
     } : null);
   }
   if (url.pathname.startsWith("/api/supporters/")) return json(410, { error: "Legacy member registration endpoints are retired. Genesis identity is established and recovered through the primary wallet only." });
+  if (url.pathname === "/api/token-studio/solana/mainnet-rpc") {
+    if (request.method !== "POST") throw fail(405, "The Token Studio Mainnet RPC gateway requires POST.");
+    const account = await activeAccount(db, request);
+    if (!account) throw fail(401, "Sign in to AstroCrown before using the Mainnet token deployment service.");
+    const accountKey = String(account.account_id);
+    await enforceWorkerRateLimit(
+      env.TOKEN_STUDIO_ACCOUNT_RPC_LIMITER,
+      accountKey,
+      "This AstroCrown account has reached its Token Studio RPC request limit. Retry later."
+    );
+    await enforceWorkerRateLimit(
+      env.TOKEN_STUDIO_PROVIDER_RPC_LIMITER,
+      "solana-mainnet",
+      "Token Studio Mainnet RPC capacity is busy. Retry after a short pause."
+    );
+    const result = await proxySolanaMainnetRpc(request, env.TOKEN_STUDIO_SOLANA_MAINNET_RPC_URL, {
+      beforeForward: async (rpcPayload) => {
+        if (rpcPayload.method === "sendTransaction") {
+          await enforceWorkerRateLimit(
+            env.TOKEN_STUDIO_ACCOUNT_SEND_LIMITER,
+            accountKey,
+            "This AstroCrown account has reached its token-submission limit. Retry later."
+          );
+          await enforceWorkerRateLimit(
+            env.TOKEN_STUDIO_PROVIDER_SEND_LIMITER,
+            "solana-mainnet",
+            "Token Studio Mainnet submission capacity is busy. Retry later."
+          );
+        }
+      },
+    });
+    return json(result.status, result.payload);
+  }
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());
   if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request);
   if (url.pathname === "/api/account/browser-recognition" && request.method === "GET") return browserRecognitionStatus(db, request);

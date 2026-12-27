@@ -30,6 +30,10 @@ The Free plan is a hard ceiling, not a promise of unlimited service: Cloudflare 
 
 The staging deployment remains a separate manual action. The release workflow requires both the explicit Free/no-card confirmation and the explicit staging-deployment authorization. Do not invoke or bypass that workflow from an ordinary code merge.
 
+## Solana production RPC gateway
+
+See [RPC gateway and release gates](./SOLANA-PRODUCTION-RPC-GATEWAY.md) for the current secure Mainnet provider boundary and outstanding launch prerequisites. The Worker proxy is source-only until a provider is selected and its secret is configured; no Mainnet issuance is enabled by this code alone.
+
 ## Solana DevNet issuance flow
 
 Live issuance is restricted to the fixed official Solana DevNet RPC endpoint and the expected DevNet genesis hash. It cannot be redirected to another cluster.
