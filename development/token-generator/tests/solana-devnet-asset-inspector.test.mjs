@@ -35,8 +35,8 @@ function createFixture({
     isInitialized: true,
     supply: 123456789n,
     decimals: 6,
-    mintAuthority: "11111111111111111111111111111112",
-    freezeAuthority: null
+    mintAuthority: { __option: "Some", value: "11111111111111111111111111111112" },
+    freezeAuthority: { __option: "None" }
   },
   metadataData = {
     mint: MINT,
