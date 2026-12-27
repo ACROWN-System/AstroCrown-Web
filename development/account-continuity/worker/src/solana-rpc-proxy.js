@@ -1,0 +1,284 @@
+/**
+ * Authenticated, server-side Solana Mainnet RPC proxy for Token Studio.
+ *
+ * The provider endpoint (including any API key) is a Worker secret and is
+ * never sent to the browser. Only the bounded RPC surface used by the token
+ * issuer is forwarded. This is not a general-purpose RPC or URL proxy.
+ */
+
+const MAX_REQUEST_BYTES = 16 * 1024;
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 12_000;
+const ALLOWED_PROVIDER_SUFFIXES = Object.freeze([
+  "helius-rpc.com",
+  "quiknode.pro",
+  "alchemy.com",
+]);
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,90}$/;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+function errorResponse(status, message, id = null, code = -32000) {
+  return {
+    status,
+    payload: {
+      jsonrpc: "2.0",
+      id,
+      error: { code, message },
+    },
+  };
+}
+
+function parseProviderEndpoint(value) {
+  if (typeof value !== "string" || value.length < 12 || value.length > 2048) return null;
+  let endpoint;
+  try {
+    endpoint = new URL(value);
+  } catch {
+    return null;
+  }
+  const hostname = endpoint.hostname.toLowerCase();
+  const allowedHost = ALLOWED_PROVIDER_SUFFIXES.some((suffix) =>
+    hostname === suffix || hostname.endsWith("." + suffix)
+  );
+  if (
+    endpoint.protocol !== "https:" ||
+    endpoint.username ||
+    endpoint.password ||
+    endpoint.hash ||
+    (endpoint.port && endpoint.port !== "443") ||
+    !allowedHost ||
+    hostname === "api.mainnet.solana.com" ||
+    hostname === "api.mainnet-beta.solana.com"
+  ) return null;
+  return endpoint;
+}
+
+async function readBoundedText(response, maximumBytes) {
+  if (!response.body || typeof response.body.getReader !== "function") {
+    throw new Error("The upstream RPC response body is not stream-readable.");
+  }
+  const declaredLength = Number(response.headers.get("content-length") || 0);
+  if (declaredLength > maximumBytes) throw new Error("The upstream RPC response exceeded its size limit.");
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      if (!(part.value instanceof Uint8Array)) throw new Error("The upstream RPC response contained invalid bytes.");
+      total += part.value.byteLength;
+      if (total > maximumBytes) {
+        void reader.cancel().catch(() => {});
+        throw new Error("The upstream RPC response exceeded its size limit.");
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch { /* cancelled stream */ }
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("The upstream RPC response was not valid UTF-8.");
+  }
+}
+
+function validCommitmentOptions(value) {
+  if (value === undefined) return true;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  if (keys.some((key) => !["commitment", "minContextSlot"].includes(key))) return false;
+  if (value.commitment !== undefined && !["confirmed", "finalized"].includes(value.commitment)) return false;
+  if (value.minContextSlot !== undefined &&
+      (!Number.isSafeInteger(value.minContextSlot) || value.minContextSlot < 0)) return false;
+  return true;
+}
+
+function validRpcMethodParams(method, params) {
+  if (!Array.isArray(params)) return false;
+  switch (method) {
+    case "getGenesisHash":
+      return params.length === 0;
+    case "getLatestBlockhash":
+    case "getBlockHeight":
+      return params.length <= 1 && validCommitmentOptions(params[0]);
+    case "getMinimumBalanceForRentExemption":
+      return params.length >= 1 && params.length <= 2 &&
+        Number.isSafeInteger(params[0]) && params[0] >= 0 &&
+        validCommitmentOptions(params[1]);
+    case "getFeeForMessage":
+      return params.length >= 1 && params.length <= 2 &&
+        typeof params[0] === "string" && params[0].length <= 8192 && BASE64.test(params[0]) &&
+        validCommitmentOptions(params[1]);
+    case "getBalance":
+      return params.length >= 1 && params.length <= 2 &&
+        typeof params[0] === "string" && BASE58.test(params[0]) &&
+        validCommitmentOptions(params[1]);
+    case "getAccountInfo": {
+      if (params.length < 1 || params.length > 2 ||
+          typeof params[0] !== "string" || !BASE58.test(params[0])) return false;
+      const options = params[1];
+      if (!options || typeof options !== "object" || Array.isArray(options)) return false;
+      const keys = Object.keys(options);
+      return keys.every((key) => ["encoding", "commitment", "minContextSlot"].includes(key)) &&
+        options.encoding === "base64" && validCommitmentOptions({
+          ...(options.commitment === undefined ? {} : { commitment: options.commitment }),
+          ...(options.minContextSlot === undefined ? {} : { minContextSlot: options.minContextSlot }),
+        });
+    }
+    case "getSignatureStatuses":
+      return params.length >= 1 && params.length <= 2 &&
+        Array.isArray(params[0]) && params[0].length >= 1 && params[0].length <= 5 &&
+        params[0].every((signature) => typeof signature === "string" && BASE58.test(signature)) &&
+        (params[1] === undefined ||
+          (params[1] && typeof params[1] === "object" && !Array.isArray(params[1]) &&
+            Object.keys(params[1]).every((key) => key === "searchTransactionHistory") &&
+            (params[1].searchTransactionHistory === true || params[1].searchTransactionHistory === false)));
+    case "sendTransaction": {
+      if (params.length !== 2 || typeof params[0] !== "string" ||
+          params[0].length > 4096 || !BASE64.test(params[0])) return false;
+      const options = params[1];
+      if (!options || typeof options !== "object" || Array.isArray(options)) return false;
+      const keys = Object.keys(options);
+      return keys.every((key) => ["encoding", "skipPreflight", "preflightCommitment", "maxRetries"].includes(key)) &&
+        options.encoding === "base64" &&
+        options.skipPreflight === false &&
+        ["confirmed", "finalized"].includes(options.preflightCommitment) &&
+        Number.isInteger(options.maxRetries) && options.maxRetries >= 0 && options.maxRetries <= 3;
+    }
+    default:
+      return false;
+  }
+}
+
+function validateRpcRequest(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "The RPC request must be a JSON object.";
+  if (payload.jsonrpc !== "2.0" ||
+      !(typeof payload.id === "string" && payload.id.length > 0 && payload.id.length <= 64) &&
+      !(Number.isSafeInteger(payload.id) && payload.id >= 0)) {
+    return "The RPC request envelope is invalid.";
+  }
+  if (Object.keys(payload).some((key) => !["jsonrpc", "id", "method", "params"].includes(key))) {
+    return "The RPC request contains unsupported fields.";
+  }
+  if (typeof payload.method !== "string" ||
+      !["getGenesisHash", "getLatestBlockhash", "getMinimumBalanceForRentExemption",
+        "getFeeForMessage", "getBlockHeight", "getBalance", "getAccountInfo",
+        "getSignatureStatuses", "sendTransaction"].includes(payload.method)) {
+    return "This Solana RPC method is not enabled for Token Studio.";
+  }
+  if (!validRpcMethodParams(payload.method, payload.params ?? [])) {
+    return "The RPC method parameters are invalid or exceed the permitted scope.";
+  }
+  return null;
+}
+
+/**
+ * Proxy one authenticated caller's already-authorized JSON-RPC request.
+ * Returns a JSON-RPC payload only; it never returns or logs the provider URL.
+ */
+export async function proxySolanaMainnetRpc(request, endpointValue, {
+  fetchImpl = globalThis.fetch,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+} = {}) {
+  if (request.method !== "POST") return errorResponse(405, "The Token Studio RPC gateway requires POST.");
+  if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
+    return errorResponse(415, "The Token Studio RPC gateway accepts JSON only.");
+  }
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > MAX_REQUEST_BYTES) return errorResponse(413, "The RPC request exceeded its permitted size.");
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30_000) {
+    return errorResponse(500, "The RPC gateway timeout configuration is invalid.");
+  }
+  if (typeof fetchImpl !== "function") return errorResponse(503, "The Mainnet RPC gateway is unavailable.");
+  const endpoint = parseProviderEndpoint(endpointValue);
+  if (!endpoint) return errorResponse(503, "The secure Mainnet RPC provider is not configured or is not an approved provider endpoint.");
+
+  let raw;
+  try {
+    raw = await readBoundedText(request, MAX_REQUEST_BYTES);
+  } catch {
+    return errorResponse(413, "The RPC request could not be read within its size limit.");
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return errorResponse(400, "The RPC request is not valid JSON.");
+  }
+  const validationError = validateRpcRequest(payload);
+  if (validationError) return errorResponse(400, validationError, payload?.id ?? null, -32600);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
+  try {
+    response = await fetchImpl(endpoint.toString(), {
+      method: "POST",
+      headers: { "content-type": "application/json", "accept": "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+      signal: controller.signal,
+    });
+    if (!response || response.ok !== true ||
+        !(response.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
+      return errorResponse(502, "The Mainnet RPC provider did not return a valid JSON response.", payload.id);
+    }
+    const upstreamText = await readBoundedText(response, MAX_RESPONSE_BYTES);
+    let upstream;
+    try {
+      upstream = JSON.parse(upstreamText);
+    } catch {
+      return errorResponse(502, "The Mainnet RPC provider returned invalid JSON.", payload.id);
+    }
+    if (!upstream || upstream.jsonrpc !== "2.0" ||
+        upstream.id !== payload.id ||
+        (Object.hasOwn(upstream, "result") === Object.hasOwn(upstream, "error"))) {
+      return errorResponse(502, "The Mainnet RPC provider returned an invalid response envelope.", payload.id);
+    }
+    if (Object.hasOwn(upstream, "error")) {
+      const rpcError = upstream.error;
+      if (!rpcError || !Number.isInteger(rpcError.code) || typeof rpcError.message !== "string") {
+        return errorResponse(502, "The Mainnet RPC provider returned an invalid error response.", payload.id);
+      }
+      return {
+        status: 200,
+        payload: {
+          jsonrpc: "2.0",
+          id: payload.id,
+          error: {
+            code: rpcError.code,
+            message: rpcError.message.slice(0, 300),
+          },
+        },
+      };
+    }
+    if (payload.method === "sendTransaction" &&
+        (typeof upstream.result !== "string" || !BASE58.test(upstream.result))) {
+      return errorResponse(502, "The Mainnet RPC provider did not confirm a valid transaction signature.", payload.id);
+    }
+    return { status: 200, payload: { jsonrpc: "2.0", id: payload.id, result: upstream.result } };
+  } catch {
+    return errorResponse(
+      controller.signal.aborted ? 504 : 502,
+      controller.signal.aborted ? "The Mainnet RPC provider timed out." : "The Mainnet RPC provider could not be reached.",
+      payload.id,
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export const TOKEN_STUDIO_SOLANA_MAINNET_RPC_PATH = "/api/token-studio/solana/mainnet-rpc";

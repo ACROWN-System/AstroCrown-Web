@@ -1,6 +1,7 @@
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
+import { proxySolanaMainnetRpc } from "./solana-rpc-proxy.js";
 import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature } from "./solana-auth.js";
 import { normalizeBitcoinMainnetAddress, createBitcoinPrimaryWalletSignInMessage, verifyBitcoinBip322SimpleSignature, BITCOIN_MAINNET_CHAIN_REFERENCE, BITCOIN_MAINNET_CHAIN_NAMESPACE, BITCOIN_BIP322_PROOF_METHOD, BITCOIN_WALLET_FAMILY } from "./bitcoin-auth.js";
 import { normalizeTronPrimaryWalletAddress, createTronPrimaryWalletSignInMessage, verifyTronPrimaryWalletSignature, TRON_MAINNET_CHAIN_REFERENCE, TRON_MAINNET_CHAIN_NAMESPACE, TRON_TIP191_PROOF_METHOD, TRON_WALLET_FAMILY, TRON_ADDRESS_FORMAT } from "./tron-auth.js";
@@ -2456,6 +2457,19 @@ async function api(request, env, config) {
     } : null);
   }
   if (url.pathname.startsWith("/api/supporters/")) return json(410, { error: "Legacy member registration endpoints are retired. Genesis identity is established and recovered through the primary wallet only." });
+  if (url.pathname === "/api/token-studio/solana/mainnet-rpc") {
+    if (request.method !== "POST") throw fail(405, "The Token Studio Mainnet RPC gateway requires POST.");
+    const account = await activeAccount(db, request);
+    if (!account) throw fail(401, "Sign in to AstroCrown before using the Mainnet token deployment service.");
+    await rateLimit(db, env, request, "token-studio-solana-mainnet-rpc", account.account_id, 60, 60);
+    let rpcMethod = "";
+    try { rpcMethod = (await request.clone().json())?.method || ""; } catch { /* the proxy returns the format error */ }
+    if (rpcMethod === "sendTransaction") {
+      await rateLimit(db, env, request, "token-studio-solana-mainnet-send", account.account_id, 1, 30);
+    }
+    const result = await proxySolanaMainnetRpc(request, env.TOKEN_STUDIO_SOLANA_MAINNET_RPC_URL);
+    return json(result.status, result.payload);
+  }
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());
   if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request);
   if (url.pathname === "/api/account/browser-recognition" && request.method === "GET") return browserRecognitionStatus(db, request);
