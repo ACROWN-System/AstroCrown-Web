@@ -455,13 +455,47 @@ def main() -> int:
             domain_note = page.locator("#domain-availability-note").inner_text()
             assert "Live domain availability checks" in domain_note
             assert "does not reserve it" in domain_note
-            page.locator("#save-config-button").click()
+            page.locator("#project-name").fill("Browser qualification project")
+            page.locator("#save-project-button").click()
+            assert "Saved" in page.locator("#save-status").inner_text()
+            project_select = page.locator("#saved-projects")
+            assert project_select.locator("option").count() == 2
+            first_project_id = project_select.locator("option").nth(1).get_attribute("value")
+            assert first_project_id
             page.reload()
+            project_select = page.locator("#saved-projects")
+            assert project_select.locator("option").count() == 2, "Named projects must survive a page reload."
+            project_select.select_option(first_project_id)
+            page.locator("#open-project-button").click()
             assert page.locator('[data-feature="logo-hosting"]').is_checked()
             assert page.locator("#preferred-domain").input_value() == "mybrand.example"
             assert page.locator("#domain-config").is_visible()
-            assert rpc_methods == [], "Service pricing and local domain preference must not invoke blockchain RPC."
-            record("Fixed customer service pricing hides supplier costs; included-domain preference saves locally without claiming live availability.")
+            assert page.locator("#token-name").input_value() == "Example Token"
+
+            # Saving a second name creates a separate project rather than replacing the first.
+            page.locator("#new-project-button").click()
+            page.locator("#project-name").fill("Second browser project")
+            page.locator("#token-name").fill("Second token")
+            page.locator("#save-project-button").click()
+            assert page.locator("#saved-projects option").count() == 3
+
+            # Export the first project and import the portable blueprint under a distinct name.
+            page.locator("#saved-projects").select_option(first_project_id)
+            with page.expect_download() as download_info:
+                page.locator("#export-project-button").click()
+            exported_path = download_info.value.path()
+            with open(exported_path, "r", encoding="utf-8") as exported_file:
+                blueprint = json.load(exported_file)
+            blueprint["name"] = "Imported browser qualification project"
+            page.locator("#import-project-input").set_input_files({
+                "name": "imported-token-blueprint.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(blueprint).encode("utf-8"),
+            })
+            assert page.locator("#saved-projects option").count() == 4
+            assert page.locator("#save-status").inner_text().startswith("Imported")
+            assert rpc_methods == [], "Local project save/import/export must not invoke blockchain RPC."
+            record("Named Token Studio projects survive reload, remain separate, and export/import as portable validated blueprints without blockchain RPC.")
 
             simulator = page.locator("#liquidity-simulation-result")
             page.locator("#sim-asset-a-symbol").fill("TEST-A")
