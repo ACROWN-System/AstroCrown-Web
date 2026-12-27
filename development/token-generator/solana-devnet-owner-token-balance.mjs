@@ -59,7 +59,7 @@ function parseAccount(record, ownerAddress, mintAddress, decimals) {
     throw new Error("A returned token account owner or mint did not match the requested public addresses.");
   }
   if (!tokenAmount || tokenAmount.decimals !== decimals
-    || typeof tokenAmount.amount !== "string" || !/^\\d{1,20}$/u.test(tokenAmount.amount)) {
+    || typeof tokenAmount.amount !== "string" || !/^\d{1,20}$/u.test(tokenAmount.amount)) {
     throw new Error("Solana DevNet returned an invalid token amount or decimals value.");
   }
   if (!["initialized", "frozen"].includes(info.state)) {
@@ -93,7 +93,7 @@ export async function inspectSolanaDevnetOwnerTokenBalance(ownerAddress, mintIns
     || mintInspection.network !== "solana-devnet"
     || !isValidSolanaPublicKey(mintInspection.mintAddress)
     || typeof mintInspection.supplyBaseUnits !== "string"
-    || !/^\\d{1,20}$/u.test(mintInspection.supplyBaseUnits)
+    || !/^\d{1,20}$/u.test(mintInspection.supplyBaseUnits)
     || !Number.isInteger(mintInspection.decimals)
     || mintInspection.decimals < 0 || mintInspection.decimals > 255) {
     throw new Error("Inspect and verify a Classic SPL mint on Solana DevNet before checking an owner's balance.");
