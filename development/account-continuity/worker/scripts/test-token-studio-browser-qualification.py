@@ -173,7 +173,7 @@ def main() -> int:
     rpc_methods: list[str] = []
     balance_lamports = 10_000_000_000
     fixture_script, expected_wallet_address = build_wallet_fixture_script()
-    recipient_address = base58_encode(bytes(range(33, 65))
+    recipient_address = base58_encode(bytes(range(33, 65)))
 
     def record(step: str, **details: Any) -> None:
         entry = {"step": step}
