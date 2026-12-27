@@ -74,6 +74,20 @@ test("exports and imports portable references while deduplicating by mint addres
   assert.equal(imported.added.length, 1);
   assert.equal(imported.added[0].mintAddress, MINT_B);
   assert.deepEqual(listTokenStudioAssets(destination).map((item) => item.mintAddress).sort(), [MINT_A, MINT_B]);
+  const twoNewArchive = JSON.stringify({
+    kind: "astro-token-studio-asset-references",
+    version: 1,
+    exportedAt: NOW,
+    assets: [
+      { id: "archive-mint-c", network: "solana-devnet", mintAddress: MINT_C, createdAt: NOW, updatedAt: NOW },
+      { id: "archive-mint-b", network: "solana-devnet", mintAddress: MINT_B, createdAt: NOW, updatedAt: NOW }
+    ]
+  });
+  assert.throws(() => importTokenStudioAssetLibrary(destination, twoNewArchive, {
+    now: NOW,
+    createId: () => "asset-reference-collision"
+  }), /identifier already exists/);
+  assert.deepEqual(listTokenStudioAssets(destination).map((item) => item.mintAddress).sort(), [MINT_A, MINT_B]);
 });
 
 test("rejects unsupported, malformed, oversized and duplicate asset archives", () => {
