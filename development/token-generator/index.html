@@ -820,15 +820,15 @@
             <p class="candidate-note">The supply change is irreversible once finalized. This action does not change token metadata, freeze authority, or transfer existing balances. Only the reviewed mint amount and recipient are included.</p>
             <button class="button" id="confirm-additional-mint" type="button" disabled>Mint additional supply</button>
           </section>
-          <section id="additional-mint-recovery" class="transaction-review" hidden aria-labelledby="additional-mint-recovery-title">
-            <h5 id="additional-mint-recovery-title">Previous mint-management transaction</h5>
-            <p class="candidate-note">A signature was saved before any RPC submission. Reconcile its final status before preparing another management action or token creation.</p>
-            <p class="status" id="additional-mint-recovery-status" data-tone="warning" role="status" aria-live="polite">No pending mint-management transaction.</p>
-            <div class="issuance-links" id="additional-mint-recovery-links"></div>
-            <button class="button secondary" id="reconcile-additional-mint" type="button" disabled>Check previous mint transaction</button>
-          </section>
         </section>
         <div class="actions"><a class="button secondary" id="asset-explorer-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open mint in Solana Explorer</a></div>
+      </section>
+      <section id="additional-mint-recovery" class="transaction-review" hidden aria-labelledby="additional-mint-recovery-title">
+        <h4 id="additional-mint-recovery-title">Previous mint-management transaction</h4>
+        <p class="candidate-note">A signature was saved before any RPC submission. Reconcile its final status before preparing another management action or token creation.</p>
+        <p class="status" id="additional-mint-recovery-status" data-tone="warning" role="status" aria-live="polite">No pending mint-management transaction.</p>
+        <div class="issuance-links" id="additional-mint-recovery-links"></div>
+        <button class="button secondary" id="reconcile-additional-mint" type="button" disabled>Check previous mint transaction</button>
       </section>
       <p class="candidate-note">Saved references contain only the public network and mint address, not cached supply, metadata, balances, wallet permissions or secrets. Every inspection fetches fresh finalized chain state. Export the list to keep your own portable backup.</p>
     </details>
