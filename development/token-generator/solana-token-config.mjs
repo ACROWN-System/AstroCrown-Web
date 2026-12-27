@@ -124,7 +124,7 @@ export function validateTokenConfiguration(input) {
   }
 
   if (mintAuthorityPolicy === "retain") warnings.push("The mint authority can create additional supply while it remains active.");
-  warnings.push("Metaplex metadata remains mutable after creation. The creator wallet retains metadata update authority and can later change the token name, symbol and URI.");
+  warnings.push("Metaplex metadata remains mutable after creation. The transaction signer retains metadata update authority and can later change the token name, symbol and URI.");
   if (freezeAuthority === "creator") warnings.push("The configured freeze authority may freeze token accounts under the Token Program's applicable rules.");
   if (mintAuthorityPolicy === "revoke-after-initial-mint") warnings.push("Revoking mint authority is an irreversible on-chain authority change after it is confirmed.");
   if (decimals === 0) warnings.push("Zero decimals means tokens are indivisible.");
