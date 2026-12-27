@@ -296,10 +296,35 @@ def main() -> int:
                     timeout=10000,
                 )
 
-            page.wait_for_function(
-                "() => document.querySelector('#token-config-form')?.getAttribute('aria-busy') === 'false'",
-                timeout=15000,
-            )
+            try:
+                page.wait_for_function(
+                    "() => document.querySelector('#token-config-form')?.getAttribute('aria-busy') === 'false'",
+                    timeout=15000,
+                )
+            except Exception:
+                report["token_studio_composer_readiness"] = page.evaluate("""() => ({
+                  readyState: document.readyState,
+                  formFound: Boolean(document.querySelector("#token-config-form")),
+                  formBusy: document.querySelector("#token-config-form")?.getAttribute("aria-busy") ?? null,
+                  pageClass: document.documentElement.className,
+                  scripts: Array.from(document.scripts).map((script) => ({
+                    src: script.getAttribute("src"),
+                    type: script.type,
+                    async: script.async,
+                    defer: script.defer
+                  })),
+                  loadedResources: performance.getEntriesByType("resource")
+                    .map((entry) => entry.name)
+                    .filter((name) => /composer|token-generator|site-header|assets\\//i.test(name)),
+                  statusDialogOpen: Boolean(document.querySelector("[data-page-status-dialog]")?.open),
+                  accountDialogOpen: Boolean(document.querySelector("#account-dialog")?.open)
+                })""")
+                report["browser_errors"] = browser_errors
+                report["browser_console_errors"] = browser_console_errors
+                print("Token Studio composer readiness diagnostics: " + json.dumps(report["token_studio_composer_readiness"]), file=sys.stderr, flush=True)
+                print("Browser errors: " + json.dumps(browser_errors), file=sys.stderr, flush=True)
+                print("Browser console errors: " + json.dumps(browser_console_errors), file=sys.stderr, flush=True)
+                raise
 
             # Compatibility filtering follows the actual Metaplex token standard.
             # The default six-decimal Fungible profile must not offer animation_url.
