@@ -141,6 +141,7 @@ For every enabled chain/network adapter:
 
 - [ ] Each deployed or imported token has a persistent project page showing verified chain/network, mint/contract, explorer links, supply, available balance data, metadata status, authority status and transaction history where supported.
 - [ ] Token state is refreshed from the chain with clear timestamps and stale/unavailable indicators; locally cached information is not presented as live chain truth.
+- [x] First-phase Solana DevNet imported-mint inspection supports Classic SPL Token only, verifies the fixed DevNet identity and finalized mint state, distinguishes Metaplex metadata status, and persists/export-imports only public mint references. This does not yet satisfy the full persistent managed-token page or balance/history/management-action requirements.
 - [ ] Supported management actions may include minting, burning, pausing/freezing, authority revocation/transfer, metadata updates and supported extensions. Availability is determined by the actual token standard, current authority and chain adapter.
 - [ ] Every management operation has the same exact review, explicit approval, safe submission, finality and independent readback requirements as creation.
 - [ ] Irreversible changes require a separate consequence explanation and explicit acknowledgement.
