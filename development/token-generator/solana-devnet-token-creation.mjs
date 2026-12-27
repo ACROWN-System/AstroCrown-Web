@@ -1,3 +1,5 @@
+import { createClient } from "@solana/kit";
+import { solanaRpc } from "@solana/kit-plugin-rpc";
 import {
   generateKeyPairSigner,
   compileTransactionMessage,
