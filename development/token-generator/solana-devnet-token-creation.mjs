@@ -307,10 +307,10 @@ async function waitForFinalized(client, signature) {
 async function verifyCreatedToken(prepared) {
   const { client, config, mintAddress, walletAddress, recipientAddress, associatedTokenAddress, supply } = prepared;
   const [mintAccount, metadataAddress] = await Promise.all([
-    fetchMint(client.rpc, mintAddress, { commitment: "finalized" }),
-    findMetadataPda({ mint: mintAddress })
+    fetchMintImpl(client.rpc, mintAddress, { commitment: "finalized" }),
+    findMetadataPdaImpl({ mint: mintAddress })
   ]);
-  const metadataAccount = await fetchMetadata(client.rpc, metadataAddress[0], { commitment: "finalized" });
+  const metadataAccount = await fetchMetadataImpl(client.rpc, metadataAddress[0], { commitment: "finalized" });
   const expectedMintAuthority = config.mintAuthorityPolicy === "revoke-after-initial-mint" ? null : walletAddress;
   const expectedFreezeAuthority = config.freezeAuthority === "creator" ? walletAddress : null;
   const checks = {
@@ -327,7 +327,7 @@ async function verifyCreatedToken(prepared) {
   };
   let tokenAccount = null;
   if (supply > 0n) {
-    tokenAccount = await fetchToken(client.rpc, associatedTokenAddress, { commitment: "finalized" });
+    tokenAccount = await fetchTokenImpl(client.rpc, associatedTokenAddress, { commitment: "finalized" });
     checks.recipientMint = tokenAccount.data.mint === mintAddress;
     checks.recipientOwner = tokenAccount.data.owner === recipientAddress;
     checks.recipientSupply = BigInt(tokenAccount.data.amount) === supply;
@@ -349,8 +349,9 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
   if (typeof onSigned !== "function" || typeof isAuthorized !== "function") {
     throw new Error("Token Studio requires a recovery-record callback and a live authorization guard before signing.");
   }
-  const identity = await verifySolanaDevnetEndpoint();
-  if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
+  const identity = await verifyEndpoint();
+  if (!identity?.verified || identity.network !== "solana-devnet" || identity.endpoint !== SOLANA_DEVNET_TRANSACTION_OPTIONS.rpcUrl
+    || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
     prepared.status = "invalidated";
     throw new Error("Solana DevNet identity could not be reverified immediately before signing. No wallet signature or transaction submission was requested.");
   }
@@ -484,7 +485,21 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
 }
 
 
-export async function inspectSolanaDevnetSubmission(record) {
+export async function inspectSolanaDevnetSubmission(record, {
+  verifyEndpoint = verifySolanaDevnetEndpoint,
+  createClientImpl = () => createClient().use(solanaRpc({
+    rpcUrl: SOLANA_DEVNET_TRANSACTION_OPTIONS.rpcUrl,
+    transactionConfig: {
+      version: SOLANA_DEVNET_TRANSACTION_OPTIONS.transactionVersion,
+      estimateResourceLimits: false
+    },
+    skipPreflight: false
+  })),
+  fetchMintImpl = fetchMint,
+  findMetadataPdaImpl = findMetadataPda,
+  fetchMetadataImpl = fetchMetadata,
+  fetchTokenImpl = fetchToken
+} = {}) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
     throw new Error("The saved DevNet transaction record is invalid.");
   }
@@ -517,14 +532,7 @@ export async function inspectSolanaDevnetSubmission(record) {
   if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
     throw new Error("The official Solana DevNet identity could not be verified. No status request was made.");
   }
-  const client = createClient().use(solanaRpc({
-    rpcUrl: SOLANA_DEVNET_TRANSACTION_OPTIONS.rpcUrl,
-    transactionConfig: {
-      version: SOLANA_DEVNET_TRANSACTION_OPTIONS.transactionVersion,
-      estimateResourceLimits: false
-    },
-    skipPreflight: false
-  }));
+  const client = createClientImpl();
   try {
     const statusResult = await client.rpc.getSignatureStatuses([signature], {
       searchTransactionHistory: true
