@@ -193,6 +193,7 @@ function validateRpcRequest(payload) {
 export async function proxySolanaMainnetRpc(request, endpointValue, {
   fetchImpl = globalThis.fetch,
   timeoutMs = REQUEST_TIMEOUT_MS,
+  beforeForward = null,
 } = {}) {
   if (request.method !== "POST") return errorResponse(405, "The Token Studio RPC gateway requires POST.");
   if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
@@ -222,6 +223,12 @@ export async function proxySolanaMainnetRpc(request, endpointValue, {
   }
   const validationError = validateRpcRequest(payload);
   if (validationError) return errorResponse(400, validationError, payload?.id ?? null, -32600);
+  if (beforeForward !== null) {
+    if (typeof beforeForward !== "function") {
+      return errorResponse(500, "The RPC gateway authorization hook is invalid.", payload.id);
+    }
+    await beforeForward(payload);
+  }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
