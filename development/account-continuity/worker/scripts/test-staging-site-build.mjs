@@ -296,6 +296,7 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.doesNotMatch(solanaWalletSession, /standard:disconnect.*disconnect\(/s);
   assert.match(stagedTokenConfig.availableActions.join(" "), /select an already-authorized live Solana DevNet Wallet Standard account/i);
   assert.match(tokenConfigModule, /MAX_U64/);
+  assert.match(tokenConfigModule, /isValidSolanaPublicKey/);
   assert.match(tokenConfigModule, /BigInt/);
   assert.match(tokenConfigModule, /solana-mainnet-beta/);
   assert.match(tokenConfigModule, /executable\s*:\s*false/);
