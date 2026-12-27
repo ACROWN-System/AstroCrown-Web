@@ -56,7 +56,7 @@ test("rejects invalid symbol, decimals and unsupported authority policy", () => 
   assert.match(result.errors.join(" "),/Decimals/);
   assert.match(result.errors.join(" "),/mint-authority/);
 });
-test("always discloses mutable Metaplex metadata and retained creator update authority", () => {
+test("always discloses mutable Metaplex metadata and retained transaction-signer update authority", () => {
   const result = validateTokenConfiguration(validConfig());
   assert.equal(result.ok, true);
   assert.match(result.warnings.join(" "), /metadata remains mutable/);
