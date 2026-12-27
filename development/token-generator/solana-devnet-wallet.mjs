@@ -1,3 +1,5 @@
+import { SOLANA_DEVNET_RPC_URL } from "./solana-devnet-rpc.mjs";
+
 /**
  * Fixed network/RPC settings for the qualified Solana DevNet adapter.
  *
@@ -7,7 +9,7 @@
  */
 export const SOLANA_DEVNET_TRANSACTION_OPTIONS = Object.freeze({
   chain: "solana:devnet",
-  rpcUrl: "https://api.devnet.solana.com",
+  rpcUrl: SOLANA_DEVNET_RPC_URL,
   transactionVersion: "legacy",
   estimateResourceLimits: false,
   skipPreflight: false,
