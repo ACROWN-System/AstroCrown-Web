@@ -450,6 +450,13 @@ def main() -> int:
             for expected_step in range(4, 6):
                 page.locator("#guided-next-step").click()
                 assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
+            page.locator("#token-metadata-uri").fill("not-a-valid-uri")
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "5", (
+                "Invalid metadata must stop the guided flow before final review."
+            )
+            assert "Resolve" in page.locator("#guided-step-feedback").inner_text()
+            page.locator("#token-metadata-uri").fill("")
             # Supplier economics remain internal. The customer sees only AstroCrown
             # fixed service prices and the scope of each service.
             assert page.locator("#provider-cost-catalogue").count() == 0
