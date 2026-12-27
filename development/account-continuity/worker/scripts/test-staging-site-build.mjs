@@ -262,7 +262,8 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /no public RPC fallback/i);
   assert.match(tokenGenerator, /reuse of an existing live Wallet Standard account/i);
   assert.match(tokenGenerator, /transaction-signature prompt is requested only after final review and explicit Create confirmation/i);
-  assert.doesNotMatch(tokenGenerator, /public address only|separate transaction-signing setup step|enable-devnet-signing|devnet-signing-status/i);
+  assert.match(tokenGenerator, /recipient address is public information only/i);
+assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|enable-devnet-signing|devnet-signing-status/i);
   assert.match(tokenComposer, /buildSolanaInstructionPlan/);
   assert.match(tokenComposer, /buildFeatureQuote/);
   assert.match(tokenComposer, /getNetworkId/);
@@ -377,7 +378,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(tokenGenerator.includes('id="review-metadata-update-authority"'));
   assert.ok(tokenGenerator.includes('id="review-metadata-mutability"'));
   assert.match(tokenGenerator, /Metadata mutability/);
-  assert.match(tokenGenerator, /Mutable · creator can update name, symbol and URI/);
+  assert.match(tokenGenerator, /Mutable · transaction signer can update name, symbol and URI/);
   assert.match(tokenConfigModule, /metadata remains mutable/i);
   assert.doesNotMatch(solanaDevnetTokenCreation, /walletSigner|createSolanaDevnetTransactionClient/);
   assert.doesNotMatch(solanaDevnetTokenCreation, /requestAirdrop|sendRawTransaction/);
