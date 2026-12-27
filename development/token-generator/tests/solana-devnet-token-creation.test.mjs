@@ -330,7 +330,7 @@ test("recovery rejects an initial recipient that differs from the saved token co
     lastValidBlockHeight: "123456",
     expected: {
       walletAddress: "11111111111111111111111111111111",
-      recipientAddress: "So11111111111111111111111111111111111111112",
+      recipientAddress: "11111111111111111111111111111112",
       config: validConfig()
     }
   };
