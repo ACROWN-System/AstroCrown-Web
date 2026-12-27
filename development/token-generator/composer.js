@@ -1934,6 +1934,281 @@ async function inspectTokenOwnerBalance() {
   }
 }
 
+function clearPreparedAdditionalMintReview(message = "Mint details or wallet state changed. Prepare and review a fresh additional-mint transaction.") {
+  additionalMintPreparationSequence += 1;
+  preparedDevnetAdditionalMint = null;
+  additionalMintReview.hidden = true;
+  confirmAdditionalMintButton.disabled = true;
+  if (message) {
+    additionalMintStatus.dataset.tone = "neutral";
+    additionalMintStatus.textContent = message;
+  }
+  renderAdditionalMintManagementGate();
+}
+function renderAdditionalMintManagementGate() {
+  const asset = inspectedDevnetAsset;
+  const session = devnetWalletSession;
+  const sessionCurrent = Boolean(session
+    && devnetWalletClient === session.client
+    && devnetWalletRegistry?.isSessionCurrent(session)
+    && currentMode() === "devnet"
+    && devnetIdentityVerified);
+  const pendingWrite = devnetSubmissionLocked || Boolean(pendingDevnetIssuance)
+    || additionalMintSubmissionLocked || Boolean(pendingDevnetAdditionalMint);
+  additionalMintPanel.hidden = asset?.status !== "verified";
+  const hasAuthority = Boolean(asset?.status === "verified" && asset.mintAuthority
+    && sessionCurrent && asset.mintAuthority === session.address);
+  const busy = devnetCreationInProgress || additionalMintInProgress;
+  additionalMintAmountInput.disabled = !hasAuthority || pendingWrite || busy;
+  additionalMintRecipientInput.disabled = !hasAuthority || pendingWrite || busy;
+  prepareAdditionalMintButton.disabled = !hasAuthority || pendingWrite || busy
+    || !additionalMintAmountInput.value.trim();
+  if (asset?.status !== "verified") {
+    additionalMintEligibility.dataset.tone = "neutral";
+    additionalMintEligibility.textContent = "Inspect and verify a Classic SPL mint on Solana DevNet before checking management authority.";
+  } else if (currentMode() !== "devnet" || !devnetIdentityVerified) {
+    additionalMintEligibility.dataset.tone = "warning";
+    additionalMintEligibility.textContent = "Verify the fixed Solana DevNet network identity before managing this mint.";
+  } else if (pendingWrite) {
+    additionalMintEligibility.dataset.tone = "warning";
+    additionalMintEligibility.textContent = "Another DevNet token write is awaiting reconciliation. Additional minting is blocked until it is resolved.";
+  } else if (busy) {
+    additionalMintEligibility.dataset.tone = "neutral";
+    additionalMintEligibility.textContent = "A DevNet token operation is in progress. No second write can be prepared.";
+  } else if (!sessionCurrent) {
+    additionalMintEligibility.dataset.tone = "neutral";
+    additionalMintEligibility.textContent = "Select a live Wallet Standard DevNet account using the site's shared Wallet control. No wallet connection is requested automatically.";
+  } else if (!asset.mintAuthority) {
+    additionalMintEligibility.dataset.tone = "warning";
+    additionalMintEligibility.textContent = "This mint's authority has been revoked. Additional supply cannot be minted.";
+  } else if (asset.mintAuthority !== session.address) {
+    additionalMintEligibility.dataset.tone = "warning";
+    additionalMintEligibility.textContent = "The selected signer is not the mint's current authority. Select the wallet shown as mint authority to enable this action.";
+  } else {
+    additionalMintEligibility.dataset.tone = "success";
+    additionalMintEligibility.textContent = "The selected live DevNet signer matches this mint's currently verified mint authority. Prepare a quote before deciding whether to mint more.";
+  }
+  if (!preparedDevnetAdditionalMint || preparedDevnetAdditionalMint.status !== "prepared"
+    || preparedDevnetAdditionalMint.walletSession !== session) {
+    confirmAdditionalMintButton.disabled = true;
+  } else {
+    confirmAdditionalMintButton.disabled = !preparedDevnetAdditionalMint.quote.sufficientFunds
+      || pendingWrite || busy || !hasAuthority;
+  }
+}
+function renderAdditionalMintReview(prepared) {
+  const set = (id, value) => {
+    document.querySelector("#" + id).textContent = String(value);
+  };
+  const decimals = prepared.decimals;
+  set("additional-mint-network", "Solana DevNet · fixed endpoint verified");
+  set("additional-mint-mint", prepared.mintAddress);
+  set("additional-mint-authority", prepared.walletAddress);
+  set("additional-mint-signer", prepared.walletAddress);
+  set("additional-mint-recipient-review", prepared.recipientAddress);
+  set("additional-mint-decimals", decimals);
+  set("additional-mint-current-supply", formatSolanaTokenAmount(prepared.currentSupply.toString(), decimals));
+  set("additional-mint-amount-review", prepared.additionalAmount + " (" + prepared.additionalSupply.toString() + " base units)");
+  set("additional-mint-expected-supply", formatSolanaTokenAmount(prepared.expectedSupply.toString(), decimals));
+  set("additional-mint-ata-state", prepared.recipientAccountExisted
+    ? "Existing initialized account · no ATA rent"
+    : "New associated token account · rent required");
+  set("additional-mint-recipient-balance", formatSolanaTokenAmount(prepared.currentRecipientBalance.toString(), decimals));
+  set("additional-mint-expiry", "DevNet block " + String(prepared.lastValidBlockHeight));
+  set("additional-mint-ata-rent", formatSolFromLamports(prepared.quote.associatedTokenAccountRent));
+  set("additional-mint-fee", formatSolFromLamports(prepared.quote.networkFee));
+  set("additional-mint-wallet-balance", formatSolFromLamports(prepared.quote.walletBalance));
+  set("additional-mint-balance-status", prepared.quote.sufficientFunds
+    ? "Sufficient for the quoted rent and fee"
+    : "Insufficient · add DevNet SOL and prepare a fresh quote");
+  set("additional-mint-total", formatSolFromLamports(prepared.quote.totalRequired));
+  additionalMintReview.hidden = false;
+  renderAdditionalMintManagementGate();
+}
+async function prepareAdditionalMint() {
+  restorePendingDevnetIssuance();
+  restorePendingDevnetAdditionalMint();
+  const asset = inspectedDevnetAsset;
+  const session = devnetWalletSession;
+  if (!asset || asset.status !== "verified" || currentMode() !== "devnet"
+    || !devnetIdentityVerified || !session
+    || !devnetWalletRegistry?.isSessionCurrent(session)
+    || session !== devnetWalletSession
+    || asset.mintAuthority !== session.address) {
+    renderAdditionalMintManagementGate();
+    return;
+  }
+  if (devnetSubmissionLocked || pendingDevnetIssuance
+    || additionalMintSubmissionLocked || pendingDevnetAdditionalMint
+    || devnetCreationInProgress || additionalMintInProgress) {
+    additionalMintStatus.dataset.tone = "warning";
+    additionalMintStatus.textContent = "A previous DevNet token write is in progress or awaiting reconciliation. Do not prepare another write.";
+    return;
+  }
+  if (!hasDevnetCrossTabLockSupport() || !ensureDevnetRecoveryStorageAvailable()) {
+    additionalMintStatus.dataset.tone = "error";
+    additionalMintStatus.textContent = "This browser cannot guarantee cross-tab locking and recovery persistence. Update the browser and enable local storage before preparing a mint-management transaction.";
+    return;
+  }
+  const amount = additionalMintAmountInput.value.trim();
+  const recipientInput = additionalMintRecipientInput.value.trim();
+  const recipient = recipientInput || session.address;
+  const sequence = ++additionalMintPreparationSequence;
+  const snapshot = JSON.stringify({ mint: asset.mintAddress, amount, recipient, signer: session.address });
+  prepareAdditionalMintButton.disabled = true;
+  additionalMintReview.hidden = true;
+  preparedDevnetAdditionalMint = null;
+  additionalMintStatus.dataset.tone = "neutral";
+  additionalMintStatus.textContent = "Verifying the current mint authority, recipient token account, exact rent, network fee and signer balance. No signature or transaction is requested during preparation.";
+  try {
+    const prepared = await prepareSolanaDevnetAdditionalMint(session.client, {
+      mintAddress: asset.mintAddress,
+      recipientAddress: recipient,
+      amount
+    }, session.address);
+    prepared.walletSession = session;
+    prepared.mintInspection = asset;
+    const latestRecipient = additionalMintRecipientInput.value.trim() || session.address;
+    const latestSnapshot = JSON.stringify({
+      mint: inspectedDevnetAsset?.mintAddress,
+      amount: additionalMintAmountInput.value.trim(),
+      recipient: latestRecipient,
+      signer: devnetWalletSession?.address
+    });
+    if (sequence !== additionalMintPreparationSequence
+      || latestSnapshot !== snapshot
+      || inspectedDevnetAsset !== asset
+      || currentMode() !== "devnet"
+      || !devnetIdentityVerified
+      || devnetWalletSession !== session
+      || !devnetWalletRegistry?.isSessionCurrent(session)
+      || asset.mintAuthority !== session.address) {
+      prepared.status = "invalidated";
+      additionalMintStatus.dataset.tone = "warning";
+      additionalMintStatus.textContent = "The mint, amount, recipient, selected signer or network changed during preparation. The quote was discarded; prepare and review again.";
+      return;
+    }
+    preparedDevnetAdditionalMint = prepared;
+    renderAdditionalMintReview(prepared);
+    additionalMintStatus.dataset.tone = prepared.quote.sufficientFunds ? "success" : "warning";
+    additionalMintStatus.textContent = prepared.quote.sufficientFunds
+      ? "Mint-management transaction prepared. Review current supply, additional amount, resulting supply, recipient, rent and network fee. No wallet signature has been requested."
+      : "The signer balance is insufficient for the quoted rent and fee. Add DevNet SOL and prepare a fresh quote; the final mint action remains disabled.";
+  } catch (error) {
+    additionalMintStatus.dataset.tone = "error";
+    additionalMintStatus.textContent = error instanceof Error
+      ? error.message
+      : "The additional-mint transaction could not be prepared. No signature or transaction was requested.";
+  } finally {
+    if (sequence === additionalMintPreparationSequence) renderAdditionalMintManagementGate();
+  }
+}
+async function submitAdditionalMint() {
+  restorePendingDevnetIssuance();
+  restorePendingDevnetAdditionalMint();
+  const prepared = preparedDevnetAdditionalMint;
+  const session = prepared?.walletSession;
+  if (!prepared || prepared.status !== "prepared" || !prepared.quote.sufficientFunds
+    || !session || session !== devnetWalletSession
+    || !devnetWalletRegistry?.isSessionCurrent(session)
+    || !devnetIdentityVerified || currentMode() !== "devnet"
+    || inspectedDevnetAsset !== prepared.mintInspection
+    || inspectedDevnetAsset?.mintAuthority !== session.address
+    || devnetSubmissionLocked || pendingDevnetIssuance
+    || additionalMintSubmissionLocked || pendingDevnetAdditionalMint
+    || devnetCreationInProgress || additionalMintInProgress) {
+    renderAdditionalMintManagementGate();
+    return;
+  }
+  const currentRecipient = additionalMintRecipientInput.value.trim() || session.address;
+  if (additionalMintAmountInput.value.trim() !== prepared.additionalAmount
+    || currentRecipient !== prepared.recipientAddress) {
+    clearPreparedAdditionalMintReview("The amount or recipient no longer matches the prepared transaction. Prepare a fresh quote.");
+    return;
+  }
+  additionalMintInProgress = true;
+  confirmAdditionalMintButton.disabled = true;
+  prepareAdditionalMintButton.disabled = true;
+  additionalMintStatus.dataset.tone = "warning";
+  additionalMintStatus.textContent = "The selected live wallet will now be asked to sign the exact reviewed mintToChecked transaction. A public recovery record will be saved before RPC submission. Do not repeat the action.";
+  try {
+    const result = await withExclusiveDevnetIssuanceLock(() => executeSolanaDevnetAdditionalMint(prepared, {
+      onSigned: (record) => savePendingDevnetAdditionalMint(record),
+      isAuthorized: ({ requireRecoveryRecord = false, record } = {}) => {
+        const sessionAuthorized = currentMode() === "devnet"
+          && devnetIdentityVerified
+          && devnetWalletSession === session
+          && devnetWalletClient === session.client
+          && devnetWalletRegistry?.isSessionCurrent(session) === true
+          && inspectedDevnetAsset === prepared.mintInspection
+          && inspectedDevnetAsset?.mintAddress === prepared.mintAddress
+          && inspectedDevnetAsset?.mintAuthority === session.address
+          && session.client.payer?.address === prepared.walletAddress
+          && (additionalMintAmountInput.value.trim() === prepared.additionalAmount)
+          && ((additionalMintRecipientInput.value.trim() || session.address) === prepared.recipientAddress);
+        if (!sessionAuthorized) return false;
+        if (!requireRecoveryRecord) return true;
+        let stored;
+        try { stored = localStorage.getItem(PENDING_DEVNET_ADDITIONAL_MINT_KEY); } catch { return false; }
+        return Boolean(stored && record
+          && stored === JSON.stringify(record)
+          && pendingDevnetAdditionalMint
+          && JSON.stringify(pendingDevnetAdditionalMint) === JSON.stringify(record));
+      }
+    }));
+    if (result.status === "verified") {
+      clearPendingDevnetAdditionalMint();
+      preparedDevnetAdditionalMint = null;
+      additionalMintReview.hidden = true;
+      additionalMintStatus.dataset.tone = "success";
+      additionalMintStatus.textContent = "Success: the exact additional mint instruction is finalized, the recipient token account is verified, and current total supply is "
+        + formatSolanaTokenAmount(result.finalSupply, prepared.decimals) + ". Transaction: " + result.signature;
+      const refreshed = await inspectSolanaDevnetMint(prepared.mintAddress);
+      if (refreshed.status === "verified" && currentMode() === "devnet") {
+        renderAssetInspectionResult(refreshed);
+        assetInspectionStatus.dataset.tone = "success";
+        assetInspectionStatus.textContent = "Mint details refreshed from finalized DevNet state after additional minting.";
+      }
+    } else if (result.status === "failed") {
+      clearPendingDevnetAdditionalMint();
+      additionalMintStatus.dataset.tone = "error";
+      additionalMintStatus.textContent = "The DevNet transaction finalized with an on-chain error. No additional supply from this transaction should be treated as created. The network fee may still have been charged. Signature: " + result.signature;
+    } else if (result.status === "signed-not-submitted" && result.reason === "recovery-record-not-saved") {
+      additionalMintSubmissionLocked = false;
+      pendingDevnetAdditionalMint = null;
+      additionalMintStatus.dataset.tone = "error";
+      additionalMintStatus.textContent = "The wallet signed the transaction, but the recovery record could not be safely saved. Token Studio did not broadcast it. Enable browser local storage and prepare a fresh quote before trying again. Signature: " + result.signature;
+    } else {
+      additionalMintSubmissionLocked = Boolean(pendingDevnetAdditionalMint);
+      additionalMintStatus.dataset.tone = "warning";
+      additionalMintStatus.textContent = "The additional-mint transaction is not fully reconciled. Do not prepare another write. Use the recovery panel to check the saved signature. " + (result.signature ?? "");
+    }
+  } catch (error) {
+    if (prepared.signature || pendingDevnetAdditionalMint) {
+      additionalMintSubmissionLocked = true;
+      additionalMintStatus.dataset.tone = "warning";
+      additionalMintStatus.textContent = "A signature or recovery record exists. The transaction outcome must be reconciled before any retry. " + (error instanceof Error ? error.message : "The outcome is uncertain.");
+      additionalMintRecoveryStatus.dataset.tone = "warning";
+      additionalMintRecoveryStatus.textContent = "A mint-management transaction requires reconciliation. Check the saved signature before another action.";
+      renderAdditionalMintRecovery();
+    } else {
+      additionalMintStatus.dataset.tone = "error";
+      additionalMintStatus.textContent = error instanceof Error
+        ? error.message
+        : "The mint-management transaction was not signed or submitted.";
+      if (prepared.status !== "prepared") {
+        preparedDevnetAdditionalMint = null;
+        additionalMintReview.hidden = true;
+      }
+    }
+  } finally {
+    additionalMintInProgress = false;
+    renderAdditionalMintRecovery();
+    renderAdditionalMintManagementGate();
+    renderDevnetIssuanceGate();
+    updateDevnetCreationButton();
+  }
+}
 function clearAssetInspectionResult() {
   assetInspectionSequence += 1;
   inspectedDevnetAsset = null;
