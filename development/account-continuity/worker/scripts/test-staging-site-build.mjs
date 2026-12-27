@@ -358,6 +358,11 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(tokenComposer.includes("acknowledgeMintRevocation.checked"), "the final signing gate must preserve the mint-authority revocation acknowledgement");
   assert.ok(solanaDevnetTokenCreation.includes("INSUFFICIENT_DEVNET_BALANCE"));
   assert.ok(tokenGenerator.includes('id="review-wallet-balance"'));
+  assert.ok(tokenGenerator.includes('id="use-custom-initial-recipient"'));
+  assert.ok(tokenGenerator.includes('id="initial-recipient-address"'));
+  assert.ok(tokenGenerator.includes('id="review-recipient"'));
+  assert.ok(tokenGenerator.includes("Transaction signer · pays fees and rent"));
+  assert.ok(tokenGenerator.includes("That recipient address is public information only"));
   assert.ok(tokenGenerator.includes('id="review-balance-status"'));
   assert.ok(tokenComposer.includes("preparedDevnetCreation.quote.sufficientFunds !== true"));
   assert.ok(solanaDevnetTokenCreation.includes("getMinimumBalance"));
