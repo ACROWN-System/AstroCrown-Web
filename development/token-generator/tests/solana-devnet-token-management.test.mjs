@@ -26,6 +26,7 @@ const MINT = "11111111111111111111111111111111";
 const RECIPIENT = "11111111111111111111111111111112";
 const ATA = "11111111111111111111111111111113";
 const SIGNATURE = "1".repeat(64);
+const U64_MAX = (1n << 64n) - 1n;
 const IDENTITY = {
   verified: true,
   network: "solana-devnet",
@@ -43,39 +44,46 @@ function mintData(authority, supply = 1_000_000_000n, decimals = 6) {
   };
 }
 
-function recipientAccount(owner, amount = "250000", state = "initialized") {
+function recipientAccount(owner, {
+  amount = "250000",
+  state = "initialized",
+  mint = MINT,
+  programOwner = TOKEN_PROGRAM_ADDRESS,
+  program = "spl-token",
+  parsedType = "account",
+  decimals = 6
+} = {}) {
   return {
-    owner: TOKEN_PROGRAM_ADDRESS,
+    owner: programOwner,
     executable: false,
     data: {
-      program: "spl-token",
+      program,
       parsed: {
-        type: "account",
+        type: parsedType,
         info: {
-          mint: MINT,
+          mint,
           owner,
           state,
-          tokenAmount: { amount, decimals: 6 }
+          tokenAmount: { amount, decimals }
         }
       }
     }
   };
 }
 
-async function makeFixture({
-  recipientExists = false,
-  recipientState = "initialized",
-  balanceValues = [10_000_000_000n],
-  mintFetch,
-  identity = IDENTITY
-} = {}) {
+async function makeFixture(options = {}) {
   const payer = await generateKeyPairSigner();
-  const recipient = RECIPIENT;
+  const recipient = options.recipientAddress ?? RECIPIENT;
   const accountCalls = [];
   const rpcMethods = [];
   const events = [];
   let balanceCall = 0;
-  let disposed = false;
+  let signatureStatus = { confirmationStatus: "finalized", err: null, slot: 988 };
+  const balanceValues = options.balanceValues ?? [10_000_000_000n, 10_000_000_000n];
+  let accountValue = options.accountValue === undefined
+    ? (options.recipientExists ? recipientAccount(recipient, { state: options.recipientState ?? "initialized" }) : null)
+    : options.accountValue;
+
   const client = {
     payer,
     async getMinimumBalance(space) { return BigInt(space) * 1_000n; },
@@ -90,16 +98,22 @@ async function makeFixture({
         rpcMethods.push("getAccountInfo");
         return {
           async send() {
-            return {
-              context: { slot: 987 },
-              value: recipientExists ? recipientAccount(recipient, "250000", recipientState) : null
-            };
+            return { context: { slot: 987 }, value: accountValue };
           }
         };
       },
       getLatestBlockhash() {
         rpcMethods.push("getLatestBlockhash");
-        return { async send() { return { value: { blockhash: "11111111111111111111111111111111", lastValidBlockHeight: 123456n } }; } };
+        return {
+          async send() {
+            return {
+              value: {
+                blockhash: "11111111111111111111111111111111",
+                lastValidBlockHeight: 123456n
+              }
+            };
+          }
+        };
       },
       getFeeForMessage() {
         rpcMethods.push("getFeeForMessage");
@@ -109,7 +123,7 @@ async function makeFixture({
         rpcMethods.push("getBlockHeight");
         return { async send() { return 10n; } };
       },
-      getBalance(address) {
+      getBalance() {
         rpcMethods.push("getBalance");
         const value = balanceValues[Math.min(balanceCall, balanceValues.length - 1)];
         balanceCall += 1;
@@ -117,29 +131,44 @@ async function makeFixture({
       },
       getSignatureStatuses() {
         rpcMethods.push("getSignatureStatuses");
-        return { async send() { return { value: [{ confirmationStatus: "finalized", err: null, slot: 988 }] }; } };
+        return { async send() { return { value: [signatureStatus] }; } };
       },
       sendTransaction() {
         events.push("sendTransaction");
         rpcMethods.push("sendTransaction");
         return { async send() { return SIGNATURE; } };
       }
-    },
-    [Symbol.dispose]() { disposed = true; }
+    }
   };
-  const fetchMintImpl = mintFetch ?? (async () => ({ data: mintData(payer.address) }));
+
+  const defaultMintData = mintData(
+    options.mintAuthority === undefined ? payer.address : options.mintAuthority,
+    options.mintSupply ?? 1_000_000_000n,
+    options.decimals ?? 6
+  );
+  const fetchMintImpl = options.fetchMintImpl ?? (async () => ({ data: defaultMintData }));
   const prepared = await prepareSolanaDevnetAdditionalMint(client, {
     mintAddress: MINT,
     recipientAddress: recipient,
-    amount: "2.5"
+    amount: options.amount ?? "2.5"
   }, payer.address, {
-    verifyEndpoint: async () => identity,
+    verifyEndpoint: async () => options.identity ?? IDENTITY,
     fetchMintImpl,
     findAssociatedTokenPdaImpl: async () => [ATA, 255]
   });
+
   return {
-    payer, recipient, client, prepared, accountCalls, rpcMethods, events,
-    fetchMintImpl, isDisposed: () => disposed
+    payer,
+    recipient,
+    client,
+    prepared,
+    accountCalls,
+    rpcMethods,
+    events,
+    fetchMintImpl,
+    getAccountValue: () => accountValue,
+    setAccountValue: (value) => { accountValue = value; },
+    setSignatureStatus: (value) => { signatureStatus = value; }
   };
 }
 
@@ -155,7 +184,7 @@ test("parses additional mint amounts using exact integer units only", () => {
   assert.throws(() => parseAdditionalMintAmount("18446744073709", 6), /u64 supply limit/);
 });
 
-test("prepares mintToChecked and creates a missing recipient ATA with rent and exact fee review", async () => {
+test("prepares MintToChecked and creates a missing recipient ATA with rent and exact fee review", async () => {
   const fixture = await makeFixture();
   const prepared = fixture.prepared;
   assert.equal(prepared.status, "prepared");
@@ -190,80 +219,267 @@ test("uses an existing initialized recipient account without charging ATA rent",
 
 test("blocks revoked, foreign and frozen mint authorities or recipients", async (t) => {
   await t.test("revoked mint authority", async () => {
-    const payer = await generateKeyPairSigner();
-    await assert.rejects(
-      prepareSolanaDevnetAdditionalMint({
-        payer,
-        rpc: {},
-      }, { mintAddress: MINT, recipientAddress: RECIPIENT, amount: "1" }, payer.address, {
-        verifyEndpoint: async () => IDENTITY,
-        fetchMintImpl: async () => ({ data: mintData(null) })
-      }),
-      /authority has been revoked/
-    );
+    await assert.rejects(makeFixture({ mintAuthority: null }), /authority has been revoked/);
   });
   await t.test("different mint authority", async () => {
-    const payer = await generateKeyPairSigner();
     const other = await generateKeyPairSigner();
-    await assert.rejects(
-      prepareSolanaDevnetAdditionalMint({ payer, rpc: {} }, {
-        mintAddress: MINT, recipientAddress: RECIPIENT, amount: "1"
-      }, payer.address, {
-        verifyEndpoint: async () => IDENTITY,
-        fetchMintImpl: async () => ({ data: mintData(other.address) })
-      }),
-      /not this mint's current mint authority/
-    );
+    await assert.rejects(makeFixture({ mintAuthority: other.address }), /not this mint's current mint authority/);
   });
   await t.test("frozen recipient account", async () => {
     await assert.rejects(makeFixture({ recipientExists: true, recipientState: "frozen" }), /token account is frozen/);
   });
 });
 
-test("requires live signer match and the exact fixed DevNet identity before token reads", async (t) => {
-  const payer = await generateKeyPairSigner();
+test("requires live signer match and exact fixed DevNet identity before token reads", async (t) => {
   await t.test("signer mismatch", async () => {
+    const payer = await generateKeyPairSigner();
     const other = await generateKeyPairSigner();
     await assert.rejects(
       prepareSolanaDevnetAdditionalMint({ payer, rpc: {} }, {
         mintAddress: MINT, recipientAddress: RECIPIENT, amount: "1"
       }, other.address, { verifyEndpoint: async () => IDENTITY }),
-      /does no longer match/
+      /does not match the live Wallet Standard account/
     );
   });
   await t.test("wrong cluster", async () => {
     await assert.rejects(
-      prepareSolanaDevnetAdditionalMint({ payer, rpc: {} }, {
-        mintAddress: MINT, recipientAddress: RECIPIENT, amount: "1"
-      }, payer.address, {
-        verifyEndpoint: async () => ({ ...IDENTITY, genesisHash: "wrong-cluster" })
-      }),
+      makeFixture({ identity: { ...IDENTITY, genesisHash: "wrong-cluster" } }),
       /fixed Solana DevNet endpoint could not be verified/
     );
   });
 });
 
-test("rejects malformed recipient accounts, mint decimals, amount overflow and resulting supply overflow", async (t) => {
-  await t.test("recipient account is owned by a different mint", async () => {
-    const fixture = await makeFixture({ recipientExists: true });
-    const invalidClient = {
-      ...fixture.client,
-      rpc: {
-        ...fixture.client.rpc,
-        getAccountInfo() { return { async send() { return { value: { ...recipientAccount(RECIPIENT), owner: "OtherProgram" } }; } }; }
-      }
-    };
+test("rejects malformed recipient accounts and amount or supply overflow", async (t) => {
+  await t.test("wrong SPL program owner", async () => {
     await assert.rejects(
-      prepareSolanaDevnetAdditionalMint(invalidClient, {
-        mintAddress: MINT, recipientAddress: RECIPIENT, amount: "1"
-      }, fixture.payer.address, { verifyEndpoint: async () => IDENTITY }),
+      makeFixture({
+        recipientExists: true,
+        accountValue: {
+          ...recipientAccount(RECIPIENT),
+          owner: "OtherProgram"
+        }
+      }),
       /did not match the selected Classic SPL mint and owner/
     );
   });
-  await t.test("supply overflow", async () => {
-    const fixture = await makeFixture({
-      mintFetch: async (rpc, address) => ({ data: mintData(fixtureSigner.address, U64_MAX) })
-    }).catch(() => null);
-    assert.equal(fixture, null, "use deterministic precondition test below");
+  await t.test("wrong mint in recipient ATA", async () => {
+    await assert.rejects(
+      makeFixture({
+        recipientExists: true,
+        accountValue: recipientAccount(RECIPIENT, { mint: RECIPIENT })
+      }),
+      /did not match the selected Classic SPL mint and owner/
+    );
   });
+  await t.test("resulting supply exceeds u64", async () => {
+    await assert.rejects(
+      makeFixture({ mintSupply: U64_MAX }),
+      /resulting mint supply would exceed the SPL u64 limit/
+    );
+  });
+  await t.test("mint supply outside u64", async () => {
+    await assert.rejects(
+      makeFixture({ mintSupply: U64_MAX + 1n, amount: "1" }),
+      /current mint supply is outside the SPL u64 range/
+    );
+  });
+  await t.test("more decimal places than the mint supports", async () => {
+    await assert.rejects(makeFixture({ amount: "1.0000001" }), /decimal places/);
+  });
+});
+
+test("prepares without signing and exposes insufficient balance as a disabled quote", async () => {
+  const fixture = await makeFixture({ balanceValues: [1n] });
+  assert.equal(fixture.prepared.status, "prepared");
+  assert.equal(fixture.prepared.quote.sufficientFunds, false);
+  assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+  assert.equal(fixture.events.length, 0);
+});
+
+test("final minting requires a persisted recovery record before the RPC submission", async () => {
+  const fixture = await makeFixture();
+  const events = fixture.events;
+  let savedRecord = null;
+  let signCalls = 0;
+  const fetchMints = [
+    { data: mintData(fixture.payer.address, fixture.prepared.currentSupply) },
+    { data: mintData(fixture.payer.address, fixture.prepared.expectedSupply) }
+  ];
+  let fetchIndex = 0;
+  const result = await executeSolanaDevnetAdditionalMint(fixture.prepared, {
+    verifyEndpoint: async () => IDENTITY,
+    fetchMintImpl: async () => fetchMints[Math.min(fetchIndex++, 1)],
+    getFinalizedMintInstructionImpl: async () => ({ verified: true }),
+    signTransactionMessageWithSignersImpl: async () => {
+      signCalls += 1;
+      return { syntheticSignedTransaction: true };
+    },
+    getSignatureFromTransactionImpl: () => SIGNATURE,
+    getBase64EncodedWireTransactionImpl: () => "synthetic-base64-transaction",
+    onSigned(record) {
+      events.push("persistRecovery");
+      savedRecord = record;
+      return true;
+    },
+    isAuthorized({ requireRecoveryRecord = false, record } = {}) {
+      if (!requireRecoveryRecord) return true;
+      return Boolean(savedRecord && JSON.stringify(savedRecord) === JSON.stringify(record));
+    }
+  });
+  assert.equal(result.status, "verified");
+  assert.equal(result.signature, SIGNATURE);
+  assert.equal(result.additionalSupply, "2500000");
+  assert.equal(result.finalSupply, "1002500000");
+  assert.equal(signCalls, 1);
+  assert.ok(events.indexOf("persistRecovery") >= 0);
+  assert.ok(events.indexOf("persistRecovery") < events.indexOf("sendTransaction"));
+  assert.equal(savedRecord.action, "mint-additional-supply");
+  assert.equal(savedRecord.mintAddress, MINT);
+  assert.equal(savedRecord.recipientAddress, RECIPIENT);
+  assert.equal(fixture.rpcMethods.includes("sendTransaction"), true);
+});
+
+test("does not broadcast if the recovery record cannot be saved", async () => {
+  const fixture = await makeFixture();
+  let signCalls = 0;
+  const result = await executeSolanaDevnetAdditionalMint(fixture.prepared, {
+    verifyEndpoint: async () => IDENTITY,
+    fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, fixture.prepared.currentSupply) }),
+    signTransactionMessageWithSignersImpl: async () => {
+      signCalls += 1;
+      return { syntheticSignedTransaction: true };
+    },
+    getSignatureFromTransactionImpl: () => SIGNATURE,
+    onSigned() { return false; },
+    isAuthorized() { return true; }
+  });
+  assert.equal(result.status, "signed-not-submitted");
+  assert.equal(result.reason, "recovery-record-not-saved");
+  assert.equal(signCalls, 1);
+  assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+});
+
+test("does not broadcast when the live session changes after recovery persistence", async () => {
+  const fixture = await makeFixture();
+  let saved = false;
+  const result = await executeSolanaDevnetAdditionalMint(fixture.prepared, {
+    verifyEndpoint: async () => IDENTITY,
+    fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, fixture.prepared.currentSupply) }),
+    signTransactionMessageWithSignersImpl: async () => ({ syntheticSignedTransaction: true }),
+    getSignatureFromTransactionImpl: () => SIGNATURE,
+    onSigned() { saved = true; return true; },
+    isAuthorized({ requireRecoveryRecord = false } = {}) {
+      return requireRecoveryRecord ? false : true;
+    }
+  });
+  assert.equal(saved, true);
+  assert.equal(result.status, "signed-not-submitted");
+  assert.equal(result.reason, "session-changed");
+  assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+});
+
+test("does not sign after mint authority or supply changes following quote", async (t) => {
+  await t.test("authority changed", async () => {
+    const fixture = await makeFixture();
+    let signCalls = 0;
+    await assert.rejects(
+      executeSolanaDevnetAdditionalMint(fixture.prepared, {
+        verifyEndpoint: async () => IDENTITY,
+        fetchMintImpl: async () => ({ data: mintData(null, fixture.prepared.currentSupply) }),
+        signTransactionMessageWithSignersImpl: async () => { signCalls += 1; return {}; },
+        isAuthorized() { return true; },
+        onSigned() { return true; }
+      }),
+      /mint authority, decimals or total supply changed/
+    );
+    assert.equal(signCalls, 0);
+    assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+  });
+  await t.test("supply changed", async () => {
+    const fixture = await makeFixture();
+    let signCalls = 0;
+    await assert.rejects(
+      executeSolanaDevnetAdditionalMint(fixture.prepared, {
+        verifyEndpoint: async () => IDENTITY,
+        fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, fixture.prepared.currentSupply + 1n) }),
+        signTransactionMessageWithSignersImpl: async () => { signCalls += 1; return {}; },
+        isAuthorized() { return true; },
+        onSigned() { return true; }
+      }),
+      /mint authority, decimals or total supply changed/
+    );
+    assert.equal(signCalls, 0);
+    assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+  });
+});
+
+test("does not sign when the wallet balance falls after the quote", async () => {
+  const fixture = await makeFixture({ balanceValues: [10_000_000_000n, 0n] });
+  let signCalls = 0;
+  await assert.rejects(
+    executeSolanaDevnetAdditionalMint(fixture.prepared, {
+      verifyEndpoint: async () => IDENTITY,
+      fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, fixture.prepared.currentSupply) }),
+      signTransactionMessageWithSignersImpl: async () => { signCalls += 1; return {}; },
+      isAuthorized() { return true; },
+      onSigned() { return true; }
+    }),
+    (error) => error.code === "INSUFFICIENT_DEVNET_BALANCE"
+  );
+  assert.equal(signCalls, 0);
+  assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+});
+
+test("wallet rejection is retryable and produces no recovery record or broadcast", async () => {
+  const fixture = await makeFixture();
+  let persisted = false;
+  await assert.rejects(
+    executeSolanaDevnetAdditionalMint(fixture.prepared, {
+      verifyEndpoint: async () => IDENTITY,
+      fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, fixture.prepared.currentSupply) }),
+      signTransactionMessageWithSignersImpl: async () => { throw new Error("User rejected the request"); },
+      isAuthorized() { return true; },
+      onSigned() { persisted = true; return true; }
+    }),
+    /User rejected the request/
+  );
+  assert.equal(fixture.prepared.status, "prepared");
+  assert.equal(persisted, false);
+  assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+});
+
+test("reconciles a finalized saved mint instruction without creating or signing a transaction", async () => {
+  const fixture = await makeFixture();
+  const record = {
+    version: 1,
+    action: "mint-additional-supply",
+    network: "solana-devnet",
+    signature: SIGNATURE,
+    mintAddress: MINT,
+    recipientAddress: RECIPIENT,
+    associatedTokenAddress: ATA,
+    signerAddress: fixture.payer.address,
+    decimals: 6,
+    currentSupply: "1000000000",
+    additionalSupply: "2500000",
+    expectedSupply: "1002500000",
+    lastValidBlockHeight: "123456"
+  };
+  const result = await inspectSolanaDevnetAdditionalMintSubmission(record, {
+    verifyEndpoint: async () => IDENTITY,
+    createClientImpl: () => fixture.client,
+    getFinalizedMintInstructionImpl: async () => ({ verified: true }),
+    fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, 1_050_000_000n) })
+  });
+  assert.equal(result.status, "verified");
+  assert.equal(result.additionalSupply, "2500000");
+  assert.equal(result.finalSupply, "1050000000");
+  assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+});
+
+test("rejects malformed additional-mint recovery records before network access", async () => {
+  await assert.rejects(
+    inspectSolanaDevnetAdditionalMintSubmission({ action: "mint-additional-supply" }),
+    /recovery record is invalid/
+  );
 });
