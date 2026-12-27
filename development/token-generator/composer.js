@@ -1763,7 +1763,7 @@ function loadSelectedTokenAsset() {
     assetMintAddressInput.value = asset.mintAddress;
     clearAssetInspectionResult();
     assetInspectionStatus.dataset.tone = "neutral";
-    assetInspectionStatus.textContent = "Loaded the saved public mint reference. Press Inspect on Solana DevNet to fetch fresh finalized chain state.";
+    assetInspectionStatus.textContent = "Loaded the saved public mint reference. Inspect again on Solana DevNet to fetch fresh finalized chain state.";
   } catch (error) {
     assetInspectionStatus.dataset.tone = "error";
     assetInspectionStatus.textContent = error instanceof Error ? error.message : "The saved token reference could not be loaded.";
