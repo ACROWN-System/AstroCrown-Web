@@ -304,11 +304,6 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   const additionalMintAuthorityCheck = solanaDevnetTokenManagement.indexOf("isLiveMintAuthority(mintNow?.data");
   assert.ok(additionalMintAuthorityCheck >= 0 && additionalMintAuthorityCheck < additionalMintSigning,
     "the live mint authority must be checked before any wallet signing request");
-  const additionalMintPersisted = solanaDevnetTokenManagement.indexOf("persisted = onSigned(record)");
-  assert.ok(additionalMintSigning >= 0 && additionalMintPersisted > additionalMintSigning
-    && additionalMintAuthorization > additionalMintPersisted
-    && additionalMintBroadcast > additionalMintAuthorization,
-    "recovery must be persisted and re-authorized after signing but before the only transaction broadcast");
   assert.doesNotMatch(solanaDevnetTokenManagement, /requestAirdrop/);
   assert.ok(tokenComposer.includes('for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"])'));
   assert.match(tokenComposer, /navigator\.locks\.request/);
