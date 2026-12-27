@@ -15,6 +15,15 @@ import {
   isDevnetIssuanceRecoveryAuthorized
 } from "./solana-devnet-token-creation.mjs";
 import { buildSolanaSourcePreview } from "./source-preview.mjs";
+import { inspectSolanaDevnetMint, formatSolanaTokenAmount } from "./solana-devnet-asset-inspector.mjs";
+import {
+  deleteTokenStudioAsset,
+  exportTokenStudioAssetLibrary,
+  importTokenStudioAssetLibrary,
+  listTokenStudioAssets,
+  saveTokenStudioAsset,
+  TOKEN_STUDIO_ASSETS_STORAGE_KEY
+} from "./asset-workspace.mjs";
 import { initializeSharedSiteHeader } from "./site-header.mjs";
 import {
   deleteTokenStudioProject,
@@ -97,6 +106,17 @@ const deleteProjectButton = document.querySelector("#delete-project-button");
 const exportProjectButton = document.querySelector("#export-project-button");
 const importProjectInput = document.querySelector("#import-project-input");
 const saveStatus = document.querySelector("#save-status");
+const assetMintAddressInput = document.querySelector("#asset-mint-address");
+const savedTokenAssetsSelect = document.querySelector("#saved-token-assets");
+const inspectTokenAssetButton = document.querySelector("#inspect-token-asset");
+const saveTokenAssetButton = document.querySelector("#save-token-asset");
+const openTokenAssetButton = document.querySelector("#open-token-asset");
+const deleteTokenAssetButton = document.querySelector("#delete-token-asset");
+const exportTokenAssetsButton = document.querySelector("#export-token-assets");
+const importTokenAssetsInput = document.querySelector("#import-token-assets");
+const assetInspectionStatus = document.querySelector("#asset-inspection-status");
+const assetInspectionResult = document.querySelector("#asset-inspection-result");
+const assetExplorerLink = document.querySelector("#asset-explorer-link");
 const preferredDomainInput = document.querySelector("#preferred-domain");
 const domainConfig = document.querySelector("#domain-config");
 const verifyDevnetButton = document.querySelector("#verify-devnet-button");
@@ -127,6 +147,8 @@ const LOCAL_SAVE_KEY = "astrocrown.token-generator.configuration.v1";
 const VERIFIED_SERVICE_PRICE_BOOK = Object.freeze({});
 
 let activeLocalProjectId = null;
+let inspectedDevnetAsset = null;
+let assetInspectionSequence = 0;
 let currentPlan = null;
 let activeStep = -1;
 let playbackTimer = null;
@@ -1580,6 +1602,209 @@ function renderSavedProjects() {
   deleteProjectButton.disabled = !hasSelection;
   exportProjectButton.disabled = !hasSelection;
 }
+function renderSavedTokenAssets() {
+  let assets;
+  try {
+    assets = listTokenStudioAssets(window.localStorage);
+  } catch (error) {
+    assetInspectionStatus.dataset.tone = "error";
+    assetInspectionStatus.textContent = error instanceof Error
+      ? error.message
+      : "The local token asset references could not be read.";
+    assets = [];
+  }
+  const previous = savedTokenAssetsSelect.value;
+  savedTokenAssetsSelect.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = assets.length
+    ? "Select a saved DevNet mint reference"
+    : "No saved token references in this browser";
+  savedTokenAssetsSelect.append(placeholder);
+  for (const asset of assets) {
+    const option = document.createElement("option");
+    option.value = asset.id;
+    option.textContent = asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8) + " · Solana DevNet";
+    savedTokenAssetsSelect.append(option);
+  }
+  if (assets.some((asset) => asset.id === previous)) savedTokenAssetsSelect.value = previous;
+  const hasSelection = Boolean(savedTokenAssetsSelect.value);
+  openTokenAssetButton.disabled = !hasSelection;
+  deleteTokenAssetButton.disabled = !hasSelection;
+  exportTokenAssetsButton.disabled = assets.length === 0;
+  saveTokenAssetButton.disabled = inspectedDevnetAsset?.status !== "verified"
+    || assets.some((asset) => asset.mintAddress === inspectedDevnetAsset.mintAddress);
+}
+function setAssetInspectionText(id, value) {
+  const element = document.querySelector("#" + id);
+  if (element) element.textContent = value === null || value === undefined || value === "" ? "Not available" : String(value);
+}
+function clearAssetInspectionResult() {
+  inspectedDevnetAsset = null;
+  assetInspectionResult.hidden = true;
+  saveTokenAssetButton.disabled = true;
+  assetExplorerLink.hidden = true;
+}
+function renderAssetInspectionResult(asset) {
+  setAssetInspectionText("asset-network", "Solana DevNet · finalized commitment");
+  setAssetInspectionText("asset-mint", asset.mintAddress);
+  setAssetInspectionText("asset-program", asset.programAddress);
+  setAssetInspectionText("asset-supply", formatSolanaTokenAmount(asset.supplyBaseUnits, asset.decimals));
+  setAssetInspectionText("asset-decimals", asset.decimals);
+  setAssetInspectionText("asset-mint-authority", asset.mintAuthority ?? "None · revoked");
+  setAssetInspectionText("asset-freeze-authority", asset.freezeAuthority ?? "None");
+  const metadata = asset.metadata;
+  setAssetInspectionText("asset-metadata-status", {
+    verified: "Verified against the Metaplex metadata account",
+    missing: "No Metaplex metadata account found",
+    unreadable: "Metadata account exists but could not be decoded",
+    mismatch: "Metadata mint address did not match this mint"
+  }[metadata.status] ?? "Unknown");
+  setAssetInspectionText("asset-name", metadata.status === "verified" ? metadata.name : "Not verified");
+  setAssetInspectionText("asset-symbol", metadata.status === "verified" ? metadata.symbol : "Not verified");
+  setAssetInspectionText("asset-update-authority", metadata.status === "verified" ? metadata.updateAuthority : "Not verified");
+  setAssetInspectionText("asset-mutable", metadata.status === "verified" ? (metadata.mutable ? "Mutable" : "Immutable") : "Not verified");
+  setAssetInspectionText("asset-slot", asset.slot);
+  setAssetInspectionText("asset-checked-at", new Date(asset.checkedAt).toLocaleString());
+  const uri = metadata.status === "verified" && metadata.uri
+    ? "On-chain metadata URI: " + metadata.uri
+    : "No verified metadata URI is available.";
+  document.querySelector("#asset-metadata-uri").textContent = uri;
+  assetExplorerLink.href = asset.explorerUrl;
+  assetExplorerLink.hidden = false;
+  assetInspectionResult.hidden = false;
+  inspectedDevnetAsset = asset;
+  renderSavedTokenAssets();
+}
+async function inspectTokenAsset() {
+  const address = assetMintAddressInput.value.trim();
+  if (currentMode() !== "devnet") {
+    assetInspectionStatus.dataset.tone = "warning";
+    assetInspectionStatus.textContent = "Select Solana DevNet in Step 1 before inspecting a DevNet mint. No chain request was made.";
+    clearAssetInspectionResult();
+    return;
+  }
+  if (!isValidSolanaPublicKey(address)) {
+    assetInspectionStatus.dataset.tone = "warning";
+    assetInspectionStatus.textContent = "Enter a valid 32-byte Solana mint address in Base58.";
+    clearAssetInspectionResult();
+    assetMintAddressInput.focus();
+    return;
+  }
+  const sequence = ++assetInspectionSequence;
+  clearAssetInspectionResult();
+  inspectTokenAssetButton.disabled = true;
+  assetInspectionStatus.dataset.tone = "neutral";
+  assetInspectionStatus.textContent = "Verifying the fixed Solana DevNet identity, then reading finalized mint and metadata state. No wallet or signature is requested.";
+  try {
+    const result = await inspectSolanaDevnetMint(address);
+    if (sequence !== assetInspectionSequence) return;
+    if (result.status === "verified") {
+      renderAssetInspectionResult(result);
+      assetInspectionStatus.dataset.tone = "success";
+      assetInspectionStatus.textContent = "Mint verified from Solana DevNet finalized state at slot " + result.slot + ". The metadata status is shown separately.";
+    } else if (result.status === "not-found") {
+      assetInspectionStatus.dataset.tone = "warning";
+      assetInspectionStatus.textContent = "No account exists at that address on Solana DevNet. No token details are available.";
+    } else if (result.status === "unsupported-program") {
+      assetInspectionStatus.dataset.tone = "warning";
+      assetInspectionStatus.textContent = "This address belongs to a different token program. This first inspector supports Classic SPL Token only; no unsupported data was decoded.";
+    } else if (result.status === "not-initialized") {
+      assetInspectionStatus.dataset.tone = "warning";
+      assetInspectionStatus.textContent = "A Classic SPL mint account exists, but it is not initialized. It is not shown as a verified token.";
+    } else {
+      assetInspectionStatus.dataset.tone = "warning";
+      assetInspectionStatus.textContent = "The account at this address is not a valid initialized Classic SPL mint.";
+    }
+  } catch (error) {
+    if (sequence !== assetInspectionSequence) return;
+    assetInspectionStatus.dataset.tone = "error";
+    assetInspectionStatus.textContent = error instanceof Error
+      ? error.message
+      : "The Solana DevNet asset inspection failed. No cached chain values are being shown.";
+  } finally {
+    if (sequence === assetInspectionSequence) inspectTokenAssetButton.disabled = false;
+  }
+}
+function saveInspectedTokenAsset() {
+  if (inspectedDevnetAsset?.status !== "verified") return;
+  try {
+    const saved = saveTokenStudioAsset(window.localStorage, {
+      network: "solana-devnet",
+      mintAddress: inspectedDevnetAsset.mintAddress
+    });
+    renderSavedTokenAssets();
+    savedTokenAssetsSelect.value = saved.id;
+    assetInspectionStatus.dataset.tone = "success";
+    assetInspectionStatus.textContent = "Saved this public DevNet mint reference in this browser. Chain details are not cached; inspect it again to refresh.";
+  } catch (error) {
+    assetInspectionStatus.dataset.tone = "error";
+    assetInspectionStatus.textContent = error instanceof Error ? error.message : "The local token reference could not be saved.";
+  }
+}
+function loadSelectedTokenAsset() {
+  try {
+    const asset = listTokenStudioAssets(window.localStorage).find((item) => item.id === savedTokenAssetsSelect.value);
+    if (!asset) throw new Error("Select a saved token reference first.");
+    assetMintAddressInput.value = asset.mintAddress;
+    clearAssetInspectionResult();
+    assetInspectionStatus.dataset.tone = "neutral";
+    assetInspectionStatus.textContent = "Loaded the saved public mint reference. Press Inspect on Solana DevNet to fetch fresh finalized chain state.";
+  } catch (error) {
+    assetInspectionStatus.dataset.tone = "error";
+    assetInspectionStatus.textContent = error instanceof Error ? error.message : "The saved token reference could not be loaded.";
+  }
+}
+function removeSelectedTokenAsset() {
+  try {
+    const asset = listTokenStudioAssets(window.localStorage).find((item) => item.id === savedTokenAssetsSelect.value);
+    if (!asset) throw new Error("Select a saved token reference first.");
+    if (!window.confirm("Remove this public mint reference from this browser? The on-chain token and all wallet data remain unchanged.")) return;
+    deleteTokenStudioAsset(window.localStorage, asset.id);
+    renderSavedTokenAssets();
+    assetInspectionStatus.dataset.tone = "success";
+    assetInspectionStatus.textContent = "Removed the local reference only. No on-chain token or wallet data was changed.";
+  } catch (error) {
+    assetInspectionStatus.dataset.tone = "error";
+    assetInspectionStatus.textContent = error instanceof Error ? error.message : "The local token reference could not be removed.";
+  }
+}
+function exportTokenAssets() {
+  try {
+    const contents = exportTokenStudioAssetLibrary(window.localStorage);
+    const blob = new Blob([contents], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "astrocrown-token-asset-references.json";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    assetInspectionStatus.dataset.tone = "success";
+    assetInspectionStatus.textContent = "Exported the public mint-address reference list. No on-chain token details, wallet credentials or secrets are included.";
+  } catch (error) {
+    assetInspectionStatus.dataset.tone = "error";
+    assetInspectionStatus.textContent = error instanceof Error ? error.message : "The asset-reference list could not be exported.";
+  }
+}
+async function importTokenAssets(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > 32768) throw new Error("The asset-reference archive exceeds the 32 KB import limit.");
+    const imported = importTokenStudioAssetLibrary(window.localStorage, await file.text());
+    renderSavedTokenAssets();
+    assetInspectionStatus.dataset.tone = "success";
+    assetInspectionStatus.textContent = "Imported " + imported.added.length + " new public mint reference(s). Inspect each reference to retrieve fresh finalized chain state.";
+  } catch (error) {
+    assetInspectionStatus.dataset.tone = "error";
+    assetInspectionStatus.textContent = error instanceof Error ? error.message : "The asset-reference list could not be imported.";
+  } finally {
+    importTokenAssetsInput.value = "";
+  }
+}
+
 function saveLocally() {
   try {
     const project = saveTokenStudioProject(window.localStorage, {
@@ -1697,6 +1922,10 @@ modeInputs.forEach((input) => input.addEventListener("change", () => { resetMain
 verifyMainnetButton.addEventListener("click", verifySelectedMainnet);
 verifyDevnetButton.addEventListener("click", verifySelectedDevnet);
 window.addEventListener("storage", (event) => {
+  if (event.storageArea === window.localStorage && event.key === TOKEN_STUDIO_ASSETS_STORAGE_KEY) {
+    renderSavedTokenAssets();
+    return;
+  }
   if (event.storageArea === window.localStorage && event.key === TOKEN_STUDIO_PROJECTS_STORAGE_KEY) {
     renderSavedProjects();
     return;
@@ -1753,6 +1982,22 @@ openProjectButton.addEventListener("click", openSelectedProject);
 deleteProjectButton.addEventListener("click", deleteSelectedProject);
 exportProjectButton.addEventListener("click", exportSelectedProject);
 importProjectInput.addEventListener("change", importLocalProject);
+inspectTokenAssetButton.addEventListener("click", inspectTokenAsset);
+assetMintAddressInput.addEventListener("input", () => {
+  clearAssetInspectionResult();
+  assetInspectionStatus.dataset.tone = "neutral";
+  assetInspectionStatus.textContent = "Mint address changed. Inspect again to fetch current finalized chain state.";
+});
+saveTokenAssetButton.addEventListener("click", saveInspectedTokenAsset);
+openTokenAssetButton.addEventListener("click", loadSelectedTokenAsset);
+deleteTokenAssetButton.addEventListener("click", removeSelectedTokenAsset);
+exportTokenAssetsButton.addEventListener("click", exportTokenAssets);
+importTokenAssetsInput.addEventListener("change", importTokenAssets);
+savedTokenAssetsSelect.addEventListener("change", () => {
+  const selected = Boolean(savedTokenAssetsSelect.value);
+  openTokenAssetButton.disabled = !selected;
+  deleteTokenAssetButton.disabled = !selected;
+});
 guidedPreviousButton.addEventListener("click", () => moveGuidedStep(guidedCurrentStep - 1));
 guidedNextButton.addEventListener("click", () => moveGuidedStep(guidedCurrentStep + 1));
 guidedNavButtons.forEach((button) => {
@@ -1771,6 +2016,7 @@ savedProjectsSelect.addEventListener("change", () => {
 initializeSharedSiteHeader();
 setGuidedStep(1);
 renderSavedProjects();
+renderSavedTokenAssets();
 restoreLocalSnapshot();
 restorePendingDevnetIssuance();
 resetMainnetIdentityCheck();
