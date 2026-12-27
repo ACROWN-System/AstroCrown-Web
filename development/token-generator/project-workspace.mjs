@@ -63,14 +63,18 @@ function validateSnapshot(snapshot) {
 
   const token = snapshot.token;
   if (!isRecord(token)) throw new Error("The project token configuration is missing.");
-  const textFields = ["name", "symbol", "initialSupply", "mintAuthorityPolicy", "freezeAuthority", "metadataUri"];
-  for (const field of textFields) {
-    if (typeof token[field] !== "string" || token[field].length > (field === "metadataUri" ? 200 : 256)) {
+  const fieldLimits = {
+    name: 32,
+    symbol: 10,
+    initialSupply: 256,
+    mintAuthorityPolicy: 64,
+    freezeAuthority: 64,
+    metadataUri: 200
+  };
+  for (const [field, limit] of Object.entries(fieldLimits)) {
+    if (typeof token[field] !== "string" || token[field].length > limit) {
       throw new Error("The project contains an invalid token field: " + field + ".");
     }
-  }
-  if (token.name.trim().length === 0 || token.symbol.trim().length === 0 || token.initialSupply.trim().length === 0) {
-    throw new Error("The project name, symbol and initial supply must not be empty.");
   }
   if (!Number.isInteger(token.decimals) || token.decimals < 0 || token.decimals > 9) {
     throw new Error("The project decimals are outside the supported Solana draft range.");
@@ -82,14 +86,6 @@ function validateSnapshot(snapshot) {
   if (token.network !== NETWORK_BY_MODE[snapshot.mode]) {
     throw new Error("The selected mode and network do not match.");
   }
-  if (token.metadataUri) {
-    let uri;
-    try { uri = new URL(token.metadataUri); } catch { throw new Error("The project metadata URI is invalid."); }
-    if (uri.protocol !== "https:" || uri.username || uri.password) {
-      throw new Error("The project metadata URI must use HTTPS without embedded credentials.");
-    }
-  }
-
   let declaredPrice = null;
   if (snapshot.declaredPrice !== null) {
     if (!isRecord(snapshot.declaredPrice)
