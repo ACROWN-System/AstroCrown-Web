@@ -18,7 +18,6 @@ const mintInspection = Object.freeze({
   mintAddress: MINT,
   programAddress: TOKEN_PROGRAM_ADDRESS,
   initialized: true,
-  supplyBaseUnits: "1", // Deliberately stale lower snapshot: owner balance must not be bounded by prior supply.
   decimals: 6
 });
 const identity = {
@@ -166,11 +165,6 @@ test("validates owner and requires a previously verified DevNet mint before any 
     inspectSolanaDevnetOwnerTokenBalance(OWNER, { ...mintInspection, initialized: false }, fixture.options),
     /Inspect and verify a Classic SPL mint/
   );
-  assert.equal(
-    await inspectSolanaDevnetOwnerTokenBalance(OWNER, { ...mintInspection, supplyBaseUnits: "18446744073709551616" }, fixture.options).then(result => result.status),
-    "zero-balance",
-    "the balance lookup does not rely on a stale or unused cached mint-supply value"
-  );
   assert.deepEqual(fixture.calls, []);
   assert.equal(fixture.wasDisposed(), false);
 });
@@ -225,7 +219,7 @@ test("rejects malformed or unsupported parsed token-account responses", async (t
   }
 });
 
-test("rejects duplicate account records and balances greater than verified mint supply", async (t) => {
+test("rejects duplicate account records and individual amounts beyond SPL u64", async (t) => {
   await t.test("duplicate public key", async () => {
     const duplicate = tokenAccount(ACCOUNT_A, { amount: "1" });
     const fixture = createFixture({ value: [duplicate, duplicate] });
@@ -234,11 +228,11 @@ test("rejects duplicate account records and balances greater than verified mint 
       /duplicate token-account address/
     );
   });
-  await t.test("balance exceeds mint supply", async () => {
-    const fixture = createFixture({ value: [tokenAccount(ACCOUNT_A, { amount: "1000000001" })] });
+  await t.test("individual account exceeds SPL u64", async () => {
+    const fixture = createFixture({ value: [tokenAccount(ACCOUNT_A, { amount: "18446744073709551616" })] });
     await assert.rejects(
       inspectSolanaDevnetOwnerTokenBalance(OWNER, mintInspection, fixture.options),
-      /exceeds the verified mint supply/
+      /exceeds the SPL u64 limit/
     );
   });
 });
