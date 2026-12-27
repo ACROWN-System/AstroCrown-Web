@@ -1455,8 +1455,13 @@ function setGuidedStep(step, focusPanel = false) {
   guidedPreviousButton.disabled = step === 1;
   guidedNextButton.hidden = step === GUIDED_STEP_DETAILS.length;
   guidedNextButton.textContent = step === 5 ? "Review token" : "Continue";
-  const workspace = document.querySelector(".workspace");
-  workspace?.classList.toggle("guided-single-column", step !== 6);
+  const workspace = document.querySelector("#guided-workspace");
+  if (workspace) {
+    workspace.hidden = ![3, 4, 6].includes(step);
+    workspace.classList.toggle("guided-single-column", step !== 6);
+  }
+  const configurationCard = document.querySelector("#configuration-card");
+  if (configurationCard) configurationCard.hidden = ![3, 4].includes(step);
   if (focusPanel) {
     const panel = guidedStepPanels.find((item) => Number(item.dataset.guidedStepPanel) === step);
     const heading = panel?.querySelector("h2, h3");
