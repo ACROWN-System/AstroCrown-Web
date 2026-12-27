@@ -10,6 +10,7 @@ import {
   getBase64EncodedWireTransaction,
   signTransactionMessageWithSigners
 } from "@solana/kit";
+import { isValidSolanaPublicKey } from "./solana-token-config.mjs";
 import {
   getCreateAccountInstruction
 } from "@solana-program/system";
@@ -155,6 +156,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
   const payer = requireConnectedWallet(client, expectedWalletAddress);
   const walletAddress = payer.address;
   const config = validation.config;
+  const recipientAddress = config.initialRecipientAddress || walletAddress;
   const supply = BigInt(validation.supply.baseUnits);
 
   const mintSigner = await generateKeyPairSigner();
@@ -199,14 +201,14 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
   let associatedTokenAddress = null;
   if (supply > 0n) {
     [associatedTokenAddress] = await findAssociatedTokenPda({
-      owner: walletAddress,
+      owner: recipientAddress,
       tokenProgram: TOKEN_PROGRAM_ADDRESS,
       mint: mintSigner.address
     });
     instructions.push(await getCreateAssociatedTokenIdempotentInstructionAsync({
       payer: payer,
       ata: associatedTokenAddress,
-      owner: walletAddress,
+      owner: recipientAddress,
       mint: mintSigner.address,
       tokenProgram: TOKEN_PROGRAM_ADDRESS
     }));
@@ -259,6 +261,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
     status: "prepared",
     client,
     walletAddress,
+    recipientAddress,
     config,
     supply,
     mintSigner,
@@ -299,7 +302,7 @@ async function waitForFinalized(client, signature) {
 }
 
 async function verifyCreatedToken(prepared) {
-  const { client, config, mintAddress, walletAddress, associatedTokenAddress, supply } = prepared;
+  const { client, config, mintAddress, walletAddress, recipientAddress, associatedTokenAddress, supply } = prepared;
   const [mintAccount, metadataAddress] = await Promise.all([
     fetchMint(client.rpc, mintAddress, { commitment: "finalized" }),
     findMetadataPda({ mint: mintAddress })
@@ -323,7 +326,7 @@ async function verifyCreatedToken(prepared) {
   if (supply > 0n) {
     tokenAccount = await fetchToken(client.rpc, associatedTokenAddress, { commitment: "finalized" });
     checks.recipientMint = tokenAccount.data.mint === mintAddress;
-    checks.recipientOwner = tokenAccount.data.owner === walletAddress;
+    checks.recipientOwner = tokenAccount.data.owner === recipientAddress;
     checks.recipientSupply = BigInt(tokenAccount.data.amount) === supply;
   }
   return {
@@ -331,6 +334,7 @@ async function verifyCreatedToken(prepared) {
     checks,
     metadataAddress: metadataAddress[0],
     associatedTokenAddress,
+    recipientAddress,
     mintSupply: BigInt(mintAccount.data.supply).toString()
   };
 }
@@ -392,7 +396,7 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
       mintAddress: prepared.mintAddress,
       lastValidBlockHeight: String(prepared.lastValidBlockHeight),
       network: "solana-devnet",
-      expected: { walletAddress: prepared.walletAddress, config: prepared.config }
+      expected: { walletAddress: prepared.walletAddress, recipientAddress: prepared.recipientAddress, config: prepared.config }
     }) === true;
   } catch {
     recoverySaved = false;
@@ -500,6 +504,11 @@ export async function inspectSolanaDevnetSubmission(record) {
     ...expectedConfig,
     network: "solana-devnet"
   });
+  const configuredRecipientAddress = validation.config.initialRecipientAddress || expected.walletAddress;
+  const recipientAddress = expected.recipientAddress ?? configuredRecipientAddress;
+  if (!isValidSolanaPublicKey(recipientAddress) || recipientAddress !== configuredRecipientAddress) {
+    throw new Error("The saved initial recipient address is invalid or does not match the token configuration.");
+  }
   const expectedSupply = BigInt(validation.supply.baseUnits);
   const identity = await verifySolanaDevnetEndpoint();
   if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
@@ -573,13 +582,13 @@ export async function inspectSolanaDevnetSubmission(record) {
     let associatedTokenAddress = null;
     if (expectedSupply > 0n) {
       [associatedTokenAddress] = await findAssociatedTokenPda({
-        owner: expected.walletAddress,
+        owner: recipientAddress,
         tokenProgram: TOKEN_PROGRAM_ADDRESS,
         mint: mintAddress
       });
       const tokenAccount = await fetchToken(client.rpc, associatedTokenAddress, { commitment: "finalized" });
       checks.recipientMint = tokenAccount.data.mint === mintAddress;
-      checks.recipientOwner = tokenAccount.data.owner === expected.walletAddress;
+      checks.recipientOwner = tokenAccount.data.owner === recipientAddress;
       checks.recipientSupply = BigInt(tokenAccount.data.amount) === expectedSupply;
     }
     const verified = Object.values(checks).every(Boolean);
@@ -590,6 +599,7 @@ export async function inspectSolanaDevnetSubmission(record) {
       slot: status.slot,
       checks,
       associatedTokenAddress,
+      recipientAddress,
       metadataAddress: metadataAddress[0],
       mintSupply: BigInt(mintAccount.data.supply).toString()
     };
