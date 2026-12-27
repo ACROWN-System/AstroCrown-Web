@@ -326,6 +326,43 @@ def main() -> int:
                 print("Browser console errors: " + json.dumps(browser_console_errors), file=sys.stderr, flush=True)
                 raise
 
+            # Token Studio uses the canonical navigation and the same Account/Wallet dialog runtime.
+            header = page.locator(".site-header")
+            assert header.is_visible()
+            assert page.locator("#header-mode").is_visible()
+
+            markets_trigger = page.locator('[data-menu="markets-menu"]')
+            markets_panel = page.locator("#markets-menu")
+            markets_trigger.click()
+            assert markets_panel.is_visible()
+            assert markets_trigger.get_attribute("aria-expanded") == "true"
+            page.keyboard.press("Escape")
+            page.wait_for_function(
+                "() => !document.querySelector('#markets-menu')?.closest('.menu-slot')?.classList.contains('is-open')"
+            )
+            assert markets_trigger.get_attribute("aria-expanded") == "false"
+
+            account_button = page.locator("#open-account-dialog")
+            account_button.click()
+            page.wait_for_function("() => document.querySelector('#account-dialog')?.open === true")
+            assert page.locator("#account-dialog").is_visible()
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            page.locator("#account-dialog-close").click()
+            page.wait_for_function("() => document.querySelector('#account-dialog')?.open === false")
+
+            wallet_button = page.locator("#wallet-connect-trigger")
+            wallet_button.click()
+            page.wait_for_function("() => document.querySelector('#account-dialog')?.open === true")
+            assert page.locator("#account-dialog-context").inner_text() == "Connect your wallet"
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0, (
+                "Opening the shared Wallet dialog must not connect a provider automatically."
+            )
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            page.locator("#account-dialog-close").click()
+            page.wait_for_function("() => document.querySelector('#account-dialog')?.open === false")
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            record("Token Studio shares the canonical navigation, Account dialog and Wallet dialog; opening either dialog does not trigger a wallet connection or signature.")
+
             # Compatibility filtering follows the actual Metaplex token standard.
             # The default six-decimal Fungible profile must not offer animation_url.
             decimals = page.locator("#token-decimals")
