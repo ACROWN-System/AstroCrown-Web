@@ -220,7 +220,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /astro-page-environment" content="STAGING"/);
   assert.match(tokenGenerator, /STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED/);
   assert.match(tokenGenerator, /"environment":"STAGING"/);
-  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-27-v9"/);
+  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-27-v10"/);
   assert.match(tokenGenerator, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(tokenGenerator, /SIGNATURE AFTER FINAL REVIEW/);
   assert.match(tokenGenerator, /An existing Wallet Standard account is reused for DevNet preparation/i);
@@ -232,6 +232,9 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /Save configuration locally/);
   assert.match(tokenGenerator, /price pending/i);
   const stagedTokenConfig = readPageStatusConfig(tokenGenerator);
+  assert.equal(stagedTokenConfig.stagingNoticeVersion, "2026-12-01-public-staging-v4");
+  assert.ok(tokenGenerator.includes('<meta name="astro-staging-ack-version" content="2026-12-01-public-staging-v4">'));
+
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "configure-token").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "operating-mode").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "declared-reference-price").state, "ENABLED");
@@ -367,7 +370,18 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.ok(tokenStudioBundle.includes("The network cannot yet prove whether this transaction landed"));
   assert.doesNotMatch(tokenStudioBundle, /sourceMappingURL=/);
   assert.doesNotMatch(pricingModule, /\bfetch\s*\(/);
-  assert.doesNotMatch(tokenGenerator, /name="astro-account-runtime"/);
+  assert.match(tokenGenerator, /name="astro-account-runtime" content="worker-staging"/);
+  assert.match(tokenGenerator, /class="site-header"/);
+  assert.match(tokenGenerator, /id="header-mode"/);
+  assert.match(tokenGenerator, /id="open-account-dialog"/);
+  assert.match(tokenGenerator, /id="wallet-connect-trigger"/);
+  assert.match(tokenGenerator, /id="account-dialog"/);
+  assert.match(tokenGenerator, /id="account-dashboard-content"/);
+  assert.match(tokenGenerator, /id="account-settings-content"/);
+  assert.match(tokenGenerator, /id="account-session-countdown"/);
+  assert.ok(tokenGenerator.includes("account-ui.js"));
+  assert.ok(tokenGenerator.includes("admin-wallet-ui.js"));
+  assert.ok(tokenGenerator.includes("page-status-notice.js"));
   assert.doesNotMatch(tokenGenerator, /name="astro-supporter-runtime"/);
 
   assert.match(noticeCss, /min-height:54px/);

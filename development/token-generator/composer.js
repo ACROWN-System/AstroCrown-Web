@@ -13,6 +13,7 @@ import {
   isDevnetIssuanceRecoveryAuthorized
 } from "./solana-devnet-token-creation.mjs";
 import { buildSolanaSourcePreview } from "./source-preview.mjs";
+import { initializeSharedSiteHeader } from "./site-header.mjs";
 
 const form = document.querySelector("#token-config-form");
 const fields = {
@@ -1413,9 +1414,11 @@ replayButton.addEventListener("click", () => {
   startPlayback();
 });
 saveButton.addEventListener("click", saveLocally);
+initializeSharedSiteHeader();
 restoreLocalSnapshot();
 restorePendingDevnetIssuance();
 resetDevnetIdentityCheck();
 void initializeSolanaWalletRegistry();
 setComposerView("source");
 render();
+form.setAttribute("aria-busy", "false");
