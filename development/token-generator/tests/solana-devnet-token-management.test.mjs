@@ -19,7 +19,8 @@ import {
   executeSolanaDevnetAdditionalMint,
   inspectSolanaDevnetAdditionalMintSubmission,
   parseAdditionalMintAmount,
-  prepareSolanaDevnetAdditionalMint
+  prepareSolanaDevnetAdditionalMint,
+  validateAdditionalMintRecoveryRecord
 } from "../solana-devnet-token-management.mjs";
 
 const MINT = "11111111111111111111111111111111";
@@ -477,6 +478,37 @@ test("reconciles a finalized saved mint instruction without creating or signing 
   assert.equal(result.additionalSupply, "2500000");
   assert.equal(result.finalSupply, "1050000000");
   assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+});
+
+test("validates public additional-mint recovery records and rejects malformed arithmetic", () => {
+  const valid = {
+    version: 1,
+    action: "mint-additional-supply",
+    network: "solana-devnet",
+    signature: SIGNATURE,
+    mintAddress: MINT,
+    recipientAddress: RECIPIENT,
+    associatedTokenAddress: ATA,
+    signerAddress: "11111111111111111111111111111114",
+    decimals: 6,
+    currentSupply: "1000000000",
+    additionalSupply: "2500000",
+    expectedSupply: "1002500000",
+    lastValidBlockHeight: "123456"
+  };
+  assert.deepEqual(validateAdditionalMintRecoveryRecord(valid), valid);
+  assert.throws(() => validateAdditionalMintRecoveryRecord({
+    ...valid,
+    expectedSupply: "1000000001"
+  }), /inconsistent supply values/);
+  assert.throws(() => validateAdditionalMintRecoveryRecord({
+    ...valid,
+    additionalSupply: "0"
+  }), /recovery record is invalid/);
+  assert.throws(() => validateAdditionalMintRecoveryRecord({
+    ...valid,
+    lastValidBlockHeight: "12x"
+  }), /recovery record is invalid/);
 });
 
 test("rejects malformed additional-mint recovery records before network access", async () => {
