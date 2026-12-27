@@ -1808,8 +1808,8 @@ async function inspectTokenAsset() {
     assetMintAddressInput.focus();
     return;
   }
-  const sequence = ++assetInspectionSequence;
   clearAssetInspectionResult();
+  const sequence = ++assetInspectionSequence;
   inspectTokenAssetButton.disabled = true;
   assetInspectionStatus.dataset.tone = "neutral";
   assetInspectionStatus.textContent = "Verifying the fixed Solana DevNet identity, then reading finalized mint and metadata state. No wallet or signature is requested.";
