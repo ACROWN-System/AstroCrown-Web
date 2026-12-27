@@ -778,6 +778,7 @@ function disposeDevnetWalletClient() {
 function resetDevnetIdentityCheck() {
   devnetCheckSequence += 1;
   devnetCheckInProgress = false;
+  devnetIdentityVerified = false;
   disposeDevnetWalletClient();
   verifyDevnetButton.disabled = currentMode() !== "devnet";
   devnetNetworkStatus.dataset.tone = "neutral";
@@ -788,7 +789,9 @@ function resetDevnetIdentityCheck() {
 }
 async function verifySelectedDevnet() {
   if (currentMode() !== "devnet" || devnetCheckInProgress) return;
+  devnetIdentityVerified = false;
   clearDevnetWalletSelection("Verifying Solana DevNet identity. Select a live wallet account again after the read-only check.");
+  renderDevnetWalletState();
   const sequence = ++devnetCheckSequence;
   devnetCheckInProgress = true;
   verifyDevnetButton.disabled = true;

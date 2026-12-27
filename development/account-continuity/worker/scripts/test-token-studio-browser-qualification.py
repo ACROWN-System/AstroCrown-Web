@@ -408,6 +408,26 @@ def main() -> int:
             assert rpc_methods.count("getGenesisHash") == 1
             record("The explicit identity button sends one bounded getGenesisHash request to the mocked official endpoint.")
 
+            # Changing operating mode invalidates the earlier identity result.
+            page.locator('input[name="operating-mode"][value="mainnet"]').check()
+            assert page.locator("#devnet-wallet-panel").is_hidden()
+            assert page.locator("#devnet-issuance-panel").is_hidden()
+            page.locator('input[name="operating-mode"][value="devnet"]').check()
+            assert page.locator("#devnet-wallet-panel").is_visible()
+            assert page.locator("#devnet-issuance-panel").is_hidden()
+            assert "No identity check has been run" in page.locator("#devnet-network-status").inner_text()
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert rpc_methods.count("getGenesisHash") == 1
+            record("Switching away from and back to DevNet invalidates the prior identity result and requires a fresh explicit check.")
+
+            verify_button.click()
+            page.wait_for_function(
+                "() => document.querySelector('#devnet-network-status')?.dataset.tone === 'success'",
+                timeout=15000,
+            )
+            assert rpc_methods.count("getGenesisHash") == 2
+            record("Returning to DevNet requires and performs a second explicit identity check.")
+
             wallet_select = page.get_by_role(
                 "button",
                 name=re.compile(r"Use AstroCrown Synthetic DevNet Wallet"),
