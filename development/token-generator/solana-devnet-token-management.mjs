@@ -355,6 +355,7 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
     if (!hasSufficientDevnetBalance(balance.value, prepared.quote.totalRequired)) {
       prepared.quote.walletBalance = BigInt(balance.value);
       prepared.quote.sufficientFunds = false;
+      prepared.status = "invalidated";
       throw Object.assign(new Error("The transaction-signing wallet balance is now below the reviewed rent and fee requirement. Prepare a fresh quote."), {
         code: "INSUFFICIENT_DEVNET_BALANCE"
       });
@@ -438,14 +439,15 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
     }
     const finalMint = await fetchMintImpl(prepared.client.rpc, prepared.mintAddress, { commitment: "finalized" });
     if (finalMint.data.decimals !== prepared.decimals
-      || unwrapSolanaOption(finalMint.data.mintAuthority, "mint authority") !== prepared.walletAddress) {
+      || unwrapSolanaOption(finalMint.data.mintAuthority, "mint authority") !== prepared.walletAddress
+      || BigInt(finalMint.data.supply) < prepared.expectedSupply) {
       prepared.status = "verification-failed";
       return {
         status: "verification-failed",
         signature,
         mintAddress: prepared.mintAddress,
         finality,
-        verificationError: "The finalized mint's decimals or current mint authority differs from the reviewed state."
+        verificationError: "The finalized mint's decimals, current authority or resulting supply does not satisfy the reviewed transaction."
       };
     }
     prepared.status = "verified";
