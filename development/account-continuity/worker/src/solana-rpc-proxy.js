@@ -15,7 +15,6 @@ const ALLOWED_PROVIDER_SUFFIXES = Object.freeze([
   "alchemy.com",
 ]);
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const BASE58_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 function errorResponse(status, message, id = null, code = -32000) {
@@ -147,18 +146,7 @@ function validRpcMethodParams(method, params) {
           (params[1] && typeof params[1] === "object" && !Array.isArray(params[1]) &&
             Object.keys(params[1]).every((key) => key === "searchTransactionHistory") &&
             (params[1].searchTransactionHistory === true || params[1].searchTransactionHistory === false)));
-    case "sendTransaction": {
-      if (params.length !== 2 || typeof params[0] !== "string" ||
-          params[0].length > 4096 || !BASE64.test(params[0])) return false;
-      const options = params[1];
-      if (!options || typeof options !== "object" || Array.isArray(options)) return false;
-      const keys = Object.keys(options);
-      return keys.every((key) => ["encoding", "skipPreflight", "preflightCommitment", "maxRetries"].includes(key)) &&
-        options.encoding === "base64" &&
-        options.skipPreflight === false &&
-        ["confirmed", "finalized"].includes(options.preflightCommitment) &&
-        Number.isInteger(options.maxRetries) && options.maxRetries >= 0 && options.maxRetries <= 3;
-    }
+
     default:
       return false;
   }
@@ -177,7 +165,7 @@ function validateRpcRequest(payload) {
   if (typeof payload.method !== "string" ||
       !["getGenesisHash", "getLatestBlockhash", "getMinimumBalanceForRentExemption",
         "getFeeForMessage", "getBlockHeight", "getBalance", "getAccountInfo",
-        "getSignatureStatuses", "sendTransaction"].includes(payload.method)) {
+        "getSignatureStatuses"].includes(payload.method)) {
     return "This Solana RPC method is not enabled for Token Studio.";
   }
   if (!validRpcMethodParams(payload.method, payload.params === undefined ? [] : payload.params)) {
@@ -275,10 +263,6 @@ export async function proxySolanaMainnetRpc(request, endpointValue, {
           },
         },
       };
-    }
-    if (payload.method === "sendTransaction" &&
-        (typeof upstream.result !== "string" || !BASE58_SIGNATURE.test(upstream.result))) {
-      return errorResponse(502, "The Mainnet RPC provider did not confirm a valid transaction signature.", payload.id);
     }
     return { status: 200, payload: { jsonrpc: "2.0", id: payload.id, result: upstream.result } };
   } catch {

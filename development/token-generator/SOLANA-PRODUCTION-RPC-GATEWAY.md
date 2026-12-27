@@ -8,9 +8,9 @@ Token Studio must not ship a provider API key in browser JavaScript, source maps
 
 The gateway is not a general-purpose proxy. It accepts only the methods needed for the bounded Classic SPL + Metaplex token issuer:
 
-- `getGenesisHash`, `getLatestBlockhash`, `getMinimumBalanceForRentExemption`, `getFeeForMessage`, `getBlockHeight`, `getBalance`, `getAccountInfo`, `getSignatureStatuses`, and `sendTransaction`.
+- `getGenesisHash`, `getLatestBlockhash`, `getMinimumBalanceForRentExemption`, `getFeeForMessage`, `getBlockHeight`, `getBalance`, `getAccountInfo`, and `getSignatureStatuses`.
 - Request bodies and upstream response bodies are bounded. Unsupported methods, parameter shapes, endpoint hosts, redirects and non-HTTPS endpoints are rejected.
-- Transaction submission must use Base64, keep preflight enabled and use a bounded retry count. No transaction is signed by the Worker; only the already user-signed transaction bytes can reach the upstream node.
+- Generic `sendTransaction` is currently rejected. The Worker must not become a general-purpose signed-transaction relay. A future token-creation submission path must first bind the exact prepared configuration and signer, decode and validate the Classic SPL + Metaplex instruction sequence, verify mint/supply/authority settings and reject every unrelated instruction before forwarding a signed transaction. It must retain preflight and a bounded retry policy.
 - The route requires a valid AstroCrown Account session, same-origin request checks and the existing staging acknowledgement gate. It uses Cloudflare's built-in Worker rate-limit bindings rather than writing a D1 rate-event row for every RPC call, protecting the existing Account/Genesis database's free daily write allowance. Account RPC, provider RPC, account send and provider send are limited separately. Cloudflare documents these bindings as approximate per-location limits, so the provider's own quota remains the hard upstream cap; the Worker edge limiter is abuse mitigation, not a globally strict quota.
 
 Only the Helius RPC, QuickNode and Alchemy provider host families are currently accepted by the endpoint validator. The secret must point to a Solana Mainnet endpoint from one of these providers. Solana's shared public Mainnet RPC endpoints are deliberately rejected.
@@ -55,4 +55,4 @@ This gateway is a security boundary foundation, not proof that Mainnet issuance 
 6. Complete external security review, browser/provider compatibility qualification, supply/decimal/authority edge-case tests, CSP and dependency audit, abuse/rate-limit tests, operational alerts and rollback/recovery procedures.
 7. Configure and test a real provider secret only after provider selection and explicit manual authorization. Testnet requires a separately qualified endpoint and path; its selector must not silently use DevNet or Mainnet.
 
-Until these gates pass, the current Mainnet selector remains configuration-only, Mainnet deployment remains unavailable and the homepage must not imply production token issuance. This is intentional fail-closed behaviour, not a user-facing release state.
+Until these gates pass, the current Mainnet selector remains configuration-only, Mainnet deployment remains unavailable and the homepage must not imply production token issuance. The server-side RPC gateway is read-only at present; generic signed transaction submission is deliberately disabled pending token-specific semantic validation. This is intentional fail-closed behaviour, not a user-facing release state.

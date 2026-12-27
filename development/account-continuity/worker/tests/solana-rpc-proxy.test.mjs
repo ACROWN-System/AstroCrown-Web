@@ -113,7 +113,6 @@ test("allows only the token issuer's read, fee, finality, account and send metho
     ["getBalance", ["11111111111111111111111111111111", { commitment: "confirmed" }]],
     ["getAccountInfo", ["11111111111111111111111111111111", { encoding: "base64", commitment: "finalized" }]],
     ["getSignatureStatuses", [["1".repeat(64)], { searchTransactionHistory: true }]],
-    ["sendTransaction", ["QUJD", { encoding: "base64", skipPreflight: false, preflightCommitment: "confirmed", maxRetries: 3 }]],
   ];
   for (const [method, params] of cases) {
     await t.test(method, async () => {
@@ -195,27 +194,15 @@ test("upstream status, response envelope, content type and body size are validat
   });
 });
 
-test("sendTransaction requires preflight and returns only a validated signature", async (t) => {
-  const request = validRequest("sendTransaction", [
+test("generic Mainnet transaction submission is blocked until Token Studio validates an exact mint plan", async () => {
+  const result = await proxySolanaMainnetRpc(validRequest("sendTransaction", [
     "QUJD",
     { encoding: "base64", skipPreflight: false, preflightCommitment: "confirmed", maxRetries: 1 },
-  ]);
-  await t.test("signature is checked", async () => {
-    const result = await proxySolanaMainnetRpc(request, endpoint, {
-      fetchImpl: async () => jsonResponse({ jsonrpc: "2.0", id: 17, result: "not-a-signature" }),
-    });
-    assert.equal(result.status, 502);
+  ]), endpoint, {
+    fetchImpl: async () => { throw new Error("must not forward"); },
   });
-  await t.test("RPC must not skip preflight", async () => {
-    const invalid = validRequest("sendTransaction", [
-      "QUJD",
-      { encoding: "base64", skipPreflight: true, preflightCommitment: "confirmed", maxRetries: 1 },
-    ]);
-    const result = await proxySolanaMainnetRpc(invalid, endpoint, {
-      fetchImpl: async () => { throw new Error("must not call"); },
-    });
-    assert.equal(result.status, 400);
-  });
+  assert.equal(result.status, 400);
+  assert.match(result.payload.error.message, /not enabled/);
 });
 
 test("the authorization hook runs only after the RPC request has passed validation", async () => {
