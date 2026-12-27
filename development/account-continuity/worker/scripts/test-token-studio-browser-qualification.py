@@ -275,6 +275,9 @@ def main() -> int:
 
             context.route("**/*", guard_and_route)
             page = context.new_page()
+            mainnet_gateway_requests: list[str] = []
+            page.on("request", lambda request: mainnet_gateway_requests.append(request.url)
+                if "/api/token-studio/solana/mainnet-rpc" in request.url else None)
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
             page.on(
                 "console",
@@ -362,6 +365,29 @@ def main() -> int:
             page.wait_for_function("() => document.querySelector('#account-dialog')?.open === false")
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             record("Token Studio shares the canonical navigation, Account dialog and Wallet dialog; opening either dialog does not trigger a wallet connection or signature.")
+
+            # Mainnet identity verification is explicit, Account-gated and read-only.
+            page.locator('input[name="operating-mode"][value="mainnet"]').check()
+            mainnet_button = page.locator("#verify-mainnet-button")
+            mainnet_status = page.locator("#mainnet-network-status")
+            assert mainnet_button.is_visible()
+            assert mainnet_status.is_visible()
+            assert mainnet_button.is_enabled()
+            assert mainnet_gateway_requests == [], "Page load must not call the Mainnet gateway."
+            mainnet_button.click()
+            page.wait_for_function(
+                "() => document.querySelector('#mainnet-network-status')?.dataset.tone === 'error'",
+                timeout=10000,
+            )
+            assert len(mainnet_gateway_requests) <= 1, "One explicit identity check must make at most one gateway call."
+            for gateway_url in mainnet_gateway_requests:
+                parsed_gateway = urlparse(gateway_url)
+                assert parsed_gateway.scheme == "https"
+                assert parsed_gateway.netloc == "127.0.0.1:8787"
+                assert re.fullmatch(r"/w/[A-Za-z0-9_-]{22}/api/token-studio/solana/mainnet-rpc", parsed_gateway.path)
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            record("Mainnet identity check is explicit, same-origin and Account-gated; unavailable gateway or session state fails closed without public RPC fallback, wallet connection or transaction signing.")
 
             # Compatibility filtering follows the actual Metaplex token standard.
             # The default six-decimal Fungible profile must not offer animation_url.

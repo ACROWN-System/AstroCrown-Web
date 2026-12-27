@@ -4,7 +4,9 @@ import { buildFeatureQuote, parseAssetAmount } from "./pricing.mjs";
 import { getAssetFormatCompatibility, ASSET_COMPATIBILITY_SOURCES } from "./asset-compatibility.mjs";
 import { simulateConstantProductSwap, parseTokenUnits, formatTokenUnits, formatBasisPoints } from "./liquidity-simulator.mjs";
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
-import { createSolanaWalletSessionRegistry, readAccountSessionContext, accountSupportsLegacySolanaTransactions } from "./solana-wallet-session.mjs";
+import { verifySolanaMainnetEndpoint } from "./solana-mainnet-rpc.mjs";
+import { createSolanaWalletSessionRegistry, readAccountSessionContext, readAccountWorkspaceId, accountSupportsLegacySolanaTransactions } from "./solana-wallet-session.mjs";
+import { readAccountSessionContextWithDeadline } from "./account-session-deadline.mjs";
 import {
   supportsLegacySolanaTransactions,
   prepareSolanaDevnetTokenCreation,
@@ -68,6 +70,9 @@ const preferredDomainInput = document.querySelector("#preferred-domain");
 const domainConfig = document.querySelector("#domain-config");
 const verifyDevnetButton = document.querySelector("#verify-devnet-button");
 const devnetNetworkStatus = document.querySelector("#devnet-network-status");
+const mainnetNetworkCheck = document.querySelector("#mainnet-network-check");
+const verifyMainnetButton = document.querySelector("#verify-mainnet-button");
+const mainnetNetworkStatus = document.querySelector("#mainnet-network-status");
 const devnetPendingRecovery = document.querySelector("#devnet-pending-recovery");
 const reconcileDevnetTransactionButton = document.querySelector("#reconcile-devnet-transaction");
 const devnetRecoveryStatus = document.querySelector("#devnet-recovery-status");
@@ -93,6 +98,8 @@ const VERIFIED_SERVICE_PRICE_BOOK = Object.freeze({});
 let currentPlan = null;
 let activeStep = -1;
 let playbackTimer = null;
+let mainnetCheckSequence = 0;
+let mainnetCheckInProgress = false;
 let devnetCheckSequence = 0;
 let devnetCheckInProgress = false;
 let devnetIdentityVerified = false;
@@ -780,6 +787,56 @@ function disposeDevnetWalletClient() {
   // standard:disconnect here: wallet permissions are shared with Account.
   clearDevnetWalletSelection();
 }
+function resetMainnetIdentityCheck() {
+  mainnetCheckSequence += 1;
+  mainnetCheckInProgress = false;
+  verifyMainnetButton.disabled = currentMode() !== "mainnet";
+  mainnetNetworkStatus.dataset.tone = "neutral";
+  mainnetNetworkStatus.textContent = currentMode() === "mainnet"
+    ? "No Mainnet identity check has been run. Sign in to Account first; no network request runs automatically."
+    : "Select Mainnet to enable the read-only identity check. No network request runs automatically.";
+}
+async function verifySelectedMainnet() {
+  if (currentMode() !== "mainnet" || mainnetCheckInProgress) return;
+  const sequence = ++mainnetCheckSequence;
+  mainnetCheckInProgress = true;
+  verifyMainnetButton.disabled = true;
+  verifyMainnetButton.textContent = "Checking Mainnet identity…";
+  mainnetNetworkStatus.dataset.tone = "neutral";
+  mainnetNetworkStatus.textContent = "Confirming the current Account session before making one read-only request to AstroCrown's Mainnet gateway. No wallet or transaction action will be requested.";
+  try {
+    const workspaceId = readAccountWorkspaceId();
+    if (!workspaceId) {
+      throw new Error("An AstroCrown Account workspace is not available in this tab. Open Account and sign in; no provider request was sent.");
+    }
+    const accountContext = await readAccountSessionContextWithDeadline();
+    if (sequence !== mainnetCheckSequence || currentMode() !== "mainnet") return;
+    if (!accountContext.authenticated) {
+      throw new Error("An authenticated AstroCrown Account session could not be confirmed. Open Account and sign in; no provider request was sent.");
+    }
+    if (readAccountWorkspaceId() !== workspaceId) {
+      throw new Error("The active Account workspace changed during verification. Retry from the current workspace.");
+    }
+    const result = await verifySolanaMainnetEndpoint({ workspaceId });
+    if (sequence !== mainnetCheckSequence || currentMode() !== "mainnet") return;
+    mainnetNetworkStatus.dataset.tone = "success";
+    mainnetNetworkStatus.textContent = "Verified: AstroCrown's authenticated gateway identifies as Solana Mainnet Beta. Read-only check completed at "
+      + new Date(result.checkedAt).toLocaleString()
+      + ". Mainnet token issuance, signing and submission remain unavailable.";
+  } catch (error) {
+    if (sequence !== mainnetCheckSequence || currentMode() !== "mainnet") return;
+    mainnetNetworkStatus.dataset.tone = "error";
+    mainnetNetworkStatus.textContent = "Mainnet identity check unavailable: "
+      + (error instanceof Error ? error.message : "The authenticated gateway could not verify the cluster.")
+      + " No wallet connection, signature or transaction was requested.";
+  } finally {
+    if (sequence === mainnetCheckSequence) {
+      mainnetCheckInProgress = false;
+      verifyMainnetButton.disabled = currentMode() !== "mainnet";
+      verifyMainnetButton.textContent = "Verify Mainnet network identity";
+    }
+  }
+}
 function resetDevnetIdentityCheck() {
   devnetCheckSequence += 1;
   devnetCheckInProgress = false;
@@ -963,6 +1020,8 @@ function renderChainOptions() {
 function renderModeAndChain() {
   const mode = currentMode();
   const networkLabel = selectedModeNetworkLabel(mode);
+  mainnetNetworkCheck.hidden = mode !== "mainnet";
+  verifyMainnetButton.disabled = mode !== "mainnet" || mainnetCheckInProgress;
   document.querySelector("#header-mode").textContent = mode === "devnet"
     ? "DEVNET MODE · GATED TOKEN ISSUANCE"
     : mode.toUpperCase() + " MODE · CONFIGURATION ONLY";
@@ -970,7 +1029,7 @@ function renderModeAndChain() {
   document.querySelector("#viewer-network-label").textContent = networkLabel + " · instruction plan";
   document.querySelector("#source-network-label").textContent = networkLabel + " · source blueprint";
   document.querySelector("#mode-explanation").textContent = mode === "mainnet"
-    ? "Mainnet is the default configuration target only. Token Studio does not authorize or perform Mainnet transactions."
+    ? "A Mainnet identity check is a separate, explicit read-only action through AstroCrown’s authenticated gateway after Account sign-in. It does not authorize or perform a Mainnet transaction."
     : mode === "testnet"
       ? "Testnet is a separate configuration target. Token issuance remains unavailable until its own identity, wallet, fee, transaction and recovery path is qualified."
       : "DevNet is the only live issuance environment currently enabled. Verify the official cluster, select a compatible wallet, review the exact quote and explicitly confirm token creation. The wallet requests a transaction signature only for that final action.";
@@ -978,7 +1037,7 @@ function renderModeAndChain() {
     ? "DevNet token creation"
     : mode[0].toUpperCase() + mode.slice(1) + " deployment";
   document.querySelector("#deployment-mode-copy").textContent = mode === "mainnet"
-    ? "Mainnet remains configuration-only. No wallet transaction signing, network fee quote, token creation or deployment is enabled."
+    ? "Mainnet token issuance remains disabled. The optional identity check only reads the cluster genesis hash through the authenticated Worker gateway; it does not connect a wallet, sign, submit or enable a token transaction."
     : mode === "testnet"
       ? "Testnet remains configuration-only. It does not create or convert a Mainnet token; a dedicated Testnet adapter and independent qualification are still required."
       : "Solana DevNet supports gated Classic SPL fungible-token creation with Metaplex metadata. It requires explicit cluster verification, one compatible wallet connection, an exact live fee/rent/balance review and a final Create token confirmation. The wallet's transaction-signature prompt appears only after that final confirmation. DevNet assets have no real-world value.";
@@ -1371,7 +1430,8 @@ function restoreLocalSnapshot() {
 
 form.addEventListener("input", () => { invalidatePreparedDevnetCreation(); render(); });
 form.addEventListener("change", () => { invalidatePreparedDevnetCreation(); render(); });
-modeInputs.forEach((input) => input.addEventListener("change", () => { resetDevnetIdentityCheck(); render(); renderDevnetWalletState(); }));
+modeInputs.forEach((input) => input.addEventListener("change", () => { resetMainnetIdentityCheck(); resetDevnetIdentityCheck(); render(); renderDevnetWalletState(); }));
+verifyMainnetButton.addEventListener("click", verifySelectedMainnet);
 verifyDevnetButton.addEventListener("click", verifySelectedDevnet);
 window.addEventListener("storage", (event) => {
   if (event.key !== PENDING_DEVNET_ISSUANCE_KEY || event.storageArea !== window.localStorage) return;
@@ -1417,6 +1477,7 @@ saveButton.addEventListener("click", saveLocally);
 initializeSharedSiteHeader();
 restoreLocalSnapshot();
 restorePendingDevnetIssuance();
+resetMainnetIdentityCheck();
 resetDevnetIdentityCheck();
 void initializeSolanaWalletRegistry();
 setComposerView("source");
