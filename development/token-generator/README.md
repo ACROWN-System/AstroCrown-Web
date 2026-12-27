@@ -1,7 +1,7 @@
 # AstroCrown Token Studio
 
 **Product name:** Token Studio  
-**Current implementation boundary:** The source currently contains a qualified Solana DevNet issuance path and a read-only Mainnet identity-verification path; Mainnet and Testnet issuance are not yet operational. The application and allowlisted static-site build are merged, but the Token Studio route is not live until the existing staging deployment is explicitly authorized and completed. This is an implementation-status snapshot, not the final public-release scope. The [Token Studio acceptance criteria](./TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md) define the target product and completion gates.
+**Current implementation boundary:** The source currently contains an implemented Solana DevNet issuance path with deterministic automated qualification (not yet live-qualified against the latest staging build) and a read-only Mainnet identity-verification path; Mainnet and Testnet issuance are not yet operational. The application and allowlisted static-site build are merged, but the Token Studio route is not live until the existing staging deployment is explicitly authorized and completed. This is an implementation-status snapshot, not the final public-release scope. The [Token Studio acceptance criteria](./TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md) define the target product and completion gates.
 
 ## Product acceptance contract
 
@@ -30,7 +30,7 @@ The current implementation does **not yet** include operational Mainnet or Testn
 
 No new Worker, D1 database, paid provider, custom domain, API subscription or paid Cloudflare plan is required for this scope. Token Studio itself has no D1 persistence requirement. The existing site Worker and its account/Genesis services remain unchanged and keep their existing resource identities.
 
-The Free plan is a hard ceiling, not a promise of unlimited service: Cloudflare Workers Free has a shared 100,000 Worker-invocation daily allowance and a 10 ms CPU limit per invocation. This site's current `run_worker_first` routing means its asset requests also enter the Worker. At the free limit, requests may fail; the system must not upgrade, add paid capacity or incur charges automatically. Solana DevNet RPC is also shared and rate-limited; DevNet SOL is valueless test SOL supplied by the user, and the network may reset. This beta has no production availability SLA.
+The Free plan is a hard ceiling, not a promise of unlimited service: Cloudflare Workers Free has a shared 100,000 Worker-invocation daily allowance and a 10 ms CPU limit per invocation. This site's current `run_worker_first` routing means its asset requests also enter the Worker. At the free limit, requests may fail; the system must not upgrade, add paid capacity or incur charges automatically. Solana DevNet RPC is also shared and rate-limited; DevNet SOL is valueless test SOL supplied by the user, and the network may reset. This DevNet-only candidate has no production availability SLA.
 
 The staging deployment remains a separate manual action. The release workflow requires both the explicit Free/no-card confirmation and the explicit staging-deployment authorization. Do not invoke or bypass that workflow from an ordinary code merge.
 
