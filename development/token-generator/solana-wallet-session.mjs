@@ -24,6 +24,14 @@ const SUPPORTED_SOLANA_CHAINS = new Set([
   "solana:testnet",
 ]);
 
+function getLocalStorageSafely(windowObject = globalThis) {
+  try { return windowObject?.localStorage || null; } catch { return null; }
+}
+
+function getSessionStorageSafely(windowObject = globalThis) {
+  try { return windowObject?.sessionStorage || null; } catch { return null; }
+}
+
 function canonicalName(value) {
   return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
@@ -40,7 +48,7 @@ function safeStorageRead(storage, key) {
  * Reads Account's public wallet-session metadata. The values are hints only;
  * they are never proof of a live provider permission or a signer.
  */
-export function readAccountWalletSessionRecords(storage = globalThis.localStorage) {
+export function readAccountWalletSessionRecords(storage = getLocalStorageSafely()) {
   const raw = safeStorageRead(storage, ACCOUNT_WALLET_SESSION_STORAGE_KEY);
   if (!raw) return Object.freeze([]);
   try {
@@ -65,7 +73,7 @@ export function readAccountWalletSessionRecords(storage = globalThis.localStorag
   }
 }
 
-export function readAccountWorkspaceId(storage = globalThis.sessionStorage) {
+export function readAccountWorkspaceId(storage = getSessionStorageSafely()) {
   const value = safeStorageRead(storage, ACCOUNT_WORKSPACE_STORAGE_KEY);
   return ACCOUNT_WORKSPACE_ID_PATTERN.test(value || "") ? value : null;
 }
@@ -77,7 +85,7 @@ export function readAccountWorkspaceId(storage = globalThis.sessionStorage) {
 export async function readAccountSessionContext({
   fetchImpl = globalThis.fetch,
   origin = globalThis.location?.origin,
-  sessionStorage = globalThis.sessionStorage,
+  sessionStorage = getSessionStorageSafely(),
 } = {}) {
   const workspaceId = readAccountWorkspaceId(sessionStorage);
   if (!workspaceId || typeof fetchImpl !== "function" || typeof origin !== "string") {
@@ -163,7 +171,7 @@ function makeRegistrationEvent(windowObject, api) {
  */
 export function createSolanaWalletSessionRegistry({
   windowObject = globalThis.window,
-  localStorage = windowObject?.localStorage,
+  localStorage = getLocalStorageSafely(windowObject),
   onError = () => {},
 } = {}) {
   if (!windowObject || typeof windowObject.addEventListener !== "function" ||

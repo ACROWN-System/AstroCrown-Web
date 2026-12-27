@@ -97,14 +97,14 @@ function createWindow() {
 test("Account wallet-session records are hints only and malformed records fail closed", () => {
   const storage = memoryStorage({
     [ACCOUNT_WALLET_SESSION_STORAGE_KEY]: JSON.stringify([
-      { family: "solana", providerName: "Phantom", address: "A".repeat(44), chainNamespace: "solana", chainReference: "mainnet" },
+      { family: "solana", providerName: "Phantom", address: "11111111111111111111111111111111", chainNamespace: "solana", chainReference: "mainnet" },
       { family: "evm", providerName: "MetaMask", address: "0x123", chainNamespace: "eip155", chainReference: "1" },
     ]),
   });
   const records = readAccountWalletSessionRecords(storage);
   assert.equal(records.length, 1);
   assert.equal(records[0].providerName, "Phantom");
-  assert.equal(records[0].address, "A".repeat(44));
+  assert.equal(records[0].address, "11111111111111111111111111111111");
   assert.equal(Object.isFrozen(records), true);
   assert.deepEqual(readAccountWalletSessionRecords(memoryStorage({
     [ACCOUNT_WALLET_SESSION_STORAGE_KEY]: "{",
@@ -162,7 +162,7 @@ test("Account status is never guessed when no active workspace ID exists", async
 
 test("only a live Wallet Standard account advertising the selected cluster and legacy signing qualifies", () => {
   const wallet = createWallet();
-  const devnet = createAccount("A".repeat(44));
+  const devnet = createAccount("11111111111111111111111111111111");
   const mainnet = createAccount("B".repeat(44), ["solana:mainnet"]);
   const wrongChain = createAccount("C".repeat(44), ["solana:testnet"]);
   assert.equal(accountSupportsLegacySolanaTransactions(wallet, devnet, "solana:devnet"), true);
@@ -174,7 +174,7 @@ test("only a live Wallet Standard account advertising the selected cluster and l
 
 test("existing Account wallet permissions are reused without a second connection prompt", async () => {
   const windowObject = createWindow();
-  const address = "A".repeat(44);
+  const address = "11111111111111111111111111111111";
   const wallet = createWallet({ accounts: [createAccount(address)] });
   windowObject.localStorage.setItem(ACCOUNT_WALLET_SESSION_STORAGE_KEY, JSON.stringify([
     { family: "solana", providerName: wallet.name, address, chainNamespace: "solana", chainReference: "mainnet" },
@@ -216,14 +216,14 @@ test("connecting an unavailable wallet is initiated only by an explicit Connect 
 
 test("a provider account/network change invalidates the selected signer session", async () => {
   const windowObject = createWindow();
-  const account = createAccount("D".repeat(44));
+  const account = createAccount("11111111111111111111111111111111");
   const wallet = createWallet({ accounts: [account] });
   const registry = createSolanaWalletSessionRegistry({ windowObject });
   await registry.start();
   windowObject.registerWallet(wallet);
   const session = registry.createSignerSession(wallet, account, "solana:devnet");
   assert.equal(registry.isSessionCurrent(session), true);
-  wallet.accounts = [createAccount("E".repeat(44), ["solana:mainnet"])];
+  wallet.accounts = [createAccount("ComputeBudget111111111111111111111111111111", ["solana:mainnet"])];
   wallet.emitChange();
   assert.equal(registry.isSessionCurrent(session), false);
   registry.dispose();
