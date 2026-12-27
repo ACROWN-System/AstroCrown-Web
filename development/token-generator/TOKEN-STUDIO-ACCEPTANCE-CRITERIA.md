@@ -26,7 +26,7 @@ This document is the acceptance contract for the full product target. A capabili
 The following order is mandatory and must be preserved in future planning:
 
 1. **Acceptance criteria first:** maintain this document as the active, testable definition of Token Studio completion. Keep public-launch blockers distinct from later enhancements, and update it whenever a product decision materially changes scope.
-2. **Complete Token Studio:** finish the guided creation experience, project continuity, wallet-role management, NOVA assistance, transparent transaction review, token management and safe recovery. Complete the integrated launch journey before declaring the full product finished.
+2. **Continue Token Studio implementation:** build and qualify the guided creation experience, project continuity, wallet-role management, NOVA assistance, transparent transaction review, token management and safe recovery. Keep progressing on work that does not require live Mainnet credentials; do not declare the full product finished until its completion gates pass.
 3. **Mainnet provider qualification and live verification:** configure the private Alchemy Mainnet endpoint only when the gateway and its qualification plan are ready. Alchemy Free is an evaluation/qualification candidate, not an assumed production SLA or permanent production commitment. Store the endpoint only as the Worker secret `TOKEN_STUDIO_SOLANA_MAINNET_RPC_URL`; then obtain the user's explicit staging-deployment authorization before any staging deployment or live staging verification.
 4. **Production-readiness assessment:** qualify every advertised chain/network/action combination end to end, including deployment, management, security, recovery, operations and any advertised real liquidity integration. Record evidence and unresolved blockers.
 5. **Website Studio only afterward:** Website Studio remains a discovery placeholder. Do not implement its builder or divert Token Studio engineering to it until Token Studio meets this document's full-completion criteria and the production-readiness assessment is accepted.
@@ -165,7 +165,7 @@ Token Studio is multi-chain by architecture, but it must never turn a candidate 
 
 ### Initial qualification target
 
-- **Solana DevNet:** maintain the existing qualified Classic SPL Token + Metaplex DevNet path, with its own network identity, RPC, signer, fees, recovery and readback.
+- **Solana DevNet:** maintain the implemented Classic SPL Token + Metaplex path and complete its current-source staging/live qualification, with its own network identity, RPC, signer, fees, recovery and independent readback.
 - **Solana Mainnet:** complete an independent production path for real token creation and management. A successful read-only genesis check is not issuance readiness.
 - **Solana Testnet:** qualify separately before enabling it. Do not silently substitute DevNet or Mainnet. It is not required to claim DevNet or Mainnet capability.
 - **EVM networks, TRON and Bitcoin-related assets:** remain candidates until each chain's standard and adapter are individually qualified. Ethereum compatibility does not automatically qualify BNB Chain, Polygon or Avalanche. Bitcoin asset issuance is a distinct UTXO-specific design, not an ERC-20/SPL deployment.
