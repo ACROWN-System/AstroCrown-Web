@@ -83,6 +83,24 @@ test("rejects duplicate names, unsupported mode/network pairs and malformed proj
   }) }), /mode and network do not match/);
 });
 
+test("preserves incomplete drafts so users can return and finish configuring later", () => {
+  const storage = new MemoryStorage();
+  const draft = snapshot({
+    token: {
+      ...snapshot().token,
+      name: "",
+      symbol: "",
+      initialSupply: "",
+      metadataUri: "not-yet-a-valid-uri"
+    }
+  });
+  const saved = saveTokenStudioProject(storage, { name: "Incomplete draft", snapshot: draft }, {
+    createId: () => "project-identifier-0003"
+  });
+  assert.equal(getTokenStudioProject(storage, saved.id).snapshot.token.name, "");
+  assert.equal(getTokenStudioProject(storage, saved.id).snapshot.token.metadataUri, "not-yet-a-valid-uri");
+});
+
 test("exports a portable blueprint without local project identifiers and imports validated data", () => {
   const storage = new MemoryStorage();
   const project = saveTokenStudioProject(storage, { name: "Portable", snapshot: snapshot() }, {
