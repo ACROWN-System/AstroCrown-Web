@@ -339,10 +339,11 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
       throw new Error("The recipient token account changed after the quote. Prepare and review a fresh transaction.");
     }
     if (recipientExistsNow) {
-      const data = ataNow.value.data?.parsed;
+      const accountData = ataNow.value.data;
+      const data = accountData?.parsed;
       const info = data?.info;
-      if (ataNow.value.owner !== TOKEN_PROGRAM_ADDRESS || data?.program !== "spl-token"
-        || data.type !== "account" || info?.mint !== prepared.mintAddress
+      if (ataNow.value.owner !== TOKEN_PROGRAM_ADDRESS || accountData?.program !== "spl-token"
+        || data?.type !== "account" || info?.mint !== prepared.mintAddress
         || info?.owner !== prepared.recipientAddress || info?.state !== "initialized"
         || info.tokenAmount?.decimals !== prepared.decimals) {
         prepared.status = "invalidated";
@@ -441,8 +442,8 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
     }
     const finalMint = await fetchMintImpl(prepared.client.rpc, prepared.mintAddress, { commitment: "finalized" });
     if (finalMint.data.decimals !== prepared.decimals
-      || unwrapSolanaOption(finalMint.data.mintAuthority, "mint authority") !== prepared.walletAddress
-      || BigInt(finalMint.data.supply) < prepared.expectedSupply) {
+      || BigInt(finalMint.data.supply) < prepared.expectedSupply
+      || BigInt(finalMint.data.supply) > U64_MAX) {
       prepared.status = "verification-failed";
       return {
         status: "verification-failed",
