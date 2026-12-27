@@ -509,6 +509,10 @@ test("validates public additional-mint recovery records and rejects malformed ar
     ...valid,
     lastValidBlockHeight: "12x"
   }), /recovery record is invalid/);
+  assert.throws(() => validateAdditionalMintRecoveryRecord({
+    ...valid,
+    privateKey: "must-never-be-accepted"
+  }), /recovery record is invalid/);
 });
 
 test("rejects malformed additional-mint recovery records before network access", async () => {
