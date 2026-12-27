@@ -18,6 +18,12 @@ import { buildSolanaSourcePreview } from "./source-preview.mjs";
 import { inspectSolanaDevnetMint, formatSolanaTokenAmount } from "./solana-devnet-asset-inspector.mjs";
 import { inspectSolanaDevnetOwnerTokenBalance } from "./solana-devnet-owner-token-balance.mjs";
 import {
+  executeSolanaDevnetAdditionalMint,
+  inspectSolanaDevnetAdditionalMintSubmission,
+  prepareSolanaDevnetAdditionalMint,
+  validateAdditionalMintRecoveryRecord
+} from "./solana-devnet-token-management.mjs";
+import {
   deleteTokenStudioAsset,
   exportTokenStudioAssetLibrary,
   importTokenStudioAssetLibrary,
@@ -125,6 +131,18 @@ const assetBalanceStatus = document.querySelector("#asset-balance-status");
 const assetBalanceResult = document.querySelector("#asset-balance-result");
 const assetBalanceAccounts = document.querySelector("#asset-balance-accounts");
 const assetOwnerExplorerLink = document.querySelector("#asset-owner-explorer-link");
+const additionalMintPanel = document.querySelector("#additional-mint-management");
+const additionalMintEligibility = document.querySelector("#additional-mint-eligibility");
+const additionalMintAmountInput = document.querySelector("#additional-mint-amount");
+const additionalMintRecipientInput = document.querySelector("#additional-mint-recipient");
+const prepareAdditionalMintButton = document.querySelector("#prepare-additional-mint");
+const additionalMintStatus = document.querySelector("#additional-mint-status");
+const additionalMintReview = document.querySelector("#additional-mint-review");
+const confirmAdditionalMintButton = document.querySelector("#confirm-additional-mint");
+const additionalMintRecovery = document.querySelector("#additional-mint-recovery");
+const additionalMintRecoveryStatus = document.querySelector("#additional-mint-recovery-status");
+const additionalMintRecoveryLinks = document.querySelector("#additional-mint-recovery-links");
+const reconcileAdditionalMintButton = document.querySelector("#reconcile-additional-mint");
 const preferredDomainInput = document.querySelector("#preferred-domain");
 const domainConfig = document.querySelector("#domain-config");
 const verifyDevnetButton = document.querySelector("#verify-devnet-button");
@@ -159,6 +177,12 @@ let inspectedDevnetAsset = null;
 let assetInspectionSequence = 0;
 let inspectedDevnetBalance = null;
 let assetBalanceInspectionSequence = 0;
+let preparedDevnetAdditionalMint = null;
+let additionalMintPreparationSequence = 0;
+let additionalMintInProgress = false;
+let additionalMintSubmissionLocked = false;
+let pendingDevnetAdditionalMint = null;
+let additionalMintRecoveryInProgress = false;
 let currentPlan = null;
 let activeStep = -1;
 let playbackTimer = null;
@@ -230,6 +254,7 @@ function shortenAddress(value) {
     : value || "—";
 }
 const PENDING_DEVNET_ISSUANCE_KEY = "astrocrown.token-studio.devnet-pending-issuance.v1";
+const PENDING_DEVNET_ADDITIONAL_MINT_KEY = "astrocrown.token-studio.devnet-pending-additional-mint.v1";
 function renderDevnetRecoveryLinks(record) {
   devnetRecoveryLinks.replaceChildren();
   if (!record) return;
