@@ -1,3 +1,5 @@
+import { isValidSolanaPublicKey } from "./solana-token-config.mjs";
+
 const PROJECTS_KEY = "astrocrown.token-studio.projects.v1";
 const MAX_PROJECTS = 25;
 const MAX_PROJECT_NAME = 80;
@@ -52,7 +54,7 @@ function makeProjectId() {
 }
 
 function validateSnapshot(snapshot) {
-  if (!isRecord(snapshot) || ![3, 4].includes(snapshot.version) || snapshot.chain !== "solana") {
+  if (!isRecord(snapshot) || ![3, 4, 5].includes(snapshot.version) || snapshot.chain !== "solana") {
     throw new Error("This project does not use a supported Token Studio draft format.");
   }
   if (!Object.hasOwn(NETWORK_BY_MODE, snapshot.mode)) {
@@ -68,6 +70,11 @@ function validateSnapshot(snapshot) {
 
   const token = snapshot.token;
   if (!isRecord(token)) throw new Error("The project token configuration is missing.");
+  const initialRecipientAddress = token.initialRecipientAddress ?? "";
+  if (typeof initialRecipientAddress !== "string" || initialRecipientAddress.length > 44
+    || (initialRecipientAddress !== "" && !isValidSolanaPublicKey(initialRecipientAddress))) {
+    throw new Error("The project initial recipient must be a valid 32-byte Solana public address or left as the transaction signer.");
+  }
   const fieldLimits = {
     name: 32,
     symbol: 10,
@@ -127,7 +134,7 @@ function validateSnapshot(snapshot) {
   }
 
   const sanitized = {
-    version: 4,
+    version: 5,
     savedAt: normalizeTimestamp(snapshot.savedAt),
     purpose,
     mode: snapshot.mode,
@@ -140,7 +147,8 @@ function validateSnapshot(snapshot) {
       mintAuthorityPolicy: token.mintAuthorityPolicy,
       freezeAuthority: token.freezeAuthority,
       metadataUri: token.metadataUri,
-      network: token.network
+      network: token.network,
+      initialRecipientAddress
     },
     declaredPrice,
     optionalFeatures,
