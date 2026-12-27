@@ -300,6 +300,154 @@ function savePendingDevnetIssuance(record) {
   renderDevnetPendingRecovery();
   return persisted;
 }
+function renderAdditionalMintRecoveryLinks(record) {
+  additionalMintRecoveryLinks.replaceChildren();
+  if (!record) return;
+  const entries = [
+    ["Open transaction in Solana Explorer", "https://explorer.solana.com/tx/" + encodeURIComponent(record.signature) + "?cluster=devnet"],
+    ["Open mint account in Solana Explorer", "https://explorer.solana.com/address/" + encodeURIComponent(record.mintAddress) + "?cluster=devnet"]
+  ];
+  for (const [label, href] of entries) {
+    const link = document.createElement("a");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = label;
+    additionalMintRecoveryLinks.append(link);
+  }
+}
+function renderAdditionalMintRecovery() {
+  additionalMintRecovery.hidden = !additionalMintSubmissionLocked || currentMode() !== "devnet";
+  reconcileAdditionalMintButton.disabled = !devnetIdentityVerified
+    || currentMode() !== "devnet"
+    || !pendingDevnetAdditionalMint
+    || additionalMintRecoveryInProgress;
+  if (additionalMintSubmissionLocked) renderAdditionalMintRecoveryLinks(pendingDevnetAdditionalMint);
+  else additionalMintRecoveryLinks.replaceChildren();
+}
+function savePendingDevnetAdditionalMint(record) {
+  let validated;
+  try { validated = validateAdditionalMintRecoveryRecord(record); } catch {
+    additionalMintStatus.dataset.tone = "error";
+    additionalMintStatus.textContent = "The signed mint-management recovery record was invalid. The transaction will not be submitted.";
+    return false;
+  }
+  pendingDevnetAdditionalMint = validated;
+  additionalMintSubmissionLocked = true;
+  let persisted = false;
+  try {
+    const serialized = JSON.stringify(validated);
+    localStorage.setItem(PENDING_DEVNET_ADDITIONAL_MINT_KEY, serialized);
+    persisted = localStorage.getItem(PENDING_DEVNET_ADDITIONAL_MINT_KEY) === serialized;
+  } catch {
+    persisted = false;
+  }
+  additionalMintRecoveryStatus.dataset.tone = persisted ? "warning" : "error";
+  additionalMintRecoveryStatus.textContent = persisted
+    ? "A signed additional-mint transaction reference is saved. Reconcile it before creating or managing another token."
+    : "A signed transaction exists, but its recovery record could not be verified in browser storage. It will not be submitted.";
+  renderAdditionalMintRecovery();
+  renderAdditionalMintManagementGate();
+  return persisted;
+}
+function clearPendingDevnetAdditionalMint() {
+  pendingDevnetAdditionalMint = null;
+  additionalMintSubmissionLocked = false;
+  try { localStorage.removeItem(PENDING_DEVNET_ADDITIONAL_MINT_KEY); } catch { /* storage may be unavailable */ }
+  renderAdditionalMintRecovery();
+  renderAdditionalMintManagementGate();
+}
+function restorePendingDevnetAdditionalMint() {
+  let raw;
+  try {
+    raw = localStorage.getItem(PENDING_DEVNET_ADDITIONAL_MINT_KEY);
+  } catch {
+    additionalMintSubmissionLocked = true;
+    pendingDevnetAdditionalMint = null;
+    additionalMintRecoveryStatus.dataset.tone = "error";
+    additionalMintRecoveryStatus.textContent = "This browser cannot read the additional-mint recovery store. Mint management and token creation remain blocked until the previous transaction can be reconciled.";
+    renderAdditionalMintRecovery();
+    renderAdditionalMintManagementGate();
+    return;
+  }
+  if (!raw) {
+    if (!additionalMintInProgress) {
+      pendingDevnetAdditionalMint = null;
+      additionalMintSubmissionLocked = false;
+      renderAdditionalMintRecovery();
+      renderAdditionalMintManagementGate();
+    }
+    return;
+  }
+  try {
+    pendingDevnetAdditionalMint = validateAdditionalMintRecoveryRecord(JSON.parse(raw));
+    additionalMintSubmissionLocked = true;
+    additionalMintRecoveryStatus.dataset.tone = "warning";
+    additionalMintRecoveryStatus.textContent = "A previous signed additional-mint transaction was found in this browser. Verify it before another token write.";
+  } catch (error) {
+    pendingDevnetAdditionalMint = null;
+    additionalMintSubmissionLocked = true;
+    additionalMintRecoveryStatus.dataset.tone = "error";
+    additionalMintRecoveryStatus.textContent = error instanceof Error
+      ? "A pending additional-mint recovery record is invalid. Management remains blocked: " + error.message
+      : "A pending additional-mint recovery record is invalid. Management remains blocked.";
+  }
+  renderAdditionalMintRecovery();
+  renderAdditionalMintManagementGate();
+}
+async function reconcilePendingDevnetAdditionalMint() {
+  if (!devnetIdentityVerified || currentMode() !== "devnet"
+    || !pendingDevnetAdditionalMint || additionalMintRecoveryInProgress) return;
+  additionalMintRecoveryInProgress = true;
+  reconcileAdditionalMintButton.disabled = true;
+  additionalMintRecoveryStatus.dataset.tone = "neutral";
+  additionalMintRecoveryStatus.textContent = "Checking the saved signature, finalized mint instruction and recipient token account. This is read-only; no wallet prompt or transaction is sent.";
+  try {
+    const result = await inspectSolanaDevnetAdditionalMintSubmission(pendingDevnetAdditionalMint);
+    if (result.status === "verified") {
+      clearPendingDevnetAdditionalMint();
+      additionalMintRecoveryStatus.dataset.tone = "success";
+      additionalMintRecoveryStatus.textContent = "The finalized mint instruction and recipient account are verified. Additional supply: "
+        + result.additionalSupply + " base units; current total supply: " + result.finalSupply + ".";
+      if (assetMintAddressInput.value.trim() === result.mintAddress) {
+        const refreshed = await inspectSolanaDevnetMint(result.mintAddress);
+        if (refreshed.status === "verified") {
+          renderAssetInspectionResult(refreshed);
+          assetInspectionStatus.dataset.tone = "success";
+          assetInspectionStatus.textContent = "Mint details refreshed from finalized DevNet state after management reconciliation.";
+        }
+      }
+    } else if (result.status === "failed") {
+      clearPendingDevnetAdditionalMint();
+      additionalMintRecoveryStatus.dataset.tone = "error";
+      additionalMintRecoveryStatus.textContent = "The saved additional-mint transaction finalized with an on-chain error. No additional supply from this transaction should be treated as created. Review its explorer result before preparing another action.";
+    } else if (result.status === "expired-unlanded") {
+      clearPendingDevnetAdditionalMint();
+      additionalMintRecoveryStatus.dataset.tone = "success";
+      additionalMintRecoveryStatus.textContent = "The transaction blockhash expired and the signature was not found on-chain. A new review may now be prepared.";
+    } else if (result.status === "pending") {
+      additionalMintRecoveryStatus.dataset.tone = "warning";
+      additionalMintRecoveryStatus.textContent = "The transaction is not finalized. Do not submit it again; check the same signature later.";
+    } else if (result.status === "verification-failed") {
+      additionalMintRecoveryStatus.dataset.tone = "error";
+      additionalMintRecoveryStatus.textContent = "The transaction is finalized but the reviewed instruction or recipient readback could not be verified. Management remains blocked: "
+        + (result.error ?? "inspect the mint and recipient account manually.");
+    } else {
+      additionalMintRecoveryStatus.dataset.tone = "warning";
+      additionalMintRecoveryStatus.textContent = "The network cannot yet prove whether this transaction landed. Management remains blocked; reconcile the same signature again later.";
+    }
+  } catch (error) {
+    additionalMintRecoveryStatus.dataset.tone = "error";
+    additionalMintRecoveryStatus.textContent = "Could not reconcile the previous mint-management transaction: "
+      + (error instanceof Error ? error.message : "the read-only status check failed.")
+      + " Management and creation remain blocked.";
+  } finally {
+    additionalMintRecoveryInProgress = false;
+    renderAdditionalMintRecovery();
+    renderAdditionalMintManagementGate();
+  }
+}
+
 function hasDevnetCrossTabLockSupport() {
   return Boolean(navigator.locks && typeof navigator.locks.request === "function");
 }
@@ -315,8 +463,10 @@ async function withExclusiveDevnetIssuanceLock(task) {
       throw new Error("Another Token Studio tab is preparing or submitting a DevNet token. Close the other issuance flow or reconcile its pending transaction first.");
     }
     restorePendingDevnetIssuance();
-    if (devnetSubmissionLocked || pendingDevnetIssuance) {
-      throw new Error("A previous DevNet transaction is pending reconciliation. No second token will be created.");
+    restorePendingDevnetAdditionalMint();
+    if (devnetSubmissionLocked || pendingDevnetIssuance
+      || additionalMintSubmissionLocked || pendingDevnetAdditionalMint) {
+      throw new Error("A previous DevNet token transaction is pending reconciliation. No second token write will be submitted.");
     }
     return task();
   });
