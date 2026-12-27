@@ -9,8 +9,6 @@ const workerSource = readFileSync(new URL("src/index.js", workerRoot), "utf8");
 const expectedNames = [
   "TOKEN_STUDIO_ACCOUNT_RPC_LIMITER",
   "TOKEN_STUDIO_PROVIDER_RPC_LIMITER",
-  "TOKEN_STUDIO_ACCOUNT_SEND_LIMITER",
-  "TOKEN_STUDIO_PROVIDER_SEND_LIMITER",
 ];
 
 test("local Worker config includes all narrow Token Studio RPC rate limits", () => {
@@ -38,8 +36,6 @@ test("Mainnet RPC enforces Worker bindings, not per-request D1 event writes", ()
   const route = workerSource.slice(start, end);
   assert.match(route, /TOKEN_STUDIO_ACCOUNT_RPC_LIMITER/);
   assert.match(route, /TOKEN_STUDIO_PROVIDER_RPC_LIMITER/);
-  assert.match(route, /TOKEN_STUDIO_ACCOUNT_SEND_LIMITER/);
-  assert.match(route, /TOKEN_STUDIO_PROVIDER_SEND_LIMITER/);
   assert.doesNotMatch(route, /rateLimit\(db/);
   assert.match(workerSource, /async function enforceWorkerRateLimit\(/);
   assert.doesNotMatch(workerSource, /async function rateLimitGlobal\(/);

@@ -18,7 +18,7 @@ The first public release is a **Public DevNet Beta** served from the existing As
 
 The public beta includes:
 - Local token configuration and instruction-plan preview, with Mainnet still selected by default as a configuration mode only.
-- Real Solana DevNet creation of Classic SPL fungible tokens with Metaplex metadata, only after explicit DevNet identity verification, one explicit wallet selection/connection, exact rent/fee/balance review, a final Create confirmation, finalized readback and safe uncertain-submission reconciliation.
+- Real Solana DevNet creation of Classic SPL fungible tokens with Metaplex metadata, only after explicit DevNet identity verification, reuse of an already-authorized Wallet Standard account (or a user-initiated connection when none is active), exact rent/fee/balance review, a final Create confirmation, finalized readback and safe uncertain-submission reconciliation.
 - Browser-local configuration saving and the local constant-product liquidity simulator using user-entered virtual reserves.
 - User-supplied HTTPS metadata URI or no off-chain media. Token Studio does not upload, host, pin or publish artwork.
 
@@ -29,6 +29,16 @@ No new Worker, D1 database, paid provider, custom domain, API subscription or pa
 The Free plan is a hard ceiling, not a promise of unlimited service: Cloudflare Workers Free has a shared 100,000 Worker-invocation daily allowance and a 10 ms CPU limit per invocation. This site's current `run_worker_first` routing means its asset requests also enter the Worker. At the free limit, requests may fail; the system must not upgrade, add paid capacity or incur charges automatically. Solana DevNet RPC is also shared and rate-limited; DevNet SOL is valueless test SOL supplied by the user, and the network may reset. This beta has no production availability SLA.
 
 The staging deployment remains a separate manual action. The release workflow requires both the explicit Free/no-card confirmation and the explicit staging-deployment authorization. Do not invoke or bypass that workflow from an ordinary code merge.
+
+
+
+## Shared Account Wallet Standard session
+
+Token Studio now passively discovers Wallet Standard providers using the standard app-ready handshake. It reads the same-origin `astrocrown.wallet-session.v3` public metadata and the current tab's Account workspace status as hints for presentation, then verifies the actual live `wallet.accounts` returned by each provider before showing an account as selectable. Stored metadata alone never grants a signing capability.
+
+The user must explicitly select the exact chain/account and the Kit signer is built from that Wallet Standard account through `@solana/wallet-account-signer`. This avoids a second connect prompt when Account has already authorized the site. If no active account exists, a Connect action is explicit and user-initiated. Token Studio does not call `standard:disconnect` when the user stops using an account; it clears only its local signer selection so the Account session remains intact. Account owner identity is displayed separately from the transaction signer.
+
+The current signer bridge only creates a transaction client for the separately verified Solana DevNet adapter. Mainnet and Testnet transaction signing remain disabled in this module until their own gateway and transaction validators qualify.
 
 ## Solana production RPC gateway
 

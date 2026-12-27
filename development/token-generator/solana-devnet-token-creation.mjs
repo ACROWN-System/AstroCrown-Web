@@ -33,6 +33,7 @@ import {
   getCreateV1InstructionAsync
 } from "@metaplex-foundation/mpl-token-metadata-kit";
 import { validateTokenConfiguration } from "./solana-token-config.mjs";
+import { accountSupportsLegacySolanaTransactions } from "./solana-wallet-session.mjs";
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
 
 export { SOLANA_DEVNET_TRANSACTION_OPTIONS } from "./solana-devnet-wallet.mjs";
@@ -135,37 +136,32 @@ function assertDevnetConfiguration(input) {
   return validation;
 }
 
-export function supportsLegacySolanaTransactions(connected) {
-  return Boolean(
-    connected?.account?.features?.includes("solana:signTransaction")
-    && connected?.supportedTransactionVersions?.has?.("legacy")
-  );
+export function supportsLegacySolanaTransactions(wallet, account, chain = "solana:devnet") {
+  return accountSupportsLegacySolanaTransactions(wallet, account, chain);
 }
 
 function requireConnectedWallet(client, expectedAddress) {
-  const connected = client.wallet.getState().connected;
-  if (!connected || !client.payer) throw new Error("Connect the DevNet wallet before preparing token creation.");
-  if (connected.account.address !== expectedAddress || client.payer.address !== expectedAddress) {
-    throw new Error("The transaction-signing wallet no longer matches the explicitly connected DevNet wallet. Reconnect before continuing.");
+  if (!client?.payer || typeof client.payer.address !== "string") {
+    throw new Error("Select an already connected Wallet Standard account before preparing token creation.");
   }
-  if (!supportsLegacySolanaTransactions(connected)) {
-    throw new Error("This wallet account must expose the Wallet Standard transaction-signing feature and explicitly support legacy Solana transactions. Token Studio will not guess or downgrade the transaction format.");
+  if (client.payer.address !== expectedAddress) {
+    throw new Error("The transaction-signing wallet no longer matches the explicitly selected Wallet Standard account.");
   }
-  return connected;
+  return client.payer;
 }
 
 export async function prepareSolanaDevnetTokenCreation(client, input, expectedWalletAddress) {
   const validation = assertDevnetConfiguration(input);
-  const connected = requireConnectedWallet(client, expectedWalletAddress);
-  const walletAddress = connected.account.address;
+  const payer = requireConnectedWallet(client, expectedWalletAddress);
+  const walletAddress = payer.address;
   const config = validation.config;
   const supply = BigInt(validation.supply.baseUnits);
 
   const mintSigner = await generateKeyPairSigner();
   const metadataInstruction = await getCreateV1InstructionAsync({
     mint: mintSigner.address,
-    authority: client.payer,
-    payer: client.payer,
+    authority: payer,
+    payer: payer,
     updateAuthority: walletAddress,
     name: config.name,
     symbol: config.symbol,
@@ -185,7 +181,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
 
   const instructions = [
     getCreateAccountInstruction({
-      payer: client.payer,
+      payer: payer,
       newAccount: mintSigner,
       lamports: mintRent,
       space: BigInt(getMintSize()),
@@ -208,7 +204,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
       mint: mintSigner.address
     });
     instructions.push(await getCreateAssociatedTokenIdempotentInstructionAsync({
-      payer: client.payer,
+      payer: payer,
       ata: associatedTokenAddress,
       owner: walletAddress,
       mint: mintSigner.address,
@@ -217,7 +213,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
     instructions.push(getMintToCheckedInstruction({
       mint: mintSigner.address,
       token: associatedTokenAddress,
-      mintAuthority: client.payer,
+      mintAuthority: payer,
       amount: supply,
       decimals: config.decimals
     }));
@@ -226,7 +222,7 @@ export async function prepareSolanaDevnetTokenCreation(client, input, expectedWa
   if (config.mintAuthorityPolicy === "revoke-after-initial-mint") {
     instructions.push(getSetAuthorityInstruction({
       owned: mintSigner.address,
-      owner: client.payer,
+      owner: payer,
       authorityType: AuthorityType.MintTokens,
       newAuthority: null
     }));
@@ -372,8 +368,8 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
     prepared.status = "invalidated";
     throw new Error("The network, token settings, wallet session or final authority acknowledgement changed while checking the balance. No wallet signature was requested.");
   }
-  const liveConnected = requireConnectedWallet(prepared.client, prepared.walletAddress);
-  if (liveConnected.account.address !== prepared.walletAddress) {
+  const livePayer = requireConnectedWallet(prepared.client, prepared.walletAddress);
+  if (livePayer.address !== prepared.walletAddress) {
     prepared.status = "invalidated";
     throw new Error("The wallet account changed after the quote. Prepare a new transaction.");
   }
