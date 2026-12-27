@@ -307,10 +307,10 @@ async function waitForFinalized(client, signature) {
 async function verifyCreatedToken(prepared) {
   const { client, config, mintAddress, walletAddress, recipientAddress, associatedTokenAddress, supply } = prepared;
   const [mintAccount, metadataAddress] = await Promise.all([
-    fetchMintImpl(client.rpc, mintAddress, { commitment: "finalized" }),
-    findMetadataPdaImpl({ mint: mintAddress })
+    fetchMint(client.rpc, mintAddress, { commitment: "finalized" }),
+    findMetadataPda({ mint: mintAddress })
   ]);
-  const metadataAccount = await fetchMetadataImpl(client.rpc, metadataAddress[0], { commitment: "finalized" });
+  const metadataAccount = await fetchMetadata(client.rpc, metadataAddress[0], { commitment: "finalized" });
   const expectedMintAuthority = config.mintAuthorityPolicy === "revoke-after-initial-mint" ? null : walletAddress;
   const expectedFreezeAuthority = config.freezeAuthority === "creator" ? walletAddress : null;
   const checks = {
@@ -327,7 +327,7 @@ async function verifyCreatedToken(prepared) {
   };
   let tokenAccount = null;
   if (supply > 0n) {
-    tokenAccount = await fetchTokenImpl(client.rpc, associatedTokenAddress, { commitment: "finalized" });
+    tokenAccount = await fetchToken(client.rpc, associatedTokenAddress, { commitment: "finalized" });
     checks.recipientMint = tokenAccount.data.mint === mintAddress;
     checks.recipientOwner = tokenAccount.data.owner === recipientAddress;
     checks.recipientSupply = BigInt(tokenAccount.data.amount) === supply;
@@ -349,9 +349,8 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
   if (typeof onSigned !== "function" || typeof isAuthorized !== "function") {
     throw new Error("Token Studio requires a recovery-record callback and a live authorization guard before signing.");
   }
-  const identity = await verifyEndpoint();
-  if (!identity?.verified || identity.network !== "solana-devnet" || identity.endpoint !== SOLANA_DEVNET_TRANSACTION_OPTIONS.rpcUrl
-    || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
+  const identity = await verifySolanaDevnetEndpoint();
+  if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
     prepared.status = "invalidated";
     throw new Error("Solana DevNet identity could not be reverified immediately before signing. No wallet signature or transaction submission was requested.");
   }
@@ -528,7 +527,7 @@ export async function inspectSolanaDevnetSubmission(record, {
     throw new Error("The saved initial recipient address is invalid or does not match the token configuration.");
   }
   const expectedSupply = BigInt(validation.supply.baseUnits);
-  const identity = await verifySolanaDevnetEndpoint();
+  const identity = await verifyEndpoint();
   if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
     throw new Error("The official Solana DevNet identity could not be verified. No status request was made.");
   }
@@ -568,10 +567,10 @@ export async function inspectSolanaDevnetSubmission(record, {
       };
     }
     const [mintAccount, metadataAddress] = await Promise.all([
-      fetchMint(client.rpc, mintAddress, { commitment: "finalized" }),
-      findMetadataPda({ mint: mintAddress })
+      fetchMintImpl(client.rpc, mintAddress, { commitment: "finalized" }),
+      findMetadataPdaImpl({ mint: mintAddress })
     ]);
-    const metadata = await fetchMetadata(client.rpc, metadataAddress[0], { commitment: "finalized" });
+    const metadata = await fetchMetadataImpl(client.rpc, metadataAddress[0], { commitment: "finalized" });
     const expectedMintAuthority = expectedConfig.mintAuthorityPolicy === "revoke-after-initial-mint"
       ? null
       : expected.walletAddress;
@@ -597,7 +596,7 @@ export async function inspectSolanaDevnetSubmission(record, {
         tokenProgram: TOKEN_PROGRAM_ADDRESS,
         mint: mintAddress
       });
-      const tokenAccount = await fetchToken(client.rpc, associatedTokenAddress, { commitment: "finalized" });
+      const tokenAccount = await fetchTokenImpl(client.rpc, associatedTokenAddress, { commitment: "finalized" });
       checks.recipientMint = tokenAccount.data.mint === mintAddress;
       checks.recipientOwner = tokenAccount.data.owner === recipientAddress;
       checks.recipientSupply = BigInt(tokenAccount.data.amount) === expectedSupply;
