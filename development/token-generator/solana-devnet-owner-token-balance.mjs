@@ -78,7 +78,9 @@ function parseAccount(record, ownerAddress, mintAddress, decimals) {
 /**
  * Fetch a public owner's Classic SPL balance for one previously verified
  * Solana DevNet mint. No wallet, signer, transaction or payment is involved.
- * The mint inspection must be a fresh successful result from the asset inspector.
+ * The mint inspection must be a successful result from the asset inspector.
+ * Mint supply is mutable, so a prior supply snapshot is never used as a balance
+ * bound; doing so could reject a correct later finalized balance after minting.
  */
 export async function inspectSolanaDevnetOwnerTokenBalance(ownerAddress, mintInspection, {
   verifyEndpoint = verifySolanaDevnetEndpoint,
@@ -94,16 +96,10 @@ export async function inspectSolanaDevnetOwnerTokenBalance(ownerAddress, mintIns
     || mintInspection.programAddress !== TOKEN_PROGRAM_ADDRESS
     || mintInspection.initialized !== true
     || !isValidSolanaPublicKey(mintInspection.mintAddress)
-    || typeof mintInspection.supplyBaseUnits !== "string"
-    || !/^\d{1,20}$/u.test(mintInspection.supplyBaseUnits)
     || !Number.isInteger(mintInspection.decimals)
     || mintInspection.decimals < 0 || mintInspection.decimals > 255) {
     throw new Error("Inspect and verify a Classic SPL mint on Solana DevNet before checking an owner's balance.");
   }
-  if (BigInt(mintInspection.supplyBaseUnits) > U64_MAX) {
-    throw new Error("The verified SPL mint supply exceeds the token standard's u64 amount limit.");
-  }
-
   const identity = await verifyEndpoint();
   if (!identity?.verified || identity.network !== "solana-devnet"
     || identity.genesisHash !== SOLANA_DEVNET_GENESIS_HASH
@@ -140,10 +136,6 @@ export async function inspectSolanaDevnetOwnerTokenBalance(ownerAddress, mintIns
       if (account.state === "frozen") frozenAccountCount += 1;
     }
 
-    const supply = BigInt(mintInspection.supplyBaseUnits);
-    if (total > supply) {
-      throw new Error("The returned owner balance exceeds the verified mint supply. The balance is withheld.");
-    }
     const slot = normalizeSlot(response.context?.slot);
     const checkedAt = normalizeTimestamp(now());
     return Object.freeze({
