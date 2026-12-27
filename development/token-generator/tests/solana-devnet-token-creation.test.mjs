@@ -341,6 +341,71 @@ test("recovery rejects an initial recipient that differs from the saved token co
   );
 });
 
+test("finalized recovery independently verifies a separately chosen recipient and tagged authorities", async () => {
+  const mintAddress = "11111111111111111111111111111111";
+  const walletAddress = "11111111111111111111111111111113";
+  const recipientAddress = "11111111111111111111111111111112";
+  const metadataAddress = "11111111111111111111111111111114";
+  const config = validConfig("solana-devnet", { initialRecipientAddress: recipientAddress });
+  const record = {
+    version: 1,
+    network: "solana-devnet",
+    signature: "1".repeat(64),
+    mintAddress,
+    lastValidBlockHeight: "123456",
+    expected: { walletAddress, recipientAddress, config }
+  };
+  let disposed = false;
+  const client = {
+    rpc: {
+      getSignatureStatuses() {
+        return { async send() { return { value: [{ confirmationStatus: "finalized", err: null, slot: 456 }] }; } };
+      }
+    },
+    [Symbol.dispose]() { disposed = true; }
+  };
+  const result = await inspectSolanaDevnetSubmission(record, {
+    verifyEndpoint: async () => ({
+      verified: true,
+      network: "solana-devnet",
+      endpoint: SOLANA_DEVNET_TRANSACTION_OPTIONS.rpcUrl,
+      genesisHash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG"
+    }),
+    createClientImpl: () => client,
+    fetchMintImpl: async () => ({
+      data: {
+        isInitialized: true,
+        decimals: 6,
+        supply: 1_000_000_000n,
+        mintAuthority: { __option: "Some", value: walletAddress },
+        freezeAuthority: { __option: "None" }
+      }
+    }),
+    findMetadataPdaImpl: async () => [metadataAddress, 255],
+    fetchMetadataImpl: async () => ({
+      data: {
+        mint: mintAddress,
+        name: config.name,
+        symbol: config.symbol,
+        uri: config.metadataUri,
+        updateAuthority: walletAddress,
+        isMutable: true
+      }
+    }),
+    fetchTokenImpl: async () => ({
+      data: { mint: mintAddress, owner: recipientAddress, amount: 1_000_000_000n }
+    })
+  });
+  assert.equal(result.status, "verified");
+  assert.equal(result.recipientAddress, recipientAddress);
+  assert.equal(result.mintSupply, "1000000000");
+  assert.equal(result.checks.mintAuthority, true);
+  assert.equal(result.checks.freezeAuthority, true);
+  assert.equal(result.checks.recipientOwner, true);
+  assert.equal(result.checks.recipientSupply, true);
+  assert.equal(disposed, true);
+});
+
 test("first issuance is authorized only while no recovery record exists before signing", () => {
   const base = {
     storageValue: null,

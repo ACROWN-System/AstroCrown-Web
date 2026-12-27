@@ -697,6 +697,53 @@
             <p class="candidate-note" id="save-status" aria-live="polite">No project is saved yet.</p>
     </details>
 
+    <details class="project-workspace" id="token-assets-workspace">
+      <summary>Token Asset Workspace · Read-only Solana DevNet</summary>
+      <p class="candidate-note">Inspect a Classic SPL token you created in Token Studio or elsewhere. Token Studio verifies the fixed Solana DevNet identity, then reads the public mint, supply, decimals, authorities and Metaplex metadata. This does not connect a wallet, sign, or change the token.</p>
+      <div class="fields-two">
+        <div class="field">
+          <label for="asset-mint-address">Solana DevNet mint address</label>
+          <input id="asset-mint-address" type="text" maxlength="44" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Paste a public mint address">
+        </div>
+        <div class="field">
+          <label for="saved-token-assets">Saved mint references in this browser</label>
+          <select id="saved-token-assets"><option value="">No saved token references</option></select>
+        </div>
+      </div>
+      <div class="project-actions">
+        <button class="button" type="button" id="inspect-token-asset">Inspect on Solana DevNet</button>
+        <button class="button secondary" type="button" id="save-token-asset" disabled>Save mint reference</button>
+        <button class="button secondary" type="button" id="open-token-asset" disabled>Load selected reference</button>
+        <button class="button secondary" type="button" id="delete-token-asset" disabled>Remove selected reference</button>
+        <button class="button secondary" type="button" id="export-token-assets" disabled>Export reference list</button>
+        <label class="button secondary" for="import-token-assets">Import reference list</label>
+        <input id="import-token-assets" type="file" accept="application/json,.json" aria-label="Import a Token Studio asset-reference list">
+      </div>
+      <p class="status" id="asset-inspection-status" data-tone="neutral" role="status" aria-live="polite">No asset inspection has been requested. No chain request runs automatically.</p>
+      <section id="asset-inspection-result" class="transaction-review" hidden aria-labelledby="asset-inspection-title">
+        <h3 id="asset-inspection-title">Verified on-chain token information</h3>
+        <div class="review-grid">
+          <div class="review-item"><small>Network</small><strong id="asset-network">—</strong></div>
+          <div class="review-item"><small>Mint address</small><strong id="asset-mint">—</strong></div>
+          <div class="review-item"><small>Token program</small><strong id="asset-program">—</strong></div>
+          <div class="review-item"><small>Total supply</small><strong id="asset-supply">—</strong></div>
+          <div class="review-item"><small>Decimals</small><strong id="asset-decimals">—</strong></div>
+          <div class="review-item"><small>Mint authority</small><strong id="asset-mint-authority">—</strong></div>
+          <div class="review-item"><small>Freeze authority</small><strong id="asset-freeze-authority">—</strong></div>
+          <div class="review-item"><small>Metadata status</small><strong id="asset-metadata-status">—</strong></div>
+          <div class="review-item"><small>Token name</small><strong id="asset-name">—</strong></div>
+          <div class="review-item"><small>Token symbol</small><strong id="asset-symbol">—</strong></div>
+          <div class="review-item"><small>Metadata update authority</small><strong id="asset-update-authority">—</strong></div>
+          <div class="review-item"><small>Metadata mutable</small><strong id="asset-mutable">—</strong></div>
+          <div class="review-item"><small>Observed slot</small><strong id="asset-slot">—</strong></div>
+          <div class="review-item"><small>Read time</small><strong id="asset-checked-at">—</strong></div>
+        </div>
+        <p class="candidate-note" id="asset-metadata-uri"></p>
+        <div class="actions"><a class="button secondary" id="asset-explorer-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open mint in Solana Explorer</a></div>
+      </section>
+      <p class="candidate-note">Saved references contain only the public network and mint address, not cached supply, metadata, balances, wallet permissions or secrets. Every inspection fetches fresh finalized chain state. Export the list to keep your own portable backup.</p>
+    </details>
+
     <section class="card" data-guided-step-panel="5" aria-labelledby="pricing-title" style="margin-top:18px">
       <div class="card-head"><h2 id="pricing-title">5. Artwork, metadata and optional services</h2><p>Choose only what you need. Every selected feature adds its own quoted line; recurring services are separated from one-time costs.</p></div>
       <div class="card-body">

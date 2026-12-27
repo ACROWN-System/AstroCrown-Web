@@ -1,0 +1,191 @@
+import { isValidSolanaPublicKey } from "./solana-token-config.mjs";
+
+export const TOKEN_STUDIO_ASSETS_STORAGE_KEY = "astrocrown.token-studio.assets.v1";
+export const TOKEN_STUDIO_ASSET_ARCHIVE_KIND = "astro-token-studio-asset-references";
+const MAX_ASSETS = 25;
+const MAX_STORAGE_BYTES = 32768;
+const MAX_ARCHIVE_BYTES = 32768;
+
+function isRecord(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function normalizeTimestamp(value) {
+  const date = value === undefined ? new Date() : new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new Error("The asset reference timestamp is invalid.");
+  return date.toISOString();
+}
+
+function makeId() {
+  const cryptoApi = globalThis.crypto;
+  if (typeof cryptoApi?.randomUUID === "function") return cryptoApi.randomUUID();
+  if (typeof cryptoApi?.getRandomValues === "function") {
+    const bytes = new Uint8Array(16);
+    cryptoApi.getRandomValues(bytes);
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  throw new Error("Secure random asset identifiers are unavailable in this browser.");
+}
+
+function validateReference(value) {
+  if (!isRecord(value) || value.network !== "solana-devnet"
+    || !isValidSolanaPublicKey(value.mintAddress)
+    || typeof value.id !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(value.id)) {
+    throw new Error("The local asset reference is invalid or uses an unsupported network.");
+  }
+  return Object.freeze({
+    id: value.id,
+    network: "solana-devnet",
+    mintAddress: value.mintAddress,
+    createdAt: normalizeTimestamp(value.createdAt),
+    updatedAt: normalizeTimestamp(value.updatedAt)
+  });
+}
+
+function readReferences(storage) {
+  if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
+    throw new TypeError("A readable and writable browser storage object is required.");
+  }
+  const raw = storage.getItem(TOKEN_STUDIO_ASSETS_STORAGE_KEY);
+  if (raw === null) return [];
+  if (typeof raw !== "string" || raw.length > MAX_STORAGE_BYTES) {
+    throw new Error("The local asset-reference list exceeds its storage limit. Export or remove references before continuing.");
+  }
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch {
+    throw new Error("The local asset-reference list is invalid JSON and has not been overwritten.");
+  }
+  if (!isRecord(parsed) || parsed.schemaVersion !== 1 || !Array.isArray(parsed.assets)
+    || parsed.assets.length > MAX_ASSETS) {
+    throw new Error("The local asset-reference list has an unsupported format and has not been overwritten.");
+  }
+  const ids = new Set();
+  const mints = new Set();
+  return parsed.assets.map((item) => {
+    const reference = validateReference(item);
+    if (ids.has(reference.id) || mints.has(reference.mintAddress)) {
+      throw new Error("The local asset-reference list contains a duplicate identifier or mint.");
+    }
+    ids.add(reference.id);
+    mints.add(reference.mintAddress);
+    return reference;
+  });
+}
+
+function writeReferences(storage, assets) {
+  const payload = JSON.stringify({ schemaVersion: 1, assets });
+  if (payload.length > MAX_STORAGE_BYTES) throw new Error("The local asset-reference list exceeds its storage limit.");
+  storage.setItem(TOKEN_STUDIO_ASSETS_STORAGE_KEY, payload);
+}
+
+export function listTokenStudioAssets(storage) {
+  return Object.freeze(readReferences(storage).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+}
+
+export function saveTokenStudioAsset(storage, {
+  id = null,
+  network = "solana-devnet",
+  mintAddress
+}, {
+  now,
+  createId = makeId
+} = {}) {
+  if (network !== "solana-devnet" || !isValidSolanaPublicKey(mintAddress)) {
+    throw new Error("Only a valid Classic SPL mint address on Solana DevNet can be saved in this asset workspace.");
+  }
+  const assets = readReferences(storage);
+  const existingByMint = assets.find((item) => item.mintAddress === mintAddress);
+  if (existingByMint) return existingByMint;
+  if (assets.length >= MAX_ASSETS) throw new Error("The local asset workspace is full. Export or remove an asset reference before adding another.");
+  const timestamp = normalizeTimestamp(now);
+  const reference = validateReference({
+    id: id ?? createId(),
+    network,
+    mintAddress,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  });
+  if (assets.some((item) => item.id === reference.id)) {
+    throw new Error("The asset reference identifier already exists.");
+  }
+  assets.push(reference);
+  writeReferences(storage, assets);
+  return reference;
+}
+
+export function deleteTokenStudioAsset(storage, id) {
+  const assets = readReferences(storage);
+  const next = assets.filter((item) => item.id !== id);
+  if (next.length === assets.length) return false;
+  writeReferences(storage, next);
+  return true;
+}
+
+export function exportTokenStudioAssetLibrary(storage) {
+  const assets = listTokenStudioAssets(storage);
+  const archive = {
+    kind: TOKEN_STUDIO_ASSET_ARCHIVE_KIND,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    assets
+  };
+  const serialized = JSON.stringify(archive, null, 2);
+  if (serialized.length > MAX_ARCHIVE_BYTES) throw new Error("The exported asset-reference archive exceeds the 32 KB limit.");
+  return serialized;
+}
+
+export function parseTokenStudioAssetLibrary(serialized) {
+  if (typeof serialized !== "string" || serialized.length > MAX_ARCHIVE_BYTES) {
+    throw new Error("The asset-reference archive must be a file smaller than 32 KB.");
+  }
+  let parsed;
+  try { parsed = JSON.parse(serialized); } catch {
+    throw new Error("The selected asset-reference file is not valid JSON.");
+  }
+  if (!isRecord(parsed) || parsed.kind !== TOKEN_STUDIO_ASSET_ARCHIVE_KIND
+    || parsed.version !== 1 || !Array.isArray(parsed.assets) || parsed.assets.length > MAX_ASSETS) {
+    throw new Error("The selected file is not a supported AstroCrown Token Studio asset-reference archive.");
+  }
+  const ids = new Set();
+  const mints = new Set();
+  const assets = parsed.assets.map((item) => {
+    const reference = validateReference(item);
+    if (ids.has(reference.id) || mints.has(reference.mintAddress)) {
+      throw new Error("The asset-reference archive contains a duplicate identifier or mint.");
+    }
+    ids.add(reference.id);
+    mints.add(reference.mintAddress);
+    return reference;
+  });
+  return Object.freeze(assets);
+}
+
+export function importTokenStudioAssetLibrary(storage, serialized, options = {}) {
+  const imported = parseTokenStudioAssetLibrary(serialized);
+  const assets = readReferences(storage);
+  const byMint = new Set(assets.map((item) => item.mintAddress));
+  const byId = new Set(assets.map((item) => item.id));
+  const added = [];
+  for (const reference of imported) {
+    if (byMint.has(reference.mintAddress)) continue;
+    if (assets.length >= MAX_ASSETS) {
+      throw new Error("The local asset workspace is full. Remove or export references before importing this archive.");
+    }
+    const timestamp = normalizeTimestamp(options.now);
+    const next = validateReference({
+      ...reference,
+      id: options.createId ? options.createId() : makeId(),
+      createdAt: timestamp,
+      updatedAt: timestamp
+    });
+    if (byId.has(next.id)) throw new Error("The imported asset reference identifier already exists.");
+    assets.push(next);
+    byMint.add(next.mintAddress);
+    byId.add(next.id);
+    added.push(next);
+  }
+  if (added.length) writeReferences(storage, assets);
+  return Object.freeze({ added: Object.freeze(added), assets: Object.freeze(assets) });
+}

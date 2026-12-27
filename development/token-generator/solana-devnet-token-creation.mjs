@@ -1,3 +1,5 @@
+import { createClient } from "@solana/kit";
+import { solanaRpc } from "@solana/kit-plugin-rpc";
 import {
   generateKeyPairSigner,
   compileTransactionMessage,
@@ -11,6 +13,7 @@ import {
   signTransactionMessageWithSigners
 } from "@solana/kit";
 import { isValidSolanaPublicKey } from "./solana-token-config.mjs";
+import { unwrapSolanaOption } from "./solana-token-state.mjs";
 import {
   getCreateAccountInstruction
 } from "@solana-program/system";
@@ -313,8 +316,8 @@ async function verifyCreatedToken(prepared) {
   const checks = {
     mintDecimals: mintAccount.data.decimals === config.decimals,
     mintSupply: BigInt(mintAccount.data.supply) === supply,
-    mintAuthority: (mintAccount.data.mintAuthority ?? null) === expectedMintAuthority,
-    freezeAuthority: (mintAccount.data.freezeAuthority ?? null) === expectedFreezeAuthority,
+    mintAuthority: unwrapSolanaOption(mintAccount.data.mintAuthority, "mint authority") === expectedMintAuthority,
+    freezeAuthority: unwrapSolanaOption(mintAccount.data.freezeAuthority, "freeze authority") === expectedFreezeAuthority,
     metadataMint: metadataAccount.data.mint === mintAddress,
     metadataName: normalizeMetaplexPuffedString(metadataAccount.data.name) === config.name,
     metadataSymbol: normalizeMetaplexPuffedString(metadataAccount.data.symbol) === config.symbol,
@@ -481,7 +484,21 @@ export async function executeSolanaDevnetTokenCreation(prepared, { onSigned, isA
 }
 
 
-export async function inspectSolanaDevnetSubmission(record) {
+export async function inspectSolanaDevnetSubmission(record, {
+  verifyEndpoint = verifySolanaDevnetEndpoint,
+  createClientImpl = () => createClient().use(solanaRpc({
+    rpcUrl: SOLANA_DEVNET_TRANSACTION_OPTIONS.rpcUrl,
+    transactionConfig: {
+      version: SOLANA_DEVNET_TRANSACTION_OPTIONS.transactionVersion,
+      estimateResourceLimits: false
+    },
+    skipPreflight: false
+  })),
+  fetchMintImpl = fetchMint,
+  findMetadataPdaImpl = findMetadataPda,
+  fetchMetadataImpl = fetchMetadata,
+  fetchTokenImpl = fetchToken
+} = {}) {
   if (!record || typeof record !== "object" || Array.isArray(record)) {
     throw new Error("The saved DevNet transaction record is invalid.");
   }
@@ -510,18 +527,11 @@ export async function inspectSolanaDevnetSubmission(record) {
     throw new Error("The saved initial recipient address is invalid or does not match the token configuration.");
   }
   const expectedSupply = BigInt(validation.supply.baseUnits);
-  const identity = await verifySolanaDevnetEndpoint();
+  const identity = await verifyEndpoint();
   if (!identity.verified || identity.genesisHash !== "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG") {
     throw new Error("The official Solana DevNet identity could not be verified. No status request was made.");
   }
-  const client = createClient().use(solanaRpc({
-    rpcUrl: SOLANA_DEVNET_TRANSACTION_OPTIONS.rpcUrl,
-    transactionConfig: {
-      version: SOLANA_DEVNET_TRANSACTION_OPTIONS.transactionVersion,
-      estimateResourceLimits: false
-    },
-    skipPreflight: false
-  }));
+  const client = createClientImpl();
   try {
     const statusResult = await client.rpc.getSignatureStatuses([signature], {
       searchTransactionHistory: true
@@ -557,10 +567,10 @@ export async function inspectSolanaDevnetSubmission(record) {
       };
     }
     const [mintAccount, metadataAddress] = await Promise.all([
-      fetchMint(client.rpc, mintAddress, { commitment: "finalized" }),
-      findMetadataPda({ mint: mintAddress })
+      fetchMintImpl(client.rpc, mintAddress, { commitment: "finalized" }),
+      findMetadataPdaImpl({ mint: mintAddress })
     ]);
-    const metadata = await fetchMetadata(client.rpc, metadataAddress[0], { commitment: "finalized" });
+    const metadata = await fetchMetadataImpl(client.rpc, metadataAddress[0], { commitment: "finalized" });
     const expectedMintAuthority = expectedConfig.mintAuthorityPolicy === "revoke-after-initial-mint"
       ? null
       : expected.walletAddress;
@@ -570,8 +580,8 @@ export async function inspectSolanaDevnetSubmission(record) {
     const checks = {
       decimals: mintAccount.data.decimals === validation.config.decimals,
       supply: BigInt(mintAccount.data.supply) === expectedSupply,
-      mintAuthority: (mintAccount.data.mintAuthority ?? null) === expectedMintAuthority,
-      freezeAuthority: (mintAccount.data.freezeAuthority ?? null) === expectedFreezeAuthority,
+      mintAuthority: unwrapSolanaOption(mintAccount.data.mintAuthority, "mint authority") === expectedMintAuthority,
+      freezeAuthority: unwrapSolanaOption(mintAccount.data.freezeAuthority, "freeze authority") === expectedFreezeAuthority,
       metadataMint: metadata.data.mint === mintAddress,
       metadataName: normalizeMetaplexPuffedString(metadata.data.name) === validation.config.name,
       metadataSymbol: normalizeMetaplexPuffedString(metadata.data.symbol) === validation.config.symbol,
@@ -586,7 +596,7 @@ export async function inspectSolanaDevnetSubmission(record) {
         tokenProgram: TOKEN_PROGRAM_ADDRESS,
         mint: mintAddress
       });
-      const tokenAccount = await fetchToken(client.rpc, associatedTokenAddress, { commitment: "finalized" });
+      const tokenAccount = await fetchTokenImpl(client.rpc, associatedTokenAddress, { commitment: "finalized" });
       checks.recipientMint = tokenAccount.data.mint === mintAddress;
       checks.recipientOwner = tokenAccount.data.owner === recipientAddress;
       checks.recipientSupply = BigInt(tokenAccount.data.amount) === expectedSupply;

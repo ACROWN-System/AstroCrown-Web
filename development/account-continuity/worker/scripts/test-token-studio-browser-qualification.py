@@ -11,6 +11,7 @@ rejection. No valid wallet signature is produced and no transaction is broadcast
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
 import sys
@@ -174,6 +175,15 @@ def main() -> int:
     balance_lamports = 10_000_000_000
     fixture_script, expected_wallet_address = build_wallet_fixture_script()
     recipient_address = base58_encode(bytes(range(33, 65)))
+    asset_mint_address = base58_encode(bytes(range(65, 97)))
+    asset_mint_account_data = (
+        (1).to_bytes(4, "little")
+        + bytes(range(1, 33))
+        + (123_456_789).to_bytes(8, "little")
+        + bytes([6, 1])
+        + bytes(36)
+    )
+    asset_mint_account_base64 = base64.b64encode(asset_mint_account_data).decode("ascii")
 
     def record(step: str, **details: Any) -> None:
         entry = {"step": step}
@@ -210,6 +220,23 @@ def main() -> int:
                         "lastValidBlockHeight": 123456,
                     },
                 }
+            elif method == "getAccountInfo":
+                params = payload.get("params") or []
+                account_address = params[0] if params else None
+                if account_address == asset_mint_address:
+                    result = {
+                        "context": {"slot": 987654},
+                        "value": {
+                            "data": [asset_mint_account_base64, "base64"],
+                            "executable": False,
+                            "lamports": 10_000_000,
+                            "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+                            "rentEpoch": 0,
+                            "space": 82,
+                        },
+                    }
+                else:
+                    result = {"context": {"slot": 987654}, "value": None}
             elif method == "getMinimumBalanceForRentExemption":
                 result = 10_000_000
             elif method == "getFeeForMessage":
@@ -689,6 +716,44 @@ def main() -> int:
             )
             assert rpc_methods.count("getGenesisHash") == 2
             record("Returning to DevNet requires and performs a second explicit identity check.")
+
+            # Public mint inspection requires DevNet mode and a deliberate click,
+            # but it never requires a selected or connected wallet.
+            page.locator("#token-assets-workspace > summary").click()
+            page.locator("#asset-mint-address").fill(asset_mint_address)
+            connect_calls_before_inspection = page.evaluate("window.__tokenStudioWalletCalls.connect")
+            signature_calls_before_inspection = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
+            rpc_calls_before_inspection = len(rpc_methods)
+            page.locator("#inspect-token-asset").click()
+            page.wait_for_function(
+                "() => document.querySelector('#asset-inspection-status')?.dataset.tone === 'success'",
+                timeout=20000,
+            )
+            assert page.locator("#asset-mint").inner_text() == asset_mint_address
+            assert page.locator("#asset-supply").inner_text() == "123.456789"
+            assert page.locator("#asset-decimals").inner_text() == "6"
+            assert page.locator("#asset-mint-authority").inner_text() == expected_wallet_address
+            assert page.locator("#asset-freeze-authority").inner_text() == "None"
+            assert page.locator("#asset-metadata-status").inner_text() == "No Metaplex metadata account found"
+            assert page.locator("#asset-slot").inner_text() == "987654"
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_inspection
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_inspection
+            assert len(rpc_methods) > rpc_calls_before_inspection
+            record("The read-only Asset Workspace verifies a public Classic SPL mint, reports missing metadata separately, and requires no wallet connection or signature.")
+            page.locator("#save-token-asset").click()
+            assert page.locator("#saved-token-assets option").count() == 2
+            assert not page.locator("#export-token-assets").is_disabled()
+            page.locator("#open-token-asset").click()
+            page.wait_for_timeout(100)
+            assert page.locator("#asset-mint-address").input_value() == asset_mint_address
+            assert page.locator("#asset-inspection-result").is_hidden(), (
+                "Loading a saved reference must not present cached chain details as current."
+            )
+            assert "Inspect again" in page.locator("#asset-inspection-status").inner_text()
+            rpc_calls_before_reopen = len(rpc_methods)
+            assert len(rpc_methods) == rpc_calls_before_reopen
+            assert "getAccountInfo" in rpc_methods
+            record("Saved asset references store only the public mint address; loading one does not trigger RPC or reuse cached chain values.")
 
             wallet_select = page.get_by_role(
                 "button",
