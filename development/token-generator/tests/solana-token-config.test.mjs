@@ -60,7 +60,7 @@ test("always discloses mutable Metaplex metadata and retained creator update aut
   const result = validateTokenConfiguration(validConfig());
   assert.equal(result.ok, true);
   assert.match(result.warnings.join(" "), /metadata remains mutable/);
-  assert.match(result.warnings.join(" "), /creator wallet retains metadata update authority/);
+  assert.match(result.warnings.join(" "), /transaction signer retains metadata update authority/);
   assert.match(result.warnings.join(" "), /change the token name, symbol and URI/);
 });
 
