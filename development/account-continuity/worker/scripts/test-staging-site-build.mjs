@@ -232,6 +232,9 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /Save configuration locally/);
   assert.match(tokenGenerator, /price pending/i);
   const stagedTokenConfig = readPageStatusConfig(tokenGenerator);
+  assert.equal(stagedTokenConfig.stagingNoticeVersion, "2026-12-01-public-staging-v4");
+  assert.ok(tokenGenerator.includes('<meta name="astro-staging-ack-version" content="2026-12-01-public-staging-v4">'));
+
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "configure-token").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "operating-mode").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "declared-reference-price").state, "ENABLED");
