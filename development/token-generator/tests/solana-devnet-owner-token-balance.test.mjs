@@ -16,6 +16,8 @@ const mintInspection = Object.freeze({
   status: "verified",
   network: "solana-devnet",
   mintAddress: MINT,
+  programAddress: TOKEN_PROGRAM_ADDRESS,
+  initialized: true,
   supplyBaseUnits: "1000000000",
   decimals: 6
 });
@@ -155,6 +157,18 @@ test("validates owner and requires a previously verified DevNet mint before any 
   await assert.rejects(
     inspectSolanaDevnetOwnerTokenBalance(OWNER, { ...mintInspection, decimals: 256 }, fixture.options),
     /Inspect and verify a Classic SPL mint/
+  );
+  await assert.rejects(
+    inspectSolanaDevnetOwnerTokenBalance(OWNER, { ...mintInspection, programAddress: ACCOUNT_B }, fixture.options),
+    /Inspect and verify a Classic SPL mint/
+  );
+  await assert.rejects(
+    inspectSolanaDevnetOwnerTokenBalance(OWNER, { ...mintInspection, initialized: false }, fixture.options),
+    /Inspect and verify a Classic SPL mint/
+  );
+  await assert.rejects(
+    inspectSolanaDevnetOwnerTokenBalance(OWNER, { ...mintInspection, supplyBaseUnits: "18446744073709551616" }, fixture.options),
+    /u64 amount limit/
   );
   assert.deepEqual(fixture.calls, []);
   assert.equal(fixture.wasDisposed(), false);
