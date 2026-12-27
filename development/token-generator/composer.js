@@ -628,7 +628,8 @@ function renderDevnetIssuanceGate() {
   const payerAvailable = devnetWalletClient.payer?.address === session.address;
   const canPrepare = supported && payerAvailable;
   prepareDevnetTokenButton.disabled = !canPrepare || devnetCreationInProgress
-    || devnetSubmissionLocked || Boolean(pendingDevnetIssuance);
+    || devnetSubmissionLocked || Boolean(pendingDevnetIssuance)
+    || additionalMintInProgress || additionalMintSubmissionLocked || Boolean(pendingDevnetAdditionalMint);
   if (!canPrepare && !devnetCreationInProgress) {
     setDevnetWalletStatus(
       "The selected Wallet Standard account is no longer available for Solana DevNet legacy transaction signing. Select it again after checking the network in your wallet.",
@@ -645,7 +646,10 @@ function updateDevnetCreationButton() {
     || !acknowledged
     || devnetCreationInProgress
     || devnetSubmissionLocked
-    || pendingDevnetIssuance;
+    || pendingDevnetIssuance
+    || additionalMintInProgress
+    || additionalMintSubmissionLocked
+    || pendingDevnetAdditionalMint;
 }
 function renderDevnetExplorerLinks(signature, mintAddress) {
   devnetIssuanceLinks.replaceChildren();
@@ -693,9 +697,10 @@ async function prepareDevnetToken() {
     || !supportsLegacySolanaTransactions(session.wallet, session.account, "solana:devnet")
     || currentMode() !== "devnet" || !devnetIdentityVerified) return;
   restorePendingDevnetIssuance();
-  if (devnetSubmissionLocked || pendingDevnetIssuance) {
+  if (devnetSubmissionLocked || pendingDevnetIssuance
+    || additionalMintSubmissionLocked || pendingDevnetAdditionalMint) {
     devnetCreationStatus.dataset.tone = "warning";
-    devnetCreationStatus.textContent = "A token creation transaction has already been submitted in this browser. Do not create another token until the existing signature and mint result have been verified.";
+    devnetCreationStatus.textContent = "A DevNet token transaction is awaiting reconciliation. Do not create another token or additional supply until the saved signature has been verified.";
     return;
   }
   if (!hasDevnetCrossTabLockSupport()) {
@@ -754,6 +759,7 @@ async function createDevnetToken() {
   const session = prepared?.walletSession;
   if (!prepared || prepared.status !== "prepared" || currentMode() !== "devnet"
     || !devnetIdentityVerified || devnetCreationInProgress || devnetSubmissionLocked || pendingDevnetIssuance
+    || additionalMintInProgress || additionalMintSubmissionLocked || pendingDevnetAdditionalMint
     || !session || session !== devnetWalletSession || !devnetWalletRegistry?.isSessionCurrent(session)) return;
   const latest = validateTokenConfiguration(configFromForm());
   if (!latest.ok || JSON.stringify(latest.config) !== JSON.stringify(prepared.config)) {
@@ -2068,6 +2074,8 @@ async function prepareAdditionalMint() {
     }, session.address);
     prepared.walletSession = session;
     prepared.mintInspection = asset;
+    prepared.inputAmount = amount;
+    prepared.inputRecipientAddress = recipientInput;
     const latestRecipient = additionalMintRecipientInput.value.trim() || session.address;
     const latestSnapshot = JSON.stringify({
       mint: inspectedDevnetAsset?.mintAddress,
@@ -2121,7 +2129,7 @@ async function submitAdditionalMint() {
     return;
   }
   const currentRecipient = additionalMintRecipientInput.value.trim() || session.address;
-  if (additionalMintAmountInput.value.trim() !== prepared.additionalAmount
+  if (additionalMintAmountInput.value.trim() !== prepared.inputAmount
     || currentRecipient !== prepared.recipientAddress) {
     clearPreparedAdditionalMintReview("The amount or recipient no longer matches the prepared transaction. Prepare a fresh quote.");
     return;
@@ -2144,7 +2152,7 @@ async function submitAdditionalMint() {
           && inspectedDevnetAsset?.mintAddress === prepared.mintAddress
           && inspectedDevnetAsset?.mintAuthority === session.address
           && session.client.payer?.address === prepared.walletAddress
-          && (additionalMintAmountInput.value.trim() === prepared.additionalAmount)
+          && (additionalMintAmountInput.value.trim() === prepared.inputAmount)
           && ((additionalMintRecipientInput.value.trim() || session.address) === prepared.recipientAddress);
         if (!sessionAuthorized) return false;
         if (!requireRecoveryRecord) return true;
@@ -2211,6 +2219,7 @@ async function submitAdditionalMint() {
 }
 function clearAssetInspectionResult() {
   assetInspectionSequence += 1;
+  clearPreparedAdditionalMintReview("The selected mint changed. Prepare a new management review after inspecting the new mint.");
   inspectedDevnetAsset = null;
   assetInspectionResult.hidden = true;
   saveTokenAssetButton.disabled = true;
@@ -2251,6 +2260,7 @@ function renderAssetInspectionResult(asset) {
     + " · " + asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8);
   clearAssetBalanceResult();
   inspectTokenBalanceButton.disabled = false;
+  renderAdditionalMintManagementGate();
   assetBalanceStatus.dataset.tone = "neutral";
   assetBalanceStatus.textContent = "Enter a public owner address and explicitly check its balance. No balance is cached or loaded automatically.";
   renderSavedTokenAssets();
