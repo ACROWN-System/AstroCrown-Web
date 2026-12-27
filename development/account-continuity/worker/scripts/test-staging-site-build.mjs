@@ -375,9 +375,9 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /id="account-dashboard-content"/);
   assert.match(tokenGenerator, /id="account-settings-content"/);
   assert.match(tokenGenerator, /id="account-session-countdown"/);
-  assert.match(tokenGenerator, /account-ui\\.js/);
-  assert.match(tokenGenerator, /admin-wallet-ui\\.js/);
-  assert.match(tokenGenerator, /page-status-notice\\.js/);
+  assert.ok(tokenGenerator.includes("account-ui.js"));
+  assert.ok(tokenGenerator.includes("admin-wallet-ui.js"));
+  assert.ok(tokenGenerator.includes("page-status-notice.js"));
   assert.doesNotMatch(tokenGenerator, /name="astro-supporter-runtime"/);
 
   assert.match(noticeCss, /min-height:54px/);
