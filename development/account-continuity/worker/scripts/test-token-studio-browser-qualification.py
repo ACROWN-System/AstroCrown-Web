@@ -744,6 +744,7 @@ def main() -> int:
             assert page.locator("#saved-token-assets option").count() == 2
             assert not page.locator("#export-token-assets").is_disabled()
             page.locator("#open-token-asset").click()
+            page.wait_for_timeout(100)
             assert page.locator("#asset-mint-address").input_value() == asset_mint_address
             assert page.locator("#asset-inspection-result").is_hidden(), (
                 "Loading a saved reference must not present cached chain details as current."
@@ -751,6 +752,7 @@ def main() -> int:
             assert "Inspect again" in page.locator("#asset-inspection-status").inner_text()
             rpc_calls_before_reopen = len(rpc_methods)
             assert len(rpc_methods) == rpc_calls_before_reopen
+            assert "getAccountInfo" in rpc_methods
             record("Saved asset references store only the public mint address; loading one does not trigger RPC or reuse cached chain values.")
 
             wallet_select = page.get_by_role(
