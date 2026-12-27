@@ -62,6 +62,7 @@ const guidedFlow = document.querySelector("#guided-flow");
 const guidedStepPanels = [...document.querySelectorAll("[data-guided-step-panel]")];
 const guidedNavButtons = [...document.querySelectorAll("[data-guided-nav-step]")];
 const guidedStepNumber = document.querySelector("#guided-step-number");
+const guidedNetworkSummary = document.querySelector("#guided-network-summary");
 const guidedStepDescription = document.querySelector("#guided-step-description");
 const guidedStepProgress = document.querySelector("#guided-step-progress");
 const guidedStepFeedback = document.querySelector("#guided-step-feedback");
@@ -1447,6 +1448,8 @@ function setGuidedStep(step, focusPanel = false) {
   });
   const details = GUIDED_STEP_DETAILS[step - 1];
   guidedStepNumber.textContent = "Step " + step + " of " + GUIDED_STEP_DETAILS.length + " · " + details.title;
+  const modeLabel = currentMode().charAt(0).toUpperCase() + currentMode().slice(1);
+  guidedNetworkSummary.textContent = "Solana · " + modeLabel;
   guidedStepDescription.textContent = details.description;
   guidedStepProgress.value = step;
   guidedPreviousButton.disabled = step === 1;
@@ -1654,6 +1657,10 @@ async function importLocalProject(event) {
   }
 }
 
+modeInputs.forEach((input) => input.addEventListener("change", () => {
+  const modeLabel = currentMode().charAt(0).toUpperCase() + currentMode().slice(1);
+  guidedNetworkSummary.textContent = "Solana · " + modeLabel;
+}));
 form.addEventListener("input", () => { invalidatePreparedDevnetCreation(); render(); });
 form.addEventListener("change", () => { invalidatePreparedDevnetCreation(); render(); });
 modeInputs.forEach((input) => input.addEventListener("change", () => { resetMainnetIdentityCheck(); resetDevnetIdentityCheck(); render(); renderDevnetWalletState(); }));
