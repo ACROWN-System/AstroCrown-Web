@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_U64, buildSolanaInstructionPlan, parseInitialSupply, validateTokenConfiguration } from "../solana-token-config.mjs";
+import { MAX_U64, buildSolanaInstructionPlan, isValidSolanaPublicKey, parseInitialSupply, validateTokenConfiguration } from "../solana-token-config.mjs";
 
 const validConfig = (overrides = {}) => ({
   name:"Example Token",
@@ -11,6 +11,17 @@ const validConfig = (overrides = {}) => ({
   freezeAuthority:"none",
   metadataUri:"",
   ...overrides
+});
+
+test("validates optional initial-recipient Solana addresses as canonical 32-byte Base58 keys", () => {
+  const validAddress = "11111111111111111111111111111111";
+  assert.equal(isValidSolanaPublicKey(validAddress), true);
+  assert.equal(isValidSolanaPublicKey("0".repeat(32)), false);
+  assert.equal(isValidSolanaPublicKey("1111111111111111111111111111111"), false);
+  assert.equal(isValidSolanaPublicKey("1".repeat(45)), false);
+  assert.equal(validateTokenConfiguration(validConfig()).config.initialRecipientAddress, "");
+  assert.equal(validateTokenConfiguration(validConfig({ initialRecipientAddress: validAddress })).config.initialRecipientAddress, validAddress);
+  assert.equal(validateTokenConfiguration(validConfig({ initialRecipientAddress: "not-a-solana-key" })).ok, false);
 });
 
 test("defaults the Solana configuration preview to Mainnet and supports explicit test modes", () => {
@@ -67,6 +78,14 @@ test("builds a non-executable plan and revokes mint authority only after initial
   assert.match(plan.note,/human-readable plan only/);
   assert.match(plan.note,/Solana DevNet adapter builds a fresh transaction/);
 });
+test("instruction plan names a separate initial recipient without treating it as a signer", () => {
+  const recipient = "11111111111111111111111111111111";
+  const plan = buildSolanaInstructionPlan(validConfig({ initialRecipientAddress: recipient }));
+  assert.equal(plan.ok, true);
+  assert.match(plan.steps.find((step) => step.id === "derive-recipient-account").detail, new RegExp(recipient));
+  assert.match(plan.steps.find((step) => step.id === "derive-recipient-account").detail, /does not connect or sign/);
+});
+
 test("zero initial supply omits recipient-account and mint steps", () => {
   const plan = buildSolanaInstructionPlan(validConfig({initialSupply:"0"}));
   assert.deepEqual(plan.steps.map(step=>step.id),["create-mint"]);
