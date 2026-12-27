@@ -14,7 +14,8 @@ const ALLOWED_PROVIDER_SUFFIXES = Object.freeze([
   "quiknode.pro",
   "alchemy.com",
 ]);
-const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;\nconst BASE58_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const BASE58_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 function errorResponse(status, message, id = null, code = -32000) {
@@ -63,6 +64,8 @@ async function readBoundedText(response, maximumBytes, signal = null) {
   const reader = response.body.getReader();
   const chunks = [];
   let total = 0;
+  const cancelOnAbort = () => { void reader.cancel().catch(() => {}); };
+  if (signal) signal.addEventListener("abort", cancelOnAbort, { once: true });
   try {
     while (true) {
       const part = await reader.read();
@@ -76,6 +79,7 @@ async function readBoundedText(response, maximumBytes, signal = null) {
       chunks.push(part.value);
     }
   } finally {
+    if (signal) signal.removeEventListener("abort", cancelOnAbort);
     try { reader.releaseLock(); } catch { /* cancelled stream */ }
   }
 
@@ -138,7 +142,7 @@ function validRpcMethodParams(method, params) {
     case "getSignatureStatuses":
       return params.length >= 1 && params.length <= 2 &&
         Array.isArray(params[0]) && params[0].length >= 1 && params[0].length <= 5 &&
-        params[0].every((signature) => typeof signature === "string" && BASE58.test(signature)) &&
+        params[0].every((signature) => typeof signature === "string" && BASE58_SIGNATURE.test(signature)) &&
         (params[1] === undefined ||
           (params[1] && typeof params[1] === "object" && !Array.isArray(params[1]) &&
             Object.keys(params[1]).every((key) => key === "searchTransactionHistory") &&

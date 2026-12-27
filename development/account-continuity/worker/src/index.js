@@ -315,7 +315,7 @@ async function rateLimit(db, env, request, action, subject, maximum, seconds) {
 async function rateLimitGlobal(db, env, action, maximum, seconds) {
   const secret = env.RATE_LIMIT_HMAC_KEY || (env.ENVIRONMENT === "local" ? "local-development-only-not-for-staging" : "");
   if (!secret) throw fail(503, "The staging rate-limit key is not configured.");
-  const subjectHash = await hmac(secret, "astro-provider-global\\0" + action);
+  const subjectHash = await hmac(secret, "astro-provider-global\0" + action);
   const now = Math.floor(Date.now() / 1000);
   const result = await db.prepare(
     "INSERT INTO auth_rate_events(event_id, action, subject_hash, created_at) " +
