@@ -16,6 +16,7 @@ import {
 } from "./solana-devnet-token-creation.mjs";
 import { buildSolanaSourcePreview } from "./source-preview.mjs";
 import { inspectSolanaDevnetMint, formatSolanaTokenAmount } from "./solana-devnet-asset-inspector.mjs";
+import { inspectSolanaDevnetOwnerTokenBalance } from "./solana-devnet-owner-token-balance.mjs";
 import {
   deleteTokenStudioAsset,
   exportTokenStudioAssetLibrary,
@@ -117,6 +118,13 @@ const importTokenAssetsInput = document.querySelector("#import-token-assets");
 const assetInspectionStatus = document.querySelector("#asset-inspection-status");
 const assetInspectionResult = document.querySelector("#asset-inspection-result");
 const assetExplorerLink = document.querySelector("#asset-explorer-link");
+const assetOwnerAddressInput = document.querySelector("#asset-owner-address");
+const inspectTokenBalanceButton = document.querySelector("#inspect-token-balance");
+const assetBalanceTokenLabel = document.querySelector("#asset-balance-token-label");
+const assetBalanceStatus = document.querySelector("#asset-balance-status");
+const assetBalanceResult = document.querySelector("#asset-balance-result");
+const assetBalanceAccounts = document.querySelector("#asset-balance-accounts");
+const assetOwnerExplorerLink = document.querySelector("#asset-owner-explorer-link");
 const preferredDomainInput = document.querySelector("#preferred-domain");
 const domainConfig = document.querySelector("#domain-config");
 const verifyDevnetButton = document.querySelector("#verify-devnet-button");
@@ -149,6 +157,8 @@ const VERIFIED_SERVICE_PRICE_BOOK = Object.freeze({});
 let activeLocalProjectId = null;
 let inspectedDevnetAsset = null;
 let assetInspectionSequence = 0;
+let inspectedDevnetBalance = null;
+let assetBalanceInspectionSequence = 0;
 let currentPlan = null;
 let activeStep = -1;
 let playbackTimer = null;
@@ -1653,11 +1663,98 @@ function setAssetInspectionText(id, value) {
   const element = document.querySelector("#" + id);
   if (element) element.textContent = value === null || value === undefined || value === "" ? "Not available" : String(value);
 }
+function clearAssetBalanceResult() {
+  assetBalanceInspectionSequence += 1;
+  inspectedDevnetBalance = null;
+  assetBalanceResult.hidden = true;
+  assetBalanceAccounts.replaceChildren();
+  assetOwnerExplorerLink.hidden = true;
+  inspectTokenBalanceButton.disabled = inspectedDevnetAsset?.status !== "verified";
+}
+function renderAssetBalanceResult(result) {
+  setAssetInspectionText("asset-balance-owner", result.ownerAddress);
+  setAssetInspectionText("asset-balance-mint", result.mintAddress);
+  setAssetInspectionText("asset-balance-total", result.balance + " (base units: " + result.balanceBaseUnits + ")");
+  setAssetInspectionText("asset-balance-account-count", result.tokenAccountCount);
+  setAssetInspectionText("asset-balance-frozen-count", result.frozenAccountCount);
+  setAssetInspectionText("asset-balance-slot", result.slot);
+  setAssetInspectionText("asset-balance-checked-at", new Date(result.checkedAt).toLocaleString());
+  assetBalanceAccounts.replaceChildren();
+  if (result.tokenAccounts.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "candidate-note";
+    empty.textContent = "No Classic SPL token account exists for this owner and mint at the finalized read slot.";
+    assetBalanceAccounts.append(empty);
+  } else {
+    for (const account of result.tokenAccounts) {
+      const row = document.createElement("div");
+      row.className = "asset-balance-account";
+      const address = document.createElement("code");
+      address.textContent = account.address;
+      const amount = document.createElement("strong");
+      amount.textContent = account.amount + " tokens";
+      const state = document.createElement("span");
+      state.textContent = account.state === "frozen" ? "Frozen account" : "Initialized account";
+      row.append(address, amount, state);
+      assetBalanceAccounts.append(row);
+    }
+  }
+  assetOwnerExplorerLink.href = result.explorerUrl;
+  assetOwnerExplorerLink.hidden = false;
+  assetBalanceResult.hidden = false;
+  inspectedDevnetBalance = result;
+  assetBalanceStatus.dataset.tone = result.status === "zero-balance" ? "neutral" : "success";
+  assetBalanceStatus.textContent = result.status === "zero-balance"
+    ? "Verified finalized state: this address has zero of the selected token. Token accounts found: " + result.tokenAccountCount + "."
+    : "Verified finalized state: " + result.tokenAccountCount + " token account(s), including " + result.frozenAccountCount + " frozen account(s), at slot " + result.slot + ".";
+}
+async function inspectTokenOwnerBalance() {
+  const owner = assetOwnerAddressInput.value.trim();
+  const asset = inspectedDevnetAsset;
+  clearAssetBalanceResult();
+  if (currentMode() !== "devnet" || asset?.status !== "verified") {
+    assetBalanceStatus.dataset.tone = "warning";
+    assetBalanceStatus.textContent = "Inspect a supported Classic SPL mint on Solana DevNet before checking an owner's balance. No balance request was made.";
+    return;
+  }
+  if (!isValidSolanaPublicKey(owner)) {
+    assetBalanceStatus.dataset.tone = "warning";
+    assetBalanceStatus.textContent = "Enter a valid 32-byte Solana owner address in Base58.";
+    assetOwnerAddressInput.focus();
+    return;
+  }
+  const sequence = ++assetBalanceInspectionSequence;
+  inspectTokenBalanceButton.disabled = true;
+  assetBalanceStatus.dataset.tone = "neutral";
+  assetBalanceStatus.textContent = "Checking this public address for the selected mint at finalized commitment. No wallet connection or signature is requested.";
+  try {
+    const result = await inspectSolanaDevnetOwnerTokenBalance(owner, asset);
+    if (sequence !== assetBalanceInspectionSequence
+      || inspectedDevnetAsset !== asset
+      || currentMode() !== "devnet"
+      || assetOwnerAddressInput.value.trim() !== owner) return;
+    renderAssetBalanceResult(result);
+  } catch (error) {
+    if (sequence !== assetBalanceInspectionSequence) return;
+    assetBalanceStatus.dataset.tone = "error";
+    assetBalanceStatus.textContent = error instanceof Error
+      ? error.message
+      : "The finalized token balance could not be verified. No partial or cached balance is displayed.";
+  } finally {
+    if (sequence === assetBalanceInspectionSequence) {
+      inspectTokenBalanceButton.disabled = inspectedDevnetAsset?.status !== "verified";
+    }
+  }
+}
+
 function clearAssetInspectionResult() {
+  assetInspectionSequence += 1;
   inspectedDevnetAsset = null;
   assetInspectionResult.hidden = true;
   saveTokenAssetButton.disabled = true;
   assetExplorerLink.hidden = true;
+  assetBalanceTokenLabel.textContent = "Inspect a mint first";
+  clearAssetBalanceResult();
 }
 function renderAssetInspectionResult(asset) {
   setAssetInspectionText("asset-network", "Solana DevNet · finalized commitment");
@@ -1688,6 +1785,12 @@ function renderAssetInspectionResult(asset) {
   assetExplorerLink.hidden = false;
   assetInspectionResult.hidden = false;
   inspectedDevnetAsset = asset;
+  assetBalanceTokenLabel.textContent = (metadata.status === "verified" && metadata.symbol ? metadata.symbol : "Selected mint")
+    + " · " + asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8);
+  clearAssetBalanceResult();
+  inspectTokenBalanceButton.disabled = false;
+  assetBalanceStatus.dataset.tone = "neutral";
+  assetBalanceStatus.textContent = "Enter a public owner address and explicitly check its balance. No balance is cached or loaded automatically.";
   renderSavedTokenAssets();
 }
 async function inspectTokenAsset() {
@@ -1942,6 +2045,8 @@ modeInputs.forEach((input) => input.addEventListener("change", () => {
   assetInspectionSequence += 1;
   inspectTokenAssetButton.disabled = false;
   clearAssetInspectionResult();
+  assetBalanceStatus.dataset.tone = "neutral";
+  assetBalanceStatus.textContent = "The selected network changed. Inspect a mint again before checking an owner balance.";
   assetInspectionStatus.dataset.tone = "neutral";
   assetInspectionStatus.textContent = "The selected network changed. Inspect a mint again to fetch fresh state from the chosen supported environment.";
   render();
@@ -2011,6 +2116,12 @@ deleteProjectButton.addEventListener("click", deleteSelectedProject);
 exportProjectButton.addEventListener("click", exportSelectedProject);
 importProjectInput.addEventListener("change", importLocalProject);
 inspectTokenAssetButton.addEventListener("click", inspectTokenAsset);
+inspectTokenBalanceButton.addEventListener("click", inspectTokenOwnerBalance);
+assetOwnerAddressInput.addEventListener("input", () => {
+  clearAssetBalanceResult();
+  assetBalanceStatus.dataset.tone = "neutral";
+  assetBalanceStatus.textContent = "Owner address changed. Check again to fetch the latest finalized token balance.";
+});
 assetMintAddressInput.addEventListener("input", () => {
   assetInspectionSequence += 1;
   inspectTokenAssetButton.disabled = false;
