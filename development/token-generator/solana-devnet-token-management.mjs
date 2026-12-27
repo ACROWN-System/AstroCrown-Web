@@ -490,7 +490,14 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
 
 /** Reconcile a previously signed additional-supply transaction; this never submits. */
 export function validateAdditionalMintRecoveryRecord(record) {
+  const allowedFields = new Set([
+    "version", "action", "network", "signature", "mintAddress",
+    "recipientAddress", "associatedTokenAddress", "signerAddress",
+    "decimals", "currentSupply", "additionalSupply", "expectedSupply",
+    "lastValidBlockHeight"
+  ]);
   if (!record || typeof record !== "object" || Array.isArray(record)
+    || Object.keys(record).some((key) => !allowedFields.has(key))
     || record.action !== "mint-additional-supply"
     || record.version !== 1 || record.network !== "solana-devnet"
     || typeof record.signature !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/u.test(record.signature)
