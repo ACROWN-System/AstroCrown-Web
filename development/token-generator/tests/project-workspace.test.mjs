@@ -85,6 +85,14 @@ test("updates the selected project without changing its identity or creation tim
   assert.equal(updated.snapshot.token.name, "Renamed Token");
 });
 
+test("rejects an unknown token purpose in imported or saved project data", () => {
+  const storage = new MemoryStorage();
+  assert.throws(() => saveTokenStudioProject(storage, {
+    name: "Invalid purpose",
+    snapshot: snapshot({ purpose: "unknown-purpose" })
+  }, { createId: () => "project-identifier-invalid" }), /purpose selection is invalid/);
+});
+
 test("rejects duplicate names, unsupported mode/network pairs and malformed project names", () => {
   const storage = new MemoryStorage();
   saveTokenStudioProject(storage, { name: "Example", snapshot: snapshot() }, {
