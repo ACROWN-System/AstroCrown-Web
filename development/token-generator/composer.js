@@ -1406,7 +1406,7 @@ function startPlayback() {
   if (activeStep < currentPlan.steps.length - 1) playbackTimer = window.setInterval(advanceStep, 1050);
 }
 const GUIDED_STEP_DETAILS = [
-  { title:"Network and purpose", description:"Choose the blockchain environment and tell NOVA what you are building." },
+  { title:"Network and purpose", description:"Choose the blockchain environment and record the intended use for this project." },
   { title:"Wallet session", description:"Wallet access is optional while you configure. You may open the shared Wallet dialog or continue without connecting." },
   { title:"Token identity and supply", description:"Define the token name, symbol, decimals and initial supply. These values are validated before you move on." },
   { title:"Token behaviour and authorities", description:"Choose which powers remain after deployment. Review irreversible changes before signing." },
