@@ -113,6 +113,8 @@ export function validateTokenConfiguration(input) {
   if (!["none", "creator"].includes(freezeAuthority)) errors.push("Choose whether the creator retains freeze authority or no freeze authority is configured.");
   if (recipientInput !== "" && typeof recipientInput !== "string") {
     errors.push("Initial recipient must be a Solana public address or left as the transaction signer.");
+  } else if (typeof recipientInput === "string" && recipientInput !== "" && !initialRecipientAddress) {
+    errors.push("Initial recipient cannot be blank; turn off the separate-recipient option to use the transaction signer.");
   } else if (initialRecipientAddress && !isValidSolanaPublicKey(initialRecipientAddress)) {
     errors.push("Initial recipient must be a valid 32-byte Solana public address.");
   }
