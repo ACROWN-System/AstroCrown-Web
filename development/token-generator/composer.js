@@ -1,4 +1,4 @@
-import { buildSolanaInstructionPlan, validateTokenConfiguration } from "./solana-token-config.mjs";
+import { buildSolanaInstructionPlan, isValidSolanaPublicKey, validateTokenConfiguration } from "./solana-token-config.mjs";
 import { getNetworkId, getSelectableChains, getCandidateChains, OPERATING_MODES } from "./chain-capabilities.mjs";
 import { buildFeatureQuote, parseAssetAmount } from "./pricing.mjs";
 import { getAssetFormatCompatibility, ASSET_COMPATIBILITY_SOURCES } from "./asset-compatibility.mjs";
@@ -68,6 +68,9 @@ const guidedStepProgress = document.querySelector("#guided-step-progress");
 const guidedStepFeedback = document.querySelector("#guided-step-feedback");
 const guidedPreviousButton = document.querySelector("#guided-previous-step");
 const guidedNextButton = document.querySelector("#guided-next-step");
+const initialRecipientToggle = document.querySelector("#use-custom-initial-recipient");
+const initialRecipientField = document.querySelector("#custom-initial-recipient-field");
+const initialRecipientAddressInput = document.querySelector("#initial-recipient-address");
 let guidedCurrentStep = 1;
 const declaredPriceToggle = document.querySelector("#declared-price-enabled");
 const declaredPriceFields = document.querySelector("#declared-price-fields");
@@ -160,6 +163,7 @@ function configFromForm() {
     mintAuthorityPolicy: fields.mintAuthorityPolicy.value,
     freezeAuthority: fields.freezeAuthority.value,
     metadataUri: fields.metadataUri.value,
+    initialRecipientAddress: initialRecipientToggle.checked ? initialRecipientAddressInput.value.trim() : "",
     network
   };
 }
@@ -438,16 +442,17 @@ function renderDevnetExplorerLinks(signature, mintAddress) {
   if (mintAddress) addLink("Open mint account in Solana Explorer", "https://explorer.solana.com/address/" + encodeURIComponent(mintAddress) + "?cluster=devnet");
 }
 function renderDevnetCreationReview(prepared) {
-  const { config, walletAddress, supply, quote } = prepared;
+  const { config, walletAddress, recipientAddress, supply, quote } = prepared;
   const text = (id, value) => { document.querySelector("#" + id).textContent = String(value); };
   text("review-network", "Solana DevNet · official genesis hash verified");
   text("review-identity", config.name + " (" + config.symbol + ")");
   text("review-decimals", config.decimals);
   text("review-supply", config.initialSupply + " " + config.symbol + " · " + supply.toString() + " base units");
   text("review-wallet", walletAddress);
+  text("review-recipient", recipientAddress);
   text("review-metadata-uri", config.metadataUri || "None · on-chain name and symbol only");
-  text("review-mint-authority", config.mintAuthorityPolicy === "revoke-after-initial-mint" ? "None · revoked in this transaction" : "Creator wallet · retained");
-  text("review-freeze-authority", config.freezeAuthority === "creator" ? "Creator wallet · retained" : "None");
+  text("review-mint-authority", config.mintAuthorityPolicy === "revoke-after-initial-mint" ? "None · revoked in this transaction" : "Transaction signer · retained");
+  text("review-freeze-authority", config.freezeAuthority === "creator" ? "Transaction signer · retained" : "None");
   text("review-mint-rent", formatSolFromLamports(quote.mintAccountRent));
   text("review-metadata-rent", formatSolFromLamports(quote.metadataAccountRent));
   text("review-ata-rent", quote.associatedTokenAccountRent > 0n ? formatSolFromLamports(quote.associatedTokenAccountRent) : "0 SOL · no recipient token account created");
@@ -1415,6 +1420,12 @@ const GUIDED_STEP_DETAILS = [
   { title:"Review and create", description:"Inspect the chain-specific plan, wallet roles, network status and exact transaction costs before any signing action." }
 ];
 function canAdvanceGuidedStep(step) {
+  if (step === 2 && initialRecipientToggle.checked
+    && !isValidSolanaPublicKey(initialRecipientAddressInput.value.trim())) {
+    guidedStepFeedback.textContent = "Enter a valid 32-byte Solana public address, or turn off the separate-recipient option to use the transaction signer.";
+    initialRecipientAddressInput.focus();
+    return false;
+  }
   if (step === 1 && !modeInputs.some((input) => input.checked)) {
     guidedStepFeedback.textContent = "Choose a blockchain environment before continuing.";
     return false;
@@ -1486,7 +1497,7 @@ function moveGuidedStep(targetStep) {
 
 function captureLocalSnapshot() {
   return {
-    version:4,
+    version:5,
     savedAt:new Date().toISOString(),
     mode:currentMode(),
     purpose:tokenPurposeInput.value,
@@ -1502,7 +1513,7 @@ function captureLocalSnapshot() {
   };
 }
 function applyLocalSnapshot(snapshot, statusMessage) {
-  if (!snapshot || ![1,2,3,4].includes(snapshot.version) || snapshot.chain !== "solana") {
+  if (!snapshot || ![1,2,3,4,5].includes(snapshot.version) || snapshot.chain !== "solana") {
     throw new Error("This local project uses an unsupported configuration format.");
   }
   if (OPERATING_MODES.some((item) => item.id === snapshot.mode)) {
@@ -1513,6 +1524,10 @@ function applyLocalSnapshot(snapshot, statusMessage) {
   for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"]) {
     if (typeof token[key] === "string" && fields[key]) fields[key].value = token[key];
   }
+  initialRecipientAddressInput.value = typeof token.initialRecipientAddress === "string" ? token.initialRecipientAddress : "";
+  initialRecipientToggle.checked = Boolean(initialRecipientAddressInput.value);
+  initialRecipientAddressInput.disabled = !initialRecipientToggle.checked;
+  initialRecipientField.hidden = !initialRecipientToggle.checked;
   if (Number.isInteger(token.decimals) && token.decimals >= 0 && token.decimals <= 9) fields.decimals.value = String(token.decimals);
   declaredPriceToggle.checked = Boolean(snapshot.declaredPrice);
   declaredPriceInput.disabled = !declaredPriceToggle.checked;
@@ -1666,6 +1681,16 @@ modeInputs.forEach((input) => input.addEventListener("change", () => {
   const modeLabel = currentMode().charAt(0).toUpperCase() + currentMode().slice(1);
   guidedNetworkSummary.textContent = "Solana · " + modeLabel;
 }));
+initialRecipientToggle.addEventListener("change", () => {
+  initialRecipientAddressInput.disabled = !initialRecipientToggle.checked;
+  initialRecipientField.hidden = !initialRecipientToggle.checked;
+  invalidatePreparedDevnetCreation("The initial recipient selection changed. Prepare and review a fresh transaction.");
+  render();
+});
+initialRecipientAddressInput.addEventListener("input", () => {
+  invalidatePreparedDevnetCreation("The initial recipient address changed. Prepare and review a fresh transaction.");
+  render();
+});
 form.addEventListener("input", () => { invalidatePreparedDevnetCreation(); render(); });
 form.addEventListener("change", () => { invalidatePreparedDevnetCreation(); render(); });
 modeInputs.forEach((input) => input.addEventListener("change", () => { resetMainnetIdentityCheck(); resetDevnetIdentityCheck(); render(); renderDevnetWalletState(); }));

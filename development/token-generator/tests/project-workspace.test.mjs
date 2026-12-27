@@ -18,7 +18,7 @@ class MemoryStorage {
 }
 
 const snapshot = (overrides = {}) => ({
-  version: 4,
+  version: 5,
   savedAt: "2026-12-28T00:00:00.000Z",
   purpose: "community",
   mode: "devnet",
@@ -31,7 +31,8 @@ const snapshot = (overrides = {}) => ({
     mintAuthorityPolicy: "retain",
     freezeAuthority: "none",
     metadataUri: "",
-    network: "solana-devnet"
+    network: "solana-devnet",
+    initialRecipientAddress: ""
   },
   declaredPrice: null,
   optionalFeatures: { logo: false },
@@ -61,13 +62,41 @@ test("upgrades version 3 drafts and preserves a declared creation purpose", () =
   const savedLegacy = saveTokenStudioProject(storage, { name: "Legacy", snapshot: legacy }, {
     createId: () => "project-identifier-legacy"
   });
-  assert.equal(savedLegacy.snapshot.version, 4);
+  assert.equal(savedLegacy.snapshot.version, 5);
   assert.equal(savedLegacy.snapshot.purpose, "");
   const current = saveTokenStudioProject(storage, { name: "Current", snapshot: snapshot({ purpose: "utility-access" }) }, {
     createId: () => "project-identifier-current"
   });
   const blueprint = parseTokenStudioBlueprint(exportTokenStudioBlueprint(current));
   assert.equal(blueprint.snapshot.purpose, "utility-access");
+});
+
+test("upgrades version 4 blueprints and preserves the optional recipient address", () => {
+  const storage = new MemoryStorage();
+  const legacyToken = { ...snapshot().token };
+  delete legacyToken.initialRecipientAddress;
+  const legacyV4 = snapshot({ version: 4, token: legacyToken });
+  const savedLegacy = saveTokenStudioProject(storage, { name: "Legacy v4", snapshot: legacyV4 }, {
+    createId: () => "project-identifier-legacy-v4"
+  });
+  assert.equal(savedLegacy.snapshot.version, 5);
+  assert.equal(savedLegacy.snapshot.token.initialRecipientAddress, "");
+
+  const recipient = "11111111111111111111111111111111";
+  const project = saveTokenStudioProject(storage, {
+    name: "Separate recipient",
+    snapshot: snapshot({ token: { ...snapshot().token, initialRecipientAddress: recipient } })
+  }, { createId: () => "project-identifier-recipient-01" });
+  const blueprint = parseTokenStudioBlueprint(exportTokenStudioBlueprint(project));
+  assert.equal(blueprint.snapshot.token.initialRecipientAddress, recipient);
+});
+
+test("rejects an invalid initial recipient in an imported or saved project", () => {
+  const storage = new MemoryStorage();
+  assert.throws(() => saveTokenStudioProject(storage, {
+    name: "Invalid recipient",
+    snapshot: snapshot({ token: { ...snapshot().token, initialRecipientAddress: "not-a-solana-key" } })
+  }, { createId: () => "project-identifier-bad-recipient" }), /initial recipient must be a valid/);
 });
 
 test("updates the selected project without changing its identity or creation timestamp", () => {

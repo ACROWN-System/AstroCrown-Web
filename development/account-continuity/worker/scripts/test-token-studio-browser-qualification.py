@@ -173,6 +173,7 @@ def main() -> int:
     rpc_methods: list[str] = []
     balance_lamports = 10_000_000_000
     fixture_script, expected_wallet_address = build_wallet_fixture_script()
+    recipient_address = base58_encode(bytes(range(33, 65)))
 
     def record(step: str, **details: Any) -> None:
         entry = {"step": step}
@@ -380,6 +381,22 @@ def main() -> int:
             assert page.locator("#guided-workspace").is_hidden()
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            page.locator("#use-custom-initial-recipient").check()
+            page.locator("#initial-recipient-address").fill("not-a-solana-key")
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "2", (
+                "An invalid initial-recipient address must stop progression at the wallet-role stage."
+            )
+            assert "valid 32-byte Solana public address" in page.locator("#guided-step-feedback").inner_text()
+            page.locator("#initial-recipient-address").fill(recipient_address)
+            assert page.locator("#initial-recipient-address").is_enabled()
+            page.wait_for_function(
+                "() => document.querySelector('#source-lines')?.textContent.includes(" + json.dumps(recipient_address) + ")",
+                timeout=10000,
+            )
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0, (
+                "Entering an initial recipient address must not request a wallet connection."
+            )
             page.locator("#guided-next-step").click()
             assert page.locator("#guided-flow").get_attribute("data-current-step") == "3"
             assert page.locator("#configuration-card").is_visible()
@@ -519,6 +536,8 @@ def main() -> int:
             page.locator("#guided-next-step").click()
             assert page.locator("#guided-flow").get_attribute("data-current-step") == "5"
             assert page.locator("#token-purpose").input_value() == "community"
+            assert page.locator("#use-custom-initial-recipient").is_checked()
+            assert page.locator("#initial-recipient-address").input_value() == recipient_address
             assert page.locator('[data-feature="logo-hosting"]').is_checked()
             assert page.locator("#preferred-domain").input_value() == "mybrand.example"
             assert page.locator("#domain-config").is_visible()
@@ -557,6 +576,10 @@ def main() -> int:
             assert page.locator("#token-name").input_value() == "Example Token"
             assert page.locator("#token-purpose").input_value() == "community", (
                 "Token purpose must be retained by the Token Blueprint."
+            )
+            assert page.locator("#use-custom-initial-recipient").is_checked()
+            assert page.locator("#initial-recipient-address").input_value() == recipient_address, (
+                "The portable Token Blueprint must preserve the separate initial recipient."
             )
             assert rpc_methods == [], "Local project save/import/export must not invoke blockchain RPC."
             record("Named Token Studio projects survive reload, remain separate, and export/import as portable validated blueprints without blockchain RPC.")
@@ -693,6 +716,9 @@ def main() -> int:
             page.locator("#prepare-devnet-token").click()
             page.locator("#devnet-transaction-review").wait_for(state="visible", timeout=20000)
             page.get_by_text(re.compile(r"Transaction prepared")).wait_for(timeout=20000)
+            assert page.locator("#review-wallet").inner_text() == expected_wallet_address
+            assert page.locator("#review-recipient").inner_text() == recipient_address
+            assert recipient_address != expected_wallet_address
             assert page.locator("#review-mint-rent").inner_text() == "0.010000000 SOL"
             assert page.locator("#review-metadata-rent").inner_text() == "0.010000000 SOL"
             assert page.locator("#review-ata-rent").inner_text() == "0.010000000 SOL"

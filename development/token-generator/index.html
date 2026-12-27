@@ -555,6 +555,16 @@
       <div class="card-body">
         <p class="candidate-note">Token configuration and previews do not require a wallet. You may open the shared AstroCrown Wallet dialog now, or wait until the final review. An existing authorised wallet session can be reused; Token Studio will still ask you to select the exact transaction signer for a supported deployment. Opening the dialog does not approve or sign anything.</p>
         <p class="candidate-note">Open Wallet from the AstroCrown site header when you are ready. No connection or signature is triggered by this step, and you can continue without a wallet.</p>
+        <section class="network-check recipient-role-panel" aria-labelledby="recipient-role-title">
+          <div class="network-check-heading"><strong id="recipient-role-title">Initial token recipient</strong><span class="chain-status">OPTIONAL ROLE SEPARATION</span></div>
+          <p class="candidate-note">By default, the initial supply goes to the transaction signer selected during final review. You may direct it to another Solana address instead. That recipient address is public information only; it does not need to connect or sign. The selected transaction signer still pays rent and network fees and authorizes creation.</p>
+          <label class="price-toggle" for="use-custom-initial-recipient"><input type="checkbox" id="use-custom-initial-recipient"><span><strong>Send the initial supply to a different Solana address</strong><small class="candidate-note">Leave this unchecked to use the selected transaction signer as recipient.</small></span></label>
+          <div class="field" id="custom-initial-recipient-field" hidden>
+            <label for="initial-recipient-address">Initial recipient Solana address</label>
+            <input id="initial-recipient-address" type="text" maxlength="44" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Paste a 32-byte Solana public address" disabled>
+            <small>Token Studio validates the Base58 address and shows it in the final transaction review before signing.</small>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -631,12 +641,13 @@
                     <div class="review-item"><small>Name / symbol</small><strong id="review-identity">—</strong></div>
                     <div class="review-item"><small>Decimals</small><strong id="review-decimals">—</strong></div>
                     <div class="review-item"><small>Initial supply</small><strong id="review-supply">—</strong></div>
-                    <div class="review-item"><small>Recipient wallet</small><strong id="review-wallet">—</strong></div>
+                    <div class="review-item"><small>Transaction signer · pays fees and rent</small><strong id="review-wallet">—</strong></div>
+                    <div class="review-item"><small>Initial token recipient</small><strong id="review-recipient">—</strong></div>
                     <div class="review-item"><small>Metadata URI</small><strong id="review-metadata-uri">—</strong></div>
                     <div class="review-item"><small>Mint authority after creation</small><strong id="review-mint-authority">—</strong></div>
                     <div class="review-item"><small>Freeze authority</small><strong id="review-freeze-authority">—</strong></div>
-                    <div class="review-item"><small>Metadata update authority</small><strong id="review-metadata-update-authority">Creator wallet · retained</strong></div>
-                    <div class="review-item"><small>Metadata mutability</small><strong id="review-metadata-mutability">Mutable · creator can update name, symbol and URI</strong></div>
+                    <div class="review-item"><small>Metadata update authority</small><strong id="review-metadata-update-authority">Transaction signer · retained</strong></div>
+                    <div class="review-item"><small>Metadata mutability</small><strong id="review-metadata-mutability">Mutable · transaction signer can update name, symbol and URI</strong></div>
                   </div>
                   <div class="review-costs">
                     <div><span>Mint account rent</span><strong id="review-mint-rent">—</strong></div>

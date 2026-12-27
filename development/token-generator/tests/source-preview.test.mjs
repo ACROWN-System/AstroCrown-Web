@@ -30,6 +30,16 @@ test("generates a source blueprint bound to the current Solana token settings", 
   assert.equal(preview.instructionCount, 5);
 });
 
+test("shows a distinct initial recipient while keeping the transaction signer separate", () => {
+  const recipient = "11111111111111111111111111111111";
+  const preview = buildSolanaSourcePreview(validConfig({ initialRecipientAddress: recipient }));
+  assert.equal(preview.ok, true);
+  assert.ok(preview.text.includes("transactionSigner: \"selected Wallet Standard account\""));
+  assert.ok(preview.text.includes("initialRecipient: " + JSON.stringify(recipient)));
+  assert.ok(preview.text.includes("recipient: " + JSON.stringify(recipient)));
+  assert.ok(preview.note.includes("recipient address is not a signer"));
+});
+
 test("uses the zero-decimal Metaplex profile and reflects authority changes", () => {
   const preview = buildSolanaSourcePreview(validConfig({
     name: 'Orbit "One"',
@@ -43,7 +53,7 @@ test("uses the zero-decimal Metaplex profile and reflects authority changes", ()
   assert.ok(preview.text.includes('name: ' + JSON.stringify('Orbit "One"')));
   assert.ok(preview.text.includes('tokenStandard: "FungibleAsset"'));
   assert.ok(preview.text.includes('mintAfterCreation: "none"'));
-  assert.ok(preview.text.includes('freeze: "creator wallet"'));
+  assert.ok(preview.text.includes('freeze: "transaction signer"'));
   assert.ok(preview.text.includes('operation: "Revoke mint authority"'));
   assert.ok(preview.text.includes('timing: "after initial mint"'));
 });

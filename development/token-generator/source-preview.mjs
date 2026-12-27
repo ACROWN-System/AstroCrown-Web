@@ -34,8 +34,8 @@ export function buildSolanaSourcePreview(input) {
       program: "Classic SPL Token Program",
       operation: "Initialize mint",
       decimals: config.decimals,
-      mintAuthority: "creator wallet",
-      freezeAuthority: config.freezeAuthority === "creator" ? "creator wallet" : null
+      mintAuthority: "transaction signer",
+      freezeAuthority: config.freezeAuthority === "creator" ? "transaction signer" : null
     },
     {
       program: "Metaplex Token Metadata",
@@ -43,7 +43,7 @@ export function buildSolanaSourcePreview(input) {
       tokenStandard,
       sellerFeeBasisPoints: 0,
       mutable: true,
-      updateAuthority: "creator wallet"
+      updateAuthority: "transaction signer"
     }
   ];
 
@@ -51,7 +51,7 @@ export function buildSolanaSourcePreview(input) {
     instructions.push({
       program: "Associated Token Program",
       operation: "Create recipient associated token account",
-      recipient: "connected creator wallet"
+      recipient: config.initialRecipientAddress || "selected transaction signer (default)"
     });
     instructions.push({
       program: "Classic SPL Token Program",
@@ -83,11 +83,15 @@ export function buildSolanaSourcePreview(input) {
     `    displayAmount: ${quote(supply.displayAmount)},`,
     `    baseUnits: ${quote(supply.baseUnits)},`,
     "  }),",
+    "  roles: Object.freeze({",
+    '    transactionSigner: "selected Wallet Standard account",',
+    `    initialRecipient: ${quote(config.initialRecipientAddress || "selected transaction signer (default)")},`,
+    "  }),",
     "  authorities: Object.freeze({",
-    '    mintDuringCreation: "creator wallet",',
-    `    mintAfterCreation: ${quote(config.mintAuthorityPolicy === "revoke-after-initial-mint" ? "none" : "creator wallet")},`,
-    `    freeze: ${quote(config.freezeAuthority === "creator" ? "creator wallet" : null)},`,
-    '    metadataUpdate: "creator wallet",',
+    '    mintDuringCreation: "transaction signer",',
+    `    mintAfterCreation: ${quote(config.mintAuthorityPolicy === "revoke-after-initial-mint" ? "none" : "transaction signer")},`,
+    `    freeze: ${quote(config.freezeAuthority === "creator" ? "transaction signer" : null)},`,
+    '    metadataUpdate: "transaction signer",',
     "  }),",
     "  metadata: Object.freeze({",
     `    name: ${quote(config.name)},`,
@@ -122,6 +126,6 @@ export function buildSolanaSourcePreview(input) {
     instructionCount: instructions.length,
     lines,
     text: lines.join("\n"),
-    note: "Reference blueprint only. The chain-specific adapter rebuilds the transaction and enforces network, wallet, fee, balance, expiry and recovery checks."
+    note: "Reference blueprint only. The recipient address is not a signer; the selected transaction signer pays fees and rent. The chain-specific adapter rebuilds the transaction and enforces network, wallet, fee, balance, expiry and recovery checks."
   };
 }

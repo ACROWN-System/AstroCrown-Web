@@ -14,6 +14,31 @@ export const SUPPORTED_SOLANA_NETWORKS = Object.freeze([
   "solana-devnet"
 ]);
 
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const BASE58_INDEX = new Map([...BASE58_ALPHABET].map((character, index) => [character, index]));
+
+/** Check that a string is the canonical Base58 encoding of a 32-byte Solana address. */
+export function isValidSolanaPublicKey(value) {
+  if (typeof value !== "string" || value.length < 32 || value.length > 44
+    || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(value)) return false;
+  let decoded = 0n;
+  for (const character of value) {
+    const digit = BASE58_INDEX.get(character);
+    if (digit === undefined) return false;
+    decoded = decoded * 58n + BigInt(digit);
+  }
+  let decodedBytes = 0;
+  while (decoded > 0n) {
+    decoded >>= 8n;
+    decodedBytes += 1;
+  }
+  let leadingZeroBytes = 0;
+  while (leadingZeroBytes < value.length && value[leadingZeroBytes] === "1") {
+    leadingZeroBytes += 1;
+  }
+  return leadingZeroBytes + decodedBytes === 32;
+}
+
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -61,6 +86,8 @@ export function validateTokenConfiguration(input) {
   const mintAuthorityPolicy = input.mintAuthorityPolicy;
   const freezeAuthority = input.freezeAuthority;
   const metadataUri = typeof input.metadataUri === "string" ? input.metadataUri.trim() : "";
+  const recipientInput = input.initialRecipientAddress ?? "";
+  const initialRecipientAddress = typeof recipientInput === "string" ? recipientInput.trim() : "";
   const network = input.network ?? "solana-mainnet-beta";
   if (!SUPPORTED_SOLANA_NETWORKS.includes(network)) errors.push("Choose a supported Solana network for the selected operating mode.");
 
@@ -84,6 +111,13 @@ export function validateTokenConfiguration(input) {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > MAX_DECIMALS_MVP) errors.push(`Decimals must be an integer from 0 to ${MAX_DECIMALS_MVP} in this MVP.`);
   if (!["retain", "revoke-after-initial-mint"].includes(mintAuthorityPolicy)) errors.push("Choose a supported mint-authority policy.");
   if (!["none", "creator"].includes(freezeAuthority)) errors.push("Choose whether the creator retains freeze authority or no freeze authority is configured.");
+  if (recipientInput !== "" && typeof recipientInput !== "string") {
+    errors.push("Initial recipient must be a Solana public address or left as the transaction signer.");
+  } else if (typeof recipientInput === "string" && recipientInput !== "" && !initialRecipientAddress) {
+    errors.push("Initial recipient cannot be blank; turn off the separate-recipient option to use the transaction signer.");
+  } else if (initialRecipientAddress && !isValidSolanaPublicKey(initialRecipientAddress)) {
+    errors.push("Initial recipient must be a valid 32-byte Solana public address.");
+  }
 
   let supply = null;
   if (Number.isInteger(decimals) && decimals >= 0 && decimals <= MAX_DECIMALS_MVP) {
@@ -92,7 +126,7 @@ export function validateTokenConfiguration(input) {
   }
 
   if (mintAuthorityPolicy === "retain") warnings.push("The mint authority can create additional supply while it remains active.");
-  warnings.push("Metaplex metadata remains mutable after creation. The creator wallet retains metadata update authority and can later change the token name, symbol and URI.");
+  warnings.push("Metaplex metadata remains mutable after creation. The transaction signer retains metadata update authority and can later change the token name, symbol and URI.");
   if (freezeAuthority === "creator") warnings.push("The configured freeze authority may freeze token accounts under the Token Program's applicable rules.");
   if (mintAuthorityPolicy === "revoke-after-initial-mint") warnings.push("Revoking mint authority is an irreversible on-chain authority change after it is confirmed.");
   if (decimals === 0) warnings.push("Zero decimals means tokens are indivisible.");
@@ -107,7 +141,8 @@ export function validateTokenConfiguration(input) {
     initialSupply:supply?.normalized ?? initialSupply,
     initialSupplyBaseUnits:supply?.baseUnits ?? null,
     mintAuthorityPolicy,
-    freezeAuthority
+    freezeAuthority,
+    initialRecipientAddress
   };
   return { ok:errors.length === 0, errors, warnings, config:errors.length ? null : config, supply };
 }
@@ -130,7 +165,9 @@ export function buildSolanaInstructionPlan(input) {
     steps.push({
       id:"derive-recipient-account",
       title:"Resolve recipient token account",
-      detail:"Derive or create the recipient's associated token account after the user selects and verifies a wallet address.",
+      detail:validation.config.initialRecipientAddress
+        ? "Derive or create the associated token account for " + validation.config.initialRecipientAddress + ". The transaction signer pays the rent and signs; the recipient address does not connect or sign."
+        : "Derive or create the associated token account for the selected transaction signer, who remains the default initial recipient.",
       requiresWallet:true
     });
     steps.push({
