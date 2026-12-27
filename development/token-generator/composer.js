@@ -1918,7 +1918,17 @@ initialRecipientAddressInput.addEventListener("input", () => {
 });
 form.addEventListener("input", () => { invalidatePreparedDevnetCreation(); render(); });
 form.addEventListener("change", () => { invalidatePreparedDevnetCreation(); render(); });
-modeInputs.forEach((input) => input.addEventListener("change", () => { resetMainnetIdentityCheck(); resetDevnetIdentityCheck(); render(); renderDevnetWalletState(); }));
+modeInputs.forEach((input) => input.addEventListener("change", () => {
+  resetMainnetIdentityCheck();
+  resetDevnetIdentityCheck();
+  assetInspectionSequence += 1;
+  inspectTokenAssetButton.disabled = false;
+  clearAssetInspectionResult();
+  assetInspectionStatus.dataset.tone = "neutral";
+  assetInspectionStatus.textContent = "The selected network changed. Inspect a mint again to fetch fresh state from the chosen supported environment.";
+  render();
+  renderDevnetWalletState();
+}));
 verifyMainnetButton.addEventListener("click", verifySelectedMainnet);
 verifyDevnetButton.addEventListener("click", verifySelectedDevnet);
 window.addEventListener("storage", (event) => {
@@ -1984,6 +1994,8 @@ exportProjectButton.addEventListener("click", exportSelectedProject);
 importProjectInput.addEventListener("change", importLocalProject);
 inspectTokenAssetButton.addEventListener("click", inspectTokenAsset);
 assetMintAddressInput.addEventListener("input", () => {
+  assetInspectionSequence += 1;
+  inspectTokenAssetButton.disabled = false;
   clearAssetInspectionResult();
   assetInspectionStatus.dataset.tone = "neutral";
   assetInspectionStatus.textContent = "Mint address changed. Inspect again to fetch current finalized chain state.";
