@@ -2,10 +2,11 @@
 """Local-only Chromium qualification for Token Studio's Solana DevNet flow.
 
 This test uses a synthetic Wallet Standard provider and a mocked public Solana
-RPC endpoint. It exercises explicit DevNet identity verification, one explicit wallet
-connection, transaction preparation,
-the rent/fee review, post-quote balance revalidation and wallet-signature
-rejection. No valid wallet signature is produced and no transaction is broadcast.
+RPC endpoint. It exercises explicit DevNet identity verification, read-only mint
+inspection and public owner balance lookup without wallet access, one explicit
+wallet connection, transaction preparation, the rent/fee review, post-quote
+balance revalidation and wallet-signature rejection. No valid wallet signature
+is produced and no transaction is broadcast.
 """
 
 from __future__ import annotations
