@@ -774,6 +774,60 @@
             <p class="candidate-note">The total includes frozen token accounts. Tokens in a frozen account are not transferable while that account remains frozen.</p>
           </section>
         </section>
+        <section id="additional-mint-management" class="asset-balance-lookup" aria-labelledby="additional-mint-title">
+          <h4 id="additional-mint-title">Mint additional supply · Solana DevNet</h4>
+          <p class="candidate-note">This action is available only when a freshly verified Classic SPL mint still names your selected live DevNet wallet as its mint authority. The transaction signer pays any required account rent and network fee. No action is taken until you review and confirm the exact transaction.</p>
+          <p class="status" id="additional-mint-eligibility" data-tone="neutral" role="status" aria-live="polite">Inspect a mint and select a live DevNet wallet to check management authority. No wallet connection or transaction is requested automatically.</p>
+          <div class="fields-two">
+            <div class="field">
+              <label for="additional-mint-amount">Additional amount</label>
+              <input id="additional-mint-amount" type="text" maxlength="512" inputmode="decimal" autocomplete="off" placeholder="e.g. 2500.5" disabled>
+              <small>Entered in whole tokens. Token Studio converts to exact base units using the verified mint decimals.</small>
+            </div>
+            <div class="field">
+              <label for="additional-mint-recipient">Recipient public address</label>
+              <input id="additional-mint-recipient" type="text" maxlength="44" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Leave blank to use selected signer" disabled>
+              <small>Blank defaults to the selected signer. A recipient never connects or signs.</small>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="button secondary" id="prepare-additional-mint" type="button" disabled>Prepare additional mint review</button>
+          </div>
+          <p class="status" id="additional-mint-status" data-tone="neutral" role="status" aria-live="polite">No additional-mint transaction has been prepared.</p>
+          <section id="additional-mint-review" class="transaction-review" hidden aria-labelledby="additional-mint-review-title">
+            <h5 id="additional-mint-review-title">Review this exact mint-management transaction</h5>
+            <div class="review-grid">
+              <div class="review-item"><small>Network</small><strong id="additional-mint-network">Solana DevNet</strong></div>
+              <div class="review-item"><small>Mint</small><strong id="additional-mint-mint">—</strong></div>
+              <div class="review-item"><small>Current mint authority</small><strong id="additional-mint-authority">—</strong></div>
+              <div class="review-item"><small>Transaction signer · pays fees and rent</small><strong id="additional-mint-signer">—</strong></div>
+              <div class="review-item"><small>Recipient</small><strong id="additional-mint-recipient-review">—</strong></div>
+              <div class="review-item"><small>Token decimals</small><strong id="additional-mint-decimals">—</strong></div>
+              <div class="review-item"><small>Current total supply</small><strong id="additional-mint-current-supply">—</strong></div>
+              <div class="review-item"><small>Additional supply</small><strong id="additional-mint-amount-review">—</strong></div>
+              <div class="review-item"><small>Expected supply after this transaction</small><strong id="additional-mint-expected-supply">—</strong></div>
+              <div class="review-item"><small>Recipient token account</small><strong id="additional-mint-ata-state">—</strong></div>
+              <div class="review-item"><small>Recipient balance before mint</small><strong id="additional-mint-recipient-balance">—</strong></div>
+              <div class="review-item"><small>Quote expiry</small><strong id="additional-mint-expiry">—</strong></div>
+            </div>
+            <div class="review-costs">
+              <div><span>Recipient token account rent</span><strong id="additional-mint-ata-rent">—</strong></div>
+              <div><span>Network transaction fee</span><strong id="additional-mint-fee">—</strong></div>
+              <div><span>Selected signer balance</span><strong id="additional-mint-wallet-balance">—</strong></div>
+              <div><span>Balance coverage</span><strong id="additional-mint-balance-status">—</strong></div>
+              <div class="review-total"><span>Total required for this transaction</span><strong id="additional-mint-total">—</strong></div>
+            </div>
+            <p class="candidate-note">The supply change is irreversible once finalized. This action does not change token metadata, freeze authority, or transfer existing balances. Only the reviewed mint amount and recipient are included.</p>
+            <button class="button" id="confirm-additional-mint" type="button" disabled>Mint additional supply</button>
+          </section>
+          <section id="additional-mint-recovery" class="transaction-review" hidden aria-labelledby="additional-mint-recovery-title">
+            <h5 id="additional-mint-recovery-title">Previous mint-management transaction</h5>
+            <p class="candidate-note">A signature was saved before any RPC submission. Reconcile its final status before preparing another management action or token creation.</p>
+            <p class="status" id="additional-mint-recovery-status" data-tone="warning" role="status" aria-live="polite">No pending mint-management transaction.</p>
+            <div class="issuance-links" id="additional-mint-recovery-links"></div>
+            <button class="button secondary" id="reconcile-additional-mint" type="button" disabled>Check previous mint transaction</button>
+          </section>
+        </section>
         <div class="actions"><a class="button secondary" id="asset-explorer-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open mint in Solana Explorer</a></div>
       </section>
       <p class="candidate-note">Saved references contain only the public network and mint address, not cached supply, metadata, balances, wallet permissions or secrets. Every inspection fetches fresh finalized chain state. Export the list to keep your own portable backup.</p>
