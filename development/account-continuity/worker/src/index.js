@@ -312,26 +312,6 @@ async function rateLimit(db, env, request, action, subject, maximum, seconds) {
   ).bind(b64u(bytes(16)), action, subjectHash, now, action, subjectHash, now - seconds, maximum).run();
   if (Number(result.meta?.changes || 0) !== 1) throw fail(429, "Too many attempts. Please try again later.");
 }
-async function rateLimitGlobal(db, env, action, maximum, seconds) {
-  const secret = env.RATE_LIMIT_HMAC_KEY || (env.ENVIRONMENT === "local" ? "local-development-only-not-for-staging" : "");
-  if (!secret) throw fail(503, "The staging rate-limit key is not configured.");
-  const subjectHash = await hmac(secret, "astro-provider-global\0" + action);
-  const now = Math.floor(Date.now() / 1000);
-  const result = await db.prepare(
-    "INSERT INTO auth_rate_events(event_id, action, subject_hash, created_at) " +
-    "SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM auth_rate_events WHERE action = ? AND subject_hash = ? AND created_at >= ?) < ?"
-  ).bind(b64u(bytes(16)), action, subjectHash, now, action, subjectHash, now - seconds, maximum).run();
-  if (Number(result.meta?.changes || 0) !== 1) throw fail(429, "Token Studio Mainnet RPC capacity is busy. Retry after a short pause.");
-}
-async function enforceWorkerRateLimit(binding, key, message) {
-  if (!binding || typeof binding.limit !== "function") {
-    throw fail(503, "Token Studio RPC rate limiting is not configured. No provider request was sent.");
-  }
-  const result = await binding.limit({ key });
-  if (!result || result.success !== true) {
-    throw fail(429, message || "Token Studio request limit reached. Please retry later.");
-  }
-}
 async function activeAccount(db, request) {
   // Browser recognition is never consulted here. Only a server session created
   // after a fresh, verified primary-wallet signature grants account access.
