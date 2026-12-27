@@ -367,7 +367,7 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.ok(tokenGenerator.includes('id="inspect-token-balance"'));
   assert.ok(tokenGenerator.includes('id="asset-balance-result"'));
   assert.ok(tokenGenerator.includes('id="asset-balance-accounts"'));
-  assert.ok(tokenGenerator.includes("No wallet connection, signature or transaction is requested."));
+  assert.ok(tokenGenerator.includes("no wallet connection, signature or transaction is requested."));
   assert.ok(tokenComposer.includes('import { inspectSolanaDevnetOwnerTokenBalance } from "./solana-devnet-owner-token-balance.mjs"'));
   assert.ok(tokenComposer.includes("assetBalanceInspectionSequence"));
   assert.ok(tokenComposer.includes("sequence !== assetBalanceInspectionSequence"));
