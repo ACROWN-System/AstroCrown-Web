@@ -1762,6 +1762,8 @@ function loadSelectedTokenAsset() {
   try {
     const asset = listTokenStudioAssets(window.localStorage).find((item) => item.id === savedTokenAssetsSelect.value);
     if (!asset) throw new Error("Select a saved token reference first.");
+    assetInspectionSequence += 1;
+    inspectTokenAssetButton.disabled = false;
     assetMintAddressInput.value = asset.mintAddress;
     clearAssetInspectionResult();
     assetInspectionStatus.dataset.tone = "neutral";
