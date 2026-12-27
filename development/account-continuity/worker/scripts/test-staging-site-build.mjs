@@ -212,6 +212,9 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   const accountSessionDeadline = await readFile(resolve(tokenStudioSource, "account-session-deadline.mjs"), "utf8");
   const solanaDevnetWallet = await readFile(resolve(tokenStudioSource, "solana-devnet-wallet.mjs"), "utf8");
   const solanaDevnetTokenCreation = await readFile(resolve(tokenStudioSource, "solana-devnet-token-creation.mjs"), "utf8");
+  const solanaDevnetAssetInspector = await readFile(resolve(tokenStudioSource, "solana-devnet-asset-inspector.mjs"), "utf8");
+  const tokenAssetWorkspace = await readFile(resolve(tokenStudioSource, "asset-workspace.mjs"), "utf8");
+  const solanaTokenState = await readFile(resolve(tokenStudioSource, "solana-token-state.mjs"), "utf8");
   const solanaWalletSession = await readFile(resolve(tokenStudioSource, "solana-wallet-session.mjs"), "utf8");
   const tokenStudioAssetNames = await readdir(resolve(publicRoot, "token-generator/assets"));
   const tokenStudioBundles = await Promise.all(tokenStudioAssetNames
@@ -359,6 +362,26 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.match(solanaDevnetTokenCreation, /getLatestBlockhash/);
   assert.ok(tokenComposer.includes("acknowledgeMintRevocation.checked"), "the final signing gate must preserve the mint-authority revocation acknowledgement");
   assert.ok(solanaDevnetTokenCreation.includes("INSUFFICIENT_DEVNET_BALANCE"));
+  assert.ok(tokenGenerator.includes('id="token-assets-workspace"'));
+  assert.ok(tokenGenerator.includes('id="asset-mint-address"'));
+  assert.ok(tokenGenerator.includes('id="inspect-token-asset"'));
+  assert.ok(tokenGenerator.includes('id="saved-token-assets"'));
+  assert.ok(tokenGenerator.includes('id="export-token-assets"'));
+  assert.ok(tokenGenerator.includes("Every inspection fetches fresh finalized chain state"));
+  assert.ok(solanaDevnetAssetInspector.includes("verifySolanaDevnetEndpoint"));
+  assert.ok(solanaDevnetAssetInspector.includes("SOLANA_DEVNET_GENESIS_HASH"));
+  assert.ok(solanaDevnetAssetInspector.includes("commitment: READ_COMMITMENT"));
+  assert.ok(solanaDevnetAssetInspector.includes("TOKEN_PROGRAM_ADDRESS"));
+  assert.ok(solanaDevnetAssetInspector.includes("status: \"unsupported-program\""));
+  assert.doesNotMatch(solanaDevnetAssetInspector, /sendTransaction|sendRawTransaction|requestAirdrop|signTransactionMessage|signAndSend/);
+  assert.ok(tokenAssetWorkspace.includes("exportTokenStudioAssetLibrary"));
+  assert.ok(tokenAssetWorkspace.includes("importTokenStudioAssetLibrary"));
+  assert.ok(tokenAssetWorkspace.includes("MAX_ASSETS = 25"));
+  assert.ok(solanaTokenState.includes("unwrapSolanaOption"));
+  assert.ok(solanaDevnetTokenCreation.includes('import { createClient } from "@solana/kit"'));
+  assert.ok(solanaDevnetTokenCreation.includes('import { solanaRpc } from "@solana/kit-plugin-rpc"'));
+  assert.ok(tokenComposer.includes("saveTokenStudioAsset(window.localStorage"));
+  assert.ok(tokenComposer.includes("assetInspectionSequence += 1"));
   assert.ok(tokenGenerator.includes('id="review-wallet-balance"'));
   assert.ok(tokenGenerator.includes('id="use-custom-initial-recipient"'));
   assert.ok(tokenGenerator.includes('id="initial-recipient-address"'));
