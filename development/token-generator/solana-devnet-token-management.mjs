@@ -498,10 +498,10 @@ export function validateAdditionalMintRecoveryRecord(record) {
     || !isValidSolanaPublicKey(record.recipientAddress)
     || !isValidSolanaPublicKey(record.associatedTokenAddress)
     || !isValidSolanaPublicKey(record.signerAddress)
-    || typeof record.currentSupply !== "string" || !/^(?:0|[1-9]\\d{0,19})$/u.test(record.currentSupply)
-    || typeof record.additionalSupply !== "string" || !/^[1-9]\\d{0,19}$/u.test(record.additionalSupply)
-    || typeof record.expectedSupply !== "string" || !/^(?:0|[1-9]\\d{0,19})$/u.test(record.expectedSupply)
-    || typeof record.lastValidBlockHeight !== "string" || !/^\\d{1,20}$/u.test(record.lastValidBlockHeight)
+    || typeof record.currentSupply !== "string" || !/^(?:0|[1-9]\d{0,19})$/u.test(record.currentSupply)
+    || typeof record.additionalSupply !== "string" || !/^[1-9]\d{0,19}$/u.test(record.additionalSupply)
+    || typeof record.expectedSupply !== "string" || !/^(?:0|[1-9]\d{0,19})$/u.test(record.expectedSupply)
+    || typeof record.lastValidBlockHeight !== "string" || !/^\d{1,20}$/u.test(record.lastValidBlockHeight)
     || !Number.isInteger(record.decimals) || record.decimals < 0 || record.decimals > 255) {
     throw new Error("The saved additional-mint recovery record is invalid. Keep management locked and inspect the signature manually.");
   }
