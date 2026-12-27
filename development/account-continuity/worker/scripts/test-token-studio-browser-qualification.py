@@ -497,7 +497,11 @@ def main() -> int:
                 timeout=10000,
             )
             assert page.locator("#saved-projects option").count() == 4
-            assert page.locator("#save-status").inner_text().startswith("Imported")
+            assert page.locator("#save-status").inner_text().startswith("Imported and opened")
+            assert page.locator("#project-name").input_value() == "Imported browser qualification project"
+            assert page.locator("#token-name").input_value() == "Example Token", (
+                "Import must load the imported token configuration before making that project active."
+            )
             assert rpc_methods == [], "Local project save/import/export must not invoke blockchain RPC."
             record("Named Token Studio projects survive reload, remain separate, and export/import as portable validated blueprints without blockchain RPC.")
 
