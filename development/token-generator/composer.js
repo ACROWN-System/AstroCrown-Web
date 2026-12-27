@@ -4,7 +4,7 @@ import { buildFeatureQuote, parseAssetAmount } from "./pricing.mjs";
 import { getAssetFormatCompatibility, ASSET_COMPATIBILITY_SOURCES } from "./asset-compatibility.mjs";
 import { simulateConstantProductSwap, parseTokenUnits, formatTokenUnits, formatBasisPoints } from "./liquidity-simulator.mjs";
 import { verifySolanaDevnetEndpoint } from "./solana-devnet-rpc.mjs";
-import { createSolanaDevnetWalletClient } from "./solana-devnet-wallet.mjs";
+import { createSolanaWalletSessionRegistry, readAccountSessionContext } from "./solana-wallet-session.mjs";
 import {
   supportsLegacySolanaTransactions,
   prepareSolanaDevnetTokenCreation,
@@ -96,6 +96,11 @@ let devnetCheckSequence = 0;
 let devnetCheckInProgress = false;
 let devnetIdentityVerified = false;
 let devnetWalletClient = null;
+let devnetWalletSession = null;
+let devnetWalletRegistry = null;
+let stopDevnetWalletRegistrySubscription = null;
+let devnetWalletRegistryReady = false;
+let accountSessionContext = Object.freeze({ authenticated: false, primaryIdentityWallet: null });
 let stopDevnetWalletSubscription = null;
 let devnetWalletSequence = 0;
 let preparedDevnetCreation = null;

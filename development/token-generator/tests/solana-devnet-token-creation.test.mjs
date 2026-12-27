@@ -102,11 +102,9 @@ test("wallet balance gate compares exact lamports without floating-point arithme
   assert.equal(hasSufficientDevnetBalance("not-a-number", "1"), false);
 });
 
-test("transaction client options are pinned to the official Solana DevNet only", () => {
+test("transaction client options are pinned to the official Solana DevNet RPC", () => {
   assert.deepEqual(SOLANA_DEVNET_TRANSACTION_OPTIONS, {
     chain: "solana:devnet",
-    autoConnect: false,
-    storage: null,
     rpcUrl: "https://api.devnet.solana.com",
     transactionVersion: "legacy",
     estimateResourceLimits: false,
@@ -114,23 +112,35 @@ test("transaction client options are pinned to the official Solana DevNet only",
   });
 });
 
-test("wallet capability gate uses connected account features and supported transaction versions", () => {
+test("wallet capability gate uses the explicitly selected Wallet Standard wallet and account", () => {
   const legacyWallet = {
-    account: { features: ["solana:signTransaction"] },
-    supportedTransactionVersions: new Set(["legacy"])
+    chains: ["solana:devnet"],
+    features: {
+      "solana:signTransaction": {
+        signTransaction() {},
+        supportedTransactionVersions: ["legacy"]
+      }
+    }
+  };
+  const legacyAccount = {
+    address: "11111111111111111111111111111111",
+    chains: ["solana:devnet"],
+    features: ["solana:signTransaction"]
   };
   const versionedOnlyWallet = {
-    account: { features: ["solana:signTransaction"] },
-    supportedTransactionVersions: new Set([0])
+    ...legacyWallet,
+    features: {
+      "solana:signTransaction": {
+        signTransaction() {},
+        supportedTransactionVersions: [0]
+      }
+    }
   };
-  const readOnlyWallet = {
-    account: { features: [] },
-    supportedTransactionVersions: new Set()
-  };
-  assert.equal(supportsLegacySolanaTransactions(legacyWallet), true);
-  assert.equal(supportsLegacySolanaTransactions(versionedOnlyWallet), false);
-  assert.equal(supportsLegacySolanaTransactions(readOnlyWallet), false);
-  assert.equal(supportsLegacySolanaTransactions(null), false);
+  assert.equal(supportsLegacySolanaTransactions(legacyWallet, legacyAccount, "solana:devnet"), true);
+  assert.equal(supportsLegacySolanaTransactions(legacyWallet, legacyAccount, "solana:mainnet"), false);
+  assert.equal(supportsLegacySolanaTransactions(versionedOnlyWallet, legacyAccount, "solana:devnet"), false);
+  assert.equal(supportsLegacySolanaTransactions(legacyWallet, { ...legacyAccount, chains: ["solana:testnet"] }, "solana:devnet"), false);
+  assert.equal(supportsLegacySolanaTransactions(legacyWallet, null, "solana:devnet"), false);
 });
 
 test("transaction status is terminal only after finalized success or failure", () => {
