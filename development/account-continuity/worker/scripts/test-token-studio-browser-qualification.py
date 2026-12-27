@@ -367,9 +367,11 @@ def main() -> int:
             record("Token Studio shares the canonical navigation, Account dialog and Wallet dialog; opening either dialog does not trigger a wallet connection or signature.")
 
             # Mainnet identity verification is explicit, Account-gated and read-only.
+            page.locator('input[name="operating-mode"][value="mainnet"]').check()
             mainnet_button = page.locator("#verify-mainnet-button")
             mainnet_status = page.locator("#mainnet-network-status")
             assert mainnet_button.is_visible()
+            assert mainnet_status.is_visible()
             assert mainnet_button.is_enabled()
             assert mainnet_gateway_requests == [], "Page load must not call the Mainnet gateway."
             mainnet_button.click()
