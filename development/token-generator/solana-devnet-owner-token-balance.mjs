@@ -91,12 +91,17 @@ export async function inspectSolanaDevnetOwnerTokenBalance(ownerAddress, mintIns
   }
   if (!mintInspection || mintInspection.status !== "verified"
     || mintInspection.network !== "solana-devnet"
+    || mintInspection.programAddress !== TOKEN_PROGRAM_ADDRESS
+    || mintInspection.initialized !== true
     || !isValidSolanaPublicKey(mintInspection.mintAddress)
     || typeof mintInspection.supplyBaseUnits !== "string"
     || !/^\d{1,20}$/u.test(mintInspection.supplyBaseUnits)
     || !Number.isInteger(mintInspection.decimals)
     || mintInspection.decimals < 0 || mintInspection.decimals > 255) {
     throw new Error("Inspect and verify a Classic SPL mint on Solana DevNet before checking an owner's balance.");
+  }
+  if (BigInt(mintInspection.supplyBaseUnits) > U64_MAX) {
+    throw new Error("The verified SPL mint supply exceeds the token standard's u64 amount limit.");
   }
 
   const identity = await verifyEndpoint();
