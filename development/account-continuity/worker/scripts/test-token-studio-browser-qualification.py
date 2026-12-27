@@ -382,8 +382,18 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             page.locator("#use-custom-initial-recipient").check()
+            page.locator("#initial-recipient-address").fill("not-a-solana-key")
+            page.locator("#guided-next-step").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "2", (
+                "An invalid initial-recipient address must stop progression at the wallet-role stage."
+            )
+            assert "valid 32-byte Solana public address" in page.locator("#guided-step-feedback").inner_text()
             page.locator("#initial-recipient-address").fill(recipient_address)
             assert page.locator("#initial-recipient-address").is_enabled()
+            page.wait_for_function(
+                "() => document.querySelector('#source-lines')?.textContent.includes(" + json.dumps(recipient_address) + ")",
+                timeout=10000,
+            )
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0, (
                 "Entering an initial recipient address must not request a wallet connection."
             )
