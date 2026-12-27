@@ -488,6 +488,32 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
 }
 
 /** Reconcile a previously signed additional-supply transaction; this never submits. */
+export function validateAdditionalMintRecoveryRecord(record) {
+  if (!record || typeof record !== "object" || Array.isArray(record)
+    || record.action !== "mint-additional-supply"
+    || record.version !== 1 || record.network !== "solana-devnet"
+    || typeof record.signature !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/u.test(record.signature)
+    || !isValidSolanaPublicKey(record.mintAddress)
+    || !isValidSolanaPublicKey(record.recipientAddress)
+    || !isValidSolanaPublicKey(record.associatedTokenAddress)
+    || !isValidSolanaPublicKey(record.signerAddress)
+    || typeof record.currentSupply !== "string" || !/^(?:0|[1-9]\\d{0,19})$/u.test(record.currentSupply)
+    || typeof record.additionalSupply !== "string" || !/^[1-9]\\d{0,19}$/u.test(record.additionalSupply)
+    || typeof record.expectedSupply !== "string" || !/^(?:0|[1-9]\\d{0,19})$/u.test(record.expectedSupply)
+    || typeof record.lastValidBlockHeight !== "string" || !/^\\d{1,20}$/u.test(record.lastValidBlockHeight)
+    || !Number.isInteger(record.decimals) || record.decimals < 0 || record.decimals > 255) {
+    throw new Error("The saved additional-mint recovery record is invalid. Keep management locked and inspect the signature manually.");
+  }
+  const currentSupply = BigInt(record.currentSupply);
+  const additionalSupply = BigInt(record.additionalSupply);
+  const expectedSupply = BigInt(record.expectedSupply);
+  if (currentSupply > U64_MAX || additionalSupply > U64_MAX
+    || currentSupply + additionalSupply !== expectedSupply || expectedSupply > U64_MAX) {
+    throw new Error("The saved additional-mint recovery record has inconsistent supply values. Keep management locked.");
+  }
+  return Object.freeze({ ...record });
+}
+
 export async function inspectSolanaDevnetAdditionalMintSubmission(record, {
   verifyEndpoint = verifySolanaDevnetEndpoint,
   createClientImpl = createReadOnlyClient,
@@ -495,22 +521,7 @@ export async function inspectSolanaDevnetAdditionalMintSubmission(record, {
   fetchMintImpl = fetchMint,
   fetchTokenImpl = fetchToken
 } = {}) {
-  if (!record || typeof record !== "object" || record.action !== "mint-additional-supply"
-    || record.version !== 1 || record.network !== "solana-devnet"
-    || typeof record.signature !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/u.test(record.signature)
-    || !isValidSolanaPublicKey(record.mintAddress)
-    || !isValidSolanaPublicKey(record.recipientAddress)
-    || !isValidSolanaPublicKey(record.associatedTokenAddress)
-    || !isValidSolanaPublicKey(record.signerAddress)
-    || !/^(?:0|[1-9]\d{0,19})$/u.test(record.currentSupply)
-    || !/^[1-9]\d{0,19}$/u.test(record.additionalSupply)
-    || !/^(?:0|[1-9]\d{0,19})$/u.test(record.expectedSupply)
-    || !/^\d{1,20}$/u.test(record.lastValidBlockHeight)
-    || !Number.isInteger(record.decimals) || record.decimals < 0 || record.decimals > 255
-    || BigInt(record.currentSupply) + BigInt(record.additionalSupply) !== BigInt(record.expectedSupply)
-    || BigInt(record.expectedSupply) > U64_MAX) {
-    throw new Error("The saved additional-mint recovery record is invalid. Keep management locked and inspect the signature manually.");
-  }
+  record = validateAdditionalMintRecoveryRecord(record);
   assertDevnetIdentity(await verifyEndpoint());
   const client = createClientImpl();
   try {
