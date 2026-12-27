@@ -763,7 +763,7 @@
             <div class="review-grid">
               <div class="review-item"><small>Owner address</small><strong id="asset-balance-owner">—</strong></div>
               <div class="review-item"><small>Verified mint</small><strong id="asset-balance-mint">—</strong></div>
-              <div class="review-item"><small>Total balance</small><strong id="asset-balance-total">—</strong></div>
+              <div class="review-item"><small>Total balance · includes frozen accounts</small><strong id="asset-balance-total">—</strong></div>
               <div class="review-item"><small>Token accounts</small><strong id="asset-balance-account-count">—</strong></div>
               <div class="review-item"><small>Frozen token accounts</small><strong id="asset-balance-frozen-count">—</strong></div>
               <div class="review-item"><small>Observed slot</small><strong id="asset-balance-slot">—</strong></div>
@@ -771,6 +771,7 @@
             </div>
             <h5>Token accounts for this mint</h5>
             <div id="asset-balance-accounts" class="asset-balance-accounts" aria-live="polite"></div>
+            <p class="candidate-note">The total includes frozen token accounts. Tokens in a frozen account are not transferable while that account remains frozen.</p>
           </section>
         </section>
         <div class="actions"><a class="button secondary" id="asset-explorer-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open mint in Solana Explorer</a></div>
