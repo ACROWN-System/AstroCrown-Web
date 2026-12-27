@@ -98,8 +98,6 @@ let devnetIdentityVerified = false;
 let devnetWalletClient = null;
 let devnetWalletSession = null;
 let devnetWalletRegistry = null;
-let stopDevnetWalletRegistrySubscription = null;
-let devnetWalletRegistryReady = false;
 let accountSessionContext = Object.freeze({ authenticated: false, primaryIdentityWallet: null });
 let stopDevnetWalletSubscription = null;
 let devnetWalletSequence = 0;
@@ -621,12 +619,6 @@ function renderDevnetWalletState() {
   if (!devnetWalletRegistry || !devnetWalletPanel) return;
   const enabled = devnetIdentityVerified && currentMode() === "devnet";
   devnetWalletPanel.hidden = !enabled;
-  if (!enabled) return;
-
-  if (devnetWalletSession && !devnetWalletRegistry.isSessionCurrent(devnetWalletSession)) {
-    clearDevnetWalletSelection("The wallet account or network changed. Select the intended DevNet account again and prepare a fresh quote.");
-  }
-
   const ownerContext = document.querySelector("#token-account-wallet-context");
   if (ownerContext) {
     if (accountSessionContext.authenticated && accountSessionContext.primaryIdentityWallet) {
@@ -640,6 +632,14 @@ function renderDevnetWalletState() {
       ownerContext.textContent = "No AstroCrown Account workspace is present in this tab. Wallet permissions are checked separately and are not inferred from saved metadata.";
     }
   }
+
+  if (!enabled) return;
+
+  if (devnetWalletSession && !devnetWalletRegistry.isSessionCurrent(devnetWalletSession)) {
+    clearDevnetWalletSelection("The wallet account or network changed. Select the intended DevNet account again and prepare a fresh quote.");
+  }
+
+
 
   const entries = devnetWalletRegistry.getWallets();
   devnetWalletList.replaceChildren();
@@ -759,13 +759,10 @@ async function initializeSolanaWalletRegistry() {
     devnetWalletRegistry = createSolanaWalletSessionRegistry({
       onError: () => setDevnetWalletStatus("A Wallet Standard provider event could not be processed. Refresh wallet detection before continuing.", "warning"),
     });
-    stopDevnetWalletRegistrySubscription = devnetWalletRegistry.subscribe(renderDevnetWalletState);
-    const [wallets, accountContext] = await Promise.all([
-      devnetWalletRegistry.start(),
-      readAccountSessionContext(),
-    ]);
-    devnetWalletRegistryReady = true;
-    accountSessionContext = accountContext;
+    devnetWalletRegistry.subscribe(renderDevnetWalletState);
+    const accountContextPromise = readAccountSessionContext();
+    await devnetWalletRegistry.start();
+    accountSessionContext = await accountContextPromise;
     renderDevnetWalletState();
   } catch (error) {
     setDevnetWalletStatus("Wallet Standard discovery could not be initialized. No wallet connection was attempted. "
