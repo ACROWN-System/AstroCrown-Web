@@ -15,6 +15,7 @@ const ALLOWED_PROVIDER_SUFFIXES = Object.freeze([
   "alchemy.com",
 ]);
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const BASE58_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 function errorResponse(status, message, id = null, code = -32000) {

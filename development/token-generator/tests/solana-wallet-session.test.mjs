@@ -161,7 +161,7 @@ test("Account status is never guessed when no active workspace ID exists", async
 });
 
 test("only a live Wallet Standard account advertising the selected cluster and legacy signing qualifies", () => {
-  const wallet = createWallet();
+  const wallet = createWallet({ chains: ["solana:devnet", "solana:mainnet"] });
   const devnet = createAccount("11111111111111111111111111111111");
   const mainnet = createAccount("B".repeat(44), ["solana:mainnet"]);
   const wrongChain = createAccount("C".repeat(44), ["solana:testnet"]);

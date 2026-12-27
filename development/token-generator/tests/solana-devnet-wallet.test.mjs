@@ -1,28 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  createSolanaDevnetWalletClient,
-  SOLANA_DEVNET_WALLET_OPTIONS
-} from "../solana-devnet-wallet.mjs";
+import { SOLANA_DEVNET_TRANSACTION_OPTIONS } from "../solana-devnet-wallet.mjs";
 
-test("DevNet wallet configuration never silently reconnects or persists a wallet", () => {
-  assert.deepEqual(SOLANA_DEVNET_WALLET_OPTIONS, {
+test("DevNet transaction settings are pinned and contain no wallet lifecycle or persistence controls", () => {
+  assert.deepEqual(SOLANA_DEVNET_TRANSACTION_OPTIONS, {
     chain: "solana:devnet",
-    autoConnect: false,
-    storage: null
+    rpcUrl: "https://api.devnet.solana.com",
+    transactionVersion: "legacy",
+    estimateResourceLimits: false,
+    skipPreflight: false
   });
-});
-
-test("wallet client starts without a connected account or transaction authorization", () => {
-  const client = createSolanaDevnetWalletClient();
-  const state = client.wallet.getState();
-
-  assert.ok(!state.connected, "the client must not reconnect or select an account automatically");
-  assert.ok(Array.isArray(state.wallets));
-  assert.notEqual(state.status, "connected");
-  assert.equal(typeof client.wallet.connect, "function");
-  assert.equal(typeof client.wallet.disconnect, "function");
-  assert.equal(typeof client.wallet.subscribe, "function");
-  client[Symbol.dispose]?.();
+  assert.equal(Object.hasOwn(SOLANA_DEVNET_TRANSACTION_OPTIONS, "autoConnect"), false);
+  assert.equal(Object.hasOwn(SOLANA_DEVNET_TRANSACTION_OPTIONS, "storage"), false);
 });
