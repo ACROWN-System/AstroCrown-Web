@@ -312,6 +312,15 @@ async function rateLimit(db, env, request, action, subject, maximum, seconds) {
   ).bind(b64u(bytes(16)), action, subjectHash, now, action, subjectHash, now - seconds, maximum).run();
   if (Number(result.meta?.changes || 0) !== 1) throw fail(429, "Too many attempts. Please try again later.");
 }
+async function enforceWorkerRateLimit(binding, key, message) {
+  if (!binding || typeof binding.limit !== "function") {
+    throw fail(503, "Token Studio RPC rate limiting is not configured. No provider request was sent.");
+  }
+  const result = await binding.limit({ key });
+  if (!result || result.success !== true) {
+    throw fail(429, message || "Token Studio request limit reached. Please retry later.");
+  }
+}
 async function activeAccount(db, request) {
   // Browser recognition is never consulted here. Only a server session created
   // after a fresh, verified primary-wallet signature grants account access.
