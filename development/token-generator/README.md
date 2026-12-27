@@ -1,7 +1,11 @@
 # AstroCrown Token Studio
 
 **Product name:** Token Studio  
-**Current implementation:** Solana DevNet-only public-beta candidate. The application and allowlisted static-site build are merged, but the Token Studio route is not live until the existing staging deployment is explicitly authorized and completed. Mainnet remains the default configuration target only, not issuance authorization. Testnet and Mainnet issuance remain unavailable.
+**Current implementation boundary:** The source currently contains a qualified Solana DevNet issuance path and a read-only Mainnet identity-verification path; Mainnet and Testnet issuance are not yet operational. The application and allowlisted static-site build are merged, but the Token Studio route is not live until the existing staging deployment is explicitly authorized and completed. This is an implementation-status snapshot, not the final public-release scope. The [Token Studio acceptance criteria](./TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md) define the target product and completion gates.
+
+## Product acceptance contract
+
+[TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md](./TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md) is the authoritative definition of complete Token Studio, its competitive product requirements, the five-step development sequence and public-release gates. This README describes implementation details and current status; it must not be used to imply that unqualified capabilities are operational.
 
 ## Product principles
 
@@ -12,17 +16,17 @@
 - Service, provider and network costs remain separate. Missing provider prices stay pending and are never presented as zero. Checkout and payment are not connected.
 - Token Continuity is an optional managed service. The token and canonical permanent publication do not depend on subscription renewal.
 
-## Zero-budget public beta scope
+## Current DevNet implementation boundary (status snapshot)
 
-The first public release is a **Public DevNet Beta** served from the existing AstroCrown Cloudflare Workers Free staging environment and its existing `workers.dev` hostname. It is deliberately a staging beta, not a claim that AstroCrown Mainnet production services are launched.
+The current zero-budget implementation candidate is a **Solana DevNet-only slice** intended for qualification through the existing AstroCrown Cloudflare Workers Free staging environment and its existing `workers.dev` hostname. This section records current implementation limits; it does not define the final public product or supersede the acceptance criteria. A staging deployment still requires explicit authorization.
 
-The public beta includes:
+This current implementation slice includes:
 - Local token configuration and instruction-plan preview, with Mainnet still selected by default as a configuration mode only.
 - Real Solana DevNet creation of Classic SPL fungible tokens with Metaplex metadata, only after explicit DevNet identity verification, reuse of an already-authorized Wallet Standard account (or a user-initiated connection when none is active), exact rent/fee/balance review, a final Create confirmation, finalized readback and safe uncertain-submission reconciliation.
 - Browser-local configuration saving and the local constant-product liquidity simulator using user-entered virtual reserves.
 - User-supplied HTTPS metadata URI or no off-chain media. Token Studio does not upload, host, pin or publish artwork.
 
-The first public beta does **not** include Mainnet or Testnet issuance, payments or checkout, paid AI image/video generation, model-backed AI requests, file uploads, metadata hosting/pinning, permanent publication, Token Continuity, directory registration, external DEX integration, liquidity-pool creation or swap execution. NOVA Live Token Composer generates a configuration-bound JavaScript source blueprint that updates when token settings change, with changed lines animated in the viewer. A separate tab shows the detailed instruction sequence. For Solana, this is a reference blueprint for the already-deployed Classic SPL Token and Metaplex programs, not fabricated custom per-token program source or a standalone executable transaction.
+The current implementation does **not yet** include operational Mainnet or Testnet issuance, payments or checkout, paid AI image/video generation, model-backed AI requests, file uploads, metadata hosting/pinning, permanent publication, Token Continuity, directory registration, external DEX integration, liquidity-pool creation or swap execution. NOVA Live Token Composer generates a configuration-bound JavaScript source blueprint that updates when token settings change, with changed lines animated in the viewer. A separate tab shows the detailed instruction sequence. For Solana, this is a reference blueprint for the already-deployed Classic SPL Token and Metaplex programs, not fabricated custom per-token program source or a standalone executable transaction.
 
 No new Worker, D1 database, paid provider, custom domain, API subscription or paid Cloudflare plan is required for this scope. Token Studio itself has no D1 persistence requirement. The existing site Worker and its account/Genesis services remain unchanged and keep their existing resource identities.
 
