@@ -533,7 +533,7 @@
           </div>
           <p class="candidate-note">Candidate chains are visible for roadmap transparency but cannot be selected as implemented. Bitcoin-like UTXO assets require a distinct model rather than an ERC-20/SPL-style token adapter.</p>
 
-          <form id="token-config-form" novalidate>
+          <form id="token-config-form" novalidate aria-busy="true">
             <p class="section-label">Token identity</p>
             <div class="field"><label for="token-name">Token name</label><input id="token-name" name="name" value="Example Token" maxlength="32" autocomplete="off" required></div>
             <div class="field"><label for="token-metadata-uri">Token metadata JSON URI <span class="candidate-note">(optional)</span></label><input id="token-metadata-uri" name="metadataUri" type="url" inputmode="url" maxlength="200" placeholder="https://example.com/token.json" autocomplete="off"><small>Optional HTTPS JSON location, maximum 200 UTF-8 bytes. Token name and symbol are stored on-chain; image and description content is not uploaded by this step. Leaving this blank creates no off-chain metadata URL.</small></div>

@@ -296,6 +296,11 @@ def main() -> int:
                     timeout=10000,
                 )
 
+            page.wait_for_function(
+                "() => document.querySelector('#token-config-form')?.getAttribute('aria-busy') === 'false'",
+                timeout=15000,
+            )
+
             # Compatibility filtering follows the actual Metaplex token standard.
             # The default six-decimal Fungible profile must not offer animation_url.
             decimals = page.locator("#token-decimals")

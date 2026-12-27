@@ -1421,3 +1421,4 @@ resetDevnetIdentityCheck();
 void initializeSolanaWalletRegistry();
 setComposerView("source");
 render();
+form.setAttribute("aria-busy", "false");
