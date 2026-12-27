@@ -181,7 +181,7 @@ test("parses additional mint amounts using exact integer units only", () => {
   assert.throws(() => parseAdditionalMintAmount("1e6", 6), /without commas or exponent/);
   assert.throws(() => parseAdditionalMintAmount("1,000", 6), /without commas or exponent/);
   assert.throws(() => parseAdditionalMintAmount("1.0000001", 6), /decimal places/);
-  assert.throws(() => parseAdditionalMintAmount("18446744073709", 6), /u64 supply limit/);
+  assert.throws(() => parseAdditionalMintAmount("18446744073710", 6), /u64 supply limit/);
 });
 
 test("prepares MintToChecked and creates a missing recipient ATA with rent and exact fee review", async () => {
@@ -310,6 +310,7 @@ test("final minting requires a persisted recovery record before the RPC submissi
     verifyEndpoint: async () => IDENTITY,
     fetchMintImpl: async () => fetchMints[Math.min(fetchIndex++, 1)],
     getFinalizedMintInstructionImpl: async () => ({ verified: true }),
+    fetchTokenImpl: async () => ({ data: { mint: MINT, owner: RECIPIENT, amount: 2_500_000n } }),
     signTransactionMessageWithSignersImpl: async () => {
       signCalls += 1;
       return { syntheticSignedTransaction: true };
@@ -469,7 +470,8 @@ test("reconciles a finalized saved mint instruction without creating or signing 
     verifyEndpoint: async () => IDENTITY,
     createClientImpl: () => fixture.client,
     getFinalizedMintInstructionImpl: async () => ({ verified: true }),
-    fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, 1_050_000_000n) })
+    fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, 1_050_000_000n) }),
+    fetchTokenImpl: async () => ({ data: { mint: MINT, owner: RECIPIENT, amount: 2_500_000n } })
   });
   assert.equal(result.status, "verified");
   assert.equal(result.additionalSupply, "2500000");
