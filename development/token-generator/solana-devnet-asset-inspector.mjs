@@ -14,7 +14,7 @@ const READ_COMMITMENT = "finalized";
 
 function normalizePuffedString(value) {
   if (typeof value !== "string") return "";
-  return value.replace(/\\u0000+$/u, "");
+  return value.replace(/\u0000+$/u, "");
 }
 
 function createReadOnlyClient() {
