@@ -452,7 +452,7 @@ function renderDevnetCreationReview(prepared) {
   text("review-recipient", recipientAddress);
   text("review-metadata-uri", config.metadataUri || "None · on-chain name and symbol only");
   text("review-mint-authority", config.mintAuthorityPolicy === "revoke-after-initial-mint" ? "None · revoked in this transaction" : "Creator wallet · retained");
-  text("review-freeze-authority", config.freezeAuthority === "creator" ? "Creator wallet · retained" : "None");
+  text("review-freeze-authority", config.freezeAuthority === "creator" ? "Transaction signer · retained" : "None");
   text("review-mint-rent", formatSolFromLamports(quote.mintAccountRent));
   text("review-metadata-rent", formatSolFromLamports(quote.metadataAccountRent));
   text("review-ata-rent", quote.associatedTokenAccountRent > 0n ? formatSolFromLamports(quote.associatedTokenAccountRent) : "0 SOL · no recipient token account created");
