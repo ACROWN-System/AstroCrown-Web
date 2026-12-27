@@ -279,8 +279,8 @@ def main() -> int:
                 queried_owner, token_filter, token_config = params
                 if token_filter != {"mint": asset_mint_address}:
                     raise AssertionError("Token balance lookup must be scoped to the selected mint.")
-                if not isinstance(token_config, dict) or token_config.get("encoding") != "jsonParsed" or token_config.get("commitment") != "finalized":
-                    raise AssertionError("Token balance lookup must use finalized jsonParsed account data; received config: " + repr(token_config))
+                if not isinstance(token_config, dict) or token_config.get("encoding") != "jsonParsed" or token_config.get("commitment", "finalized") != "finalized":
+                    raise AssertionError("Token balance lookup must use finalized jsonParsed account data; Solana RPC defaults an omitted commitment to finalized. Received config: " + repr(token_config))
                 accounts = []
                 if queried_owner == asset_owner_address:
                     accounts = [
