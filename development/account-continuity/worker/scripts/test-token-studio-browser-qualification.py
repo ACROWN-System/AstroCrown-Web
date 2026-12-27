@@ -591,8 +591,9 @@ def main() -> int:
             assert rpc_methods == [], "Invalid local simulation input must not invoke blockchain RPC."
             record("The local simulator rejects invalid reserves and still performs no blockchain RPC.")
 
-            page.locator("#guided-next-step").click()
-            assert page.locator("#guided-flow").get_attribute("data-current-step") == "6"
+            for expected_step in range(4, 7):
+                page.locator("#guided-next-step").click()
+                assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
             verify_button = page.locator("#verify-devnet-button")
             assert page.locator('input[name="operating-mode"][value="mainnet"]').is_checked()
             assert verify_button.is_disabled(), "DevNet identity verification must be disabled in Mainnet mode."
