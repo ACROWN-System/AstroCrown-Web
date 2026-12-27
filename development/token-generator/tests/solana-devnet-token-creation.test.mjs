@@ -7,6 +7,7 @@ import {
   generateKeyPairSigner,
   setTransactionMessageFeePayerSigner
 } from "@solana/kit";
+import { findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
 
 import {
   SOLANA_DEVNET_TRANSACTION_OPTIONS,
