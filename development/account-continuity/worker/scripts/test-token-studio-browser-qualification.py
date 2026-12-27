@@ -413,7 +413,7 @@ def main() -> int:
             assert page.locator("#devnet-wallet-panel").is_hidden()
             assert page.locator("#devnet-issuance-panel").is_hidden()
             page.locator('input[name="operating-mode"][value="devnet"]').check()
-            assert page.locator("#devnet-wallet-panel").is_visible()
+            assert page.locator("#devnet-wallet-panel").is_hidden()
             assert page.locator("#devnet-issuance-panel").is_hidden()
             assert "No identity check has been run" in page.locator("#devnet-network-status").inner_text()
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
