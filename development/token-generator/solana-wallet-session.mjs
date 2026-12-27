@@ -274,7 +274,7 @@ export function createSolanaWalletSessionRegistry({
             accountSupportsLegacySolanaTransactions(wallet, account, "solana:mainnet")
           ),
           legacyVersionAvailable: featureSupportsLegacyTransactions(wallet),
-          recognizedAccountSession: Boolean(matchingAccountRecord(records, wallet, account)),
+          previouslyConnectedOnSite: Boolean(matchingAccountRecord(records, wallet, account)),
         });
       });
       results.push(Object.freeze({

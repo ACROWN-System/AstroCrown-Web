@@ -187,7 +187,7 @@ test("existing Account wallet permissions are reused without a second connection
   const entry = latest.find((item) => item.name === wallet.name);
   assert.ok(entry);
   assert.equal(entry.accounts.length, 1);
-  assert.equal(entry.accounts[0].recognizedAccountSession, true);
+  assert.equal(entry.accounts[0].previouslyConnectedOnSite, true);
   assert.equal(entry.accounts[0].transactionSigningAvailable, true);
   assert.equal(wallet.connectCalls, 0);
   const selected = entry.accounts[0];

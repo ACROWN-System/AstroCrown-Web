@@ -671,8 +671,12 @@ function renderDevnetWalletState() {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "button secondary";
-        const recognized = item.recognizedAccountSession ? " · recognized Account session" : "";
-        button.textContent = "Use " + entry.name + " · " + shortenAddress(item.address) + recognized;
+        const ownerWallet = accountSessionContext.authenticated
+          && accountSessionContext.primaryIdentityWallet?.chainNamespace === "solana"
+          && accountSessionContext.primaryIdentityWallet.address === item.address;
+        const ownerLabel = ownerWallet ? " · immutable Account owner wallet" : "";
+        const priorSiteLabel = item.previouslyConnectedOnSite ? " · previously connected on this site" : "";
+        button.textContent = "Use " + entry.name + " · " + shortenAddress(item.address) + ownerLabel + priorSiteLabel;
         button.addEventListener("click", () => selectDevnetWalletAccount(entry.wallet, item.walletAccount));
         devnetWalletList.append(button);
       }
