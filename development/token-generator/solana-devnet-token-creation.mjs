@@ -13,6 +13,7 @@ import {
   signTransactionMessageWithSigners
 } from "@solana/kit";
 import { isValidSolanaPublicKey } from "./solana-token-config.mjs";
+import { unwrapSolanaOption } from "./solana-token-state.mjs";
 import {
   getCreateAccountInstruction
 } from "@solana-program/system";
@@ -315,8 +316,8 @@ async function verifyCreatedToken(prepared) {
   const checks = {
     mintDecimals: mintAccount.data.decimals === config.decimals,
     mintSupply: BigInt(mintAccount.data.supply) === supply,
-    mintAuthority: (mintAccount.data.mintAuthority ?? null) === expectedMintAuthority,
-    freezeAuthority: (mintAccount.data.freezeAuthority ?? null) === expectedFreezeAuthority,
+    mintAuthority: unwrapSolanaOption(mintAccount.data.mintAuthority, "mint authority") === expectedMintAuthority,
+    freezeAuthority: unwrapSolanaOption(mintAccount.data.freezeAuthority, "freeze authority") === expectedFreezeAuthority,
     metadataMint: metadataAccount.data.mint === mintAddress,
     metadataName: normalizeMetaplexPuffedString(metadataAccount.data.name) === config.name,
     metadataSymbol: normalizeMetaplexPuffedString(metadataAccount.data.symbol) === config.symbol,
@@ -572,8 +573,8 @@ export async function inspectSolanaDevnetSubmission(record) {
     const checks = {
       decimals: mintAccount.data.decimals === validation.config.decimals,
       supply: BigInt(mintAccount.data.supply) === expectedSupply,
-      mintAuthority: (mintAccount.data.mintAuthority ?? null) === expectedMintAuthority,
-      freezeAuthority: (mintAccount.data.freezeAuthority ?? null) === expectedFreezeAuthority,
+      mintAuthority: unwrapSolanaOption(mintAccount.data.mintAuthority, "mint authority") === expectedMintAuthority,
+      freezeAuthority: unwrapSolanaOption(mintAccount.data.freezeAuthority, "freeze authority") === expectedFreezeAuthority,
       metadataMint: metadata.data.mint === mintAddress,
       metadataName: normalizeMetaplexPuffedString(metadata.data.name) === validation.config.name,
       metadataSymbol: normalizeMetaplexPuffedString(metadata.data.symbol) === validation.config.symbol,
