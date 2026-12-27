@@ -41,5 +41,6 @@ test("Mainnet RPC enforces Worker bindings, not per-request D1 event writes", ()
   assert.match(route, /TOKEN_STUDIO_ACCOUNT_SEND_LIMITER/);
   assert.match(route, /TOKEN_STUDIO_PROVIDER_SEND_LIMITER/);
   assert.doesNotMatch(route, /rateLimit\(db/);
-  assert.match(workerSource, /async function enforceWorkerRateLimit\(/);\n  assert.doesNotMatch(workerSource, /async function rateLimitGlobal\(/);
+  assert.match(workerSource, /async function enforceWorkerRateLimit\(/);
+  assert.doesNotMatch(workerSource, /async function rateLimitGlobal\(/);
 });
