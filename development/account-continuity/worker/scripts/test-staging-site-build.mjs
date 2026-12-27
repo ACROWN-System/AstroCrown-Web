@@ -238,6 +238,11 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /id="export-project-button"/);
   assert.match(tokenGenerator, /id="import-project-input"/);
   assert.match(tokenGenerator, /not synced to your AstroCrown Account or other devices/i);
+  assert.match(tokenGenerator, /id="guided-flow"/);
+  assert.match(tokenGenerator, /id="token-purpose"/);
+  assert.match(tokenGenerator, /data-guided-step-panel="6"/);
+  assert.match(tokenGenerator, /Open shared Wallet controls/);
+  assert.match(tokenGenerator, /Advanced Tools/);
   assert.match(tokenGenerator, /price pending/i);
   const stagedTokenConfig = readPageStatusConfig(tokenGenerator);
   assert.equal(stagedTokenConfig.stagingNoticeVersion, "2026-12-01-public-staging-v4");
