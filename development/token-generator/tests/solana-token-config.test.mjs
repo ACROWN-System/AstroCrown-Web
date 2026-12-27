@@ -22,6 +22,7 @@ test("validates optional initial-recipient Solana addresses as canonical 32-byte
   assert.equal(validateTokenConfiguration(validConfig()).config.initialRecipientAddress, "");
   assert.equal(validateTokenConfiguration(validConfig({ initialRecipientAddress: validAddress })).config.initialRecipientAddress, validAddress);
   assert.equal(validateTokenConfiguration(validConfig({ initialRecipientAddress: "not-a-solana-key" })).ok, false);
+  assert.equal(validateTokenConfiguration(validConfig({ initialRecipientAddress: "   " })).ok, false);
 });
 
 test("defaults the Solana configuration preview to Mainnet and supports explicit test modes", () => {
