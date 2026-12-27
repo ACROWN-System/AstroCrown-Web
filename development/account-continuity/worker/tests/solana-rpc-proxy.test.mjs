@@ -218,7 +218,22 @@ test("sendTransaction requires preflight and returns only a validated signature"
   });
 });
 
-test("the authorization hook runs only after the RPC request has passed validation", async () => {\n  let seen = [];\n  const good = await proxySolanaMainnetRpc(validRequest("getGenesisHash"), endpoint, {\n    beforeForward: async (payload) => { seen.push(payload.method); },\n    fetchImpl: async () => jsonResponse({ jsonrpc: "2.0", id: 17, result: "ok" }),\n  });\n  assert.equal(good.status, 200);\n  assert.deepEqual(seen, ["getGenesisHash"]);\n  const bad = await proxySolanaMainnetRpc(validRequest("requestAirdrop"), endpoint, {\n    beforeForward: async () => { throw new Error("must not run"); },\n    fetchImpl: async () => { throw new Error("must not fetch"); },\n  });\n  assert.equal(bad.status, 400);\n});\n\ntest("provider timeouts fail without exposing endpoint details", async () => {
+test("the authorization hook runs only after the RPC request has passed validation", async () => {
+  let seen = [];
+  const good = await proxySolanaMainnetRpc(validRequest("getGenesisHash"), endpoint, {
+    beforeForward: async (payload) => { seen.push(payload.method); },
+    fetchImpl: async () => jsonResponse({ jsonrpc: "2.0", id: 17, result: "ok" }),
+  });
+  assert.equal(good.status, 200);
+  assert.deepEqual(seen, ["getGenesisHash"]);
+  const bad = await proxySolanaMainnetRpc(validRequest("requestAirdrop"), endpoint, {
+    beforeForward: async () => { throw new Error("must not run"); },
+    fetchImpl: async () => { throw new Error("must not fetch"); },
+  });
+  assert.equal(bad.status, 400);
+});
+
+test("provider timeouts fail without exposing endpoint details", async () => {
   const result = await proxySolanaMainnetRpc(validRequest(), endpoint, {
     timeoutMs: 100,
     fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {
