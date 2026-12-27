@@ -492,6 +492,10 @@ def main() -> int:
                 "mimeType": "application/json",
                 "buffer": json.dumps(blueprint).encode("utf-8"),
             })
+            page.wait_for_function(
+                "() => document.querySelectorAll('#saved-projects option').length === 4",
+                timeout=10000,
+            )
             assert page.locator("#saved-projects option").count() == 4
             assert page.locator("#save-status").inner_text().startswith("Imported")
             assert rpc_methods == [], "Local project save/import/export must not invoke blockchain RPC."
