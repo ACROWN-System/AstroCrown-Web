@@ -18,7 +18,7 @@ const mintInspection = Object.freeze({
   mintAddress: MINT,
   programAddress: TOKEN_PROGRAM_ADDRESS,
   initialized: true,
-  supplyBaseUnits: "1000000000",
+  supplyBaseUnits: "1", // Deliberately stale lower snapshot: owner balance must not be bounded by prior supply.
   decimals: 6
 });
 const identity = {
@@ -166,9 +166,10 @@ test("validates owner and requires a previously verified DevNet mint before any 
     inspectSolanaDevnetOwnerTokenBalance(OWNER, { ...mintInspection, initialized: false }, fixture.options),
     /Inspect and verify a Classic SPL mint/
   );
-  await assert.rejects(
-    inspectSolanaDevnetOwnerTokenBalance(OWNER, { ...mintInspection, supplyBaseUnits: "18446744073709551616" }, fixture.options),
-    /u64 amount limit/
+  assert.equal(
+    await inspectSolanaDevnetOwnerTokenBalance(OWNER, { ...mintInspection, supplyBaseUnits: "18446744073709551616" }, fixture.options).then(result => result.status),
+    "zero-balance",
+    "the balance lookup does not rely on a stale or unused cached mint-supply value"
   );
   assert.deepEqual(fixture.calls, []);
   assert.equal(fixture.wasDisposed(), false);
