@@ -382,6 +382,12 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.ok(solanaDevnetTokenCreation.includes('import { solanaRpc } from "@solana/kit-plugin-rpc"'));
   assert.ok(tokenComposer.includes("saveTokenStudioAsset(window.localStorage"));
   assert.ok(tokenComposer.includes("assetInspectionSequence += 1"));
+  const savedAssetLoaderStart = tokenComposer.indexOf("function loadSelectedTokenAsset()");
+  const savedAssetLoaderEnd = tokenComposer.indexOf("function removeSelectedTokenAsset()", savedAssetLoaderStart);
+  const savedAssetLoader = tokenComposer.slice(savedAssetLoaderStart, savedAssetLoaderEnd);
+  assert.ok(savedAssetLoaderStart >= 0 && savedAssetLoaderEnd > savedAssetLoaderStart);
+  assert.ok(savedAssetLoader.indexOf("assetInspectionSequence += 1") < savedAssetLoader.indexOf("assetMintAddressInput.value = asset.mintAddress"),
+    "loading another saved mint must invalidate any in-flight inspection before changing the address");
   assert.ok(tokenGenerator.includes('id="review-wallet-balance"'));
   assert.ok(tokenGenerator.includes('id="use-custom-initial-recipient"'));
   assert.ok(tokenGenerator.includes('id="initial-recipient-address"'));
