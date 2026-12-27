@@ -241,7 +241,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /id="guided-flow"/);
   assert.match(tokenGenerator, /id="token-purpose"/);
   assert.match(tokenGenerator, /data-guided-step-panel="6"/);
-  assert.match(tokenGenerator, /Open shared Wallet controls/);
+  assert.match(tokenGenerator, /Open Wallet from the AstroCrown site header/);
   assert.match(tokenGenerator, /Advanced Tools/);
   assert.match(tokenGenerator, /price pending/i);
   const stagedTokenConfig = readPageStatusConfig(tokenGenerator);
