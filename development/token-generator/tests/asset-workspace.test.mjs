@@ -61,7 +61,7 @@ test("exports and imports portable references while deduplicating by mint addres
   });
   const archive = exportTokenStudioAssetLibrary(source);
   const parsed = parseTokenStudioAssetLibrary(archive);
-  assert.deepEqual(parsed.map((item) => item.mintAddress), [MINT_B, MINT_A]);
+  assert.deepEqual(parsed.map((item) => item.mintAddress), [MINT_A, MINT_B]);
 
   const destination = new MemoryStorage();
   saveTokenStudioAsset(destination, { mintAddress: MINT_A }, {
