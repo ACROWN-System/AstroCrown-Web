@@ -145,6 +145,54 @@ test("Mainnet read facade validates commitments, account sizes and method inputs
   assert.equal(mock.calls.length, 0);
 });
 
+test("signature-status reads fail closed when an older RPC returns a weaker commitment", async () => {
+  const mock = mockMainnetFetch({
+    onRead: () => ({
+      result: {
+        context: { slot: 15n },
+        value: [{
+          slot: 14n,
+          confirmations: 0n,
+          err: null,
+          status: { Ok: null },
+          confirmationStatus: "processed"
+        }]
+      }
+    })
+  });
+  const client = createClient(mock.fetchImpl);
+  await assert.rejects(
+    client.getSignatureStatuses(["1".repeat(64)], { commitment: "finalized" }),
+    /did not return a finalized confirmation status/i
+  );
+  assert.deepEqual(mock.calls.map((call) => call.payload.method), [
+    "getGenesisHash",
+    "getSignatureStatuses"
+  ]);
+});
+
+test("a returned finalized status satisfies a confirmed signature-status request", async () => {
+  const mock = mockMainnetFetch({
+    onRead: () => ({
+      result: {
+        context: { slot: 15n },
+        value: [{
+          slot: 14n,
+          confirmations: null,
+          err: null,
+          status: { Ok: null },
+          confirmationStatus: "finalized"
+        }]
+      }
+    })
+  });
+  const client = createClient(mock.fetchImpl);
+  const result = await client.getSignatureStatuses(["1".repeat(64)], {
+    commitment: "confirmed"
+  });
+  assert.equal(result.value[0].confirmationStatus, "finalized");
+});
+
 test("Mainnet account, fee, block and signature reads use only the gateway allowlist", async () => {
   const mock = mockMainnetFetch({
     onRead: (payload) => {
