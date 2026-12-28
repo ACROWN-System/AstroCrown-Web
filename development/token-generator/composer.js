@@ -431,7 +431,7 @@ async function reconcilePendingDevnetAdditionalMint() {
   try {
     const result = await inspectSolanaDevnetAdditionalMintSubmission(pendingDevnetAdditionalMint);
     if (result.status === "not-submitted") {
-      clearPendingDevnetAdditionalMint();
+      releaseKnownNotSubmittedAdditionalMint();
       additionalMintRecoveryStatus.dataset.tone = "success";
       additionalMintRecoveryStatus.textContent = "The signed transaction was confirmed as never submitted to RPC. No on-chain mint occurred; select the live authority wallet and prepare a fresh review.";
     } else if (result.status === "verified") {
