@@ -194,6 +194,16 @@ test("missing Token Studio result phrasing is recognized as a possible defect", 
   assert.match(answer.answer, /No ticket or report has been created or sent/i);
 });
 
+test("platform save and wallet-integration failures are recognized as possible defects", () => {
+  for (const question of [
+    "Token Studio won't save my project",
+    "The Token Studio page is not loading",
+    "Token Studio cannot connect wallet"
+  ]) {
+    assert.equal(answerTokenStudioHelp(question).topic, "possible-platform-defect", question);
+  }
+});
+
 test("a user's own wallet malfunction is not misclassified as an AstroCrown defect", () => {
   const answer = answerTokenStudioHelp("My wallet is broken and I cannot connect it");
   assert.notEqual(answer.topic, "possible-platform-defect");
