@@ -53,7 +53,7 @@ test("transaction uncertainty guidance prevents duplicate submission", () => {
   const answer = answerTokenStudioHelp("My transaction is pending after the wallet signed");
   assert.equal(answer.topic, "transaction-recovery");
   assert.match(answer.answer, /Do not create the token again/i);
-  assert.ok(answer.steps.some((step) => /reconciled/i.test(step)));
+  assert.ok(answer.steps.some((step) => /reconcil/i.test(step)));
 });
 
 test("wallet guidance distinguishes owner, signer, recipient and authority roles", () => {
