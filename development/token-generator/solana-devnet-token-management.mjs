@@ -312,6 +312,7 @@ function isLiveMintAuthority(mintData, signerAddress, decimals) {
 
 export async function executeSolanaDevnetAdditionalMint(prepared, {
   onSigned,
+  onNotSubmitted,
   isAuthorized,
   verifyEndpoint = verifySolanaDevnetEndpoint,
   fetchMintImpl = fetchMint,
