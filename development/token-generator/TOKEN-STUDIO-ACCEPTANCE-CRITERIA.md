@@ -70,8 +70,8 @@ The default guided flow covers:
 - [ ] A draft is never represented as deployed, and a submitted transaction is never represented as finalized without independent verification.
 - [x] Browser-local project records can be renamed, duplicated, reversibly archived/restored and deleted with clear consequences. This completes only local project-record lifecycle controls; it does not claim cross-device/account persistence.
 - [ ] Project persistence is designed and tested for privacy, ownership, data isolation, deletion, backup and recovery. Browser-local persistence may support an explicitly labelled local-draft mode, but it does not satisfy cross-device/account continuity.
-- [ ] Any future server-side Token Studio project store has an explicitly reviewed isolation and authorization boundary. Do not reuse the existing Account/Genesis D1 databases, their pinned IDs, or production/shared data for Token Studio project, order or financial records. Do not create or migrate a database or other paid resource without separate authorization.
-- [ ] Users can export and restore a portable Token Blueprint without needing AstroCrown hosting or an AstroCrown subscription to interpret their own project data.
+- [ ] Account-backed project persistence uses the simplest sound architecture. The existing Account database may be reused when appropriate, with an explicitly reviewed account-scoped authorization and data boundary; a separate database is not assumed. Do not make schema, migration or resource changes without separate authorization.
+- [x] Users can export and restore a portable Token Blueprint without needing AstroCrown hosting or an AstroCrown subscription to interpret their own project data. The current validated blueprint contains project configuration only, not wallet credentials or signing authority.
 
 ### 4.2 Import and external assets
 
@@ -82,6 +82,8 @@ The default guided flow covers:
 - [ ] An imported token is never silently claimed, modified, migrated or made dependent on AstroCrown.
 
 ## 5. Shared Account and wallet-role contract
+
+- [ ] The AstroCrown Account dashboard provides a Token Studio card that opens the workspace and displays selected useful live Token Studio information; it uses the canonical Account connection and feature access where needed.
 
 - [ ] Token Studio reuses the canonical AstroCrown Account and Wallet session; it does not build a parallel wallet-permission or account-identity system.
 - [ ] The immutable Account owner identity, linked wallets, currently live authorized provider accounts and operation-specific selected signer are distinct concepts in code and UI.
