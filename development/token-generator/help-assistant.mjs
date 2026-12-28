@@ -195,7 +195,7 @@ export function answerTokenStudioHelp(input) {
     return {
       topic: "outside-known-scope",
       title: "I don't have a verified answer for that yet",
-      answer: "I use a small, local rule-and-knowledge set for Token Studio's verified current workflows. I did not send your question to an external AI service. Try a question about DevNet creation, Mainnet/Testnet availability, wallet roles, project saving, token inspection, transaction recovery, fees, metadata or the liquidity simulator.",
+      answer: "I use a bounded local symbolic rule engine and verified knowledge for Token Studio's current workflows. I did not send your question to an external AI service. Try a question about DevNet creation, Mainnet/Testnet availability, wallet roles, project saving, token inspection, transaction recovery, fees, metadata or the liquidity simulator.",
       steps: [],
       kind: "unknown"
     };
