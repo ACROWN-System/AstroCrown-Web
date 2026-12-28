@@ -968,7 +968,9 @@ async function createDevnetToken() {
             recipientAddress: result.verification.recipientAddress,
             supplyBaseUnits: result.verification.mintSupply,
             metadataAddress: result.verification.metadataAddress,
-            associatedTokenAddress: result.verification.associatedTokenAddress
+            associatedTokenAddress: result.verification.mintSupply === "0"
+              ? null
+              : result.verification.associatedTokenAddress
           });
           linkedProjectName = linkedProject.name;
           projectDeploymentLinked = true;
