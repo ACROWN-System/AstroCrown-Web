@@ -560,18 +560,17 @@ export async function inspectSolanaDevnetAdditionalMintSubmission(record, {
     if (classification === "failed") return { status: "failed", signature: record.signature, mintAddress: record.mintAddress };
     if (classification === "pending") return { status: "pending", signature: record.signature, mintAddress: record.mintAddress };
     if (!status) {
-      const [blockHeight, transaction] = await Promise.all([
-        client.rpc.getBlockHeight({ commitment: "finalized" }).send(),
-        client.rpc.getTransaction(record.signature, {
-          commitment: "finalized",
-          encoding: "jsonParsed",
-          maxSupportedTransactionVersion: 0
-        }).send()
-      ]);
-      if (blockHeight > BigInt(record.lastValidBlockHeight) && !transaction) {
-        return { status: "expired-unlanded", signature: record.signature, mintAddress: record.mintAddress };
+      // Blockhash expiry plus missing RPC history does not prove non-landing.
+      // The transaction may have landed before this RPC pruned its history.
+      // Keep the recovery record locked unless the finalized transaction can be found.
+      const transaction = await client.rpc.getTransaction(record.signature, {
+        commitment: "finalized",
+        encoding: "jsonParsed",
+        maxSupportedTransactionVersion: 0
+      }).send();
+      if (!transaction) {
+        return { status: "unknown", signature: record.signature, mintAddress: record.mintAddress };
       }
-      return { status: "unknown", signature: record.signature, mintAddress: record.mintAddress };
     }
     const check = await getFinalizedMintInstructionImpl(client, record.signature, {
       mintAddress: record.mintAddress,
