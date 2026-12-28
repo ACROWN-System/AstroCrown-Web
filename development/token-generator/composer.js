@@ -1982,7 +1982,7 @@ function renderSavedProjects() {
     const option = document.createElement("option");
     option.value = project.id;
     const deploymentSummary = project.deploymentCount
-      ? " · " + project.deploymentCount + " verified DevNet token" + (project.deploymentCount === 1 ? "" : "s")
+      ? " · " + project.deploymentCount + " DevNet deployment reference" + (project.deploymentCount === 1 ? "" : "s")
       : "";
     option.textContent = (project.archivedAt ? "Archived · " : "") + project.name + deploymentSummary
       + " · " + new Date(project.updatedAt).toLocaleString();
