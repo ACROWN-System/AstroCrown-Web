@@ -163,7 +163,7 @@ test("rejects unsupported, malformed, oversized and duplicate asset archives", (
       { id: "asset-reference-0002", network: "solana-devnet", mintAddress: MINT_A, createdAt: NOW, updatedAt: NOW }
     ]
   };
-  assert.throws(() => parseTokenStudioAssetLibrary(JSON.stringify(duplicate)), /duplicate identifier or mint/);
+  assert.throws(() => parseTokenStudioAssetLibrary(JSON.stringify(duplicate)), /duplicate identifier or network\/mint pair/);
 });
 
 test("corrupt local storage is not overwritten and deletion removes only the selected reference", () => {
