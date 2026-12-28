@@ -140,14 +140,24 @@ function validRpcMethodParams(method, params) {
           ...(options.minContextSlot === undefined ? {} : { minContextSlot: options.minContextSlot }),
         });
     }
-    case "getSignatureStatuses":
-      return params.length >= 1 && params.length <= 2 &&
-        Array.isArray(params[0]) && params[0].length >= 1 && params[0].length <= 5 &&
-        params[0].every((signature) => typeof signature === "string" && BASE58_SIGNATURE.test(signature)) &&
-        (params[1] === undefined ||
-          (params[1] && typeof params[1] === "object" && !Array.isArray(params[1]) &&
-            Object.keys(params[1]).every((key) => key === "searchTransactionHistory") &&
-            (params[1].searchTransactionHistory === true || params[1].searchTransactionHistory === false)));
+    case "getSignatureStatuses": {
+      if (params.length < 1 || params.length > 2 ||
+          !Array.isArray(params[0]) || params[0].length < 1 || params[0].length > 5 ||
+          !params[0].every((signature) =>
+            typeof signature === "string" && BASE58_SIGNATURE.test(signature)
+          )) return false;
+      const options = params[1];
+      if (options === undefined) return true;
+      if (!options || typeof options !== "object" || Array.isArray(options) ||
+          Object.keys(options).some((key) =>
+            !["commitment", "searchTransactionHistory"].includes(key)
+          )) return false;
+      return validCommitmentOptions(
+        options.commitment === undefined ? undefined : { commitment: options.commitment }
+      ) &&
+        (options.searchTransactionHistory === undefined ||
+          typeof options.searchTransactionHistory === "boolean");
+    }
 
     default:
       return false;
