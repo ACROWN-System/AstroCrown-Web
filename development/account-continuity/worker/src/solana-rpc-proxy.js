@@ -16,6 +16,7 @@ const ALLOWED_PROVIDER_SUFFIXES = Object.freeze([
   "alchemy.com",
 ]);
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const BASE58_SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
@@ -97,6 +98,26 @@ async function readBoundedText(response, maximumBytes, signal = null) {
   }
 }
 
+function decodedBase58ByteLength(value) {
+  if (typeof value !== "string" || !BASE58.test(value)) return null;
+  let decoded = 0n;
+  for (const character of value) {
+    const digit = BASE58_ALPHABET.indexOf(character);
+    if (digit < 0) return null;
+    decoded = decoded * 58n + BigInt(digit);
+  }
+  let decodedBytes = 0;
+  while (decoded > 0n) {
+    decoded >>= 8n;
+    decodedBytes += 1;
+  }
+  let leadingZeroBytes = 0;
+  while (leadingZeroBytes < value.length && value[leadingZeroBytes] === "1") {
+    leadingZeroBytes += 1;
+  }
+  return leadingZeroBytes + decodedBytes;
+}
+
 function validCommitmentOptions(value) {
   if (value === undefined) return true;
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -139,6 +160,20 @@ function validRpcMethodParams(method, params) {
           ...(options.commitment === undefined ? {} : { commitment: options.commitment }),
           ...(options.minContextSlot === undefined ? {} : { minContextSlot: options.minContextSlot }),
         });
+    }
+    case "getTokenAccountsByOwner": {
+      if (params.length !== 3 ||
+          decodedBase58ByteLength(params[0]) !== 32) return false;
+      const filter = params[1];
+      if (!filter || typeof filter !== "object" || Array.isArray(filter) ||
+          Object.keys(filter).length !== 1 ||
+          Object.keys(filter)[0] !== "mint" ||
+          decodedBase58ByteLength(filter.mint) !== 32) return false;
+      const options = params[2];
+      if (!options || typeof options !== "object" || Array.isArray(options) ||
+          Object.keys(options).length !== 2 ||
+          !Object.keys(options).every((key) => ["encoding", "commitment"].includes(key))) return false;
+      return options.encoding === "jsonParsed" && options.commitment === "finalized";
     }
     case "getSignatureStatuses": {
       if (params.length < 1 || params.length > 2 ||
@@ -264,7 +299,7 @@ function validateRpcRequest(payload) {
   if (typeof payload.method !== "string" ||
       !["getGenesisHash", "getLatestBlockhash", "getMinimumBalanceForRentExemption",
         "getFeeForMessage", "getBlockHeight", "getBalance", "getAccountInfo",
-        "getSignatureStatuses"].includes(payload.method)) {
+        "getSignatureStatuses", "getTokenAccountsByOwner"].includes(payload.method)) {
     return "This Solana RPC method is not enabled for Token Studio.";
   }
   if (!validRpcMethodParams(payload.method, payload.params === undefined ? [] : payload.params)) {
