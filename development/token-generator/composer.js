@@ -16,6 +16,7 @@ import {
 } from "./solana-devnet-token-creation.mjs";
 import { buildSolanaSourcePreview } from "./source-preview.mjs";
 import { inspectSolanaDevnetMint, formatSolanaTokenAmount } from "./solana-devnet-asset-inspector.mjs";
+import { inspectSolanaMainnetMint } from "./solana-mainnet-asset-inspector.mjs";
 import { inspectSolanaDevnetOwnerTokenBalance } from "./solana-devnet-owner-token-balance.mjs";
 import {
   executeSolanaDevnetAdditionalMint,
@@ -183,6 +184,8 @@ const VERIFIED_SERVICE_PRICE_BOOK = Object.freeze({});
 
 let activeLocalProjectId = null;
 let inspectedDevnetAsset = null;
+let inspectedMainnetAsset = null;
+let assetInspectionController = null;
 let assetInspectionSequence = 0;
 let inspectedDevnetBalance = null;
 let assetBalanceInspectionSequence = 0;
@@ -197,6 +200,8 @@ let activeStep = -1;
 let playbackTimer = null;
 let mainnetCheckSequence = 0;
 let mainnetCheckInProgress = false;
+let mainnetIdentityVerified = false;
+let mainnetVerifiedWorkspaceId = null;
 let devnetCheckSequence = 0;
 let devnetCheckInProgress = false;
 let devnetIdentityVerified = false;
@@ -1261,6 +1266,8 @@ function disposeDevnetWalletClient() {
 function resetMainnetIdentityCheck() {
   mainnetCheckSequence += 1;
   mainnetCheckInProgress = false;
+  mainnetIdentityVerified = false;
+  mainnetVerifiedWorkspaceId = null;
   verifyMainnetButton.disabled = currentMode() !== "mainnet";
   mainnetNetworkStatus.dataset.tone = "neutral";
   mainnetNetworkStatus.textContent = currentMode() === "mainnet"
@@ -1270,6 +1277,8 @@ function resetMainnetIdentityCheck() {
 async function verifySelectedMainnet() {
   if (currentMode() !== "mainnet" || mainnetCheckInProgress) return;
   const sequence = ++mainnetCheckSequence;
+  mainnetIdentityVerified = false;
+  mainnetVerifiedWorkspaceId = null;
   mainnetCheckInProgress = true;
   verifyMainnetButton.disabled = true;
   verifyMainnetButton.textContent = "Checking Mainnet identity…";
@@ -1290,12 +1299,20 @@ async function verifySelectedMainnet() {
     }
     const result = await verifySolanaMainnetEndpoint({ workspaceId });
     if (sequence !== mainnetCheckSequence || currentMode() !== "mainnet") return;
+    mainnetIdentityVerified = result?.verified === true
+      && result.network === "solana-mainnet-beta";
+    if (!mainnetIdentityVerified) {
+      throw new Error("The authenticated gateway did not verify the expected Solana Mainnet Beta identity.");
+    }
+    mainnetVerifiedWorkspaceId = workspaceId;
     mainnetNetworkStatus.dataset.tone = "success";
-    mainnetNetworkStatus.textContent = "Verified: AstroCrown's authenticated gateway identifies as Solana Mainnet Beta. Read-only check completed at "
+    mainnetNetworkStatus.textContent = "Verified: AstroCrown's authenticated gateway identifies as Solana Mainnet Beta. Read-only checks completed at "
       + new Date(result.checkedAt).toLocaleString()
       + ". Mainnet token issuance, signing and submission remain unavailable.";
   } catch (error) {
     if (sequence !== mainnetCheckSequence || currentMode() !== "mainnet") return;
+    mainnetIdentityVerified = false;
+    mainnetVerifiedWorkspaceId = null;
     mainnetNetworkStatus.dataset.tone = "error";
     mainnetNetworkStatus.textContent = "Mainnet identity check unavailable: "
       + (error instanceof Error ? error.message : "The authenticated gateway could not verify the cluster.")
@@ -2042,6 +2059,9 @@ function renderSavedProjects(preferredSelectionId = savedProjectsSelect.value) {
     : "";
   updateProjectSelectionControls();
 }
+function currentInspectedAsset() {
+  return currentMode() === "mainnet" ? inspectedMainnetAsset : inspectedDevnetAsset;
+}
 function renderSavedTokenAssets() {
   let assets;
   try {
@@ -2058,13 +2078,17 @@ function renderSavedTokenAssets() {
   const placeholder = document.createElement("option");
   placeholder.value = "";
   placeholder.textContent = assets.length
-    ? "Select a saved DevNet mint reference"
+    ? "Select a saved Solana mint reference"
     : "No saved token references in this browser";
   savedTokenAssetsSelect.append(placeholder);
   for (const asset of assets) {
     const option = document.createElement("option");
     option.value = asset.id;
-    option.textContent = asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8) + " · Solana DevNet";
+    const networkLabel = asset.network === "solana-mainnet-beta"
+      ? "Solana Mainnet Beta"
+      : "Solana DevNet";
+    option.textContent = asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8)
+      + " · " + networkLabel;
     savedTokenAssetsSelect.append(option);
   }
   if (assets.some((asset) => asset.id === previous)) savedTokenAssetsSelect.value = previous;
@@ -2072,8 +2096,11 @@ function renderSavedTokenAssets() {
   openTokenAssetButton.disabled = !hasSelection;
   deleteTokenAssetButton.disabled = !hasSelection;
   exportTokenAssetsButton.disabled = assets.length === 0;
-  saveTokenAssetButton.disabled = inspectedDevnetAsset?.status !== "verified"
-    || assets.some((asset) => asset.mintAddress === inspectedDevnetAsset.mintAddress);
+  const inspected = currentInspectedAsset();
+  saveTokenAssetButton.disabled = inspected?.status !== "verified"
+    || assets.some((asset) =>
+      asset.network === inspected.network && asset.mintAddress === inspected.mintAddress
+    );
 }
 function setAssetInspectionText(id, value) {
   const element = document.querySelector("#" + id);
@@ -2085,7 +2112,8 @@ function clearAssetBalanceResult() {
   assetBalanceResult.hidden = true;
   assetBalanceAccounts.replaceChildren();
   assetOwnerExplorerLink.hidden = true;
-  inspectTokenBalanceButton.disabled = inspectedDevnetAsset?.status !== "verified";
+  inspectTokenBalanceButton.disabled = currentMode() !== "devnet"
+    || inspectedDevnetAsset?.status !== "verified";
 }
 function renderAssetBalanceResult(result) {
   setAssetInspectionText("asset-balance-owner", result.ownerAddress);
@@ -2451,8 +2479,13 @@ async function submitAdditionalMint() {
 }
 function clearAssetInspectionResult() {
   assetInspectionSequence += 1;
+  if (assetInspectionController) {
+    assetInspectionController.abort();
+    assetInspectionController = null;
+  }
   clearPreparedAdditionalMintReview("The selected mint changed. Prepare a new management review after inspecting the new mint.");
   inspectedDevnetAsset = null;
+  inspectedMainnetAsset = null;
   assetInspectionResult.hidden = true;
   saveTokenAssetButton.disabled = true;
   assetExplorerLink.hidden = true;
@@ -2463,7 +2496,10 @@ function clearAssetInspectionResult() {
   renderAdditionalMintManagementGate();
 }
 function renderAssetInspectionResult(asset) {
-  setAssetInspectionText("asset-network", "Solana DevNet · finalized commitment");
+  const networkLabel = asset.network === "solana-mainnet-beta"
+    ? "Solana Mainnet Beta · finalized commitment"
+    : "Solana DevNet · finalized commitment";
+  setAssetInspectionText("asset-network", networkLabel);
   setAssetInspectionText("asset-mint", asset.mintAddress);
   setAssetInspectionText("asset-program", asset.programAddress);
   setAssetInspectionText("asset-supply", formatSolanaTokenAmount(asset.supplyBaseUnits, asset.decimals));
@@ -2490,24 +2526,26 @@ function renderAssetInspectionResult(asset) {
   assetExplorerLink.href = asset.explorerUrl;
   assetExplorerLink.hidden = false;
   assetInspectionResult.hidden = false;
-  inspectedDevnetAsset = asset;
+  inspectedDevnetAsset = asset.network === "solana-devnet" ? asset : null;
+  inspectedMainnetAsset = asset.network === "solana-mainnet-beta" ? asset : null;
   assetBalanceTokenLabel.textContent = (metadata.status === "verified" && metadata.symbol ? metadata.symbol : "Selected mint")
     + " · " + asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8);
   clearAssetBalanceResult();
-  inspectTokenBalanceButton.disabled = false;
+  inspectTokenBalanceButton.disabled = asset.network !== "solana-devnet";
   renderAdditionalMintManagementGate();
-  assetBalanceStatus.dataset.tone = "neutral";
-  assetBalanceStatus.textContent = "Enter a public owner address and explicitly check its balance. No balance is cached or loaded automatically.";
+  if (asset.network === "solana-devnet") {
+    assetBalanceStatus.dataset.tone = "neutral";
+    assetBalanceStatus.textContent = "Enter a public Solana DevNet owner address and explicitly check its balance. No balance is cached or loaded automatically.";
+  } else {
+    assetBalanceStatus.dataset.tone = "warning";
+    assetBalanceStatus.textContent = "Mainnet owner-balance lookup is not enabled yet. The Mainnet gateway does not expose a qualified token-account query. No balance request was made.";
+  }
   renderSavedTokenAssets();
 }
 async function inspectTokenAsset() {
   const address = assetMintAddressInput.value.trim();
-  if (currentMode() !== "devnet") {
-    assetInspectionStatus.dataset.tone = "warning";
-    assetInspectionStatus.textContent = "Select Solana DevNet in Step 1 before inspecting a DevNet mint. No chain request was made.";
-    clearAssetInspectionResult();
-    return;
-  }
+  const mode = currentMode();
+  const network = mode === "mainnet" ? "solana-mainnet-beta" : "solana-devnet";
   if (!isValidSolanaPublicKey(address)) {
     assetInspectionStatus.dataset.tone = "warning";
     assetInspectionStatus.textContent = "Enter a valid 32-byte Solana mint address in Base58.";
@@ -2515,21 +2553,62 @@ async function inspectTokenAsset() {
     assetMintAddressInput.focus();
     return;
   }
+  if (mode === "mainnet" && !mainnetIdentityVerified) {
+    assetInspectionStatus.dataset.tone = "warning";
+    assetInspectionStatus.textContent = "Verify Solana Mainnet Beta identity first using the explicit Account-gated identity check in Step 1. No asset request was made.";
+    clearAssetInspectionResult();
+    return;
+  }
+
   clearAssetInspectionResult();
   const sequence = ++assetInspectionSequence;
+  const controller = mode === "mainnet" ? new AbortController() : null;
+  assetInspectionController = controller;
   inspectTokenAssetButton.disabled = true;
   assetInspectionStatus.dataset.tone = "neutral";
-  assetInspectionStatus.textContent = "Verifying the fixed Solana DevNet identity, then reading finalized mint and metadata state. No wallet or signature is requested.";
+
   try {
-    const result = await inspectSolanaDevnetMint(address);
-    if (sequence !== assetInspectionSequence) return;
+    let result;
+    if (mode === "devnet") {
+      assetInspectionStatus.textContent = "Verifying the fixed Solana DevNet identity, then reading finalized mint and metadata state. No wallet or signature is requested.";
+      result = await inspectSolanaDevnetMint(address);
+    } else {
+      assetInspectionStatus.textContent = "Confirming the current Account session, then inspecting finalized Mainnet mint and metadata state through the private read-only gateway. No wallet or signature is requested.";
+      const workspaceId = readAccountWorkspaceId();
+      if (!workspaceId) {
+        throw new Error("An AstroCrown Account workspace is not available in this tab. Open Account and sign in; no asset request was sent.");
+      }
+      const accountContext = await readAccountSessionContextWithDeadline();
+      if (sequence !== assetInspectionSequence || currentMode() !== mode) return;
+      if (!accountContext.authenticated) {
+        throw new Error("An authenticated AstroCrown Account session could not be confirmed. Open Account and sign in; no asset request was sent.");
+      }
+      if (!mainnetIdentityVerified || mainnetVerifiedWorkspaceId !== workspaceId
+        || readAccountWorkspaceId() !== workspaceId) {
+        throw new Error("The Mainnet identity or active Account workspace changed. Verify identity again before inspecting.");
+      }
+      result = await inspectSolanaMainnetMint(address, {
+        workspaceId,
+        signal: controller.signal
+      });
+      if (sequence !== assetInspectionSequence || currentMode() !== mode) return;
+      if (readAccountWorkspaceId() !== workspaceId) {
+        throw new Error("The active Account workspace changed during inspection. The result was discarded.");
+      }
+    }
+
+    if (sequence !== assetInspectionSequence || currentMode() !== mode) return;
     if (result.status === "verified") {
       renderAssetInspectionResult(result);
       assetInspectionStatus.dataset.tone = "success";
-      assetInspectionStatus.textContent = "Mint verified from Solana DevNet finalized state at slot " + result.slot + ". The metadata status is shown separately.";
+      assetInspectionStatus.textContent = "Classic SPL mint verified on "
+        + (network === "solana-mainnet-beta" ? "Solana Mainnet Beta" : "Solana DevNet")
+        + " finalized state at slot " + result.slot + ". Metadata status is shown separately.";
     } else if (result.status === "not-found") {
       assetInspectionStatus.dataset.tone = "warning";
-      assetInspectionStatus.textContent = "No account exists at that address on Solana DevNet. No token details are available.";
+      assetInspectionStatus.textContent = "No account exists at that address on "
+        + (network === "solana-mainnet-beta" ? "Solana Mainnet Beta" : "Solana DevNet")
+        + ". No token details are available.";
     } else if (result.status === "unsupported-program") {
       assetInspectionStatus.dataset.tone = "warning";
       assetInspectionStatus.textContent = "This address belongs to a different token program. This first inspector supports Classic SPL Token only; no unsupported data was decoded.";
@@ -2545,24 +2624,29 @@ async function inspectTokenAsset() {
     assetInspectionStatus.dataset.tone = "error";
     assetInspectionStatus.textContent = error instanceof Error
       ? error.message
-      : "The Solana DevNet asset inspection failed. No cached chain values are being shown.";
+      : "The selected Solana network asset inspection failed. No cached chain values are shown.";
   } finally {
-    if (sequence === assetInspectionSequence) inspectTokenAssetButton.disabled = false;
+    if (sequence === assetInspectionSequence) {
+      inspectTokenAssetButton.disabled = false;
+      assetInspectionController = null;
+    }
   }
 }
 function saveInspectedTokenAsset() {
-  if (inspectedDevnetAsset?.status !== "verified") return;
+  const inspected = currentInspectedAsset();
+  if (inspected?.status !== "verified") return;
   try {
     const saved = saveTokenStudioAsset(window.localStorage, {
-      network: "solana-devnet",
-      mintAddress: inspectedDevnetAsset.mintAddress
+      network: inspected.network,
+      mintAddress: inspected.mintAddress
     });
     renderSavedTokenAssets();
     savedTokenAssetsSelect.value = saved.id;
     openTokenAssetButton.disabled = false;
     deleteTokenAssetButton.disabled = false;
     assetInspectionStatus.dataset.tone = "success";
-    assetInspectionStatus.textContent = "Saved this public DevNet mint reference in this browser. Chain details are not cached; inspect it again to refresh.";
+    assetInspectionStatus.textContent = "Saved this public " + (inspected.network === "solana-mainnet-beta" ? "Mainnet" : "DevNet")
+      + " mint reference in this browser. Chain details are not cached; inspect again to refresh.";
   } catch (error) {
     assetInspectionStatus.dataset.tone = "error";
     assetInspectionStatus.textContent = error instanceof Error ? error.message : "The local token reference could not be saved.";
@@ -2572,12 +2656,19 @@ function loadSelectedTokenAsset() {
   try {
     const asset = listTokenStudioAssets(window.localStorage).find((item) => item.id === savedTokenAssetsSelect.value);
     if (!asset) throw new Error("Select a saved token reference first.");
+    const targetMode = asset.network === "solana-mainnet-beta" ? "mainnet" : "devnet";
+    const modeInput = modeInputs.find((input) => input.value === targetMode);
+    if (modeInput && !modeInput.checked) {
+      modeInput.checked = true;
+      modeInput.dispatchEvent(new Event("change", { bubbles: true }));
+    }
     assetInspectionSequence += 1;
     inspectTokenAssetButton.disabled = false;
     assetMintAddressInput.value = asset.mintAddress;
     clearAssetInspectionResult();
     assetInspectionStatus.dataset.tone = "neutral";
-    assetInspectionStatus.textContent = "Loaded the saved public mint reference. Inspect again on Solana DevNet to fetch fresh finalized chain state.";
+    assetInspectionStatus.textContent = "Loaded the saved public " + (targetMode === "mainnet" ? "Mainnet" : "DevNet")
+      + " mint reference. Verify Mainnet identity if needed, then inspect again for fresh finalized chain state.";
   } catch (error) {
     assetInspectionStatus.dataset.tone = "error";
     assetInspectionStatus.textContent = error instanceof Error ? error.message : "The saved token reference could not be loaded.";
