@@ -347,7 +347,7 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
         || accountData?.program !== "spl-token" || data?.type !== "account"
         || info?.mint !== prepared.mintAddress || info?.owner !== prepared.recipientAddress
         || info?.state !== "initialized" || info.tokenAmount?.decimals !== prepared.decimals
-        || typeof liveRecipientAmount !== "string" || !/^\\d{1,20}$/u.test(liveRecipientAmount)
+        || typeof liveRecipientAmount !== "string" || !/^\d{1,20}$/u.test(liveRecipientAmount)
         || BigInt(liveRecipientAmount) > U64_MAX
         || BigInt(liveRecipientAmount) !== prepared.currentRecipientBalance) {
         prepared.status = "invalidated";
