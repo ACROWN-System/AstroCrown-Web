@@ -68,7 +68,7 @@ The default guided flow covers:
 - [ ] A project records its network/environment, token configuration, selected options, NOVA decisions/explanations, quote versions, deployment state, transaction references, authority choices, metadata references and outstanding tasks.
 - [ ] The workspace distinguishes drafts, prepared transactions, signed/pending transactions, confirmed deployments, failed operations and imported assets.
 - [ ] A draft is never represented as deployed, and a submitted transaction is never represented as finalized without independent verification.
-- [ ] Users can rename, duplicate, archive and delete their own project records with clear consequences.
+- [x] Browser-local project records can be renamed, duplicated, reversibly archived/restored and deleted with clear consequences. This completes only local project-record lifecycle controls; it does not claim cross-device/account persistence.
 - [ ] Project persistence is designed and tested for privacy, ownership, data isolation, deletion, backup and recovery. Browser-local persistence may support an explicitly labelled local-draft mode, but it does not satisfy cross-device/account continuity.
 - [ ] Any future server-side Token Studio project store has an explicitly reviewed isolation and authorization boundary. Do not reuse the existing Account/Genesis D1 databases, their pinned IDs, or production/shared data for Token Studio project, order or financial records. Do not create or migrate a database or other paid resource without separate authorization.
 - [ ] Users can export and restore a portable Token Blueprint without needing AstroCrown hosting or an AstroCrown subscription to interpret their own project data.
