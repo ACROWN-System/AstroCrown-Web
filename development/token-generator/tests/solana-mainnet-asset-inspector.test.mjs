@@ -125,7 +125,7 @@ test("reads Classic SPL mint and Metaplex metadata at finalized commitment throu
   });
   assert.equal(result.slot, 987654321n);
   assert.equal(result.checkedAt, CHECKED_AT);
-  assert.equal(result.explorerUrl, "https://explorer.solana.com/address/" + MINT);
+  assert.equal(result.explorerUrl, "https://explorer.solana.com/address/" + MINT + "?cluster=mainnet-beta");
 
   const reads = fixture.requested.filter((item) => item.method === "getAccountInfo");
   assert.ok(reads.length >= 3);
