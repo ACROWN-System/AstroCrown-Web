@@ -108,6 +108,22 @@ The default guided flow covers:
 - [ ] The preview is labelled accurately as source, reference blueprint, instruction plan or executable artifact. It must not imply that a non-executable preview can itself be deployed.
 - [ ] Users can inspect the complete relevant output and export the configuration/blueprint. Premium authoring features may be paid, but public on-chain bytecode/source and evidence must not be falsely described as secret or uncopyable.
 
+### 6.1 GOFAI-first self-service help, feedback and technical issue reporting
+
+- [ ] Token Studio provides an in-product self-service help chat that explains the actual shipped interface, current supported capabilities, network/action limitations, project workflows, wallet roles, costs and safe recovery steps.
+- [ ] The default help path uses first-party GOFAI capabilities where an operational, qualified runtime exists, together with a curated, versioned Token Studio knowledge base, machine-readable capability information and deterministic guidance. The help path remains useful without an external AI/SI API and must not claim to have invoked GOFAI or a model when it has not.
+- [ ] Answers are grounded in current Token Studio documentation and capability state. The assistant identifies uncertainty, asks a relevant follow-up only when necessary, and directs users to the applicable workflow or verified source rather than inventing unavailable features.
+- [ ] External AI/SI APIs are disabled by default and are optional only after their genuinely free eligibility, quotas, privacy/data handling, retention, commercial terms and technical constraints are verified. No card, billing activation, paid upgrade, paid failover or automatic provider substitution is permitted. A free-quota limit or provider outage must disable that optional path without disabling deterministic help.
+- [ ] External AI/SI receives no wallet secrets, recovery material, Account credentials, transaction-signing material, private project content or unnecessary personal information. Any permitted request is minimized and sanitized, with clear disclosure and user consent where user content is transmitted.
+- [ ] The help assistant cannot connect or disconnect a wallet, request a signature, prepare or submit a transaction, alter token configuration, change authorities, pay for a service, or take another consequential action on the user's behalf. It may guide the user to a clearly identified control, but the user remains in control of each operation.
+- [ ] After a help interaction, the assistant may ask for a simple satisfaction rating and whether the user's problem was resolved. Both are optional and must not obstruct the user or the token workflow.
+- [ ] A low satisfaction rating or an unresolved question is product-quality feedback, not automatically a technical ticket, human-support request or evidence of a platform defect. The assistant must distinguish missing guidance, user preference, unsupported capability, user-side setup and a possible AstroCrown fault.
+- [ ] Conversation review for product/knowledge-base improvement is disclosed and consent-based. Collect only the minimum relevant information, provide a way to decline, restrict access and retention, and do not silently use private conversations as model-training data.
+- [ ] An internal technical issue report is appropriate only when there is a credible actual or possible AstroCrown-side bug, malfunction, service failure, incorrect platform behavior or reproducible integration fault. The report contains a concise problem summary and only necessary, user-approved diagnostics such as a sanitized error code, affected feature, network/mode, application version and relevant public transaction reference.
+- [ ] Internal technical reports are engineering signals, not consumer support tickets. Token Studio does not promise staffed chat, a human handoff, a response time, a support SLA or individual customer follow-up for ordinary questions.
+- [ ] A technical report is described as submitted only after an authorized, working internal intake destination confirms receipt. Until such a zero-cost destination is implemented and qualified, the interface must not claim that a report was sent, create a fictitious ticket reference, or transmit raw conversations to an unrelated service.
+- [ ] Help, feedback and technical-report collection must not introduce paid infrastructure, a new provider subscription, automatic billing, or a new database/schema/resource without the applicable separate authorization. Use existing infrastructure only after a documented privacy/security and ownership review establishes that it is appropriate.
+
 ## 7. Pricing, quotes and service fulfilment
 
 - [ ] Before any paid action, the user receives an itemized, time-bounded quote covering the complete selected AstroCrown service.
@@ -138,7 +154,7 @@ For every enabled chain/network adapter:
 - [ ] User rejection, insufficient funds, RPC outage, quota exhaustion, stale blockhash/nonce, dropped transaction, partial failure, rate limiting and finality timeout have tested recovery paths.
 - [ ] After an ambiguous submission, Token Studio reconciles the exact signature/transaction before allowing retry or any alternate provider. It must not create a duplicate token because a response was lost.
 - [ ] Provider outage or quota exhaustion fails closed with a useful message. There is no automatic paid upgrade, unapproved alternate provider, public RPC fallback or hidden spending.
-- [ ] Production operations have alerting, abuse/rate-limit controls, secret rotation, incident response, rollback/recovery procedures and a support path appropriate to the release commitment.
+- [ ] Production operations have alerting, abuse/rate-limit controls, secret rotation, incident response and rollback/recovery procedures. The Token Studio help path is self-service; technical-defect intake is enabled only when its authorized internal destination is operational. No staffed consumer-support promise is implied.
 
 ## 9. Post-deployment token management
 
@@ -227,6 +243,7 @@ Token Studio is not complete merely because a token can be minted on one network
 - [ ] Project continuity and portable Token Blueprint export/restore.
 - [ ] Shared Account/wallet-role correctness and action-specific transaction authorization.
 - [ ] NOVA objective-based configuration, explanation and contradiction detection.
+- [ ] GOFAI-first self-service help, optional satisfaction/resolution feedback and privacy-controlled technical-defect reporting under the zero-cost support contract.
 - [ ] Complete and accurate service/network cost review and authorized prepayment/fulfilment rules for paid services.
 - [ ] Verified post-deployment workspace, management actions and imported-token inspection.
 - [ ] Chain-compatible metadata/artwork handling and honest compatibility evidence.
@@ -241,6 +258,7 @@ Token Studio is not complete merely because a token can be minted on one network
 - [ ] No unfinished Mainnet flow is publicly presented as a live service. Internal Mainnet development and previews may continue without advertising a disabled public product.
 - [ ] Public claims, pricing and terms match the actual tested service and capacity. Free-tier limits are not presented as an SLA or unlimited service.
 - [ ] Provider outage/quota behaviour cannot trigger automatic paid usage or unapproved failover.
+- [ ] The in-product self-service help path accurately reflects shipped capability and does not promise staffed consumer support. Internal technical reports cannot be claimed as submitted without a qualified receiving system.
 - [ ] Staging and production deployments require their separate explicit authorization processes. Source merge does not equal deployment.
 - [ ] The exact release candidate has passed all required CI, browser, security and independent review checks, followed by the required manual/live qualification.
 - [ ] The public release decision records the precise chain/network/action matrix, evidence, limitations, operational owners and rollback path.
