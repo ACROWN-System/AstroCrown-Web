@@ -239,7 +239,7 @@ test("requires live signer match and exact fixed DevNet identity before token re
       prepareSolanaDevnetAdditionalMint({ payer, rpc: {} }, {
         mintAddress: MINT, recipientAddress: RECIPIENT, amount: "1"
       }, other.address, { verifyEndpoint: async () => IDENTITY }),
-      /does not match the live Wallet Standard account/
+      /no longer matches the live Wallet Standard account/
     );
   });
   await t.test("wrong cluster", async () => {
