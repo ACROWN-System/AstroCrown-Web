@@ -17,6 +17,7 @@ const LEXICON = Object.freeze([
   ["action.mint", ["mint", "mints", "minting", "minted"]],
   ["modifier.additional", ["additional", "extra", "more", "another", "increase", "increased", "top up", "top-up", "add supply", "increase supply"]],
   ["entity.supply", ["supply", "total supply", "token supply"]],
+  ["entity.token-management", ["burn", "burning", "freeze", "freezing", "unfreeze", "thaw", "transfer authority", "revoke authority", "change authority", "update metadata", "metadata update"]],
   ["entity.transaction", ["transaction", "transactions", "signature", "signatures", "broadcast", "submission", "submitted transaction", "tx"]],
   ["state.pending", ["pending", "stuck", "delayed", "uncertain", "unknown status", "not finalized", "not finalised", "not confirmed", "timed out", "timeout"]],
   ["state.signed", ["signed", "wallet signed", "signed in my wallet", "approved in wallet"]],
@@ -55,7 +56,13 @@ const INFERENCE_RULES = Object.freeze([
     all: ["action.mint"],
     any: ["modifier.additional", "entity.supply"],
     none: [],
-    derive: ["intent.additional-mint", "authority.mint-required"]
+    derive: ["intent.token-management", "authority.mint-required"]
+  },
+  {
+    id: "TS-HLP-003B-unsupported-token-management",
+    any: ["entity.token-management"],
+    none: [],
+    derive: ["intent.token-management", "capability.token-management-write-unavailable"]
   },
   {
     id: "TS-HLP-004-mainnet-creation-is-network-status",
@@ -72,7 +79,7 @@ const INFERENCE_RULES = Object.freeze([
   {
     id: "TS-HLP-006-devnet-token-creation",
     all: ["action.create", "entity.token"],
-    none: ["intent.additional-mint", "network.mainnet", "network.testnet"],
+    none: ["intent.token-management", "network.mainnet", "network.testnet"],
     derive: ["intent.create-devnet-token"]
   },
   {
@@ -84,7 +91,7 @@ const INFERENCE_RULES = Object.freeze([
   {
     id: "TS-HLP-008-network-availability",
     any: ["entity.network"],
-    none: ["intent.additional-mint", "intent.create-devnet-token"],
+    none: ["intent.token-management", "intent.create-devnet-token"],
     derive: ["intent.network-status"]
   },
   {
@@ -95,8 +102,7 @@ const INFERENCE_RULES = Object.freeze([
   },
   {
     id: "TS-HLP-010-wallet-roles",
-    all: ["entity.wallet"],
-    any: ["role.wallet"],
+    any: ["entity.wallet", "role.wallet"],
     none: [],
     derive: ["intent.wallet-roles"]
   },
@@ -123,7 +129,7 @@ const INFERENCE_RULES = Object.freeze([
 const INTENT_PRIORITY = Object.freeze([
   "intent.transaction-recovery",
   "intent.possible-platform-defect",
-  "intent.additional-mint",
+  "intent.token-management",
   "intent.fees-and-payments",
   "intent.network-status",
   "intent.inspect-token",
