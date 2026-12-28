@@ -32,7 +32,7 @@ test("forwards only an approved provider request without leaking its secret URL"
     },
   });
   assert.equal(result.status, 200);
-  assert.deepEqual(result.payload, { jsonrpc: "2.0", id: 17, result: "mainnet-genesis" });
+  assert.equal(result.rawBody, '{"jsonrpc":"2.0","id":17,"result":"mainnet-genesis"}');
   assert.equal(forwarded.url, endpoint);
   assert.equal(forwarded.options.method, "POST");
   assert.equal(forwarded.options.redirect, "error");
@@ -41,6 +41,65 @@ test("forwards only an approved provider request without leaking its secret URL"
     jsonrpc: "2.0", id: 17, method: "getGenesisHash", params: [],
   });
   assert.doesNotMatch(JSON.stringify(result), /server-secret|helius-rpc/);
+});
+
+test("preserves exact Solana u64 values instead of round-tripping through JavaScript Number", async (t) => {
+  await t.test("getBalance keeps a full-width lamport value", async () => {
+    const upstreamBody = '{"jsonrpc":"2.0","id":17,"result":{"context":{"slot":123},"value":18446744073709551615},"providerDebug":"must-not-forward"}';
+    const result = await proxySolanaMainnetRpc(validRequest("getBalance", [
+      "11111111111111111111111111111111",
+      { commitment: "confirmed" },
+    ]), endpoint, {
+      fetchImpl: async () => new Response(upstreamBody, {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    });
+    assert.equal(result.status, 200);
+    assert.equal(
+      result.rawBody,
+      '{"jsonrpc":"2.0","id":17,"result":{"context":{"slot":123},"value":18446744073709551615}}'
+    );
+    assert.doesNotMatch(result.rawBody, /providerDebug|must-not-forward/);
+  });
+
+  await t.test("getMinimumBalanceForRentExemption preserves a full-width numeric result", async () => {
+    const upstreamBody = '{"jsonrpc":"2.0","id":17,"result":18446744073709551615}';
+    const result = await proxySolanaMainnetRpc(validRequest("getMinimumBalanceForRentExemption", [82]), endpoint, {
+      fetchImpl: async () => new Response(upstreamBody, {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    });
+    assert.equal(result.rawBody, '{"jsonrpc":"2.0","id":17,"result":18446744073709551615}');
+  });
+});
+
+test("lossless result extraction handles nested objects, arrays, and delimiters inside strings", async () => {
+  const upstreamBody = String.raw`{"jsonrpc":"2.0","id":17,"result":{"note":"braces } ] remain inside the string","nested":[{"value":18446744073709551615}]},"debug":"omit"}`;
+  const result = await proxySolanaMainnetRpc(validRequest("getGenesisHash"), endpoint, {
+    fetchImpl: async () => new Response(upstreamBody, {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }),
+  });
+  assert.equal(
+    result.rawBody,
+    String.raw`{"jsonrpc":"2.0","id":17,"result":{"note":"braces } ] remain inside the string","nested":[{"value":18446744073709551615}]}}`
+  );
+});
+
+test("rejects excessive upstream JSON nesting after envelope validation", async () => {
+  const deeplyNestedResult = "[".repeat(130) + "0" + "]".repeat(130);
+  const upstreamBody = '{"jsonrpc":"2.0","id":17,"result":' + deeplyNestedResult + '}';
+  const result = await proxySolanaMainnetRpc(validRequest("getGenesisHash"), endpoint, {
+    fetchImpl: async () => new Response(upstreamBody, {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }),
+  });
+  assert.equal(result.status, 502);
+  assert.match(result.payload.error.message, /invalid result value/i);
 });
 
 test("missing or unsafe provider configuration fails closed before network access", async (t) => {

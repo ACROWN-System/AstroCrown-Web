@@ -8,6 +8,7 @@
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
+const MAX_JSON_NESTING = 128;
 const REQUEST_TIMEOUT_MS = 12_000;
 const ALLOWED_PROVIDER_SUFFIXES = Object.freeze([
   "helius-rpc.com",
@@ -153,6 +154,93 @@ function validRpcMethodParams(method, params) {
   }
 }
 
+function skipJsonWhitespace(source, index) {
+  while (index < source.length && /\s/.test(source[index])) index += 1;
+  return index;
+}
+
+function scanJsonStringEnd(source, start) {
+  if (source[start] !== '"') throw new Error("Expected a JSON string.");
+  let escaped = false;
+  for (let index = start + 1; index < source.length; index += 1) {
+    const character = source[index];
+    if (escaped) {
+      escaped = false;
+    } else if (character === "\\") {
+      escaped = true;
+    } else if (character === '"') {
+      return index + 1;
+    }
+  }
+  throw new Error("The JSON string is incomplete.");
+}
+
+function scanJsonValueEnd(source, start) {
+  const first = source[start];
+  if (first === '"') return scanJsonStringEnd(source, start);
+  if (first !== "{" && first !== "[") {
+    let end = start;
+    while (end < source.length && !/[\s,}\]]/.test(source[end])) end += 1;
+    if (end === start) throw new Error("The JSON value is empty.");
+    return end;
+  }
+
+  const expectedClosers = [first === "{" ? "}" : "]"];
+  for (let index = start + 1; index < source.length; index += 1) {
+    const character = source[index];
+    if (character === '"') {
+      index = scanJsonStringEnd(source, index) - 1;
+      continue;
+    }
+    if (character === "{" || character === "[") {
+      if (expectedClosers.length >= MAX_JSON_NESTING) {
+        throw new Error("The JSON value exceeds its permitted nesting depth.");
+      }
+      expectedClosers.push(character === "{" ? "}" : "]");
+    } else if (character === "}" || character === "]") {
+      if (expectedClosers.pop() !== character) {
+        throw new Error("The JSON value has mismatched delimiters.");
+      }
+      if (expectedClosers.length === 0) return index + 1;
+    }
+  }
+  throw new Error("The JSON value is incomplete.");
+}
+
+/**
+ * Return one top-level property's original JSON token without parsing and
+ * reserializing it. This keeps Solana u64 values exact across the Worker.
+ * The complete document is JSON.parse-validated before this scanner is used.
+ */
+function extractTopLevelJsonValue(source, propertyName) {
+  let index = skipJsonWhitespace(source, 0);
+  if (source[index] !== "{") throw new Error("The JSON-RPC response is not an object.");
+  index += 1;
+
+  let found = null;
+  while (index < source.length) {
+    index = skipJsonWhitespace(source, index);
+    if (source[index] === "}") return found;
+
+    const keyEnd = scanJsonStringEnd(source, index);
+    const key = JSON.parse(source.slice(index, keyEnd));
+    index = skipJsonWhitespace(source, keyEnd);
+    if (source[index] !== ":") throw new Error("The JSON object property is malformed.");
+    const valueStart = skipJsonWhitespace(source, index + 1);
+    const valueEnd = scanJsonValueEnd(source, valueStart);
+    if (key === propertyName) found = source.slice(valueStart, valueEnd);
+
+    index = skipJsonWhitespace(source, valueEnd);
+    if (source[index] === ",") {
+      index += 1;
+      continue;
+    }
+    if (source[index] === "}") return found;
+    throw new Error("The JSON object separator is malformed.");
+  }
+  throw new Error("The JSON object is incomplete.");
+}
+
 function validateRpcRequest(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "The RPC request must be a JSON object.";
   if (payload.jsonrpc !== "2.0" ||
@@ -177,7 +265,8 @@ function validateRpcRequest(payload) {
 
 /**
  * Proxy one authenticated caller's already-authorized JSON-RPC request.
- * Returns a JSON-RPC payload only; it never returns or logs the provider URL.
+ * Successful results return a validated raw JSON envelope to preserve exact integers;
+ * errors return sanitized payloads. The provider URL is never returned or logged.
  */
 export async function proxySolanaMainnetRpc(request, endpointValue, {
   fetchImpl = globalThis.fetch,
@@ -265,7 +354,19 @@ export async function proxySolanaMainnetRpc(request, endpointValue, {
         },
       };
     }
-    return { status: 200, payload: { jsonrpc: "2.0", id: payload.id, result: upstream.result } };
+    let rawResult;
+    try {
+      rawResult = extractTopLevelJsonValue(upstreamText, "result");
+    } catch {
+      return errorResponse(502, "The Mainnet RPC provider returned an invalid result value.", payload.id);
+    }
+    if (rawResult === null) {
+      return errorResponse(502, "The Mainnet RPC provider omitted its result value.", payload.id);
+    }
+    return {
+      status: 200,
+      rawBody: `{"jsonrpc":"2.0","id":${JSON.stringify(payload.id)},"result":${rawResult}}`,
+    };
   } catch {
     return errorResponse(
       controller.signal.aborted ? 504 : 502,

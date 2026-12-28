@@ -68,6 +68,12 @@ function json(status, data, headers = {}) {
   h.set("Cache-Control", "no-store, max-age=0");
   return new Response(JSON.stringify(data), { status, headers: h });
 }
+function jsonText(status, text, headers = {}) {
+  const h = secureHeaders(headers);
+  h.set("Content-Type", "application/json; charset=utf-8");
+  h.set("Cache-Control", "no-store, max-age=0");
+  return new Response(text, { status, headers: h });
+}
 function fail(status, message) {
   const e = new Error(message);
   e.status = status;
@@ -2485,7 +2491,9 @@ async function api(request, env, config) {
         );
       },
     });
-    return json(result.status, result.payload);
+    return typeof result.rawBody === "string"
+      ? jsonText(result.status, result.rawBody)
+      : json(result.status, result.payload);
   }
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());
   if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request);
