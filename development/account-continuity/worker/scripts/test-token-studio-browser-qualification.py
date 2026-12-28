@@ -380,7 +380,10 @@ def main() -> int:
                     timeout=10000,
                 )
             if notice.count() and notice.is_visible():
-                assert notice.locator("[data-page-status-environment]").inner_text().startswith("DEVELOPMENT")
+                notice_environment = notice.locator("[data-page-status-environment]").inner_text().split(" · ", 1)[0]
+                assert notice_environment in {"DEVELOPMENT", "STAGING"}, (
+                    "The local Worker page-status notice must remain non-production; received " + notice_environment
+                )
                 notice.locator("[data-page-status-ack]").check()
                 notice.locator("[data-page-status-continue]").click()
                 page.wait_for_function(
