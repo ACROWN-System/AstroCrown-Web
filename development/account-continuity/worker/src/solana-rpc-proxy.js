@@ -154,7 +154,7 @@ function validRpcMethodParams(method, params) {
 }
 
 function skipJsonWhitespace(source, index) {
-  while (index < source.length && /\\s/.test(source[index])) index += 1;
+  while (index < source.length && /\s/.test(source[index])) index += 1;
   return index;
 }
 
@@ -165,7 +165,7 @@ function scanJsonStringEnd(source, start) {
     const character = source[index];
     if (escaped) {
       escaped = false;
-    } else if (character === "\\\\") {
+    } else if (character === "\\") {
       escaped = true;
     } else if (character === '"') {
       return index + 1;
@@ -179,7 +179,7 @@ function scanJsonValueEnd(source, start) {
   if (first === '"') return scanJsonStringEnd(source, start);
   if (first !== "{" && first !== "[") {
     let end = start;
-    while (end < source.length && !/[\\s,}\\]]/.test(source[end])) end += 1;
+    while (end < source.length && !/[\s,}\]]/.test(source[end])) end += 1;
     if (end === start) throw new Error("The JSON value is empty.");
     return end;
   }
