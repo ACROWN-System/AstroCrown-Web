@@ -34,6 +34,7 @@ import {
 import { initializeSharedSiteHeader } from "./site-header.mjs";
 import {
   archiveTokenStudioProject,
+  assertTokenStudioDeploymentCapacity,
   deleteTokenStudioProject,
   duplicateTokenStudioProject,
   exportTokenStudioBlueprint,
@@ -897,6 +898,7 @@ async function createDevnetToken() {
   let sourceProjectId = activeLocalProjectId;
   if (sourceProjectId) {
     try {
+      assertTokenStudioDeploymentCapacity(window.localStorage, sourceProjectId);
       const savedProject = saveTokenStudioProject(window.localStorage, {
         id: sourceProjectId,
         name: projectNameInput.value,
@@ -923,7 +925,9 @@ async function createDevnetToken() {
   devnetCreationStatus.dataset.tone = "warning";
   devnetCreationStatus.textContent = "The selected Wallet Standard account will now be asked to sign the reviewed transaction. A public signature reference will be saved before RPC submission. Do not repeat the action while confirmation is in progress.";
   try {
-    const result = await withExclusiveDevnetIssuanceLock(() => executeSolanaDevnetTokenCreation(prepared, {
+    const result = await withExclusiveDevnetIssuanceLock(() => {
+      if (sourceProjectId) assertTokenStudioDeploymentCapacity(window.localStorage, sourceProjectId);
+      return executeSolanaDevnetTokenCreation(prepared, {
       onSigned: (record) => {
         const persisted = savePendingDevnetIssuance({
           version: 1,
@@ -958,7 +962,8 @@ async function createDevnetToken() {
           mintAddress: prepared.mintAddress
         });
       }
-    }));
+      });
+    });
     if (result.signature) {
       lastDevnetSignature = result.signature;
       lastDevnetMintAddress = result.mintAddress;
@@ -1999,7 +2004,7 @@ function updateProjectSelectionControls() {
   exportProjectButton.disabled = !hasSelection;
   archiveProjectButton.textContent = selectedProject?.archivedAt ? "Restore selected" : "Archive selected";
 }
-function renderSavedProjects() {
+function renderSavedProjects(preferredSelectionId = savedProjectsSelect.value) {
   let projects;
   try {
     projects = listTokenStudioProjects(window.localStorage);
@@ -2031,7 +2036,9 @@ function renderSavedProjects() {
       + " · " + new Date(project.updatedAt).toLocaleString();
     savedProjectsSelect.append(option);
   }
-  savedProjectsSelect.value = activeLocalProjectId ?? "";
+  savedProjectsSelect.value = projects.some((project) => project.id === preferredSelectionId)
+    ? preferredSelectionId
+    : "";
   updateProjectSelectionControls();
 }
 function renderSavedTokenAssets() {
@@ -2634,7 +2641,7 @@ function saveLocally() {
     });
     activeLocalProjectId = project.id;
     projectNameInput.value = project.name;
-    renderSavedProjects();
+    renderSavedProjects(project.id);
     saveStatus.textContent = "Saved “" + project.name + "” in this browser. Local projects are not synced to your AstroCrown Account or other devices.";
   } catch (error) {
     saveStatus.textContent = error instanceof Error ? error.message : "This browser could not save the project locally.";
@@ -2673,7 +2680,7 @@ function duplicateSelectedProject() {
     activeLocalProjectId = project.id;
     applyLocalSnapshot(project.snapshot, "Duplicated “" + project.name + "”. The copy is an independent local draft; no token or wallet action occurred.");
     projectNameInput.value = project.name;
-    renderSavedProjects();
+    renderSavedProjects(project.id);
     saveStatus.textContent = "Duplicated the project as “" + project.name + "”. The new draft is independent and does not inherit links to tokens deployed from the original project.";
   } catch (error) {
     saveStatus.textContent = error instanceof Error ? error.message : "The selected project could not be duplicated.";
@@ -2753,7 +2760,7 @@ async function importLocalProject(event) {
     applyLocalSnapshot(project.snapshot, "Imported “" + project.name + "”. The imported configuration is now loaded for review; no wallet or transaction was used.");
     activeLocalProjectId = project.id;
     projectNameInput.value = project.name;
-    renderSavedProjects();
+    renderSavedProjects(project.id);
     saveStatus.textContent = "Imported and opened “" + project.name + "”. Review its settings before preparing or signing any transaction.";
   } catch (error) {
     saveStatus.textContent = error instanceof Error ? error.message : "The selected Token Blueprint could not be imported.";
