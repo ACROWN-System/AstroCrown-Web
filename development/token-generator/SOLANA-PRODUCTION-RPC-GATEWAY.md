@@ -47,8 +47,8 @@ Do not put the value in a GitHub file, public Action variable, build-time `VITE_
 
 This gateway is a security boundary foundation, not proof that Mainnet issuance is ready. These items remain release blockers:
 
-1. Wire the Mainnet UI adapter to this gateway and verify the returned genesis hash against the official Mainnet hash before enabling any Mainnet wallet or RPC action.
-2. Reuse existing AstroCrown Account/Wallet sessions without a second permission/connect prompt. Preserve the distinction between immutable owner identity, linked wallet capability and the explicitly selected transaction signer.
+1. The Mainnet UI is wired to this authenticated gateway for a read-only identity check, and the browser request contract is covered by mocked tests. Provisioning a private provider secret remains a separate manually authorized action; after it is configured, qualify a live read-only response against the official Mainnet genesis hash before treating the gateway as operational.
+2. The DevNet path reuses existing AstroCrown Account/Wallet sessions without a second permission/connect prompt. Mainnet transaction-signer selection, wallet/network change detection and its separate authorization path still require independent qualification before issuance.
 3. Generalize the current DevNet creation flow into a cluster-specific Solana adapter while keeping DevNet and Mainnet configuration, genesis identity, RPC, fees, transaction signing and recovery separate.
 4. Independently qualify Mainnet build, wallet account/network change detection, simulation/preflight, rent and fee refresh, transaction-size, finality, readback, retry and uncertain-submission recovery on real Mainnet with a controlled test token.
 5. Complete a provider outage/quota test and establish a no-auto-spend circuit breaker. A timeout after a signed send must block duplicate creation and reconcile the exact signature before any retry or alternate-provider action.
