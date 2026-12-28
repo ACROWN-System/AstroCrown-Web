@@ -27,7 +27,7 @@ The initial candidate landscape recorded in chain-capabilities.mjs is intentiona
 
 | Chain family / candidate | Current status | Product rule |
 |---|---|---|
-| Solana | Local configuration preview | Mainnet, Testnet and DevNet IDs can be previewed; no network calls or deployment |
+| Solana | Partial; network-specific | DevNet: gated Classic SPL + Metaplex issuance and conditional additional minting. Mainnet: read-only gateway implemented but private provider configuration/qualification pending; Testnet: configuration-only. |
 | Ethereum / EVM | Candidate | Do not select until chain-specific adapter and deployment path are qualified |
 | BNB Smart Chain | Candidate | Do not infer support from Ethereum compatibility |
 | Polygon | Candidate | Qualify chain identity, wallet, fee and token behavior independently |
