@@ -4,6 +4,75 @@ import {
   answerTokenStudioHelp,
   getTokenStudioHelpPrompts
 } from "../help-assistant.mjs";
+import { inferTokenStudioHelpIntent } from "../help-reasoner.mjs";
+
+test("symbolic inference derives an additional-mint intent from DevNet context", () => {
+  const result = inferTokenStudioHelpIntent("Can I mint more tokens on DevNet?");
+  assert.equal(result.intent, "intent.token-management");
+  assert.ok(result.facts.includes("network.devnet"));
+  assert.ok(result.facts.includes("authority.mint-required"));
+  assert.ok(result.firedRules.includes("TS-HLP-003-additional-mint"));
+});
+
+test("symbolic inference prioritizes uncertain signed transactions", () => {
+  const result = inferTokenStudioHelpIntent("My transaction was signed but is still pending");
+  assert.equal(result.intent, "intent.transaction-recovery");
+  assert.ok(result.facts.includes("risk.duplicate-submission"));
+});
+
+test("symbolic inference distinguishes Mainnet creation from the DevNet workflow", () => {
+  const result = inferTokenStudioHelpIntent("Can I create a token on Mainnet?");
+  assert.equal(result.intent, "intent.network-status");
+  assert.ok(result.facts.includes("capability.mainnet-issuance-unavailable"));
+  assert.ok(!result.facts.includes("intent.create-devnet-token"));
+});
+
+test("symbolic inference distinguishes a platform defect from a user's wallet problem", () => {
+  const product = inferTokenStudioHelpIntent("Token Studio does not show my DevNet token after creation");
+  const wallet = inferTokenStudioHelpIntent("My wallet is broken and cannot connect");
+  assert.equal(product.intent, "intent.possible-platform-defect");
+  assert.equal(wallet.intent, "intent.wallet-roles");
+  assert.ok(!wallet.facts.includes("intent.possible-platform-defect"));
+});
+
+test("symbolic inference routes unsupported token controls to the management boundary", () => {
+  for (const query of ["Can I burn tokens?", "How do I freeze a token?", "Can I transfer the mint authority?"]) {
+    const result = inferTokenStudioHelpIntent(query);
+    assert.equal(result.intent, "intent.token-management", query);
+    assert.ok(result.facts.includes("capability.token-management-write-unavailable"), query);
+  }
+});
+
+test("symbolic inference is bounded and returns no intent for unknown input", () => {
+  assert.equal(inferTokenStudioHelpIntent("I would prefer a different theme").intent, null);
+  const oversized = inferTokenStudioHelpIntent("transaction pending ".repeat(1000));
+  assert.ok(oversized.normalizedLength <= 500);
+  assert.ok(oversized.facts.length <= 64);
+});
+
+test("a fixed-supply initial mint is not confused with additional minting", () => {
+  const answer = answerTokenStudioHelp("How do I mint a token with a fixed supply?");
+  assert.equal(answer.topic, "create-devnet-token");
+  assert.match(answer.answer, /Classic SPL fungible token/i);
+});
+
+test("initial mint-token phrasing selects creation rather than additional-supply management", () => {
+  const answer = answerTokenStudioHelp("How do I mint a token on DevNet?");
+  assert.equal(answer.topic, "create-devnet-token");
+});
+
+test("add-supply phrasing selects the authority-gated management flow", () => {
+  const answer = answerTokenStudioHelp("Can I add supply on DevNet?");
+  assert.equal(answer.topic, "additional-mint");
+  assert.match(answer.answer, /current mint authority/i);
+});
+
+test("answer knowledge carries source references and symbolic inference provenance", () => {
+  const answer = answerTokenStudioHelp("How do I save and export a project?");
+  assert.ok(answer.evidenceRefs.includes("project-workspace.mjs"));
+  assert.ok(answer.reasoning.inferredFacts.includes("intent.project-continuity"));
+  assert.ok(answer.reasoning.firedRules.includes("TS-HLP-011-project-continuity"));
+});
 
 test("quick prompts are a small immutable, local help entry point", () => {
   const prompts = getTokenStudioHelpPrompts();
@@ -129,6 +198,16 @@ test("missing Token Studio result phrasing is recognized as a possible defect", 
   const answer = answerTokenStudioHelp("Token Studio does not show my DevNet token after creation");
   assert.equal(answer.topic, "possible-platform-defect");
   assert.match(answer.answer, /No ticket or report has been created or sent/i);
+});
+
+test("platform save and wallet-integration failures are recognized as possible defects", () => {
+  for (const question of [
+    "Token Studio won't save my project",
+    "The Token Studio page is not loading",
+    "Token Studio cannot connect wallet"
+  ]) {
+    assert.equal(answerTokenStudioHelp(question).topic, "possible-platform-defect", question);
+  }
 });
 
 test("a user's own wallet malfunction is not misclassified as an AstroCrown defect", () => {
