@@ -888,6 +888,12 @@ async function createDevnetToken() {
     invalidatePreparedDevnetCreation("The configuration no longer matches the quoted transaction. Prepare and review a new transaction.");
     return;
   }
+  if (prepared.config.mintAuthorityPolicy === "revoke-after-initial-mint" && !acknowledgeMintRevocation.checked) {
+    devnetCreationStatus.dataset.tone = "warning";
+    devnetCreationStatus.textContent = "Acknowledge the irreversible mint-authority revocation before creating this token.";
+    updateDevnetCreationButton();
+    return;
+  }
   let sourceProjectId = activeLocalProjectId;
   if (sourceProjectId) {
     try {
@@ -909,12 +915,6 @@ async function createDevnetToken() {
       updateDevnetCreationButton();
       return;
     }
-  }
-  if (prepared.config.mintAuthorityPolicy === "revoke-after-initial-mint" && !acknowledgeMintRevocation.checked) {
-    devnetCreationStatus.dataset.tone = "warning";
-    devnetCreationStatus.textContent = "Acknowledge the irreversible mint-authority revocation before creating this token.";
-    updateDevnetCreationButton();
-    return;
   }
   devnetCreationInProgress = true;
   renderAdditionalMintManagementGate();
