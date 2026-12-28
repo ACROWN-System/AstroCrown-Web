@@ -304,6 +304,11 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   const additionalMintAuthorityCheck = solanaDevnetTokenManagement.indexOf("isLiveMintAuthority(mintNow?.data");
   assert.ok(additionalMintAuthorityCheck >= 0 && additionalMintAuthorityCheck < additionalMintSigning,
     "the live mint authority must be checked before any wallet signing request");
+  const additionalMintRecipientQuoteCheck = solanaDevnetTokenManagement.indexOf("BigInt(liveRecipientAmount) !== prepared.currentRecipientBalance");
+  assert.ok(additionalMintRecipientQuoteCheck >= 0 && additionalMintRecipientQuoteCheck < additionalMintSigning,
+    "an existing recipient account's raw balance must still match the reviewed quote before signing");
+  assert.ok(solanaDevnetTokenManagement.includes("ataNow.value.executable !== false"));
+  assert.ok(tokenComposer.includes("renderDevnetIssuanceGate();") && tokenComposer.includes("renderAdditionalMintManagementGate();"));
   assert.doesNotMatch(solanaDevnetTokenManagement, /requestAirdrop/);
   assert.ok(tokenComposer.includes('for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"])'));
   assert.match(tokenComposer, /navigator\.locks\.request/);
