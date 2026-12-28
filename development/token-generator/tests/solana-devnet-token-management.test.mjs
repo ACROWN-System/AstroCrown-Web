@@ -18,6 +18,7 @@ import {
 import {
   executeSolanaDevnetAdditionalMint,
   inspectSolanaDevnetAdditionalMintSubmission,
+  matchesFinalizedAdditionalMintInstruction,
   parseAdditionalMintAmount,
   prepareSolanaDevnetAdditionalMint,
   validateAdditionalMintRecoveryRecord
@@ -183,6 +184,42 @@ test("parses additional mint amounts using exact integer units only", () => {
   assert.throws(() => parseAdditionalMintAmount("1,000", 6), /without commas or exponent/);
   assert.throws(() => parseAdditionalMintAmount("1.0000001", 6), /decimal places/);
   assert.throws(() => parseAdditionalMintAmount("18446744073710", 6), /u64 supply limit/);
+});
+
+test("matches the real Solana jsonParsed MintToChecked mintAuthority field", () => {
+  const expected = {
+    mintAddress: MINT,
+    associatedTokenAddress: ATA,
+    walletAddress: RECIPIENT,
+    additionalSupply: 2_500_000n,
+    decimals: 6
+  };
+  const instruction = {
+    program: "spl-token",
+    parsed: {
+      type: "mintToChecked",
+      info: {
+        mint: MINT,
+        account: ATA,
+        mintAuthority: RECIPIENT,
+        amount: "2500000",
+        decimals: 6
+      }
+    }
+  };
+  assert.equal(matchesFinalizedAdditionalMintInstruction([instruction], expected), true);
+  assert.equal(matchesFinalizedAdditionalMintInstruction([
+    { ...instruction, parsed: { ...instruction.parsed, info: { ...instruction.parsed.info, mintAuthority: ATA } } }
+  ], expected), false);
+  assert.equal(matchesFinalizedAdditionalMintInstruction([
+    { ...instruction, parsed: { ...instruction.parsed, info: { ...instruction.parsed.info, mint: RECIPIENT } } }
+  ], expected), false);
+  assert.equal(matchesFinalizedAdditionalMintInstruction([
+    { ...instruction, parsed: { ...instruction.parsed, info: { ...instruction.parsed.info, amount: "2500001" } } }
+  ], expected), false);
+  assert.equal(matchesFinalizedAdditionalMintInstruction([
+    { ...instruction, parsed: { ...instruction.parsed, info: { ...instruction.parsed.info, decimals: 9 } } }
+  ], expected), false);
 });
 
 test("prepares MintToChecked and creates a missing recipient ATA with rent and exact fee review", async () => {
