@@ -2193,6 +2193,12 @@ async function submitAdditionalMint() {
         assetInspectionStatus.dataset.tone = "success";
         assetInspectionStatus.textContent = "Mint details refreshed from finalized DevNet state after additional minting.";
       }
+    } else if (result.status === "not-submitted") {
+      clearPendingDevnetAdditionalMint();
+      preparedDevnetAdditionalMint = null;
+      additionalMintReview.hidden = true;
+      additionalMintStatus.dataset.tone = "warning";
+      additionalMintStatus.textContent = "The wallet signed the reviewed transaction, but the live session changed before broadcast. Token Studio recorded that no RPC submission occurred, so no on-chain mint was made. Re-select the live authority wallet and prepare a fresh review.";
     } else if (result.status === "failed") {
       clearPendingDevnetAdditionalMint();
       additionalMintStatus.dataset.tone = "error";
