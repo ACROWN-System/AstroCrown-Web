@@ -2199,11 +2199,12 @@ async function inspectTokenOwnerBalance() {
 
   try {
     let result;
+    let mainnetWorkspaceId = null;
     if (mode === "devnet") {
       result = await inspectSolanaDevnetOwnerTokenBalance(owner, asset);
     } else {
-      const workspaceId = readAccountWorkspaceId();
-      if (!workspaceId) {
+      mainnetWorkspaceId = readAccountWorkspaceId();
+      if (!mainnetWorkspaceId) {
         throw new Error("An AstroCrown Account workspace is not available in this tab. Open Account and sign in; no Mainnet balance request was sent.");
       }
       const accountContext = await readAccountSessionContextWithDeadline();
@@ -2211,17 +2212,26 @@ async function inspectTokenOwnerBalance() {
       if (!accountContext.authenticated) {
         throw new Error("An authenticated AstroCrown Account session could not be confirmed. Open Account and sign in; no Mainnet balance request was sent.");
       }
-      if (!mainnetIdentityVerified || mainnetVerifiedWorkspaceId !== workspaceId
-          || readAccountWorkspaceId() !== workspaceId) {
+      if (!mainnetIdentityVerified || mainnetVerifiedWorkspaceId !== mainnetWorkspaceId
+          || readAccountWorkspaceId() !== mainnetWorkspaceId) {
         throw new Error("The Mainnet identity or active Account workspace changed. Verify identity again before checking a balance.");
       }
       result = await inspectSolanaMainnetOwnerTokenBalance(owner, asset, {
-        workspaceId,
+        workspaceId: mainnetWorkspaceId,
         signal: controller.signal
       });
       if (sequence !== assetBalanceInspectionSequence || currentMode() !== mode) return;
-      if (readAccountWorkspaceId() !== workspaceId) {
-        throw new Error("The active Account workspace changed during the balance read. The result was discarded.");
+
+      // Re-check the signed-in Account state after the read, not just the public
+      // workspace hint. A result is discarded if the user signed out or changed
+      // workspaces while the provider request was in flight.
+      const refreshedAccountContext = await readAccountSessionContextWithDeadline();
+      if (sequence !== assetBalanceInspectionSequence || currentMode() !== mode) return;
+      if (!refreshedAccountContext.authenticated ||
+          readAccountWorkspaceId() !== mainnetWorkspaceId ||
+          !mainnetIdentityVerified ||
+          mainnetVerifiedWorkspaceId !== mainnetWorkspaceId) {
+        throw new Error("The Account session, workspace or Mainnet identity changed during the balance read. The result was discarded.");
       }
     }
     if (sequence !== assetBalanceInspectionSequence ||
@@ -2585,7 +2595,8 @@ function renderAssetInspectionResult(asset) {
   assetBalanceTokenLabel.textContent = (metadata.status === "verified" && metadata.symbol ? metadata.symbol : "Selected mint")
     + " · " + asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8);
   clearAssetBalanceResult();
-  inspectTokenBalanceButton.disabled = false;
+  inspectTokenBalanceButton.disabled = asset?.status !== "verified"
+    || (asset.network === "solana-mainnet-beta" && !mainnetIdentityVerified);
   renderAdditionalMintManagementGate();
   if (asset.network === "solana-devnet") {
     assetBalanceStatus.dataset.tone = "neutral";
