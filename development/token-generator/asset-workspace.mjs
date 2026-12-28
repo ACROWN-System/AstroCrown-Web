@@ -99,7 +99,7 @@ export function saveTokenStudioAsset(storage, {
   createId = makeId
 } = {}) {
   if (!SUPPORTED_ASSET_NETWORKS.has(network) || !isValidSolanaPublicKey(mintAddress)) {
-    throw new Error("A valid Classic SPL mint address and supported Solana network are required.");
+    throw new Error("Only a valid Classic SPL mint address on a supported Solana network can be saved in this asset workspace.");
   }
   const assets = readReferences(storage);
   const existingByMint = assets.find((item) =>
