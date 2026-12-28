@@ -677,6 +677,46 @@ def main() -> int:
             assert rpc_methods == [], "Local project save/import/export must not invoke blockchain RPC."
             record("Named Token Studio projects survive reload, remain separate, and export/import as portable validated blueprints without blockchain RPC.")
 
+            # Seed a synthetic historical deployment reference to qualify the
+            # local project-link display. This is test data only; it is not used
+            # as current chain state and must not trigger any RPC or wallet action.
+            page.evaluate(
+                """
+                (projectId) => {
+                    const key = "astrocrown.token-studio.projects.v1";
+                    const workspace = JSON.parse(localStorage.getItem(key));
+                    const project = workspace.projects.find((item) => item.id === projectId);
+                    if (!project) throw new Error("Browser qualification project was not found.");
+                    project.deployments = [{
+                        network: "solana-devnet",
+                        mintAddress: "11111111111111111111111111111111",
+                        signature: "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555",
+                        verifiedAt: "2026-12-28T07:00:00.000Z",
+                        finalizedSlot: 987654,
+                        name: "Example Token",
+                        symbol: "EXAMPLE",
+                        decimals: 6,
+                        supplyBaseUnits: "1000000000000",
+                        transactionSigner: "11111111111111111111111111111111",
+                        recipientAddress: "11111111111111111111111111111111",
+                        mintAuthorityAddress: "11111111111111111111111111111111",
+                        freezeAuthorityAddress: null,
+                        metadataAddress: "11111111111111111111111111111111",
+                        associatedTokenAddress: "11111111111111111111111111111111"
+                    }];
+                    localStorage.setItem(key, JSON.stringify(workspace));
+                }
+                """,
+                first_project_id,
+            )
+            page.reload()
+            page.locator("#project-workspace > summary").click()
+            project_select = page.locator("#saved-projects")
+            project_select.select_option(first_project_id)
+            assert "1 verified DevNet token" in project_select.locator("option:checked").inner_text(), (
+                "A previously verified deployment reference must remain visible in its originating project."
+            )
+
             # Duplicate a saved project, then archive and restore the duplicate.
             # These are browser-local record operations only; they must not call
             # Solana RPC, connect a wallet or request a signature.
@@ -690,6 +730,9 @@ def main() -> int:
             assert duplicate_project_id and duplicate_project_id != first_project_id
             assert project_select.locator("option:checked").inner_text().startswith(
                 "Browser qualification project copy"
+            )
+            assert "verified DevNet token" not in project_select.locator("option:checked").inner_text(), (
+                "A duplicate draft must not inherit the original project's deployed-token reference."
             )
             assert page.locator("#project-name").input_value() == "Browser qualification project copy"
             assert page.locator("#token-name").input_value() == "Example Token"
@@ -725,7 +768,12 @@ def main() -> int:
             assert rpc_methods == [], "Duplicate/archive/restore and reopening a restored draft must not invoke blockchain RPC."
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
-            record("Local project duplication creates an independent active copy; archive/restore survives reload and causes no wallet or blockchain activity.")
+            project_select.select_option(first_project_id)
+            assert "1 verified DevNet token" in project_select.locator("option:checked").inner_text(), (
+                "Archiving, restoring or duplicating another project must not remove the original deployment link."
+            )
+            assert rpc_methods == []
+            record("Local project duplication creates an independent active copy without inheriting deployed-token links; archive/restore preserves the original link across reload and causes no wallet or blockchain activity.")
 
             page.locator("#advanced-tools > summary").click()
             simulator = page.locator("#liquidity-simulation-result")
