@@ -478,7 +478,7 @@ def main() -> int:
             assert "Mainnet is a configuration target only" in page.locator("#token-help-log").inner_text()
             assert "Testnet is configuration-only" in page.locator("#token-help-log").inner_text()
             assert page.locator("#token-help-log .token-help-feedback").count() == 1
-            page.get_by_role("button", name="Satisfied").click()
+            page.get_by_role("button", name="Satisfied", exact=True).click()
             page.get_by_role("button", name="No", exact=True).click()
             assert "not saved or sent" in page.locator("#token-help-status").inner_text()
 
