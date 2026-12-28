@@ -250,6 +250,32 @@ export async function prepareSolanaDevnetAdditionalMint(client, {
   };
 }
 
+export function matchesFinalizedAdditionalMintInstruction(instructions, expected) {
+  if (!Array.isArray(instructions) || !expected
+    || typeof expected.mintAddress !== "string"
+    || typeof expected.associatedTokenAddress !== "string"
+    || typeof expected.walletAddress !== "string"
+    || !Number.isInteger(expected.decimals)
+    || typeof expected.additionalSupply !== "bigint") {
+    return false;
+  }
+  return instructions.some((instruction) => {
+    const info = instruction?.parsed?.info;
+    const amount = info?.amount ?? info?.tokenAmount?.amount;
+    const decimals = info?.decimals ?? info?.tokenAmount?.decimals;
+    // The SPL Token RPC parser names the MintToChecked signer field
+    // "mintAuthority". Accept "authority" only as a legacy parser alias.
+    const authority = info?.mintAuthority ?? info?.authority;
+    return instruction?.program === "spl-token"
+      && instruction.parsed?.type === "mintToChecked"
+      && info?.mint === expected.mintAddress
+      && info?.account === expected.associatedTokenAddress
+      && authority === expected.walletAddress
+      && String(amount) === expected.additionalSupply.toString()
+      && Number(decimals) === expected.decimals;
+  });
+}
+
 async function getFinalizedMintInstruction(client, signature, expected) {
   const result = await client.rpc.getTransaction(signature, {
     commitment: "finalized",
@@ -259,18 +285,7 @@ async function getFinalizedMintInstruction(client, signature, expected) {
   if (!result || !result.meta || result.meta.err !== null) return { verified: false, reason: "The finalized transaction details are unavailable or contain an error." };
   const instructions = result.transaction?.message?.instructions;
   if (!Array.isArray(instructions)) return { verified: false, reason: "The finalized transaction has no readable instruction list." };
-  const matched = instructions.some((instruction) => {
-    const info = instruction?.parsed?.info;
-    const amount = info?.amount ?? info?.tokenAmount?.amount;
-    const decimals = info?.decimals ?? info?.tokenAmount?.decimals;
-    return instruction.program === "spl-token"
-      && instruction.parsed?.type === "mintToChecked"
-      && info?.mint === expected.mintAddress
-      && info?.account === expected.associatedTokenAddress
-      && info?.authority === expected.walletAddress
-      && String(amount) === expected.additionalSupply.toString()
-      && Number(decimals) === expected.decimals;
-  });
+  const matched = matchesFinalizedAdditionalMintInstruction(instructions, expected);
   return {
     verified: matched,
     reason: matched ? null : "The finalized transaction did not contain the exact reviewed mintToChecked instruction."
