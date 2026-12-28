@@ -8,6 +8,7 @@
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
+const MAX_JSON_NESTING = 128;
 const REQUEST_TIMEOUT_MS = 12_000;
 const ALLOWED_PROVIDER_SUFFIXES = Object.freeze([
   "helius-rpc.com",
@@ -191,10 +192,12 @@ function scanJsonValueEnd(source, start) {
       index = scanJsonStringEnd(source, index) - 1;
       continue;
     }
-    if (character === "{") {
-      expectedClosers.push("}");
-    } else if (character === "[") {
-      expectedClosers.push("]");
+    if (character === "{" || character === "[") {
+      if (expectedClosers.length >= MAX_JSON_NESTING) {
+        throw new Error("The JSON value exceeds its permitted nesting depth.");
+      }
+      expectedClosers.push(character === "{" ? "}" : "]");
+    } else if (character === "}" || character === "]") {
     } else if (character === "}" || character === "]") {
       if (expectedClosers.pop() !== character) {
         throw new Error("The JSON value has mismatched delimiters.");
