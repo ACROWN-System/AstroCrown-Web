@@ -294,7 +294,7 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.ok(tokenComposer.includes("prepareSolanaDevnetAdditionalMint"));
   assert.ok(tokenComposer.includes("inspectSolanaDevnetAdditionalMintSubmission"));
   assert.ok(tokenComposer.includes("validateAdditionalMintRecoveryRecord"));
-  assert.ok(solanaDevnetTokenManagement.includes("info.mintAuthority ?? info.authority"));
+  assert.ok(solanaDevnetTokenManagement.includes("info?.mintAuthority ?? info?.authority"));
   assert.ok(solanaDevnetTokenManagement.includes("matchesFinalizedAdditionalMintInstruction"));
 
   assert.ok(tokenComposer.includes("PENDING_DEVNET_ADDITIONAL_MINT_KEY"));
