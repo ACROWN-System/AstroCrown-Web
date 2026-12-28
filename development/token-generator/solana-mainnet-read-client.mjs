@@ -15,6 +15,11 @@ const MAX_RESPONSE_BYTES = 1024 * 1024;
 const WORKSPACE_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const BASE58_PATTERN = /^[1-9A-HJ-NP-Za-km-z]+$/;
 const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const CONFIRMATION_RANK = Object.freeze({
+  processed: 0,
+  confirmed: 1,
+  finalized: 2
+});
 const ALLOWED_METHODS = new Set([
   "getLatestBlockhash",
   "getMinimumBalanceForRentExemption",
@@ -125,6 +130,26 @@ async function readBoundedResponseBody(response, signal) {
     signal.removeEventListener("abort", cancelOnAbort);
     try { reader.releaseLock(); } catch { /* The stream may already be cancelled. */ }
   }
+}
+
+function validateSignatureStatusesResponse(response, commitment, expectedCount) {
+  if (!response ||
+      !Array.isArray(response.value) ||
+      response.value.length !== expectedCount) {
+    throw new Error("The Mainnet RPC provider returned an invalid signature-status list.");
+  }
+  const requiredRank = CONFIRMATION_RANK[commitment];
+  for (const status of response.value) {
+    if (status === null) continue;
+    const returnedRank = CONFIRMATION_RANK[status?.confirmationStatus];
+    if (returnedRank === undefined || returnedRank < requiredRank) {
+      throw new Error(
+        "The Mainnet RPC provider did not return a " + commitment +
+        " confirmation status. The requested confirmation level has not been verified."
+      );
+    }
+  }
+  return response;
 }
 
 function validateResponseEnvelope(envelope, requestId) {
@@ -429,6 +454,8 @@ export function createSolanaMainnetReadClient({
           searchTransactionHistory
         }),
         signal
+      ).then((response) =>
+        validateSignatureStatusesResponse(response, safeCommitment, signatures.length)
       );
     }
   });
