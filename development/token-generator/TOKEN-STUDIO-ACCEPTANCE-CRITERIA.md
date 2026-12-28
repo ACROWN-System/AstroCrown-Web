@@ -253,7 +253,7 @@ Token Studio is not complete merely because a token can be minted on one network
 - A declared reference price is not a market quote or redemption obligation.
 - A public RPC endpoint, free-tier quota or successful local test is not a production SLA.
 - Website Studio remains a placeholder until the full Token Studio completion and production-readiness assessment are accepted.
-- No existing Account/Genesis database, pinned D1 ID, production resource, paid provider, plan, card/bank route or deployment permission may be repurposed or changed by implication.
+- Existing Account infrastructure, including its database, may be reused only when requirements justify it and after the necessary architecture review and explicit authorization. No database identity, pinned D1 ID, schema, production resource, paid provider, plan, card/bank route or deployment permission may be changed or repurposed by implication.
 
 ## 16. Change control
 
