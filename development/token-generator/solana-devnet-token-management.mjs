@@ -419,8 +419,25 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
       return { status: "signed-not-submitted", reason: "recovery-record-not-saved", signature, mintAddress: prepared.mintAddress };
     }
     if (!isAuthorized({ requireRecoveryRecord: true, record })) {
+      // This path returns before the only sendTransaction call. Persist an
+      // explicit local disposition so reload recovery can safely distinguish
+      // this known-not-broadcast transaction from an ambiguous submission.
+      let markedNotSubmitted = false;
+      try {
+        markedNotSubmitted = typeof onNotSubmitted === "function"
+          && onNotSubmitted({ ...record, submissionDisposition: "not-submitted" }) === true;
+      } catch { markedNotSubmitted = false; }
+      if (markedNotSubmitted) {
+        prepared.status = "not-submitted";
+        return { status: "not-submitted", signature, mintAddress: prepared.mintAddress };
+      }
       prepared.status = "signed-not-submitted";
-      return { status: "signed-not-submitted", reason: "session-changed", signature, mintAddress: prepared.mintAddress };
+      return {
+        status: "signed-not-submitted",
+        reason: "session-changed-recovery-not-marked",
+        signature,
+        mintAddress: prepared.mintAddress
+      };
     }
     const wire = getBase64EncodedWireTransactionImpl(signed);
     let rpcSignature = null;
