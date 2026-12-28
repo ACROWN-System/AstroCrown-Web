@@ -27,7 +27,7 @@ The initial candidate landscape recorded in chain-capabilities.mjs is intentiona
 
 | Chain family / candidate | Current status | Product rule |
 |---|---|---|
-| Solana | Local configuration preview | Mainnet, Testnet and DevNet IDs can be previewed; no network calls or deployment |
+| Solana | Partial; network-specific | DevNet: gated Classic SPL + Metaplex issuance and conditional additional minting. Mainnet: read-only gateway implemented but private provider configuration/qualification pending; Testnet: configuration-only. |
 | Ethereum / EVM | Candidate | Do not select until chain-specific adapter and deployment path are qualified |
 | BNB Smart Chain | Candidate | Do not infer support from Ethereum compatibility |
 | Polygon | Candidate | Qualify chain identity, wallet, fee and token behavior independently |
@@ -125,9 +125,9 @@ Before an external DevNet venue is enabled, qualify its exact program deployment
 
 ## 8. Isolation and staging boundary
 
-The Token Generator remains independent of the existing account and Genesis Worker, D1 identifiers, treasury, payment acceptance and credentials. Do not reuse the pinned account staging D1 or Genesis data stores for token generation, orders, quote records or financial accounting.
+Token Studio uses the canonical AstroCrown Account connection/session and the authenticated Account Worker RPC gateway where required. Token Studio remains the owner of its product workspace and token operations. The Account dashboard may provide a Token Studio entry card and selected useful live status. Account-backed project persistence may use the existing Account D1 if a requirements-based architecture review finds that appropriate; do not assume a separate database is required. Any schema, migration or resource change requires explicit authorization. Token Studio does not introduce treasury or payment functionality through this integration.
 
-The development source includes a gated Solana DevNet Classic SPL + Metaplex adapter and an explicit Wallet Standard connection/signing flow. The adapter is pinned to the official DevNet endpoint and verifies the expected genesis hash; Mainnet and Testnet remain configuration-only. This does not authorize a live transaction outside the user's explicit DevNet Create flow. The browser and CI qualifications use synthetic wallet providers and intercepted local RPC fixtures, not live transaction submission.
+The development source includes a gated Solana DevNet Classic SPL + Metaplex adapter and an explicit Wallet Standard connection/signing flow. The adapter is pinned to the official DevNet endpoint and verifies the expected genesis hash. Mainnet token issuance and management remain unavailable; its bounded authenticated read-only identity gateway is wired in source but fails closed until a private provider secret is configured and qualified. Testnet remains configuration-only. This does not authorize a live transaction outside the user's explicit DevNet Create flow. The browser and CI qualifications use synthetic wallet providers and intercepted local RPC fixtures, not live transaction submission.
 
 The current implementation has not been deployed to the staging site. Publishing remains subject to the existing manual Cloudflare staging workflow and its restricted static-asset allowlist/STAGING-label transformation. No payment route, provider billing, domain registrar or hosting procurement, production D1 or Mainnet transaction path is introduced.
 

@@ -11,10 +11,16 @@ export const OPERATING_MODES = Object.freeze([
 
 export const CHAIN_ADAPTERS = Object.freeze([
   {
-    id:"solana", label:"Solana", family:"account-based", status:"configuration-preview", selectable:true,
+    id:"solana", label:"Solana", family:"account-based", status:"partial", statusLabel:"PARTIAL · DEVNET TEST ISSUANCE",
+    selectable:true,
     networks:Object.freeze({ mainnet:"solana-mainnet-beta", testnet:"solana-testnet", devnet:"solana-devnet" }),
+    networkCapabilities:Object.freeze({
+      mainnet:"read-only-gateway-pending-provider",
+      testnet:"configuration-only",
+      devnet:"gated-classic-spl-issuance-and-additional-mint"
+    }),
     tokenStandards:["Classic SPL Token"],
-    note:"Local configuration and instruction-plan preview only; no RPC, wallet, fee quote, signing or deployment."
+    note:"DevNet supports gated Classic SPL + Metaplex creation and conditional additional minting. Mainnet has a read-only gateway implementation awaiting private provider configuration and qualification; Testnet is configuration-only."
   },
   { id:"ethereum", label:"Ethereum", family:"evm", status:"candidate", selectable:false, networks:{}, tokenStandards:["ERC-20 candidate"], note:"Adapter, standard, wallet, fee, deployment and verification paths require qualification." },
   { id:"bnb-smart-chain", label:"BNB Smart Chain", family:"evm", status:"candidate", selectable:false, networks:{}, tokenStandards:["BEP-20 / ERC-20-compatible candidate"], note:"Adapter and network-specific behavior require qualification." },
@@ -41,4 +47,11 @@ export function getSelectableChains() {
 
 export function getCandidateChains() {
   return CHAIN_ADAPTERS.filter((item) => !item.selectable);
+}
+
+export function getNetworkCapability(chainId, mode) {
+  if (!OPERATING_MODES.some((item) => item.id === mode)) return null;
+  const adapter = getChainAdapter(chainId);
+  if (!adapter?.selectable) return null;
+  return adapter.networkCapabilities?.[mode] ?? null;
 }

@@ -68,10 +68,11 @@ The default guided flow covers:
 - [ ] A project records its network/environment, token configuration, selected options, NOVA decisions/explanations, quote versions, deployment state, transaction references, authority choices, metadata references and outstanding tasks.
 - [ ] The workspace distinguishes drafts, prepared transactions, signed/pending transactions, confirmed deployments, failed operations and imported assets.
 - [ ] A draft is never represented as deployed, and a submitted transaction is never represented as finalized without independent verification.
-- [ ] Users can rename, duplicate, archive and delete their own project records with clear consequences.
+- [x] Before a DevNet creation signature is requested, the exact current configuration is saved into the active named project. After finality and mint, metadata, supply, authority and recipient readback all pass, that project records the public mint/signature/finalized slot and token, signer, recipient, authority and metadata references. The project ID survives the pre-broadcast recovery path; the recovery record is retained until the link is saved, and only independently verified results create it. Duplicating a project does not copy deployment links. Stored references are historical and require fresh inspection for current chain state.
+- [x] Browser-local project records can be renamed, duplicated, reversibly archived/restored and deleted with clear consequences. This completes only local project-record lifecycle controls; it does not claim cross-device/account persistence.
 - [ ] Project persistence is designed and tested for privacy, ownership, data isolation, deletion, backup and recovery. Browser-local persistence may support an explicitly labelled local-draft mode, but it does not satisfy cross-device/account continuity.
-- [ ] Any future server-side Token Studio project store has an explicitly reviewed isolation and authorization boundary. Do not reuse the existing Account/Genesis D1 databases, their pinned IDs, or production/shared data for Token Studio project, order or financial records. Do not create or migrate a database or other paid resource without separate authorization.
-- [ ] Users can export and restore a portable Token Blueprint without needing AstroCrown hosting or an AstroCrown subscription to interpret their own project data.
+- [ ] Account-backed project persistence uses the simplest sound architecture. The existing Account database may be reused when appropriate, with an explicitly reviewed account-scoped authorization and data boundary; a separate database is not assumed. Do not make schema, migration or resource changes without separate authorization.
+- [x] Users can export and restore a portable Token Blueprint without needing AstroCrown hosting or an AstroCrown subscription to interpret their own project data. The current validated blueprint contains project configuration only, not wallet credentials or signing authority.
 
 ### 4.2 Import and external assets
 
@@ -82,6 +83,8 @@ The default guided flow covers:
 - [ ] An imported token is never silently claimed, modified, migrated or made dependent on AstroCrown.
 
 ## 5. Shared Account and wallet-role contract
+
+- [ ] The AstroCrown Account dashboard provides a Token Studio card that opens the workspace and displays selected useful live Token Studio information; it uses the canonical Account connection and feature access where needed.
 
 - [ ] Token Studio reuses the canonical AstroCrown Account and Wallet session; it does not build a parallel wallet-permission or account-identity system.
 - [ ] The immutable Account owner identity, linked wallets, currently live authorized provider accounts and operation-specific selected signer are distinct concepts in code and UI.
@@ -251,7 +254,7 @@ Token Studio is not complete merely because a token can be minted on one network
 - A declared reference price is not a market quote or redemption obligation.
 - A public RPC endpoint, free-tier quota or successful local test is not a production SLA.
 - Website Studio remains a placeholder until the full Token Studio completion and production-readiness assessment are accepted.
-- No existing Account/Genesis database, pinned D1 ID, production resource, paid provider, plan, card/bank route or deployment permission may be repurposed or changed by implication.
+- Existing Account infrastructure, including its database, may be reused only when requirements justify it and after the necessary architecture review and explicit authorization. No database identity, pinned D1 ID, schema, production resource, paid provider, plan, card/bank route or deployment permission may be changed or repurposed by implication.
 
 ## 16. Change control
 

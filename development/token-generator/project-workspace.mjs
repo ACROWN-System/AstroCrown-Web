@@ -2,6 +2,7 @@ import { isValidSolanaPublicKey } from "./solana-token-config.mjs";
 
 const PROJECTS_KEY = "astrocrown.token-studio.projects.v1";
 const MAX_PROJECTS = 25;
+const MAX_PROJECT_DEPLOYMENTS = 10;
 const MAX_PROJECT_NAME = 80;
 const MAX_SNAPSHOT_BYTES = 32768;
 const MAX_WORKSPACE_BYTES = 512000;
@@ -40,6 +41,68 @@ function normalizeTimestamp(value) {
   const date = value === undefined ? new Date() : new Date(value);
   if (!Number.isFinite(date.getTime())) throw new Error("The project timestamp is invalid.");
   return date.toISOString();
+}
+
+function validateDeployment(value) {
+  if (!isRecord(value) || value.network !== "solana-devnet"
+    || !isValidSolanaPublicKey(value.mintAddress)
+    || typeof value.signature !== "string"
+    || !/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(value.signature)) {
+    throw new Error("A verified deployment reference must contain a valid Solana DevNet mint and transaction signature.");
+  }
+  if (typeof value.name !== "string" || !value.name.trim() || new TextEncoder().encode(value.name).length > 32
+    || typeof value.symbol !== "string" || !/^[A-Z0-9._-]{1,10}$/.test(value.symbol)) {
+    throw new Error("The verified deployment token identity is invalid.");
+  }
+  if (!Number.isInteger(value.decimals) || value.decimals < 0 || value.decimals > 9
+    || typeof value.supplyBaseUnits !== "string" || !/^\d{1,20}$/.test(value.supplyBaseUnits)
+    || BigInt(value.supplyBaseUnits) > ((1n << 64n) - 1n)) {
+    throw new Error("The verified deployment supply or decimals are invalid.");
+  }
+  const publicAddressFields = [
+    "transactionSigner",
+    "recipientAddress",
+    "metadataAddress"
+  ];
+  for (const field of publicAddressFields) {
+    if (!isValidSolanaPublicKey(value[field])) {
+      throw new Error("The verified deployment contains an invalid public address: " + field + ".");
+    }
+  }
+  if (value.supplyBaseUnits === "0" ? value.associatedTokenAddress !== null
+    : !isValidSolanaPublicKey(value.associatedTokenAddress)) {
+    throw new Error("The verified deployment contains an invalid recipient token-account reference.");
+  }
+  for (const field of ["mintAuthorityAddress", "freezeAuthorityAddress"]) {
+    if (value[field] !== null && !isValidSolanaPublicKey(value[field])) {
+      throw new Error("The verified deployment contains an invalid authority address: " + field + ".");
+    }
+  }
+  if (!Number.isSafeInteger(value.finalizedSlot) || value.finalizedSlot < 0) {
+    throw new Error("The verified deployment finalization slot is invalid.");
+  }
+  return {
+    network: "solana-devnet",
+    mintAddress: value.mintAddress,
+    signature: value.signature,
+    verifiedAt: normalizeTimestamp(value.verifiedAt),
+    finalizedSlot: value.finalizedSlot,
+    name: value.name.trim(),
+    symbol: value.symbol,
+    decimals: value.decimals,
+    supplyBaseUnits: value.supplyBaseUnits,
+    transactionSigner: value.transactionSigner,
+    recipientAddress: value.recipientAddress,
+    mintAuthorityAddress: value.mintAuthorityAddress,
+    freezeAuthorityAddress: value.freezeAuthorityAddress,
+    metadataAddress: value.metadataAddress,
+    associatedTokenAddress: value.associatedTokenAddress
+  };
+}
+
+function deploymentDetailsForComparison(value) {
+  const { verifiedAt, ...details } = value;
+  return details;
 }
 
 function makeProjectId() {
@@ -188,11 +251,30 @@ function readWorkspace(storage) {
     const normalizedName = name.toLocaleLowerCase();
     if (names.has(normalizedName)) throw new Error("The local workspace contains duplicate project names.");
     names.add(normalizedName);
+    const archivedAt = project.archivedAt === undefined || project.archivedAt === null
+      ? null
+      : normalizeTimestamp(project.archivedAt);
+    const rawDeployments = project.deployments === undefined ? [] : project.deployments;
+    if (!Array.isArray(rawDeployments) || rawDeployments.length > MAX_PROJECT_DEPLOYMENTS) {
+      throw new Error("A saved project contains an invalid or oversized deployment history.");
+    }
+    const deployments = rawDeployments.map(validateDeployment);
+    const deploymentSignatures = new Set();
+    const deploymentMints = new Set();
+    for (const deployment of deployments) {
+      if (deploymentSignatures.has(deployment.signature) || deploymentMints.has(deployment.mintAddress)) {
+        throw new Error("A saved project contains duplicate verified deployment references.");
+      }
+      deploymentSignatures.add(deployment.signature);
+      deploymentMints.add(deployment.mintAddress);
+    }
     return {
       id: project.id,
       name,
       createdAt: normalizeTimestamp(project.createdAt),
       updatedAt: normalizeTimestamp(project.updatedAt),
+      archivedAt,
+      deployments,
       snapshot: validateSnapshot(project.snapshot)
     };
   });
@@ -209,13 +291,24 @@ function writeWorkspace(storage, workspace) {
 
 export function listTokenStudioProjects(storage) {
   return readWorkspace(storage).projects
-    .map(({ id, name, createdAt, updatedAt }) => ({ id, name, createdAt, updatedAt }))
+    .map(({ id, name, createdAt, updatedAt, archivedAt, deployments }) => ({
+      id, name, createdAt, updatedAt, archivedAt, deploymentCount: deployments.length
+    }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export function getTokenStudioProject(storage, id) {
   if (typeof id !== "string" || !id) return null;
   return readWorkspace(storage).projects.find((project) => project.id === id) ?? null;
+}
+
+export function assertTokenStudioDeploymentCapacity(storage, id) {
+  const project = getTokenStudioProject(storage, id);
+  if (!project) throw new Error("The saved project no longer exists; no wallet signature was requested.");
+  if (project.deployments.length >= MAX_PROJECT_DEPLOYMENTS) {
+    throw new Error("This project already has the maximum of 10 linked DevNet deployments. Duplicate it or create a new project before creating another token; no wallet signature was requested.");
+  }
+  return true;
 }
 
 export function saveTokenStudioProject(storage, input, options = {}) {
@@ -247,11 +340,102 @@ export function saveTokenStudioProject(storage, input, options = {}) {
     }
   }
 
-  const project = { id, name, createdAt, updatedAt: now, snapshot };
+  const archivedAt = existingIndex >= 0 ? workspace.projects[existingIndex].archivedAt : null;
+  const deployments = existingIndex >= 0 ? workspace.projects[existingIndex].deployments : [];
+  const project = { id, name, createdAt, updatedAt: now, archivedAt, deployments, snapshot };
   if (existingIndex >= 0) workspace.projects[existingIndex] = project;
   else workspace.projects.push(project);
   writeWorkspace(storage, workspace);
   return project;
+}
+
+export function recordVerifiedTokenStudioDeployment(storage, id, input, options = {}) {
+  if (typeof id !== "string" || !id) throw new TypeError("A saved project must be selected before linking a deployment.");
+  const workspace = readWorkspace(storage);
+  const project = workspace.projects.find((item) => item.id === id);
+  if (!project) throw new Error("The saved project no longer exists; the deployment was not linked.");
+
+  const now = normalizeTimestamp(options.now);
+  const deployment = validateDeployment({ ...input, verifiedAt: now });
+  const existing = project.deployments.find((item) => item.signature === deployment.signature);
+  if (existing) {
+    if (JSON.stringify(deploymentDetailsForComparison(existing))
+      !== JSON.stringify(deploymentDetailsForComparison(deployment))) {
+      throw new Error("This transaction signature is already linked with different deployment details.");
+    }
+    return existing;
+  }
+  if (project.deployments.some((item) => item.mintAddress === deployment.mintAddress)) {
+    throw new Error("This DevNet mint is already linked to the selected project.");
+  }
+  if (project.deployments.length >= MAX_PROJECT_DEPLOYMENTS) {
+    throw new Error("This project already has the maximum of 10 linked DevNet deployments.");
+  }
+  project.deployments.push(deployment);
+  project.updatedAt = now;
+  writeWorkspace(storage, workspace);
+  return deployment;
+}
+
+export function duplicateTokenStudioProject(storage, id, options = {}) {
+  const workspace = readWorkspace(storage);
+  const source = workspace.projects.find((project) => project.id === id);
+  if (!source) throw new Error("The selected project no longer exists.");
+  if (workspace.projects.length >= MAX_PROJECTS) {
+    throw new Error("This browser already has the maximum of 25 saved projects. Export or delete one before duplicating.");
+  }
+
+  const now = normalizeTimestamp(options.now);
+  let name = "";
+  for (let attempt = 1; attempt <= 10000; attempt += 1) {
+    const suffix = attempt === 1 ? " copy" : " copy " + attempt;
+    const base = source.name.slice(0, MAX_PROJECT_NAME - suffix.length).trimEnd();
+    const candidate = normalizeName((base || "Token project") + suffix);
+    if (!workspace.projects.some((project) => project.name.toLocaleLowerCase() === candidate.toLocaleLowerCase())) {
+      name = candidate;
+      break;
+    }
+  }
+  if (!name) throw new Error("A unique duplicate project name could not be created.");
+
+  const newId = typeof options.createId === "function" ? options.createId() : makeProjectId();
+  if (typeof newId !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(newId)
+    || workspace.projects.some((project) => project.id === newId)) {
+    throw new Error("A unique secure project identifier could not be created.");
+  }
+
+  const project = {
+    id: newId,
+    name,
+    createdAt: now,
+    updatedAt: now,
+    archivedAt: null,
+    deployments: [],
+    snapshot: validateSnapshot({ ...source.snapshot, savedAt: now })
+  };
+  workspace.projects.push(project);
+  writeWorkspace(storage, workspace);
+  return project;
+}
+
+function updateTokenStudioProjectArchiveState(storage, id, archived, options = {}) {
+  if (typeof id !== "string" || !id) return false;
+  const workspace = readWorkspace(storage);
+  const project = workspace.projects.find((item) => item.id === id);
+  if (!project || Boolean(project.archivedAt) === archived) return false;
+  const now = normalizeTimestamp(options.now);
+  project.archivedAt = archived ? now : null;
+  project.updatedAt = now;
+  writeWorkspace(storage, workspace);
+  return true;
+}
+
+export function archiveTokenStudioProject(storage, id, options = {}) {
+  return updateTokenStudioProjectArchiveState(storage, id, true, options);
+}
+
+export function restoreTokenStudioProject(storage, id, options = {}) {
+  return updateTokenStudioProjectArchiveState(storage, id, false, options);
 }
 
 export function deleteTokenStudioProject(storage, id) {

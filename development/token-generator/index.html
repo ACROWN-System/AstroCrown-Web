@@ -502,7 +502,7 @@
 
     <section class="intro">
       <div><p class="eyebrow">NOVA · TOKEN CREATION</p><h1>Token Studio</h1><p class="subtitle">Create a token configuration with Mainnet selected by default, choose a qualified blockchain adapter, set a declared reference price, and control which optional features add to the quote.</p></div>
-      <div class="network-card"><small>Current configuration adapter</small><strong id="selected-chain-label">Solana · configuration preview</strong><small style="margin-top:7px" id="selected-network-label">Solana Mainnet Beta</small></div>
+      <div class="network-card"><small>Current configuration adapter</small><strong id="selected-chain-label">Solana · Mainnet read-only gateway pending provider qualification</strong><small style="margin-top:7px" id="selected-network-label">Solana Mainnet Beta</small></div>
     </section>
     <section class="notice" role="note"><span aria-hidden="true">ⓘ</span><div><strong>Mainnet remains the configuration default; real token issuance is currently limited to Solana DevNet</strong><p>On DevNet, you may explicitly verify the cluster, connect a wallet, review the exact fungible-token transaction and live rent/network fee, and then confirm creation. Token Studio verifies the finalized mint and metadata. Mainnet and Solana Testnet issuance remain unavailable.</p></div></section>
 
@@ -689,12 +689,14 @@
               <button class="button" type="button" id="save-project-button">Save project locally</button>
               <button class="button secondary" type="button" id="new-project-button">New project</button>
               <button class="button secondary" type="button" id="open-project-button" disabled>Open selected</button>
+              <button class="button secondary" type="button" id="duplicate-project-button" disabled>Duplicate selected</button>
+              <button class="button secondary" type="button" id="archive-project-button" disabled>Archive selected</button>
               <button class="button secondary" type="button" id="delete-project-button" disabled>Delete selected</button>
               <button class="button secondary" type="button" id="export-project-button" disabled>Export blueprint</button>
               <label class="button secondary" for="import-project-input">Import blueprint</label>
               <input id="import-project-input" type="file" accept="application/json,.json" aria-label="Import a Token Blueprint file">
             </div>
-            <p class="candidate-note">Named drafts are stored only in this browser. They are not synced to your AstroCrown Account or other devices. Export a Token Blueprint to move a project or keep your own backup. Drafts contain configuration only, never wallet credentials or private keys.</p>
+            <p class="candidate-note">Named drafts are stored only in this browser. They are not synced to your AstroCrown Account or other devices. You can duplicate a draft or archive and restore it without affecting any deployed token. Export a Token Blueprint to move a project or keep your own backup. Drafts contain configuration only, never wallet credentials or private keys.</p>
             <p class="candidate-note" id="save-status" aria-live="polite">No project is saved yet.</p>
     </details>
 

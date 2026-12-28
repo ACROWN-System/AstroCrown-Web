@@ -1,14 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  archiveTokenStudioProject,
   deleteTokenStudioProject,
+  duplicateTokenStudioProject,
   exportTokenStudioBlueprint,
   getTokenStudioProject,
   listTokenStudioProjects,
   parseTokenStudioBlueprint,
+  recordVerifiedTokenStudioDeployment,
+  assertTokenStudioDeploymentCapacity,
+  restoreTokenStudioProject,
   saveTokenStudioProject,
   TOKEN_STUDIO_PROJECTS_STORAGE_KEY
 } from "../project-workspace.mjs";
+
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const verifiedDeployment = (overrides = {}) => ({
+  network: "solana-devnet",
+  mintAddress: "11111111111111111111111111111111",
+  signature: "5".repeat(88),
+  finalizedSlot: 987654,
+  name: "Example Token",
+  symbol: "EXAMPLE",
+  decimals: 6,
+  supplyBaseUnits: "1000000000000",
+  transactionSigner: "11111111111111111111111111111111",
+  recipientAddress: "11111111111111111111111111111111",
+  mintAuthorityAddress: "11111111111111111111111111111111",
+  freezeAuthorityAddress: null,
+  metadataAddress: "11111111111111111111111111111111",
+  associatedTokenAddress: "11111111111111111111111111111111",
+  ...overrides
+});
 
 class MemoryStorage {
   #values = new Map();
@@ -177,6 +201,217 @@ test("deletes a project without disturbing other saved projects", () => {
   assert.equal(deleteTokenStudioProject(storage, first.id), true);
   assert.equal(deleteTokenStudioProject(storage, first.id), false);
   assert.deepEqual(listTokenStudioProjects(storage).map((project) => project.name), ["Second"]);
+});
+
+test("supports a zero-supply verified deployment without inventing a recipient token account", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Zero supply", snapshot: snapshot() }, {
+    createId: () => "project-identifier-zero-supply"
+  });
+  const record = recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({
+    supplyBaseUnits: "0",
+    associatedTokenAddress: null
+  }));
+  assert.equal(record.supplyBaseUnits, "0");
+  assert.equal(record.associatedTokenAddress, null);
+});
+
+test("legacy project records without deployment metadata remain readable", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Legacy no deployments", snapshot: snapshot() }, {
+    createId: () => "project-identifier-legacy-deploy"
+  });
+  const workspace = JSON.parse(storage.getItem(TOKEN_STUDIO_PROJECTS_STORAGE_KEY));
+  delete workspace.projects[0].deployments;
+  storage.setItem(TOKEN_STUDIO_PROJECTS_STORAGE_KEY, JSON.stringify(workspace));
+  assert.deepEqual(getTokenStudioProject(storage, project.id).deployments, []);
+  assert.equal(listTokenStudioProjects(storage)[0].deploymentCount, 0);
+});
+
+test("duplicates a project into an independent active draft with collision-safe names", () => {
+  const storage = new MemoryStorage();
+  const original = saveTokenStudioProject(storage, { name: "Community token", snapshot: snapshot() }, {
+    now: "2026-12-27T00:00:00.000Z",
+    createId: () => "project-identifier-original"
+  });
+  const sameNameCopy = saveTokenStudioProject(storage, { name: "Community token copy", snapshot: snapshot() }, {
+    createId: () => "project-identifier-copy-0001"
+  });
+  const firstCopy = duplicateTokenStudioProject(storage, original.id, {
+    now: "2026-12-28T01:00:00.000Z",
+    createId: () => "project-identifier-copy-0002"
+  });
+  const secondCopy = duplicateTokenStudioProject(storage, original.id, {
+    now: "2026-12-28T02:00:00.000Z",
+    createId: () => "project-identifier-copy-0003"
+  });
+
+  assert.equal(firstCopy.name, "Community token copy 2");
+  assert.equal(secondCopy.name, "Community token copy 3");
+  assert.notEqual(firstCopy.id, original.id);
+  assert.notEqual(secondCopy.id, firstCopy.id);
+  assert.equal(firstCopy.archivedAt, null);
+  assert.equal(firstCopy.snapshot.savedAt, "2026-12-28T01:00:00.000Z");
+  assert.deepEqual(firstCopy.snapshot.token, original.snapshot.token);
+  assert.equal(getTokenStudioProject(storage, original.id).name, "Community token");
+  assert.equal(getTokenStudioProject(storage, sameNameCopy.id).name, "Community token copy");
+});
+
+test("records a verified DevNet deployment against its saved project and keeps it through rename/archive/restore", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Deployed project", snapshot: snapshot() }, {
+    createId: () => "project-identifier-deployment"
+  });
+  const deployment = recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment(), {
+    now: "2026-12-28T07:00:00.000Z"
+  });
+  assert.equal(deployment.verifiedAt, "2026-12-28T07:00:00.000Z");
+  assert.equal(deployment.mintAddress, verifiedDeployment().mintAddress);
+  assert.equal(deployment.signature, verifiedDeployment().signature);
+  assert.equal(getTokenStudioProject(storage, project.id).deployments.length, 1);
+  assert.equal(listTokenStudioProjects(storage)[0].deploymentCount, 1);
+
+  const repeated = recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment(), {
+    now: "2026-12-28T08:00:00.000Z"
+  });
+  assert.equal(repeated.verifiedAt, deployment.verifiedAt);
+  assert.equal(getTokenStudioProject(storage, project.id).deployments.length, 1);
+
+  const renamed = saveTokenStudioProject(storage, {
+    id: project.id,
+    name: "Deployed project renamed",
+    snapshot: snapshot({ token: { ...snapshot().token, name: "Changed draft name" } })
+  }, { now: "2026-12-28T09:00:00.000Z" });
+  assert.equal(renamed.deployments.length, 1);
+  assert.equal(renamed.deployments[0].name, "Example Token");
+
+  assert.equal(archiveTokenStudioProject(storage, project.id, { now: "2026-12-28T10:00:00.000Z" }), true);
+  assert.equal(getTokenStudioProject(storage, project.id).deployments.length, 1);
+  assert.equal(restoreTokenStudioProject(storage, project.id, { now: "2026-12-28T11:00:00.000Z" }), true);
+  assert.equal(getTokenStudioProject(storage, project.id).deployments[0].signature, deployment.signature);
+});
+
+test("checks project deployment capacity before signing and preserves idempotent relinking at capacity", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Deployment capacity", snapshot: snapshot() }, {
+    createId: () => "project-identifier-capacity"
+  });
+  const first = verifiedDeployment();
+  recordVerifiedTokenStudioDeployment(storage, project.id, first);
+  assert.equal(assertTokenStudioDeploymentCapacity(storage, project.id), true);
+
+  for (let index = 0; index < 9; index += 1) {
+    const suffix = BASE58_ALPHABET[index + 1];
+    recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({
+      mintAddress: "1".repeat(31) + suffix,
+      signature: "1".repeat(63) + suffix,
+      finalizedSlot: 987655 + index
+    }));
+  }
+
+  assert.equal(getTokenStudioProject(storage, project.id).deployments.length, 10);
+  assert.throws(() => assertTokenStudioDeploymentCapacity(storage, project.id), /maximum of 10.*no wallet signature was requested/);
+  assert.throws(() => recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({
+    mintAddress: "1".repeat(31) + "B",
+    signature: "1".repeat(63) + "B",
+    finalizedSlot: 987700
+  })), /maximum of 10/);
+
+  const repeated = recordVerifiedTokenStudioDeployment(storage, project.id, first);
+  assert.equal(repeated.signature, first.signature);
+  assert.equal(getTokenStudioProject(storage, project.id).deployments.length, 10);
+});
+
+test("rejects malformed or unsupported deployment references and missing projects", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Deployment validation", snapshot: snapshot() }, {
+    createId: () => "project-identifier-deploy-check"
+  });
+  assert.throws(() => recordVerifiedTokenStudioDeployment(storage, "missing-project-id", verifiedDeployment()), /no longer exists/);
+  assert.throws(() => recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({ network: "solana-mainnet-beta" })), /valid Solana DevNet/);
+  assert.throws(() => recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({ mintAddress: "not-a-mint" })), /valid Solana DevNet/);
+  assert.throws(() => recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({ signature: "invalid" })), /valid Solana DevNet/);
+  assert.throws(() => recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({ transactionSigner: "not-a-wallet" })), /invalid public address/);
+  assert.throws(() => recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({ supplyBaseUnits: "18446744073709551616" })), /supply or decimals are invalid/);
+  assert.equal(getTokenStudioProject(storage, project.id).deployments.length, 0);
+});
+
+test("a duplicated deployed project starts as an independent draft without its original deployment links", () => {
+  const storage = new MemoryStorage();
+  const original = saveTokenStudioProject(storage, { name: "Token source", snapshot: snapshot() }, {
+    createId: () => "project-identifier-deploy-source"
+  });
+  recordVerifiedTokenStudioDeployment(storage, original.id, verifiedDeployment());
+  const duplicate = duplicateTokenStudioProject(storage, original.id, {
+    createId: () => "project-identifier-deploy-copy"
+  });
+  assert.equal(getTokenStudioProject(storage, original.id).deployments.length, 1);
+  assert.deepEqual(duplicate.deployments, []);
+  assert.equal(listTokenStudioProjects(storage).find((item) => item.id === duplicate.id).deploymentCount, 0);
+});
+
+test("archives and restores a project without deleting its blueprint or deployed token", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Retained draft", snapshot: snapshot() }, {
+    now: "2026-12-27T00:00:00.000Z",
+    createId: () => "project-identifier-archive"
+  });
+  assert.equal(archiveTokenStudioProject(storage, project.id, { now: "2026-12-28T03:00:00.000Z" }), true);
+  assert.equal(archiveTokenStudioProject(storage, project.id), false);
+  const archived = getTokenStudioProject(storage, project.id);
+  assert.equal(archived.archivedAt, "2026-12-28T03:00:00.000Z");
+  assert.equal(archived.updatedAt, "2026-12-28T03:00:00.000Z");
+  assert.equal(parseTokenStudioBlueprint(exportTokenStudioBlueprint(archived)).name, "Retained draft");
+
+  assert.equal(restoreTokenStudioProject(storage, project.id, { now: "2026-12-28T04:00:00.000Z" }), true);
+  assert.equal(restoreTokenStudioProject(storage, project.id), false);
+  assert.equal(getTokenStudioProject(storage, project.id).archivedAt, null);
+  assert.equal(listTokenStudioProjects(storage)[0].name, "Retained draft");
+});
+
+test("legacy local project records without archive metadata remain active", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Legacy project", snapshot: snapshot() }, {
+    createId: () => "project-identifier-legacy-archive"
+  });
+  const legacyWorkspace = JSON.parse(storage.getItem(TOKEN_STUDIO_PROJECTS_STORAGE_KEY));
+  delete legacyWorkspace.projects[0].archivedAt;
+  storage.setItem(TOKEN_STUDIO_PROJECTS_STORAGE_KEY, JSON.stringify(legacyWorkspace));
+  assert.equal(getTokenStudioProject(storage, project.id).archivedAt, null);
+});
+
+test("saving a renamed archived project preserves its archived state", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Before", snapshot: snapshot() }, {
+    createId: () => "project-identifier-archive-save"
+  });
+  archiveTokenStudioProject(storage, project.id, { now: "2026-12-28T05:00:00.000Z" });
+  const renamed = saveTokenStudioProject(storage, {
+    id: project.id,
+    name: "After",
+    snapshot: snapshot({ token: { ...snapshot().token, name: "Renamed Token" } })
+  }, { now: "2026-12-28T06:00:00.000Z" });
+  assert.equal(renamed.name, "After");
+  assert.equal(renamed.archivedAt, "2026-12-28T05:00:00.000Z");
+});
+
+test("duplication respects the 25-project browser-local workspace limit", () => {
+  const storage = new MemoryStorage();
+  let sourceId = "";
+  for (let index = 0; index < 25; index += 1) {
+    const project = saveTokenStudioProject(storage, {
+      name: "Project " + index,
+      snapshot: snapshot()
+    }, {
+      createId: () => "project-identifier-" + String(index).padStart(4, "0")
+    });
+    if (index === 0) sourceId = project.id;
+  }
+  assert.equal(listTokenStudioProjects(storage).length, 25);
+  assert.throws(() => duplicateTokenStudioProject(storage, sourceId, {
+    createId: () => "project-identifier-over-limit"
+  }), /maximum of 25 saved projects/);
+  assert.equal(listTokenStudioProjects(storage).length, 25);
 });
 
 test("refuses to overwrite a corrupt workspace and rejects an untrusted blueprint shape", () => {

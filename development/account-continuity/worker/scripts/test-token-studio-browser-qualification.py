@@ -677,6 +677,126 @@ def main() -> int:
             assert rpc_methods == [], "Local project save/import/export must not invoke blockchain RPC."
             record("Named Token Studio projects survive reload, remain separate, and export/import as portable validated blueprints without blockchain RPC.")
 
+            # Seed a synthetic historical deployment reference to qualify the
+            # local project-link display. This is test data only; it is not used
+            # as current chain state and must not trigger any RPC or wallet action.
+            page.evaluate(
+                """
+                (projectId) => {
+                    const key = "astrocrown.token-studio.projects.v1";
+                    const workspace = JSON.parse(localStorage.getItem(key));
+                    const project = workspace.projects.find((item) => item.id === projectId);
+                    if (!project) throw new Error("Browser qualification project was not found.");
+                    project.deployments = [{
+                        network: "solana-devnet",
+                        mintAddress: "11111111111111111111111111111111",
+                        signature: "5555555555555555555555555555555555555555555555555555555555555555555555555555555555555555",
+                        verifiedAt: "2026-12-28T07:00:00.000Z",
+                        finalizedSlot: 987654,
+                        name: "Example Token",
+                        symbol: "EXAMPLE",
+                        decimals: 6,
+                        supplyBaseUnits: "1000000000000",
+                        transactionSigner: "11111111111111111111111111111111",
+                        recipientAddress: "11111111111111111111111111111111",
+                        mintAuthorityAddress: "11111111111111111111111111111111",
+                        freezeAuthorityAddress: null,
+                        metadataAddress: "11111111111111111111111111111111",
+                        associatedTokenAddress: "11111111111111111111111111111111"
+                    }];
+                    localStorage.setItem(key, JSON.stringify(workspace));
+                }
+                """,
+                first_project_id,
+            )
+            page.reload()
+            page.locator("#project-workspace > summary").click()
+            project_select = page.locator("#saved-projects")
+            project_select.select_option(first_project_id)
+            assert "1 DevNet deployment reference" in project_select.locator("option:checked").inner_text(), (
+                "A previously verified deployment reference must remain visible in its originating project."
+            )
+
+            # Duplicate a saved project, then archive and restore the duplicate.
+            # These are browser-local record operations only; they must not call
+            # Solana RPC, connect a wallet or request a signature.
+            project_select.select_option(first_project_id)
+            page.locator("#duplicate-project-button").click()
+            page.wait_for_function(
+                "() => document.querySelectorAll('#saved-projects option').length === 5",
+                timeout=10000,
+            )
+            duplicate_project_id = project_select.input_value()
+            assert duplicate_project_id and duplicate_project_id != first_project_id
+            assert project_select.locator("option:checked").inner_text().startswith(
+                "Browser qualification project copy"
+            )
+            assert "verified DevNet token" not in project_select.locator("option:checked").inner_text(), (
+                "A duplicate draft must not inherit the original project's deployed-token reference."
+            )
+            assert page.locator("#project-name").input_value() == "Browser qualification project copy"
+            assert page.locator("#token-name").input_value() == "Example Token"
+            assert page.locator("#save-status").inner_text().startswith("Duplicated the project")
+            # Selecting a project other than the open editor must remain selected
+            # after a list redraw, so Archive/Restore can never silently target
+            # the currently open project instead of the selected project.
+            project_select.select_option(first_project_id)
+            page.locator("#archive-project-button").click()
+            assert project_select.input_value() == first_project_id
+            assert page.locator("#archive-project-button").inner_text() == "Restore selected"
+            assert page.locator("#save-status").inner_text().startswith("Archived")
+            assert project_select.locator("option:checked").inner_text().startswith(
+                "Archived · Browser qualification project"
+            )
+            page.locator("#archive-project-button").click()
+            assert project_select.input_value() == first_project_id
+            assert page.locator("#archive-project-button").inner_text() == "Archive selected"
+            assert page.locator("#save-status").inner_text().startswith("Restored")
+
+            project_select.select_option(duplicate_project_id)
+            page.locator("#archive-project-button").click()
+            assert project_select.input_value() == duplicate_project_id
+            assert page.locator("#archive-project-button").inner_text() == "Restore selected"
+            assert page.locator("#save-status").inner_text().startswith("Archived")
+            archived_option = project_select.locator("option:checked").inner_text()
+            assert archived_option.startswith("Archived · Browser qualification project copy")
+
+            # Archived records remain in the list across reloads and expose the
+            # restore action; restoring clears the archived marker.
+            page.reload()
+            page.locator("#project-workspace > summary").click()
+            project_select = page.locator("#saved-projects")
+            assert project_select.locator("option").count() == 5
+            project_select.select_option(duplicate_project_id)
+            assert page.locator("#archive-project-button").inner_text() == "Restore selected"
+            assert project_select.locator("option:checked").inner_text().startswith(
+                "Archived · Browser qualification project copy"
+            )
+            page.locator("#archive-project-button").click()
+            assert page.locator("#save-status").inner_text().startswith("Restored")
+            project_select.select_option(duplicate_project_id)
+            assert page.locator("#archive-project-button").inner_text() == "Archive selected"
+            assert project_select.locator("option:checked").inner_text().startswith(
+                "Browser qualification project copy"
+            )
+            page.locator("#open-project-button").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "3"
+            assert page.locator("#project-name").input_value() == "Browser qualification project copy"
+            assert page.locator("#token-name").input_value() == "Example Token"
+            assert rpc_methods == [], "Duplicate/archive/restore and reopening a restored draft must not invoke blockchain RPC."
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            project_select.select_option(first_project_id)
+            assert "1 DevNet deployment reference" in project_select.locator("option:checked").inner_text(), (
+                "Archiving, restoring or duplicating another project must not remove the original deployment link."
+            )
+            # Return the selector to the project that remains open in the form;
+            # selecting a different option alone does not load that project's draft.
+            project_select.select_option(duplicate_project_id)
+            assert project_select.input_value() == duplicate_project_id
+            assert rpc_methods == []
+            record("Local project duplication creates an independent active copy without inheriting deployed-token links; archive/restore preserves the original link across reload and causes no wallet or blockchain activity.")
+
             page.locator("#advanced-tools > summary").click()
             simulator = page.locator("#liquidity-simulation-result")
             page.locator("#sim-asset-a-symbol").fill("TEST-A")
@@ -1002,6 +1122,15 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             record("A fresh quote can be prepared after the insufficient-balance rejection.")
 
+            # The active named draft must be refreshed with the exact reviewed
+            # configuration before the wallet is asked to sign. A rejection
+            # must still leave the saved project consistent with the review.
+            active_project_id = page.locator("#saved-projects").input_value()
+            assert active_project_id, "The browser flow should still have an active named project."
+            expected_project_token_name = page.locator("#token-name").input_value()
+            expected_project_symbol = page.locator("#token-symbol").input_value()
+            expected_project_name = page.locator("#project-name").input_value()
+
             page.evaluate("window.__tokenStudioWalletCalls.rejectNextSignature = true")
             page.locator("#create-devnet-token").click()
             page.wait_for_function(
@@ -1017,8 +1146,22 @@ def main() -> int:
             assert not page.locator("#create-devnet-token").is_disabled(), (
                 "A wallet rejection before signing must leave the reviewed transaction retryable."
             )
+            saved_project = page.evaluate(
+                """
+                (projectId) => {
+                    const workspace = JSON.parse(localStorage.getItem("astrocrown.token-studio.projects.v1"));
+                    return workspace.projects.find((item) => item.id === projectId) ?? null;
+                }
+                """,
+                active_project_id,
+            )
+            assert saved_project is not None
+            assert saved_project["name"] == expected_project_name
+            assert saved_project["snapshot"]["token"]["name"] == expected_project_token_name
+            assert saved_project["snapshot"]["token"]["symbol"] == expected_project_symbol
+            assert saved_project["snapshot"]["mode"] == "devnet"
             record(
-                "The explicit Create action reaches the synthetic wallet, but a wallet rejection produces no signature, recovery record or transaction submission.",
+                "The explicit Create action first saves the exact current configuration to its active project; wallet rejection produces no transaction and the project remains consistent with the reviewed draft.",
                 wallet_signature_requests=1,
                 wallet_signature_rejections=1,
             )

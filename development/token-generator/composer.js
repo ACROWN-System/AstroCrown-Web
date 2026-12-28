@@ -33,11 +33,16 @@ import {
 } from "./asset-workspace.mjs";
 import { initializeSharedSiteHeader } from "./site-header.mjs";
 import {
+  archiveTokenStudioProject,
+  assertTokenStudioDeploymentCapacity,
   deleteTokenStudioProject,
+  duplicateTokenStudioProject,
   exportTokenStudioBlueprint,
   getTokenStudioProject,
   listTokenStudioProjects,
   parseTokenStudioBlueprint,
+  recordVerifiedTokenStudioDeployment,
+  restoreTokenStudioProject,
   saveTokenStudioProject,
   TOKEN_STUDIO_PROJECTS_STORAGE_KEY
 } from "./project-workspace.mjs";
@@ -110,6 +115,8 @@ const projectNameInput = document.querySelector("#project-name");
 const savedProjectsSelect = document.querySelector("#saved-projects");
 const openProjectButton = document.querySelector("#open-project-button");
 const deleteProjectButton = document.querySelector("#delete-project-button");
+const duplicateProjectButton = document.querySelector("#duplicate-project-button");
+const archiveProjectButton = document.querySelector("#archive-project-button");
 const exportProjectButton = document.querySelector("#export-project-button");
 const importProjectInput = document.querySelector("#import-project-input");
 const saveStatus = document.querySelector("#save-status");
@@ -537,6 +544,47 @@ function clearPendingDevnetIssuance() {
   try { localStorage.removeItem(PENDING_DEVNET_ISSUANCE_KEY); } catch { /* local storage may be unavailable */ }
   renderDevnetPendingRecovery();
 }
+function saveVerifiedDevnetAssetReference(mintAddress) {
+  const reference = saveTokenStudioAsset(window.localStorage, {
+    network: "solana-devnet",
+    mintAddress
+  });
+  renderSavedTokenAssets();
+  return reference;
+}
+function linkVerifiedDevnetDeployment(projectId, {
+  signature,
+  mintAddress,
+  finalizedSlot,
+  config,
+  walletAddress,
+  recipientAddress,
+  supplyBaseUnits,
+  metadataAddress,
+  associatedTokenAddress
+}) {
+  if (!projectId) return null;
+  recordVerifiedTokenStudioDeployment(window.localStorage, projectId, {
+    network: "solana-devnet",
+    mintAddress,
+    signature,
+    finalizedSlot,
+    name: config.name,
+    symbol: config.symbol,
+    decimals: config.decimals,
+    supplyBaseUnits,
+    transactionSigner: walletAddress,
+    recipientAddress,
+    mintAuthorityAddress: config.mintAuthorityPolicy === "revoke-after-initial-mint" ? null : walletAddress,
+    freezeAuthorityAddress: config.freezeAuthority === "creator" ? walletAddress : null,
+    metadataAddress,
+    associatedTokenAddress
+  });
+  const project = getTokenStudioProject(window.localStorage, projectId);
+  if (!project) throw new Error("The project was removed before the verified deployment could be linked.");
+  renderSavedProjects();
+  return project;
+}
 function restorePendingDevnetIssuance() {
   let raw;
   try { raw = localStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY); } catch {
@@ -567,7 +615,9 @@ function restorePendingDevnetIssuance() {
       || typeof record.lastValidBlockHeight !== "string"
       || !/^\d{1,20}$/.test(record.lastValidBlockHeight)
       || typeof record.expected?.walletAddress !== "string"
-      || !record.expected?.config) {
+      || !record.expected?.config
+      || (record.projectId !== undefined && record.projectId !== null
+        && (typeof record.projectId !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(record.projectId)))) {
       throw new Error("Invalid pending transaction record.");
     }
     pendingDevnetIssuance = record;
@@ -598,9 +648,48 @@ async function reconcilePendingDevnetIssuance() {
       devnetCreationStatus.textContent = "The wallet signed the transaction, but the DevNet mode or wallet session changed before Token Studio could submit it. The transaction was deliberately not broadcast. Keep creation blocked and use read-only reconciliation after the blockhash expires. Signature: " + result.signature;
       renderDevnetPendingRecovery();
     } else if (result.status === "verified") {
-      clearPendingDevnetIssuance();
-      devnetRecoveryStatus.dataset.tone = "success";
-      devnetRecoveryStatus.textContent = "The previous DevNet transaction is finalized and the mint, metadata, supply and recipient account match the saved intended configuration. No retry is needed. Mint: " + result.mintAddress;
+      const recoveredRecord = pendingDevnetIssuance;
+      let projectLinkFailed = false;
+      const recoveryMessages = [];
+      if (recoveredRecord?.projectId) {
+        try {
+          const linkedProject = linkVerifiedDevnetDeployment(recoveredRecord.projectId, {
+            signature: result.signature,
+            mintAddress: result.mintAddress,
+            finalizedSlot: result.slot,
+            config: recoveredRecord.expected.config,
+            walletAddress: recoveredRecord.expected.walletAddress,
+            recipientAddress: result.recipientAddress,
+            supplyBaseUnits: result.mintSupply,
+            metadataAddress: result.metadataAddress,
+            associatedTokenAddress: result.associatedTokenAddress
+          });
+          recoveryMessages.push("Linked to saved project “" + linkedProject.name + "”.");
+        } catch (projectError) {
+          projectLinkFailed = true;
+          recoveryMessages.push("The verified mint could not yet be linked to its saved project: "
+            + (projectError instanceof Error ? projectError.message : "browser storage is unavailable.")
+            + " The signed recovery reference has been retained so linking can be retried.");
+        }
+      }
+      if (projectLinkFailed) {
+        devnetSubmissionLocked = true;
+        devnetRecoveryStatus.dataset.tone = "warning";
+        devnetRecoveryStatus.textContent = "The transaction is finalized and verified, but the project link is not yet saved. Resolve the local project/storage issue and use Check previous transaction to retry. Mint: "
+          + result.mintAddress + " " + recoveryMessages.join(" ");
+      } else {
+        try {
+          saveVerifiedDevnetAssetReference(result.mintAddress);
+          recoveryMessages.push("The public mint reference is saved in the local Asset Workspace.");
+        } catch (assetError) {
+          recoveryMessages.push("The mint is verified, but its local Asset Workspace reference could not be saved: "
+            + (assetError instanceof Error ? assetError.message : "browser storage is unavailable."));
+        }
+        clearPendingDevnetIssuance();
+        devnetRecoveryStatus.dataset.tone = "success";
+        devnetRecoveryStatus.textContent = "The previous DevNet transaction is finalized and the mint, metadata, supply and recipient account match the saved intended configuration. No retry is needed. Mint: "
+          + result.mintAddress + " " + recoveryMessages.join(" ");
+      }
     } else if (result.status === "failed") {
       clearPendingDevnetIssuance();
       devnetRecoveryStatus.dataset.tone = "error";
@@ -806,6 +895,29 @@ async function createDevnetToken() {
     updateDevnetCreationButton();
     return;
   }
+  let sourceProjectId = activeLocalProjectId;
+  if (sourceProjectId) {
+    try {
+      assertTokenStudioDeploymentCapacity(window.localStorage, sourceProjectId);
+      const savedProject = saveTokenStudioProject(window.localStorage, {
+        id: sourceProjectId,
+        name: projectNameInput.value,
+        snapshot: captureLocalSnapshot()
+      });
+      activeLocalProjectId = savedProject.id;
+      projectNameInput.value = savedProject.name;
+      sourceProjectId = savedProject.id;
+      renderSavedProjects();
+      saveStatus.textContent = "Saved the current Token Studio settings to “" + savedProject.name
+        + "” before the transaction review was signed. The verified deployment will link to this exact draft.";
+    } catch (projectSaveError) {
+      devnetCreationStatus.dataset.tone = "error";
+      devnetCreationStatus.textContent = "The current project could not be saved safely, so Token Studio did not request a wallet signature or submit a transaction: "
+        + (projectSaveError instanceof Error ? projectSaveError.message : "browser storage is unavailable.");
+      updateDevnetCreationButton();
+      return;
+    }
+  }
   devnetCreationInProgress = true;
   renderAdditionalMintManagementGate();
   createDevnetTokenButton.disabled = true;
@@ -813,11 +925,14 @@ async function createDevnetToken() {
   devnetCreationStatus.dataset.tone = "warning";
   devnetCreationStatus.textContent = "The selected Wallet Standard account will now be asked to sign the reviewed transaction. A public signature reference will be saved before RPC submission. Do not repeat the action while confirmation is in progress.";
   try {
-    const result = await withExclusiveDevnetIssuanceLock(() => executeSolanaDevnetTokenCreation(prepared, {
+    const result = await withExclusiveDevnetIssuanceLock(() => {
+      if (sourceProjectId) assertTokenStudioDeploymentCapacity(window.localStorage, sourceProjectId);
+      return executeSolanaDevnetTokenCreation(prepared, {
       onSigned: (record) => {
         const persisted = savePendingDevnetIssuance({
           version: 1,
-          ...record
+          ...record,
+          projectId: sourceProjectId
         });
         if (persisted) renderDevnetExplorerLinks(record.signature, record.mintAddress);
         return persisted;
@@ -847,7 +962,8 @@ async function createDevnetToken() {
           mintAddress: prepared.mintAddress
         });
       }
-    }));
+      });
+    });
     if (result.signature) {
       lastDevnetSignature = result.signature;
       lastDevnetMintAddress = result.mintAddress;
@@ -864,24 +980,64 @@ async function createDevnetToken() {
         devnetCreationStatus.textContent = "The wallet signed the reviewed transaction, but the selected mode, form or wallet session changed before submission. Token Studio did not broadcast it. Its public signature is saved; keep creation blocked and reconcile after the blockhash expiry.";
         renderDevnetPendingRecovery();
       }
-    } else if (result.status === "verified") {
-      clearPendingDevnetIssuance();
+    } else if (result.status === "verified" && result.verification?.verified === true) {
       let assetReferenceSaved = false;
-      try {
-        saveTokenStudioAsset(window.localStorage, {
-          network: "solana-devnet",
-          mintAddress: result.mintAddress
-        });
-        renderSavedTokenAssets();
-        assetReferenceSaved = true;
-      } catch (assetError) {
-        assetInspectionStatus.dataset.tone = "warning";
-        assetInspectionStatus.textContent = "The token was verified on-chain, but its local asset reference could not be saved: "
-          + (assetError instanceof Error ? assetError.message : "browser storage is unavailable.");
+      let projectDeploymentLinked = false;
+      let projectLinkFailed = false;
+      let linkedProjectName = "";
+      if (sourceProjectId) {
+        try {
+          const linkedProject = linkVerifiedDevnetDeployment(sourceProjectId, {
+            signature: result.signature,
+            mintAddress: result.mintAddress,
+            finalizedSlot: result.finality.slot,
+            config: prepared.config,
+            walletAddress: prepared.walletAddress,
+            recipientAddress: result.verification.recipientAddress,
+            supplyBaseUnits: result.verification.mintSupply,
+            metadataAddress: result.verification.metadataAddress,
+            associatedTokenAddress: result.verification.mintSupply === "0"
+              ? null
+              : result.verification.associatedTokenAddress
+          });
+          linkedProjectName = linkedProject.name;
+          projectDeploymentLinked = true;
+        } catch (projectError) {
+          projectLinkFailed = true;
+          devnetSubmissionLocked = true;
+          saveStatus.textContent = "The token was verified on-chain, but its deployment could not yet be linked to the saved project: "
+            + (projectError instanceof Error ? projectError.message : "browser storage is unavailable.")
+            + " The signed recovery reference has been retained so linking can be retried.";
+        }
+      }
+      if (!projectLinkFailed) {
+        try {
+          saveVerifiedDevnetAssetReference(result.mintAddress);
+          assetReferenceSaved = true;
+        } catch (assetError) {
+          assetInspectionStatus.dataset.tone = "warning";
+          assetInspectionStatus.textContent = "The token was verified on-chain, but its local asset reference could not be saved: "
+            + (assetError instanceof Error ? assetError.message : "browser storage is unavailable.");
+        }
+        clearPendingDevnetIssuance();
+      } else {
+        devnetRecoveryStatus.dataset.tone = "warning";
+        devnetRecoveryStatus.textContent = "The transaction is finalized and verified, but the originating project link is not yet saved. The signed recovery reference has been retained; resolve the local project/storage issue and use Check previous transaction to retry.";
+        renderDevnetPendingRecovery();
       }
       devnetCreationStatus.dataset.tone = "success";
+      const assetMessage = assetReferenceSaved
+        ? "Added to the local Token Asset Workspace; inspect again for fresh chain state."
+        : projectLinkFailed
+          ? "The project link is being retained for recovery before the secondary asset-list update."
+          : "The verified mint remains available in the explorer result.";
+      const projectMessage = projectDeploymentLinked
+        ? " Linked to saved project “" + linkedProjectName + "”; this records the verified public reference, not a live chain cache."
+        : sourceProjectId
+          ? " The token was not yet linked to its originating local project; see the recovery status."
+          : " No saved project was active, so no project link was created.";
       devnetCreationStatus.textContent = "Success: the Solana DevNet transaction is finalized and the mint, metadata, configured authorities, supply and recipient token account were read back and verified. Mint: "
-        + result.mintAddress + (assetReferenceSaved ? " · Added to the local Token Asset Workspace; inspect again for fresh chain state." : " · The verified mint remains available in the explorer result.");
+        + result.mintAddress + " · " + assetMessage + projectMessage;
     } else if (result.status === "pending") {
       devnetSubmissionLocked = true;
       devnetCreationStatus.dataset.tone = "warning";
@@ -1319,12 +1475,12 @@ function renderChainOptions() {
     const item = document.createElement("div");
     item.className = "chain-item" + (selectable ? " selected" : "");
     item.setAttribute("role", "listitem");
-    item.setAttribute("aria-label", chain.label + ": " + (selectable ? "configuration preview" : "not qualified"));
+    item.setAttribute("aria-label", chain.label + ": " + (selectable ? chain.statusLabel : chain.status === "research-required" ? "research required" : "candidate, not qualified"));
     const name = document.createElement("strong");
     name.textContent = chain.label;
     const status = document.createElement("span");
     status.className = "chain-status";
-    status.textContent = selectable ? "CONFIGURATION PREVIEW" : chain.status === "research-required" ? "RESEARCH REQUIRED" : "CANDIDATE · NOT QUALIFIED";
+    status.textContent = selectable ? chain.statusLabel : chain.status === "research-required" ? "RESEARCH REQUIRED" : "CANDIDATE · NOT QUALIFIED";
     item.append(name, status);
     container.append(item);
   };
@@ -1355,7 +1511,12 @@ function renderModeAndChain() {
     : mode === "testnet"
       ? "Testnet remains configuration-only. It does not create or convert a Mainnet token; a dedicated Testnet adapter and independent qualification are still required."
       : "Solana DevNet supports gated Classic SPL fungible-token creation with Metaplex metadata. It requires explicit cluster verification, one compatible wallet connection, an exact live fee/rent/balance review and a final Create token confirmation. The wallet's transaction-signature prompt appears only after that final confirmation. DevNet assets have no real-world value.";
-  document.querySelector("#selected-chain-label").textContent = getSelectableChains().map((item) => item.label).join(", ") + " · Solana DevNet issuance only";
+  const capabilityLabel = mode === "devnet"
+    ? "DevNet · gated Classic SPL issuance and conditional additional minting"
+    : mode === "testnet"
+      ? "Testnet · configuration only"
+      : "Mainnet · read-only gateway pending private provider qualification";
+  document.querySelector("#selected-chain-label").textContent = "Solana · " + capabilityLabel;
 }
 function renderDeclaredPrice() {
   const enabled = declaredPriceToggle.checked;
@@ -1828,7 +1989,22 @@ function applyLocalSnapshot(snapshot, statusMessage) {
   setGuidedStep(3);
   saveStatus.textContent = statusMessage;
 }
-function renderSavedProjects() {
+function updateProjectSelectionControls() {
+  let selectedProject = null;
+  try {
+    selectedProject = getTokenStudioProject(window.localStorage, savedProjectsSelect.value);
+  } catch {
+    // renderSavedProjects reports storage errors; keep destructive actions disabled here.
+  }
+  const hasSelection = Boolean(selectedProject);
+  openProjectButton.disabled = !hasSelection;
+  deleteProjectButton.disabled = !hasSelection;
+  duplicateProjectButton.disabled = !hasSelection;
+  archiveProjectButton.disabled = !hasSelection;
+  exportProjectButton.disabled = !hasSelection;
+  archiveProjectButton.textContent = selectedProject?.archivedAt ? "Restore selected" : "Archive selected";
+}
+function renderSavedProjects(preferredSelectionId = savedProjectsSelect.value) {
   let projects;
   try {
     projects = listTokenStudioProjects(window.localStorage);
@@ -1836,6 +2012,8 @@ function renderSavedProjects() {
     saveStatus.textContent = error instanceof Error ? error.message : "Saved local projects could not be read.";
     openProjectButton.disabled = true;
     deleteProjectButton.disabled = true;
+    duplicateProjectButton.disabled = true;
+    archiveProjectButton.disabled = true;
     exportProjectButton.disabled = true;
     return;
   }
@@ -1851,14 +2029,17 @@ function renderSavedProjects() {
   for (const project of projects) {
     const option = document.createElement("option");
     option.value = project.id;
-    option.textContent = project.name + " · " + new Date(project.updatedAt).toLocaleString();
+    const deploymentSummary = project.deploymentCount
+      ? " · " + project.deploymentCount + " DevNet deployment reference" + (project.deploymentCount === 1 ? "" : "s")
+      : "";
+    option.textContent = (project.archivedAt ? "Archived · " : "") + project.name + deploymentSummary
+      + " · " + new Date(project.updatedAt).toLocaleString();
     savedProjectsSelect.append(option);
   }
-  savedProjectsSelect.value = activeLocalProjectId ?? "";
-  const hasSelection = Boolean(savedProjectsSelect.value);
-  openProjectButton.disabled = !hasSelection;
-  deleteProjectButton.disabled = !hasSelection;
-  exportProjectButton.disabled = !hasSelection;
+  savedProjectsSelect.value = projects.some((project) => project.id === preferredSelectionId)
+    ? preferredSelectionId
+    : "";
+  updateProjectSelectionControls();
 }
 function renderSavedTokenAssets() {
   let assets;
@@ -2460,7 +2641,7 @@ function saveLocally() {
     });
     activeLocalProjectId = project.id;
     projectNameInput.value = project.name;
-    renderSavedProjects();
+    renderSavedProjects(project.id);
     saveStatus.textContent = "Saved “" + project.name + "” in this browser. Local projects are not synced to your AstroCrown Account or other devices.";
   } catch (error) {
     saveStatus.textContent = error instanceof Error ? error.message : "This browser could not save the project locally.";
@@ -2480,12 +2661,48 @@ function openSelectedProject() {
   try {
     const project = getTokenStudioProject(window.localStorage, savedProjectsSelect.value);
     if (!project) throw new Error("Select a saved project first.");
-    applyLocalSnapshot(project.snapshot, "Opened “" + project.name + "”. Review its settings before preparing or signing any transaction.");
+    const deploymentNote = project.deployments.length
+      ? " This project has " + project.deployments.length + " previously verified DevNet token link(s); inspect a linked mint again for current chain state."
+      : "";
+    applyLocalSnapshot(project.snapshot, "Opened “" + project.name + "”. Review its settings before preparing or signing any transaction." + deploymentNote);
     activeLocalProjectId = project.id;
     projectNameInput.value = project.name;
     renderSavedProjects();
   } catch (error) {
     saveStatus.textContent = error instanceof Error ? error.message : "The selected local project could not be opened.";
+  }
+}
+function duplicateSelectedProject() {
+  const id = savedProjectsSelect.value;
+  if (!id) return;
+  try {
+    const project = duplicateTokenStudioProject(window.localStorage, id);
+    activeLocalProjectId = project.id;
+    applyLocalSnapshot(project.snapshot, "Duplicated “" + project.name + "”. The copy is an independent local draft; no token or wallet action occurred.");
+    projectNameInput.value = project.name;
+    renderSavedProjects(project.id);
+    saveStatus.textContent = "Duplicated the project as “" + project.name + "”. The new draft is independent and does not inherit links to tokens deployed from the original project.";
+  } catch (error) {
+    saveStatus.textContent = error instanceof Error ? error.message : "The selected project could not be duplicated.";
+  }
+}
+function toggleSelectedProjectArchive() {
+  const id = savedProjectsSelect.value;
+  if (!id) return;
+  try {
+    const project = getTokenStudioProject(window.localStorage, id);
+    if (!project) throw new Error("The selected project no longer exists.");
+    const wasArchived = Boolean(project.archivedAt);
+    const changed = wasArchived
+      ? restoreTokenStudioProject(window.localStorage, id)
+      : archiveTokenStudioProject(window.localStorage, id);
+    if (!changed) throw new Error("The selected project archive state has already changed. Refresh the project list.");
+    renderSavedProjects();
+    saveStatus.textContent = wasArchived
+      ? "Restored “" + project.name + "” to active local projects. No deployed token or wallet was changed."
+      : "Archived “" + project.name + "”. It remains available in this browser and can be restored later. No deployed token or wallet was changed.";
+  } catch (error) {
+    saveStatus.textContent = error instanceof Error ? error.message : "The selected project archive state could not be changed.";
   }
 }
 function deleteSelectedProject() {
@@ -2494,7 +2711,11 @@ function deleteSelectedProject() {
   try {
     const project = getTokenStudioProject(window.localStorage, id);
     if (!project) throw new Error("The selected project no longer exists.");
-    if (!window.confirm("Delete the local project “" + project.name + "”? This removes only this browser's saved draft, not any deployed token or wallet data.")) return;
+    const linkedCount = project.deployments.length;
+    const linkedNote = linkedCount
+      ? " This also removes " + linkedCount + " local deployment link(s); the deployed token(s) remain on Solana DevNet."
+      : "";
+    if (!window.confirm("Delete the local project “" + project.name + "”? This removes only this browser's saved project record, not any deployed token or wallet data." + linkedNote)) return;
     deleteTokenStudioProject(window.localStorage, id);
     if (activeLocalProjectId === id) {
       activeLocalProjectId = null;
@@ -2521,7 +2742,7 @@ function exportSelectedProject() {
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    saveStatus.textContent = "Exported a portable Token Blueprint for “" + project.name + "”. It contains configuration only, not wallet credentials or signing authority.";
+    saveStatus.textContent = "Exported a portable Token Blueprint for “" + project.name + "”. It contains configuration only; local deployment links remain in this browser and are not included. No wallet credentials or signing authority are exported.";
   } catch (error) {
     saveStatus.textContent = error instanceof Error ? error.message : "The selected project could not be exported.";
   }
@@ -2539,7 +2760,7 @@ async function importLocalProject(event) {
     applyLocalSnapshot(project.snapshot, "Imported “" + project.name + "”. The imported configuration is now loaded for review; no wallet or transaction was used.");
     activeLocalProjectId = project.id;
     projectNameInput.value = project.name;
-    renderSavedProjects();
+    renderSavedProjects(project.id);
     saveStatus.textContent = "Imported and opened “" + project.name + "”. Review its settings before preparing or signing any transaction.";
   } catch (error) {
     saveStatus.textContent = error instanceof Error ? error.message : "The selected Token Blueprint could not be imported.";
@@ -2648,6 +2869,8 @@ newProjectButton.addEventListener("click", () => {
 });
 openProjectButton.addEventListener("click", openSelectedProject);
 deleteProjectButton.addEventListener("click", deleteSelectedProject);
+duplicateProjectButton.addEventListener("click", duplicateSelectedProject);
+archiveProjectButton.addEventListener("click", toggleSelectedProjectArchive);
 exportProjectButton.addEventListener("click", exportSelectedProject);
 importProjectInput.addEventListener("change", importLocalProject);
 inspectTokenAssetButton.addEventListener("click", inspectTokenAsset);
@@ -2692,12 +2915,7 @@ fields.metadataUri.addEventListener("input", () => {
   invalidatePreparedDevnetCreation("Metadata changed. Review the configuration and prepare a fresh transaction before signing.");
   render();
 });
-savedProjectsSelect.addEventListener("change", () => {
-  const hasSelection = Boolean(savedProjectsSelect.value);
-  openProjectButton.disabled = !hasSelection;
-  deleteProjectButton.disabled = !hasSelection;
-  exportProjectButton.disabled = !hasSelection;
-});
+savedProjectsSelect.addEventListener("change", updateProjectSelectionControls);
 initializeSharedSiteHeader();
 setGuidedStep(1);
 renderSavedProjects();
