@@ -778,7 +778,7 @@
         <p class="candidate-note" id="asset-metadata-uri"></p>
         <section class="asset-balance-lookup" aria-labelledby="asset-balance-title">
           <h4 id="asset-balance-title">Check a public address's token balance</h4>
-          <p class="candidate-note">Enter any public Solana DevNet owner address to check its balance of this verified mint. Public address entry does not prove you control that address. This is a read-only lookup: no wallet connection, signature or transaction is requested.</p>
+          <p class="candidate-note">Enter any public owner address to check its balance of this verified Classic SPL mint on the selected network. Mainnet reads require the current authenticated AstroCrown Account workspace and the private provider-gated gateway. A public address does not prove you control it. This is read-only: no wallet connection, signature or transaction is requested. DevNet and Mainnet account results are read at finalized commitment; Testnet is not enabled.</p>
           <div class="fields-two">
             <div class="field">
               <label for="asset-owner-address">Public owner address</label>
@@ -793,7 +793,7 @@
             <button class="button secondary" type="button" id="inspect-token-balance" disabled>Check token balance</button>
             <a class="button secondary" id="asset-owner-explorer-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open owner in Solana Explorer</a>
           </div>
-          <p class="status" id="asset-balance-status" data-tone="neutral" role="status" aria-live="polite">Inspect a mint and enter an owner address. No balance request runs automatically.</p>
+          <p class="status" id="asset-balance-status" data-tone="neutral" role="status" aria-live="polite">Inspect a mint on DevNet or Mainnet, then enter a public owner address. No balance request runs automatically.</p>
           <section id="asset-balance-result" class="transaction-review" hidden aria-labelledby="asset-balance-result-title">
             <h4 id="asset-balance-result-title">Finalized token balance</h4>
             <div class="review-grid">
