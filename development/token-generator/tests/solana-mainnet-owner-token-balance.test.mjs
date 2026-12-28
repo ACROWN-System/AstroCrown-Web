@@ -229,6 +229,18 @@ test("rejects duplicate token-account records and individual amounts beyond SPL 
       /exceeds the SPL u64 limit/
     );
   });
+  await t.test("aggregate above u64 across individually valid accounts", async () => {
+    const fixture = createFixture({
+      value: [
+        parsedAccount({ address: ACCOUNT_A, amount: "10000000000000000000" }),
+        parsedAccount({ address: ACCOUNT_B, amount: "10000000000000000000" })
+      ]
+    });
+    await assert.rejects(
+      inspectSolanaMainnetOwnerTokenBalance(OWNER, mintInspection, fixture.resultOptions),
+      /aggregated Mainnet token balance exceeds the SPL u64 supply limit/
+    );
+  });
 });
 
 test("withholds over-limit or invalid RPC result sets instead of returning partial totals", async (t) => {
