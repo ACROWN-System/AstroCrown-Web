@@ -18,7 +18,7 @@
 
 ## Current implementation boundary (status snapshot)
 
-The current zero-budget implementation candidate is a **Solana DevNet-only slice** intended for qualification through the existing AstroCrown Cloudflare Workers Free staging environment and its existing `workers.dev` hostname. This section records current implementation limits; it does not define the final public product or supersede the acceptance criteria. A staging deployment still requires explicit authorization.
+The current zero-budget live-issuance candidate remains a **Solana DevNet-only slice** intended for qualification through the existing AstroCrown Cloudflare Workers Free staging environment and its existing `workers.dev` hostname. A separate provider-gated, read-only Mainnet Classic SPL mint-inspection path is integrated in source but is not operational until its private provider endpoint is configured and qualified. This section records current implementation limits; it does not define the final public product or supersede the acceptance criteria. A staging deployment still requires explicit authorization.
 
 This current implementation slice includes:
 - Local token configuration and instruction-plan preview, with Mainnet still selected by default as a configuration mode only.
