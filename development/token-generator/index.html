@@ -689,12 +689,14 @@
               <button class="button" type="button" id="save-project-button">Save project locally</button>
               <button class="button secondary" type="button" id="new-project-button">New project</button>
               <button class="button secondary" type="button" id="open-project-button" disabled>Open selected</button>
+              <button class="button secondary" type="button" id="duplicate-project-button" disabled>Duplicate selected</button>
+              <button class="button secondary" type="button" id="archive-project-button" disabled>Archive selected</button>
               <button class="button secondary" type="button" id="delete-project-button" disabled>Delete selected</button>
               <button class="button secondary" type="button" id="export-project-button" disabled>Export blueprint</button>
               <label class="button secondary" for="import-project-input">Import blueprint</label>
               <input id="import-project-input" type="file" accept="application/json,.json" aria-label="Import a Token Blueprint file">
             </div>
-            <p class="candidate-note">Named drafts are stored only in this browser. They are not synced to your AstroCrown Account or other devices. Export a Token Blueprint to move a project or keep your own backup. Drafts contain configuration only, never wallet credentials or private keys.</p>
+            <p class="candidate-note">Named drafts are stored only in this browser. They are not synced to your AstroCrown Account or other devices. You can duplicate a draft or archive and restore it without affecting any deployed token. Export a Token Blueprint to move a project or keep your own backup. Drafts contain configuration only, never wallet credentials or private keys.</p>
             <p class="candidate-note" id="save-status" aria-live="polite">No project is saved yet.</p>
     </details>
 
