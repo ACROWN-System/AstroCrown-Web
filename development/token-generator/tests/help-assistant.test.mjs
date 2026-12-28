@@ -119,6 +119,16 @@ test("ordinary unresolved or out-of-scope questions do not automatically become 
   assert.doesNotMatch(answer.answer, /ticket|bug|incident/i);
 });
 
+test("a user's own wallet malfunction is not misclassified as an AstroCrown defect", () => {
+  const answer = answerTokenStudioHelp("My wallet is broken and I cannot connect it");
+  assert.notEqual(answer.topic, "possible-platform-defect");
+});
+
+test("platform-specific malfunction wording is recognized as a possible defect", () => {
+  const answer = answerTokenStudioHelp("The Token Studio button is broken and does not respond");
+  assert.equal(answer.topic, "possible-platform-defect");
+});
+
 test("unexpected input types and oversized questions remain bounded", () => {
   const wrongType = answerTokenStudioHelp({ question: "create a token" });
   assert.equal(wrongType.topic, "empty");
