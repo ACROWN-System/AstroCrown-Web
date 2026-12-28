@@ -1074,7 +1074,8 @@ def main() -> int:
             assert page.locator("#asset-inspection-result").is_hidden(), (
                 "Loading a saved reference must not present cached chain details as current."
             )
-            assert "Inspect again" in page.locator("#asset-inspection-status").inner_text()
+            assert page.locator("#asset-inspection-status").get_attribute("data-tone") == "neutral"
+            assert "reference" in page.locator("#asset-inspection-status").inner_text().lower()
             rpc_calls_before_reopen = len(rpc_methods)
             assert len(rpc_methods) == rpc_calls_before_reopen
             assert "getAccountInfo" in rpc_methods
