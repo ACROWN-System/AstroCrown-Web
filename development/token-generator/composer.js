@@ -2234,7 +2234,7 @@ async function submitAdditionalMint() {
     } else if (result.status === "signed-not-submitted" && result.reason === "recovery-record-not-saved") {
       additionalMintSubmissionLocked = Boolean(pendingDevnetAdditionalMint);
       additionalMintStatus.dataset.tone = "error";
-      additionalMintStatus.textContent = "The wallet signed the transaction, but the recovery record could not be safely saved. Token Studio did not broadcast it. Enable browser local storage and prepare a fresh quote before trying again. Signature: " + result.signature;
+      additionalMintStatus.textContent = "The wallet signed the transaction, but Token Studio could not verify the recovery record or its not-submitted disposition. No RPC submission was made; keep any retained recovery record locked and restore browser storage before another write. Signature: " + result.signature;
     } else {
       additionalMintSubmissionLocked = Boolean(pendingDevnetAdditionalMint);
       additionalMintStatus.dataset.tone = "warning";
