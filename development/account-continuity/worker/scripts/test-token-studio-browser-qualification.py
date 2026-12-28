@@ -578,7 +578,21 @@ def main() -> int:
                 assert re.fullmatch(r"/w/[A-Za-z0-9_-]{22}/api/token-studio/solana/mainnet-rpc", parsed_gateway.path)
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
-            record("Mainnet identity check is explicit, same-origin and Account-gated; unavailable gateway or session state fails closed without public RPC fallback, wallet connection or transaction signing.")
+            # Mainnet mint inspection must remain behind the successful identity gate.
+            page.locator("#token-assets-workspace > summary").click()
+            page.locator("#asset-mint-address").fill(asset_mint_address)
+            mainnet_requests_before_asset = len(mainnet_gateway_requests)
+            page.locator("#inspect-token-asset").click()
+            assert page.locator("#asset-inspection-status").get_attribute("data-tone") == "warning"
+            assert "Verify Solana Mainnet Beta identity first" in page.locator("#asset-inspection-status").inner_text()
+            assert len(mainnet_gateway_requests) == mainnet_requests_before_asset, (
+                "Mainnet asset inspection must not call the gateway before a successful explicit identity check."
+            )
+            assert page.locator("#asset-inspection-result").is_hidden()
+            page.locator("#token-assets-workspace > summary").click()
+            record("Mainnet Asset Workspace refuses to inspect a mint before successful explicit identity verification; no additional provider request is sent.")
+
+                        record("Mainnet identity check is explicit, same-origin and Account-gated; unavailable gateway or session state fails closed without public RPC fallback, wallet connection or transaction signing.")
 
             for expected_step in range(5, 2, -1):
                 page.locator("#guided-previous-step").click()
