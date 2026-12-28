@@ -189,6 +189,33 @@ function validateResponseEnvelope(envelope, requestId) {
   return envelope;
 }
 
+function normalizeWirePayload(payload) {
+  if (payload.method !== "getTokenAccountsByOwner") return payload;
+  const params = payload.params;
+  if (!Array.isArray(params) || params.length !== 3) {
+    throw new Error("The Mainnet owner-token-account request has an invalid parameter shape.");
+  }
+  const options = params[2];
+  if (!options || typeof options !== "object" || Array.isArray(options) ||
+      options.encoding !== "jsonParsed" ||
+      Object.keys(options).some((key) => !["encoding", "commitment"].includes(key)) ||
+      (options.commitment !== undefined && options.commitment !== "finalized")) {
+    throw new Error("The Mainnet owner-token-account request must use jsonParsed and finalized commitment.");
+  }
+  // Solana Kit deliberately removes an explicit "finalized" field because the
+  // RPC protocol server default is finalized. Reinsert it at the authenticated
+  // gateway boundary so the Worker validates and forwards an explicit guarantee
+  // rather than relying on any private provider's implicit default.
+  return {
+    ...payload,
+    params: [
+      params[0],
+      params[1],
+      { encoding: "jsonParsed", commitment: "finalized" }
+    ]
+  };
+}
+
 function createGatewayTransport({
   workspaceId,
   fetchImpl,
@@ -216,6 +243,7 @@ function createGatewayTransport({
       throw new Error("This Mainnet RPC operation is not enabled in the read-only client.");
     }
 
+    const wirePayload = normalizeWirePayload(payload);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     const upstreamSignal = requireAbortSignal(signal);
@@ -234,7 +262,7 @@ function createGatewayTransport({
           "Accept": "application/json",
           "Content-Type": "application/json"
         },
-        body: stringifyJsonWithBigInts(payload),
+        body: stringifyJsonWithBigInts(wirePayload),
         signal: controller.signal
       });
 
