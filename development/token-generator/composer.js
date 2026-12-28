@@ -358,6 +358,14 @@ function clearPendingDevnetAdditionalMint() {
   renderAdditionalMintRecovery();
   renderAdditionalMintManagementGate();
 }
+function releaseKnownNotSubmittedAdditionalMint() {
+  // Retain the durable disposition until the next signed action overwrites it.
+  // This lets every tab and later reload observe the same safe no-broadcast result.
+  pendingDevnetAdditionalMint = null;
+  additionalMintSubmissionLocked = false;
+  renderAdditionalMintRecovery();
+  renderAdditionalMintManagementGate();
+}
 function restorePendingDevnetAdditionalMint() {
   let raw;
   try {
