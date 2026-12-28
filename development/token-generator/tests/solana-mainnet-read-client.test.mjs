@@ -117,7 +117,7 @@ test("wrong network identity fails closed before the requested read", async () =
   const client = createClient(mock.fetchImpl);
   await assert.rejects(
     client.getBalance("11111111111111111111111111111111"),
-    /Mainnet identity|network identity|genesis/i
+    /authenticated RPC gateway|Mainnet Beta cluster/i
   );
   assert.deepEqual(mock.calls.map((call) => call.payload.method), ["getGenesisHash"]);
 });
