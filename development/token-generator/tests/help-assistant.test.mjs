@@ -4,6 +4,51 @@ import {
   answerTokenStudioHelp,
   getTokenStudioHelpPrompts
 } from "../help-assistant.mjs";
+import { inferTokenStudioHelpIntent } from "../help-reasoner.mjs";
+
+test("symbolic inference derives an additional-mint intent from DevNet context", () => {
+  const result = inferTokenStudioHelpIntent("Can I mint more tokens on DevNet?");
+  assert.equal(result.intent, "intent.token-management");
+  assert.ok(result.facts.includes("network.devnet"));
+  assert.ok(result.facts.includes("authority.mint-required"));
+  assert.ok(result.firedRules.includes("TS-HLP-003-additional-mint"));
+});
+
+test("symbolic inference prioritizes uncertain signed transactions", () => {
+  const result = inferTokenStudioHelpIntent("My transaction was signed but is still pending");
+  assert.equal(result.intent, "intent.transaction-recovery");
+  assert.ok(result.facts.includes("risk.duplicate-submission"));
+});
+
+test("symbolic inference distinguishes Mainnet creation from the DevNet workflow", () => {
+  const result = inferTokenStudioHelpIntent("Can I create a token on Mainnet?");
+  assert.equal(result.intent, "intent.network-status");
+  assert.ok(result.facts.includes("capability.mainnet-issuance-unavailable"));
+  assert.ok(!result.facts.includes("intent.create-devnet-token"));
+});
+
+test("symbolic inference distinguishes a platform defect from a user's wallet problem", () => {
+  const product = inferTokenStudioHelpIntent("Token Studio does not show my DevNet token after creation");
+  const wallet = inferTokenStudioHelpIntent("My wallet is broken and cannot connect");
+  assert.equal(product.intent, "intent.possible-platform-defect");
+  assert.equal(wallet.intent, "intent.wallet-roles");
+  assert.ok(!wallet.facts.includes("intent.possible-platform-defect"));
+});
+
+test("symbolic inference routes unsupported token controls to the management boundary", () => {
+  for (const query of ["Can I burn tokens?", "How do I freeze a token?", "Can I transfer the mint authority?"]) {
+    const result = inferTokenStudioHelpIntent(query);
+    assert.equal(result.intent, "intent.token-management", query);
+    assert.ok(result.facts.includes("capability.token-management-write-unavailable"), query);
+  }
+});
+
+test("symbolic inference is bounded and returns no intent for unknown input", () => {
+  assert.equal(inferTokenStudioHelpIntent("I would prefer a different theme").intent, null);
+  const oversized = inferTokenStudioHelpIntent("transaction pending ".repeat(1000));
+  assert.ok(oversized.normalizedLength <= 500);
+  assert.ok(oversized.facts.length <= 64);
+});
 
 test("quick prompts are a small immutable, local help entry point", () => {
   const prompts = getTokenStudioHelpPrompts();
