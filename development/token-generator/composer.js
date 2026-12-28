@@ -32,6 +32,7 @@ import {
   TOKEN_STUDIO_ASSETS_STORAGE_KEY
 } from "./asset-workspace.mjs";
 import { initializeSharedSiteHeader } from "./site-header.mjs";
+import { initializeTokenStudioHelp } from "./help-assistant.mjs";
 import {
   archiveTokenStudioProject,
   assertTokenStudioDeploymentCapacity,
@@ -2917,6 +2918,7 @@ fields.metadataUri.addEventListener("input", () => {
 });
 savedProjectsSelect.addEventListener("change", updateProjectSelectionControls);
 initializeSharedSiteHeader();
+initializeTokenStudioHelp(document);
 setGuidedStep(1);
 renderSavedProjects();
 renderSavedTokenAssets();

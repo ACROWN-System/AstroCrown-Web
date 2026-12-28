@@ -461,6 +461,55 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             record("Token Studio shares the canonical navigation, Account dialog and Wallet dialog; opening either dialog does not trigger a wallet connection or signature.")
 
+            # The GOFAI-first helper is a local deterministic product guide. Opening
+            # and using it must not call a model/API, connect a wallet, sign or issue RPC.
+            assert page.locator("#token-help-panel").is_hidden()
+            help_network_requests: list[str] = []
+            page.on(
+                "request",
+                lambda request: help_network_requests.append(request.url)
+                if request.resource_type in {"fetch", "xhr", "websocket"} else None,
+            )
+            help_request_count_before = len(help_network_requests)
+            page.locator("#token-help-launcher").click()
+            assert page.locator("#token-help-panel").is_visible()
+            assert page.locator("#token-help-launcher").get_attribute("aria-expanded") == "true"
+            page.locator('#token-help-prompts button[data-help-prompt]').first.click()
+            assert "Mainnet is a configuration target only" in page.locator("#token-help-log").inner_text()
+            assert "Testnet is configuration-only" in page.locator("#token-help-log").inner_text()
+            assert page.locator("#token-help-log .token-help-feedback").count() == 1
+            page.get_by_role("button", name="Satisfied", exact=True).click()
+            page.get_by_role("button", name="No", exact=True).click()
+            assert "not saved or sent" in page.locator("#token-help-status").inner_text()
+
+            page.locator("#token-help-input").fill("The Token Studio page is broken and shows an error")
+            page.locator("#token-help-form button[type='submit']").click()
+            help_text = page.locator("#token-help-log").inner_text()
+            assert "Possible Token Studio technical problem" in help_text
+            assert "No ticket or report has been created or sent" in help_text
+
+            page.evaluate("window.__tokenStudioHelpInjected = 0")
+            page.locator("#token-help-input").fill(
+                '<img src=x onerror="window.__tokenStudioHelpInjected=1">'
+            )
+            page.locator("#token-help-form button[type='submit']").click()
+            assert page.locator("#token-help-log img").count() == 0
+            assert page.evaluate("window.__tokenStudioHelpInjected") == 0
+            # Move focus behind the non-modal panel; Escape must still
+            # dismiss it through the document-level handler.
+            page.locator("#open-account-dialog").focus()
+            assert page.evaluate("document.activeElement.id") == "open-account-dialog"
+            page.keyboard.press("Escape")
+            assert page.locator("#token-help-panel").is_hidden()
+            assert page.locator("#token-help-launcher").get_attribute("aria-expanded") == "false"
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            assert rpc_methods == []
+            assert len(help_network_requests) == help_request_count_before, (
+                "The local deterministic help and feedback controls must not call external models or APIs."
+            )
+            record("Local GOFAI help answers verified capability questions, distinguishes possible platform defects from ordinary support, reports no fictitious ticket, escapes user text, and makes no external, wallet or blockchain calls.")
+
             # The six stages render progressively; entering the wallet stage never connects or signs.
             assert page.locator("#guided-flow").get_attribute("data-current-step") == "1"
             assert page.locator("#mode-title").is_visible()
