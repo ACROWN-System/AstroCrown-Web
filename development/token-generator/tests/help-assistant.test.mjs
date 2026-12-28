@@ -23,7 +23,8 @@ test("empty input returns a bounded topic guide", () => {
 test("network guidance clearly separates DevNet, Mainnet and Testnet capability", () => {
   const answer = answerTokenStudioHelp("Can I use Mainnet or Testnet?");
   assert.equal(answer.topic, "network-status");
-  assert.match(answer.answer, /DevNet has the qualified/i);
+  assert.match(answer.answer, /Solana is currently selectable/i);
+  assert.match(answer.answer, /DevNet has the gated/i);
   assert.match(answer.answer, /Mainnet is a configuration target only/i);
   assert.match(answer.answer, /Testnet is configuration-only/i);
 });
