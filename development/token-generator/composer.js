@@ -429,10 +429,6 @@ async function reconcilePendingDevnetAdditionalMint() {
       clearPendingDevnetAdditionalMint();
       additionalMintRecoveryStatus.dataset.tone = "error";
       additionalMintRecoveryStatus.textContent = "The saved additional-mint transaction finalized with an on-chain error. No additional supply from this transaction should be treated as created. Review its explorer result before preparing another action.";
-    } else if (result.status === "expired-unlanded") {
-      clearPendingDevnetAdditionalMint();
-      additionalMintRecoveryStatus.dataset.tone = "success";
-      additionalMintRecoveryStatus.textContent = "The transaction blockhash expired and the signature was not found on-chain. A new review may now be prepared.";
     } else if (result.status === "pending") {
       additionalMintRecoveryStatus.dataset.tone = "warning";
       additionalMintRecoveryStatus.textContent = "The transaction is not finalized. Do not submit it again; check the same signature later.";
