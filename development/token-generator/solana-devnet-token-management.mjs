@@ -419,7 +419,11 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
       prepared.status = "signed-not-submitted";
       return { status: "signed-not-submitted", reason: "recovery-record-not-saved", signature, mintAddress: prepared.mintAddress };
     }
-    if (!isAuthorized({ requireRecoveryRecord: true, record })) {
+    let authorizedAfterPersistence = false;
+    try {
+      authorizedAfterPersistence = isAuthorized({ requireRecoveryRecord: true, record }) === true;
+    } catch { authorizedAfterPersistence = false; }
+    if (!authorizedAfterPersistence) {
       // This path returns before the only sendTransaction call. Persist an
       // explicit local disposition so reload recovery can safely distinguish
       // this known-not-broadcast transaction from an ambiguous submission.
