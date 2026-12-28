@@ -18,6 +18,7 @@ import { buildSolanaSourcePreview } from "./source-preview.mjs";
 import { inspectSolanaDevnetMint, formatSolanaTokenAmount } from "./solana-devnet-asset-inspector.mjs";
 import { inspectSolanaMainnetMint } from "./solana-mainnet-asset-inspector.mjs";
 import { inspectSolanaDevnetOwnerTokenBalance } from "./solana-devnet-owner-token-balance.mjs";
+import { inspectSolanaMainnetOwnerTokenBalance } from "./solana-mainnet-owner-token-balance.mjs";
 import {
   executeSolanaDevnetAdditionalMint,
   inspectSolanaDevnetAdditionalMintSubmission,
@@ -188,6 +189,8 @@ let inspectedMainnetAsset = null;
 let assetInspectionController = null;
 let assetInspectionSequence = 0;
 let inspectedDevnetBalance = null;
+let inspectedMainnetBalance = null;
+let assetBalanceController = null;
 let assetBalanceInspectionSequence = 0;
 let preparedDevnetAdditionalMint = null;
 let additionalMintPreparationSequence = 0;
@@ -2108,12 +2111,18 @@ function setAssetInspectionText(id, value) {
 }
 function clearAssetBalanceResult() {
   assetBalanceInspectionSequence += 1;
+  if (assetBalanceController) {
+    assetBalanceController.abort();
+    assetBalanceController = null;
+  }
   inspectedDevnetBalance = null;
+  inspectedMainnetBalance = null;
   assetBalanceResult.hidden = true;
   assetBalanceAccounts.replaceChildren();
   assetOwnerExplorerLink.hidden = true;
-  inspectTokenBalanceButton.disabled = currentMode() !== "devnet"
-    || inspectedDevnetAsset?.status !== "verified";
+  const asset = currentInspectedAsset();
+  inspectTokenBalanceButton.disabled = asset?.status !== "verified"
+    || (asset.network === "solana-mainnet-beta" && !mainnetIdentityVerified);
 }
 function renderAssetBalanceResult(result) {
   setAssetInspectionText("asset-balance-owner", result.ownerAddress);
@@ -2146,7 +2155,8 @@ function renderAssetBalanceResult(result) {
   assetOwnerExplorerLink.href = result.explorerUrl;
   assetOwnerExplorerLink.hidden = false;
   assetBalanceResult.hidden = false;
-  inspectedDevnetBalance = result;
+  if (result.network === "solana-mainnet-beta") inspectedMainnetBalance = result;
+  else inspectedDevnetBalance = result;
   assetBalanceStatus.dataset.tone = result.status === "zero-balance" ? "neutral" : "success";
   assetBalanceStatus.textContent = result.status === "zero-balance"
     ? "Verified finalized state: this address has zero of the selected token. Token accounts found: " + result.tokenAccountCount + "."
@@ -2154,11 +2164,21 @@ function renderAssetBalanceResult(result) {
 }
 async function inspectTokenOwnerBalance() {
   const owner = assetOwnerAddressInput.value.trim();
-  const asset = inspectedDevnetAsset;
+  const mode = currentMode();
+  const asset = currentInspectedAsset();
   clearAssetBalanceResult();
-  if (currentMode() !== "devnet" || asset?.status !== "verified") {
+  if ((mode !== "devnet" && mode !== "mainnet") ||
+      asset?.status !== "verified" ||
+      asset.network !== (mode === "mainnet" ? "solana-mainnet-beta" : "solana-devnet")) {
     assetBalanceStatus.dataset.tone = "warning";
-    assetBalanceStatus.textContent = "Inspect a supported Classic SPL mint on Solana DevNet before checking an owner's balance. No balance request was made.";
+    assetBalanceStatus.textContent = mode === "mainnet"
+      ? "Inspect and verify a Classic SPL mint on Solana Mainnet Beta before checking an owner's balance. No balance request was made."
+      : "Inspect a supported Classic SPL mint on Solana DevNet before checking an owner's balance. No balance request was made.";
+    return;
+  }
+  if (mode === "mainnet" && !mainnetIdentityVerified) {
+    assetBalanceStatus.dataset.tone = "warning";
+    assetBalanceStatus.textContent = "Verify Solana Mainnet Beta identity before checking an owner's balance. No balance request was made.";
     return;
   }
   if (!isValidSolanaPublicKey(owner)) {
@@ -2167,16 +2187,47 @@ async function inspectTokenOwnerBalance() {
     assetOwnerAddressInput.focus();
     return;
   }
+
   const sequence = ++assetBalanceInspectionSequence;
+  const controller = mode === "mainnet" ? new AbortController() : null;
+  assetBalanceController = controller;
   inspectTokenBalanceButton.disabled = true;
   assetBalanceStatus.dataset.tone = "neutral";
-  assetBalanceStatus.textContent = "Checking this public address for the selected mint at finalized commitment. No wallet connection or signature is requested.";
+  assetBalanceStatus.textContent = mode === "mainnet"
+    ? "Confirming the current Account session, then checking this public Mainnet address for the selected mint at finalized commitment. No wallet connection or signature is requested."
+    : "Checking this public DevNet address for the selected mint at finalized commitment. No wallet connection or signature is requested.";
+
   try {
-    const result = await inspectSolanaDevnetOwnerTokenBalance(owner, asset);
-    if (sequence !== assetBalanceInspectionSequence
-      || inspectedDevnetAsset !== asset
-      || currentMode() !== "devnet"
-      || assetOwnerAddressInput.value.trim() !== owner) return;
+    let result;
+    if (mode === "devnet") {
+      result = await inspectSolanaDevnetOwnerTokenBalance(owner, asset);
+    } else {
+      const workspaceId = readAccountWorkspaceId();
+      if (!workspaceId) {
+        throw new Error("An AstroCrown Account workspace is not available in this tab. Open Account and sign in; no Mainnet balance request was sent.");
+      }
+      const accountContext = await readAccountSessionContextWithDeadline();
+      if (sequence !== assetBalanceInspectionSequence || currentMode() !== mode) return;
+      if (!accountContext.authenticated) {
+        throw new Error("An authenticated AstroCrown Account session could not be confirmed. Open Account and sign in; no Mainnet balance request was sent.");
+      }
+      if (!mainnetIdentityVerified || mainnetVerifiedWorkspaceId !== workspaceId
+          || readAccountWorkspaceId() !== workspaceId) {
+        throw new Error("The Mainnet identity or active Account workspace changed. Verify identity again before checking a balance.");
+      }
+      result = await inspectSolanaMainnetOwnerTokenBalance(owner, asset, {
+        workspaceId,
+        signal: controller.signal
+      });
+      if (sequence !== assetBalanceInspectionSequence || currentMode() !== mode) return;
+      if (readAccountWorkspaceId() !== workspaceId) {
+        throw new Error("The active Account workspace changed during the balance read. The result was discarded.");
+      }
+    }
+    if (sequence !== assetBalanceInspectionSequence ||
+        currentInspectedAsset() !== asset ||
+        currentMode() !== mode ||
+        assetOwnerAddressInput.value.trim() !== owner) return;
     renderAssetBalanceResult(result);
   } catch (error) {
     if (sequence !== assetBalanceInspectionSequence) return;
@@ -2186,7 +2237,10 @@ async function inspectTokenOwnerBalance() {
       : "The finalized token balance could not be verified. No partial or cached balance is displayed.";
   } finally {
     if (sequence === assetBalanceInspectionSequence) {
-      inspectTokenBalanceButton.disabled = inspectedDevnetAsset?.status !== "verified";
+      assetBalanceController = null;
+      const currentAsset = currentInspectedAsset();
+      inspectTokenBalanceButton.disabled = currentAsset?.status !== "verified"
+        || (currentMode() === "mainnet" && !mainnetIdentityVerified);
     }
   }
 }
@@ -2531,14 +2585,14 @@ function renderAssetInspectionResult(asset) {
   assetBalanceTokenLabel.textContent = (metadata.status === "verified" && metadata.symbol ? metadata.symbol : "Selected mint")
     + " · " + asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8);
   clearAssetBalanceResult();
-  inspectTokenBalanceButton.disabled = asset.network !== "solana-devnet";
+  inspectTokenBalanceButton.disabled = false;
   renderAdditionalMintManagementGate();
   if (asset.network === "solana-devnet") {
     assetBalanceStatus.dataset.tone = "neutral";
     assetBalanceStatus.textContent = "Enter a public Solana DevNet owner address and explicitly check its balance. No balance is cached or loaded automatically.";
   } else {
-    assetBalanceStatus.dataset.tone = "warning";
-    assetBalanceStatus.textContent = "Mainnet owner-balance lookup is not enabled yet. The Mainnet gateway does not expose a qualified token-account query. No balance request was made.";
+    assetBalanceStatus.dataset.tone = "neutral";
+    assetBalanceStatus.textContent = "Enter a public Solana Mainnet Beta owner address and explicitly check its balance. The authenticated Account workspace is required; no wallet or signature is requested.";
   }
   renderSavedTokenAssets();
 }
