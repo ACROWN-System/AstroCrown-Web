@@ -53,8 +53,8 @@ const INFERENCE_RULES = Object.freeze([
   },
   {
     id: "TS-HLP-003-additional-mint",
-    all: ["action.mint"],
-    any: ["modifier.additional", "entity.supply"],
+    all: ["action.mint", "modifier.additional"],
+    none: [],
     none: [],
     derive: ["intent.token-management", "authority.mint-required"]
   },
