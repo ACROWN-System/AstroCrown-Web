@@ -388,10 +388,20 @@ function restorePendingDevnetAdditionalMint() {
     return;
   }
   try {
-    pendingDevnetAdditionalMint = validateAdditionalMintRecoveryRecord(JSON.parse(raw));
-    additionalMintSubmissionLocked = true;
-    additionalMintRecoveryStatus.dataset.tone = "warning";
-    additionalMintRecoveryStatus.textContent = "A previous signed additional-mint transaction was found in this browser. Verify it before another token write.";
+    const validated = validateAdditionalMintRecoveryRecord(JSON.parse(raw));
+    if (validated.submissionDisposition === "not-submitted") {
+      // Keep the disposition in storage so other open tabs and reloads can
+      // distinguish this known non-submission from an unresolved signature.
+      pendingDevnetAdditionalMint = null;
+      additionalMintSubmissionLocked = false;
+      additionalMintRecoveryStatus.dataset.tone = "success";
+      additionalMintRecoveryStatus.textContent = "The previous signed transaction was confirmed as never submitted to RPC. No additional mint was made.";
+    } else {
+      pendingDevnetAdditionalMint = validated;
+      additionalMintSubmissionLocked = true;
+      additionalMintRecoveryStatus.dataset.tone = "warning";
+      additionalMintRecoveryStatus.textContent = "A previous signed additional-mint transaction was found in this browser. Verify it before another token write.";
+    }
   } catch (error) {
     pendingDevnetAdditionalMint = null;
     additionalMintSubmissionLocked = true;
