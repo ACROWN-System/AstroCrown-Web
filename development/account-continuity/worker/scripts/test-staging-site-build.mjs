@@ -313,6 +313,10 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.ok(additionalMintRecipientQuoteCheck >= 0 && additionalMintRecipientQuoteCheck < additionalMintSigning,
     "an existing recipient account's raw balance must still match the reviewed quote before signing");
   assert.ok(solanaDevnetTokenManagement.includes("ataNow.value.executable !== false"));
+  assert.doesNotMatch(solanaDevnetTokenManagement, /status:\\s*["']expired-unlanded["']/,
+    "missing signature history after blockhash expiry must not unlock another additional mint");
+  assert.doesNotMatch(tokenComposer, /The transaction blockhash expired and the signature was not found on-chain/,
+    "the additional-mint recovery UI must not claim an absent RPC history proves non-landing");
   assert.ok(tokenComposer.includes("renderDevnetIssuanceGate();") && tokenComposer.includes("renderAdditionalMintManagementGate();"));
   assert.doesNotMatch(solanaDevnetTokenManagement, /requestAirdrop/);
   assert.ok(tokenComposer.includes('for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"])'));
