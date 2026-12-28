@@ -543,6 +543,47 @@ function clearPendingDevnetIssuance() {
   try { localStorage.removeItem(PENDING_DEVNET_ISSUANCE_KEY); } catch { /* local storage may be unavailable */ }
   renderDevnetPendingRecovery();
 }
+function saveVerifiedDevnetAssetReference(mintAddress) {
+  const reference = saveTokenStudioAsset(window.localStorage, {
+    network: "solana-devnet",
+    mintAddress
+  });
+  renderSavedTokenAssets();
+  return reference;
+}
+function linkVerifiedDevnetDeployment(projectId, {
+  signature,
+  mintAddress,
+  finalizedSlot,
+  config,
+  walletAddress,
+  recipientAddress,
+  supplyBaseUnits,
+  metadataAddress,
+  associatedTokenAddress
+}) {
+  if (!projectId) return null;
+  recordVerifiedTokenStudioDeployment(window.localStorage, projectId, {
+    network: "solana-devnet",
+    mintAddress,
+    signature,
+    finalizedSlot,
+    name: config.name,
+    symbol: config.symbol,
+    decimals: config.decimals,
+    supplyBaseUnits,
+    transactionSigner: walletAddress,
+    recipientAddress,
+    mintAuthorityAddress: config.mintAuthorityPolicy === "revoke-after-initial-mint" ? null : walletAddress,
+    freezeAuthorityAddress: config.freezeAuthority === "creator" ? walletAddress : null,
+    metadataAddress,
+    associatedTokenAddress
+  });
+  const project = getTokenStudioProject(window.localStorage, projectId);
+  if (!project) throw new Error("The project was removed before the verified deployment could be linked.");
+  renderSavedProjects();
+  return project;
+}
 function restorePendingDevnetIssuance() {
   let raw;
   try { raw = localStorage.getItem(PENDING_DEVNET_ISSUANCE_KEY); } catch {
@@ -573,7 +614,9 @@ function restorePendingDevnetIssuance() {
       || typeof record.lastValidBlockHeight !== "string"
       || !/^\d{1,20}$/.test(record.lastValidBlockHeight)
       || typeof record.expected?.walletAddress !== "string"
-      || !record.expected?.config) {
+      || !record.expected?.config
+      || (record.projectId !== undefined && record.projectId !== null
+        && (typeof record.projectId !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(record.projectId)))) {
       throw new Error("Invalid pending transaction record.");
     }
     pendingDevnetIssuance = record;
@@ -604,9 +647,38 @@ async function reconcilePendingDevnetIssuance() {
       devnetCreationStatus.textContent = "The wallet signed the transaction, but the DevNet mode or wallet session changed before Token Studio could submit it. The transaction was deliberately not broadcast. Keep creation blocked and use read-only reconciliation after the blockhash expires. Signature: " + result.signature;
       renderDevnetPendingRecovery();
     } else if (result.status === "verified") {
+      const recoveredRecord = pendingDevnetIssuance;
       clearPendingDevnetIssuance();
+      const recoveryMessages = [];
+      try {
+        saveVerifiedDevnetAssetReference(result.mintAddress);
+        recoveryMessages.push("The public mint reference is saved in the local Asset Workspace.");
+      } catch (assetError) {
+        recoveryMessages.push("The mint is verified, but its local asset reference could not be saved: "
+          + (assetError instanceof Error ? assetError.message : "browser storage is unavailable."));
+      }
+      if (recoveredRecord?.projectId) {
+        try {
+          const linkedProject = linkVerifiedDevnetDeployment(recoveredRecord.projectId, {
+            signature: result.signature,
+            mintAddress: result.mintAddress,
+            finalizedSlot: result.slot,
+            config: recoveredRecord.expected.config,
+            walletAddress: recoveredRecord.expected.walletAddress,
+            recipientAddress: result.recipientAddress,
+            supplyBaseUnits: result.mintSupply,
+            metadataAddress: result.metadataAddress,
+            associatedTokenAddress: result.associatedTokenAddress
+          });
+          recoveryMessages.push("Linked to saved project “" + linkedProject.name + "”.");
+        } catch (projectError) {
+          recoveryMessages.push("The verified mint could not be linked to its saved project: "
+            + (projectError instanceof Error ? projectError.message : "browser storage is unavailable."));
+        }
+      }
       devnetRecoveryStatus.dataset.tone = "success";
-      devnetRecoveryStatus.textContent = "The previous DevNet transaction is finalized and the mint, metadata, supply and recipient account match the saved intended configuration. No retry is needed. Mint: " + result.mintAddress;
+      devnetRecoveryStatus.textContent = "The previous DevNet transaction is finalized and the mint, metadata, supply and recipient account match the saved intended configuration. No retry is needed. Mint: "
+        + result.mintAddress + " " + recoveryMessages.join(" ");
     } else if (result.status === "failed") {
       clearPendingDevnetIssuance();
       devnetRecoveryStatus.dataset.tone = "error";
@@ -824,7 +896,8 @@ async function createDevnetToken() {
       onSigned: (record) => {
         const persisted = savePendingDevnetIssuance({
           version: 1,
-          ...record
+          ...record,
+          projectId: sourceProjectId
         });
         if (persisted) renderDevnetExplorerLinks(record.signature, record.mintAddress);
         return persisted;
@@ -877,11 +950,7 @@ async function createDevnetToken() {
       let projectDeploymentLinked = false;
       let linkedProjectName = "";
       try {
-        saveTokenStudioAsset(window.localStorage, {
-          network: "solana-devnet",
-          mintAddress: result.mintAddress
-        });
-        renderSavedTokenAssets();
+        saveVerifiedDevnetAssetReference(result.mintAddress);
         assetReferenceSaved = true;
       } catch (assetError) {
         assetInspectionStatus.dataset.tone = "warning";
@@ -890,26 +959,19 @@ async function createDevnetToken() {
       }
       if (sourceProjectId) {
         try {
-          recordVerifiedTokenStudioDeployment(window.localStorage, sourceProjectId, {
-            network: "solana-devnet",
-            mintAddress: result.mintAddress,
+          const linkedProject = linkVerifiedDevnetDeployment(sourceProjectId, {
             signature: result.signature,
+            mintAddress: result.mintAddress,
             finalizedSlot: result.finality.slot,
-            name: prepared.config.name,
-            symbol: prepared.config.symbol,
-            decimals: prepared.config.decimals,
-            supplyBaseUnits: result.verification.mintSupply,
-            transactionSigner: prepared.walletAddress,
+            config: prepared.config,
+            walletAddress: prepared.walletAddress,
             recipientAddress: result.verification.recipientAddress,
-            mintAuthorityAddress: prepared.config.mintAuthorityPolicy === "revoke-after-initial-mint" ? null : prepared.walletAddress,
-            freezeAuthorityAddress: prepared.config.freezeAuthority === "creator" ? prepared.walletAddress : null,
+            supplyBaseUnits: result.verification.mintSupply,
             metadataAddress: result.verification.metadataAddress,
             associatedTokenAddress: result.verification.associatedTokenAddress
           });
-          const linkedProject = getTokenStudioProject(window.localStorage, sourceProjectId);
-          linkedProjectName = linkedProject?.name ?? "";
-          projectDeploymentLinked = Boolean(linkedProject);
-          renderSavedProjects();
+          linkedProjectName = linkedProject.name;
+          projectDeploymentLinked = true;
         } catch (projectError) {
           saveStatus.textContent = "The token was verified on-chain, but its deployment could not be linked to the saved project: "
             + (projectError instanceof Error ? projectError.message : "browser storage is unavailable.");
