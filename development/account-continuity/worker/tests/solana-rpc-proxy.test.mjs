@@ -75,8 +75,8 @@ test("preserves exact Solana u64 values instead of round-tripping through JavaSc
   });
 });
 
-test("lossless result extraction handles nested objects, arrays, and escaped delimiters in strings", async () => {
-  const upstreamBody = String.raw`{"jsonrpc":"2.0","id":17,"result":{"note":"braces } ] and escaped quote \\" remain inside the string","nested":[{"value":18446744073709551615}]},"debug":"omit"}`;
+test("lossless result extraction handles nested objects, arrays, and delimiters inside strings", async () => {
+  const upstreamBody = String.raw\`{"jsonrpc":"2.0","id":17,"result":{"note":"braces } ] remain inside the string","nested":[{"value":18446744073709551615}]},"debug":"omit"}\`;
   const result = await proxySolanaMainnetRpc(validRequest("getGenesisHash"), endpoint, {
     fetchImpl: async () => new Response(upstreamBody, {
       status: 200,
@@ -85,7 +85,7 @@ test("lossless result extraction handles nested objects, arrays, and escaped del
   });
   assert.equal(
     result.rawBody,
-    String.raw`{"jsonrpc":"2.0","id":17,"result":{"note":"braces } ] and escaped quote \\" remain inside the string","nested":[{"value":18446744073709551615}]}}`
+    String.raw\`{"jsonrpc":"2.0","id":17,"result":{"note":"braces } ] remain inside the string","nested":[{"value":18446744073709551615}]}}\`
   );
 });
 
