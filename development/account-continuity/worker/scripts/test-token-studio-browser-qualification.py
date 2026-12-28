@@ -907,9 +907,12 @@ def main() -> int:
                 timeout=20000,
             )
             assert page.locator("#additional-mint-eligibility").get_attribute("data-tone") == "success"
-            assert not page.locator("#prepare-additional-mint").is_disabled()
+            assert not page.locator("#additional-mint-amount").is_disabled()
             page.locator("#additional-mint-amount").fill("2.5")
             page.locator("#additional-mint-recipient").fill(recipient_address)
+            assert not page.locator("#prepare-additional-mint").is_disabled(), (
+                "A matching live mint authority may prepare only after a positive amount is entered."
+            )
             rpc_calls_before_additional_mint_prepare = len(rpc_methods)
             signature_calls_before_additional_mint_prepare = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
             page.locator("#prepare-additional-mint").click()
