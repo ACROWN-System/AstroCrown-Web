@@ -129,6 +129,9 @@ export async function inspectSolanaMainnetOwnerTokenBalance(ownerAddress, mintIn
       }
       accountAddresses.add(account.address);
       total += BigInt(account.amountBaseUnits);
+      if (total > U64_MAX) {
+        throw new Error("The aggregated Mainnet token balance exceeds the SPL u64 supply limit.");
+      }
       if (account.state === "frozen") frozenAccountCount += 1;
     }
 
