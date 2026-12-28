@@ -35,6 +35,12 @@ test("Mainnet creation questions are answered with availability, not DevNet inst
   assert.match(answer.answer, /Mainnet is a configuration target only/i);
 });
 
+test("additional-mint requests outrank generic DevNet network matches", () => {
+  const answer = answerTokenStudioHelp("Can I mint more tokens on DevNet?");
+  assert.equal(answer.topic, "additional-mint");
+  assert.match(answer.answer, /current mint authority/i);
+});
+
 test("token creation guidance requires explicit DevNet identity, wallet selection and review", () => {
   const answer = answerTokenStudioHelp("How do I create a token?");
   assert.equal(answer.topic, "create-devnet-token");
@@ -117,6 +123,12 @@ test("ordinary unresolved or out-of-scope questions do not automatically become 
   const answer = answerTokenStudioHelp("I don't like this option, can it be easier?");
   assert.equal(answer.topic, "outside-known-scope");
   assert.doesNotMatch(answer.answer, /ticket|bug|incident/i);
+});
+
+test("missing Token Studio result phrasing is recognized as a possible defect", () => {
+  const answer = answerTokenStudioHelp("Token Studio does not show my DevNet token after creation");
+  assert.equal(answer.topic, "possible-platform-defect");
+  assert.match(answer.answer, /No ticket or report has been created or sent/i);
 });
 
 test("a user's own wallet malfunction is not misclassified as an AstroCrown defect", () => {
