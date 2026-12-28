@@ -570,6 +570,9 @@ export async function inspectSolanaDevnetAdditionalMintSubmission(record, {
   fetchTokenImpl = fetchToken
 } = {}) {
   record = validateAdditionalMintRecoveryRecord(record);
+  if (record.submissionDisposition === "not-submitted") {
+    return { status: "not-submitted", signature: record.signature, mintAddress: record.mintAddress };
+  }
   assertDevnetIdentity(await verifyEndpoint());
   const client = createClientImpl();
   try {
