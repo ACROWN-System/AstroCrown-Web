@@ -266,7 +266,8 @@ function validateRpcRequest(payload) {
 
 /**
  * Proxy one authenticated caller's already-authorized JSON-RPC request.
- * Returns a JSON-RPC payload only; it never returns or logs the provider URL.
+ * Successful results return a validated raw JSON envelope to preserve exact integers;
+ * errors return sanitized payloads. The provider URL is never returned or logged.
  */
 export async function proxySolanaMainnetRpc(request, endpointValue, {
   fetchImpl = globalThis.fetch,
