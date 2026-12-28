@@ -14,10 +14,10 @@ const MAX_FACTS = 64;
 const LEXICON = Object.freeze([
   ["entity.token", ["token", "tokens", "coin", "coins", "asset", "assets", "mint", "mints"]],
   ["action.create", ["create", "creates", "creating", "make", "making", "deploy", "deploying", "launch", "launching", "issue", "issuing", "generate", "generating"]],
-  ["action.mint", ["mint", "mints", "minting", "minted"]],
+  ["action.mint", ["mint", "mints", "minting", "minted", "add supply", "increase supply", "mint additional supply", "mint more supply"]],
   ["modifier.additional", ["additional", "extra", "more", "another", "increase", "increased", "top up", "top-up", "add supply", "increase supply"]],
   ["entity.supply", ["supply", "total supply", "token supply"]],
-  ["entity.token-management", ["burn", "burning", "freeze", "freezing", "unfreeze", "thaw", "transfer authority", "revoke authority", "change authority", "update metadata", "metadata update"]],
+  ["entity.token-management", ["burn", "burning", "burn token", "burn tokens", "freeze", "freezing", "freeze token", "freeze tokens", "unfreeze", "thaw", "transfer authority", "transfer the authority", "transfer mint authority", "transfer the mint authority", "revoke authority", "revoke mint authority", "revoke the mint authority", "change authority", "change the mint authority", "update metadata", "metadata update"]],
   ["entity.transaction", ["transaction", "transactions", "signature", "signatures", "broadcast", "submission", "submitted transaction", "tx"]],
   ["state.pending", ["pending", "stuck", "delayed", "uncertain", "unknown status", "not finalized", "not finalised", "not confirmed", "timed out", "timeout"]],
   ["state.signed", ["signed", "wallet signed", "signed in my wallet", "approved in wallet"]],
