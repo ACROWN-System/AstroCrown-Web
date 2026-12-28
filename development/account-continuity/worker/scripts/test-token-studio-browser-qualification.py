@@ -769,7 +769,7 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             project_select.select_option(first_project_id)
-            assert "1 verified DevNet token" in project_select.locator("option:checked").inner_text(), (
+            assert "1 DevNet deployment reference" in project_select.locator("option:checked").inner_text(), (
                 "Archiving, restoring or duplicating another project must not remove the original deployment link."
             )
             assert rpc_methods == []
