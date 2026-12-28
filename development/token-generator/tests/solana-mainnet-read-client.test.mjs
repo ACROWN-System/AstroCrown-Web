@@ -140,6 +140,8 @@ test("Mainnet read facade validates commitments, account sizes and method inputs
   assert.throws(() => client.getMinimumBalanceForRentExemption(Number.MAX_SAFE_INTEGER + 1), /range/i);
   assert.throws(() => client.getFeeForMessage("not base64"), /base64/i);
   assert.throws(() => client.getSignatureStatuses([], {}), /signatures/i);
+  assert.throws(() => client.getBalance("2".repeat(32)), /32-byte public Solana address/i);
+  assert.throws(() => client.getSignatureStatuses(["1".repeat(88)]), /64-byte base58/i);
   assert.equal(mock.calls.length, 0);
 });
 
@@ -171,7 +173,7 @@ test("Mainnet account, fee, block and signature reads use only the gateway allow
   const fee = await client.getFeeForMessage("AQID");
   const height = await client.getBlockHeight();
   const account = await client.getAccountInfo("11111111111111111111111111111111");
-  const statuses = await client.getSignatureStatuses(["1".repeat(88)]);
+  const statuses = await client.getSignatureStatuses(["1".repeat(64)]);
 
   assert.equal(blockhash.value.lastValidBlockHeight, 400n);
   assert.equal(fee.value, 500n);
