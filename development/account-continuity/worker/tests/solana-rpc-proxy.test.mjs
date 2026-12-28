@@ -32,7 +32,7 @@ test("forwards only an approved provider request without leaking its secret URL"
     },
   });
   assert.equal(result.status, 200);
-  assert.deepEqual(result.payload, { jsonrpc: "2.0", id: 17, result: "mainnet-genesis" });
+  assert.equal(result.rawBody, '{"jsonrpc":"2.0","id":17,"result":"mainnet-genesis"}');
   assert.equal(forwarded.url, endpoint);
   assert.equal(forwarded.options.method, "POST");
   assert.equal(forwarded.options.redirect, "error");
