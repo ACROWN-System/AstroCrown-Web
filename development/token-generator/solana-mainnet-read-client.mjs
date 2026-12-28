@@ -45,7 +45,10 @@ function requireAbortSignal(signal) {
 }
 
 function decodedBase58ByteLength(value) {
-  if (typeof value !== "string" || !BASE58_PATTERN.test(value)) return null;
+  if (typeof value !== "string" ||
+      value.length < 64 ||
+      value.length > 88 ||
+      !BASE58_PATTERN.test(value)) return null;
   let decoded = 0n;
   for (const character of value) {
     const digit = BASE58_ALPHABET.indexOf(character);
