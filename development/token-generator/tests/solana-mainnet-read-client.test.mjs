@@ -140,6 +140,8 @@ test("Mainnet read facade validates commitments, account sizes and method inputs
   assert.throws(() => client.getMinimumBalanceForRentExemption(Number.MAX_SAFE_INTEGER + 1), /range/i);
   assert.throws(() => client.getFeeForMessage("not base64"), /base64/i);
   assert.throws(() => client.getSignatureStatuses([], {}), /signatures/i);
+  assert.throws(() => client.getTokenAccountsByOwner("2".repeat(32), "11111111111111111111111111111111"), /32-byte public Solana address/i);
+  assert.throws(() => client.getTokenAccountsByOwner("11111111111111111111111111111111", "2".repeat(32)), /32-byte public Solana address/i);
   assert.throws(() => client.getBalance("2".repeat(32)), /32-byte public Solana address/i);
   assert.throws(() => client.getSignatureStatuses(["1".repeat(88)]), /64-byte base58/i);
   assert.equal(mock.calls.length, 0);
@@ -191,6 +193,58 @@ test("a returned finalized status satisfies a confirmed signature-status request
     commitment: "confirmed"
   });
   assert.equal(result.value[0].confirmationStatus, "finalized");
+});
+
+test("Mainnet token-account reads are identity-gated, mint-filtered, parsed and finalized", async () => {
+  const owner = "11111111111111111111111111111111";
+  const mint = "11111111111111111111111111111112";
+  const mock = mockMainnetFetch({
+    onRead: () => ({
+      result: {
+        context: { slot: 321n },
+        value: [{
+          pubkey: "11111111111111111111111111111113",
+          account: {
+            lamports: 2039280n,
+            owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            data: {
+              program: "spl-token",
+              parsed: {
+                type: "account",
+                info: {
+                  owner,
+                  mint,
+                  tokenAmount: { amount: "12345", decimals: 6, uiAmount: 0.012345, uiAmountString: "0.012345" },
+                  state: "initialized"
+                }
+              },
+              space: 165n
+            },
+            executable: false,
+            rentEpoch: 18446744073709551615n
+          }
+        }]
+      }
+    })
+  });
+  const client = createClient(mock.fetchImpl);
+  const result = await client.getTokenAccountsByOwner(owner, mint);
+
+  assert.equal(result.context.slot, 321n);
+  assert.equal(result.value.length, 1);
+  assert.equal(result.value[0].account.lamports, 2039280n);
+  assert.deepEqual(mock.calls.map((call) => call.payload.method), [
+    "getGenesisHash",
+    "getTokenAccountsByOwner"
+  ]);
+  assert.deepEqual(mock.calls[1].payload.params, [
+    owner,
+    { mint },
+    { encoding: "jsonParsed", commitment: "finalized" }
+  ]);
+  assert.ok(mock.calls.every((call) =>
+    call.url === `${ORIGIN}/w/${WORKSPACE_ID}/api/token-studio/solana/mainnet-rpc`
+  ));
 });
 
 test("Mainnet account, fee, block and signature reads use only the gateway allowlist", async () => {
