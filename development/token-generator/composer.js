@@ -1324,12 +1324,12 @@ function renderChainOptions() {
     const item = document.createElement("div");
     item.className = "chain-item" + (selectable ? " selected" : "");
     item.setAttribute("role", "listitem");
-    item.setAttribute("aria-label", chain.label + ": " + (selectable ? "configuration preview" : "not qualified"));
+    item.setAttribute("aria-label", chain.label + ": " + (selectable ? chain.statusLabel : chain.status === "research-required" ? "research required" : "candidate, not qualified"));
     const name = document.createElement("strong");
     name.textContent = chain.label;
     const status = document.createElement("span");
     status.className = "chain-status";
-    status.textContent = selectable ? "CONFIGURATION PREVIEW" : chain.status === "research-required" ? "RESEARCH REQUIRED" : "CANDIDATE · NOT QUALIFIED";
+    status.textContent = selectable ? chain.statusLabel : chain.status === "research-required" ? "RESEARCH REQUIRED" : "CANDIDATE · NOT QUALIFIED";
     item.append(name, status);
     container.append(item);
   };
@@ -1360,7 +1360,12 @@ function renderModeAndChain() {
     : mode === "testnet"
       ? "Testnet remains configuration-only. It does not create or convert a Mainnet token; a dedicated Testnet adapter and independent qualification are still required."
       : "Solana DevNet supports gated Classic SPL fungible-token creation with Metaplex metadata. It requires explicit cluster verification, one compatible wallet connection, an exact live fee/rent/balance review and a final Create token confirmation. The wallet's transaction-signature prompt appears only after that final confirmation. DevNet assets have no real-world value.";
-  document.querySelector("#selected-chain-label").textContent = getSelectableChains().map((item) => item.label).join(", ") + " · Solana DevNet issuance only";
+  const capabilityLabel = mode === "devnet"
+    ? "DevNet · gated Classic SPL issuance and conditional additional minting"
+    : mode === "testnet"
+      ? "Testnet · configuration only"
+      : "Mainnet · read-only gateway pending private provider qualification";
+  document.querySelector("#selected-chain-label").textContent = "Solana · " + capabilityLabel;
 }
 function renderDeclaredPrice() {
   const enabled = declaredPriceToggle.checked;
