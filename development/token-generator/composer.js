@@ -2153,6 +2153,7 @@ async function submitAdditionalMint() {
   try {
     const result = await withExclusiveDevnetIssuanceLock(() => executeSolanaDevnetAdditionalMint(prepared, {
       onSigned: (record) => savePendingDevnetAdditionalMint(record),
+      onNotSubmitted: (record) => savePendingDevnetAdditionalMint(record),
       isAuthorized: ({ requireRecoveryRecord = false, record } = {}) => {
         const sessionAuthorized = currentMode() === "devnet"
           && devnetIdentityVerified
