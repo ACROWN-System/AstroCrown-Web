@@ -1,6 +1,7 @@
 const HELP_TOPICS = Object.freeze([
   {
     id: "transaction-recovery",
+    priority: 12,
     title: "Do not repeat an uncertain transaction",
     patterns: [
       /\b(pending|submitted|broadcast|signature|transaction status|finali[sz]ed|reconcil|dropped transaction)\b/,
@@ -17,6 +18,7 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "network-status",
+    priority: 9,
     title: "Which networks are currently usable?",
     patterns: [
       /\b(mainnet|testnet|devnet|network mode|network status|solana network|which network)\b/
@@ -31,6 +33,7 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "create-devnet-token",
+    priority: 6,
     title: "Create a Solana DevNet token",
     patterns: [
       /\b(create|make|mint|deploy|launch)\b.*\b(token|coin|asset)\b/,
@@ -49,6 +52,7 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "wallet-roles",
+    priority: 5,
     title: "Account owner and transaction signer are different roles",
     patterns: [
       /\b(wallet|signer|owner address|connected account|connect wallet|wallet standard|payer)\b/
@@ -64,6 +68,7 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "project-continuity",
+    priority: 5,
     title: "Save, reopen and export a project",
     patterns: [
       /\b(project|save draft|saved draft|blueprint|archive|restore project|duplicate project|export project|import project)\b/
@@ -80,6 +85,7 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "inspect-token",
+    priority: 9,
     title: "Inspect a DevNet token or public balance",
     patterns: [
       /\b(inspect|inspection|balance|token account|mint address|owner address|asset workspace|read.?only)\b/
@@ -95,6 +101,7 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "additional-mint",
+    priority: 11,
     title: "Minting additional supply is authority-gated",
     patterns: [
       /\b(add supply|additional mint|mint additional supply|mint more|mint more tokens|increase supply|increase token supply|mint authority|freeze authority|revoke authority|burn tokens|freeze tokens|change authority)\b/
@@ -111,6 +118,7 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "liquidity",
+    priority: 8,
     title: "Simulation is not a live exchange",
     patterns: [
       /\b(liquidity|swap|dex|exchange|pool|trading|trade|slippage|market price)\b/
@@ -125,11 +133,12 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "fees-and-payments",
+    priority: 10,
     title: "Network costs and service payments",
     patterns: [
       /\b(fee|fees|cost|price|payment|pay|checkout|purchase|rent|gas|sol)\b/
     ],
-    answer: "For a DevNet token transaction, the selected wallet pays the blockchain's required rent and network fee after the user approves the transaction. Token Studio checkout and paid service fulfilment are not connected in this implementation.",
+    answer: "For a supported DevNet token transaction, the selected wallet pays the blockchain's required rent and network fee after the user approves the transaction. Mainnet and Testnet issuance are unavailable, so no transaction fee can be quoted for those modes. Token Studio checkout and paid service fulfilment are not connected in this implementation.",
     steps: [
       "Review the exact network fee, required rent and total wallet balance in the transaction review.",
       "A missing or pending service price is unavailable, not zero.",
@@ -140,6 +149,7 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "artwork-and-metadata",
+    priority: 8,
     title: "Artwork and metadata availability",
     patterns: [
       /\b(artwork|logo|image|animation|metadata|uri|hosting|upload|pinning|ipfs)\b/
@@ -154,6 +164,7 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "possible-platform-defect",
+    priority: 11,
     title: "Possible Token Studio technical problem",
     patterns: [
       /\b(bug|malfunction|crash|broken|incorrect behavior|wrong balance|wrong result|platform error|service failure|button does not work|page does not work)\b/,
@@ -206,7 +217,7 @@ export function answerTokenStudioHelp(input) {
   const ranked = HELP_TOPICS
     .map((topic, index) => ({ topic, index, score: scoreTopic(question, topic) }))
     .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.index - b.index);
+    .sort((a, b) => b.score - a.score || (b.topic.priority ?? 0) - (a.topic.priority ?? 0) || a.index - b.index);
   const match = ranked[0]?.topic;
   if (!match) {
     return {
