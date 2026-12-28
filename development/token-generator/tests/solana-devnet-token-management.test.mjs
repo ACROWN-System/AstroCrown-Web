@@ -626,6 +626,14 @@ test("validates public additional-mint recovery records and rejects malformed ar
     lastValidBlockHeight: "123456"
   };
   assert.deepEqual(validateAdditionalMintRecoveryRecord(valid), valid);
+  assert.equal(
+    validateAdditionalMintRecoveryRecord({ ...valid, submissionDisposition: "not-submitted" }).submissionDisposition,
+    "not-submitted"
+  );
+  assert.throws(() => validateAdditionalMintRecoveryRecord({
+    ...valid,
+    submissionDisposition: "maybe-submitted"
+  }), /recovery disposition is invalid/);
   assert.throws(() => validateAdditionalMintRecoveryRecord({
     ...valid,
     expectedSupply: "1000000001"
