@@ -226,7 +226,7 @@ export async function inspectSolanaMainnetMint(mintAddress, {
       metadata,
       checkedAt: now().toISOString(),
       slot: accountResponse?.context?.slot ?? metadataAccountResponse?.context?.slot ?? null,
-      explorerUrl: "https://explorer.solana.com/address/" + encodeURIComponent(address)
+      explorerUrl: "https://explorer.solana.com/address/" + encodeURIComponent(address) + "?cluster=mainnet-beta"
     });
   } finally {
     readClient?.[Symbol.dispose]?.();
