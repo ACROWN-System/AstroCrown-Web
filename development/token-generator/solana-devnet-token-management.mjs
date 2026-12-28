@@ -530,7 +530,7 @@ export function validateAdditionalMintRecoveryRecord(record) {
     "version", "action", "network", "signature", "mintAddress",
     "recipientAddress", "associatedTokenAddress", "signerAddress",
     "decimals", "currentSupply", "additionalSupply", "expectedSupply",
-    "lastValidBlockHeight"
+    "lastValidBlockHeight", "submissionDisposition"
   ]);
   if (!record || typeof record !== "object" || Array.isArray(record)
     || Object.keys(record).some((key) => !allowedFields.has(key))
