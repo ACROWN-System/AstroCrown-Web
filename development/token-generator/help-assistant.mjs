@@ -6,6 +6,7 @@ const HELP_TOPICS = Object.freeze([
     id: "transaction-recovery",
     title: "Do not repeat an uncertain transaction",
     intentFact: "intent.transaction-recovery",
+    evidenceRefs: ["solana-devnet-token-creation.mjs","solana-devnet-token-management.mjs","TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md"],
     answer: "When a wallet has signed a transaction, a missing or delayed response does not prove that the network did not receive it. Do not create the token again or submit a second transaction until the original signature has been reconciled.",
     steps: [
       "Reconcile the saved transaction signature using the existing Check previous transaction / recovery control.",
@@ -19,6 +20,7 @@ const HELP_TOPICS = Object.freeze([
     id: "network-status",
     title: "Which networks are currently usable?",
     intentFact: "intent.network-status",
+    evidenceRefs: ["chain-capabilities.mjs","TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md"],
     answer: "Solana is the only selectable chain in this implementation. DevNet has the qualified Classic SPL Token + Metaplex test-issuance path. Mainnet is a configuration target only: its available identity check is read-only and does not enable signing or issuance. Testnet is configuration-only and has no qualified issuance path.",
     steps: [
       "Choose DevNet for the currently supported token-creation test flow.",
@@ -31,6 +33,7 @@ const HELP_TOPICS = Object.freeze([
     id: "create-devnet-token",
     title: "Create a Solana DevNet token",
     intentFact: "intent.create-devnet-token",
+    evidenceRefs: ["solana-devnet-token-creation.mjs","solana-devnet-wallet.mjs","TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md"],
     answer: "Token Studio's current issuance path creates a Classic SPL fungible token with Metaplex metadata on Solana DevNet. Configuration alone does not sign or submit anything; the user must complete the explicit review and final wallet signature.",
     steps: [
       "Select DevNet and explicitly verify the DevNet network identity.",
@@ -45,6 +48,7 @@ const HELP_TOPICS = Object.freeze([
     id: "wallet-roles",
     title: "Account owner and transaction signer are different roles",
     intentFact: "intent.wallet-roles",
+    evidenceRefs: ["solana-devnet-wallet.mjs","composer.js","README.md"],
     answer: "The permanent AstroCrown Account owner wallet, linked wallets and the live wallet account selected to sign a particular token operation are distinct. Account sign-in is not transaction authorization, and a wallet connection does not authorize token creation.",
     steps: [
       "Check which live wallet account Token Studio identifies as the transaction signer and fee payer.",
@@ -58,6 +62,7 @@ const HELP_TOPICS = Object.freeze([
     id: "project-continuity",
     title: "Save, reopen and export a project",
     intentFact: "intent.project-continuity",
+    evidenceRefs: ["project-workspace.mjs","TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md"],
     answer: "Token Studio project drafts are currently stored in this browser only. They are not synchronized to the AstroCrown Account or another device. A Token Blueprint can be exported and imported to move configuration data.",
     steps: [
       "Use the project workspace to save a named project in this browser.",
@@ -72,6 +77,7 @@ const HELP_TOPICS = Object.freeze([
     id: "inspect-token",
     title: "Inspect a DevNet token or public balance",
     intentFact: "intent.inspect-token",
+    evidenceRefs: ["asset-workspace.mjs","solana-devnet-asset-inspector.mjs","solana-devnet-owner-token-balance.mjs"],
     answer: "The Asset Workspace can inspect a public Classic SPL mint on Solana DevNet and check the finalized balance of that mint for a user-supplied public owner address. These are read-only lookups; they do not connect a wallet or request a signature.",
     steps: [
       "Select DevNet and enter the public mint address for inspection.",
@@ -85,6 +91,7 @@ const HELP_TOPICS = Object.freeze([
     id: "additional-mint",
     title: "Minting additional supply is authority-gated",
     intentFact: "intent.token-management",
+    evidenceRefs: ["solana-devnet-token-management.mjs","TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md"],
     answer: "The only currently implemented post-creation write is conditional additional minting for a verified Classic SPL mint on Solana DevNet. It is enabled only when the selected live signer is the mint's current mint authority. Other token-management writes are not available in this implementation.",
     steps: [
       "Inspect the mint again to read its current finalized authority and supply.",
@@ -99,6 +106,7 @@ const HELP_TOPICS = Object.freeze([
     id: "liquidity",
     title: "Simulation is not a live exchange",
     intentFact: "intent.liquidity",
+    evidenceRefs: ["liquidity-simulator.mjs","TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md"],
     answer: "The current liquidity tool is a local constant-product simulation using virtual reserves supplied by the user. It does not contact a DEX, create a pool, provide liquidity or execute a swap.",
     steps: [
       "Use the simulator only to explore modeled price impact and output.",
@@ -111,6 +119,7 @@ const HELP_TOPICS = Object.freeze([
     id: "fees-and-payments",
     title: "Network costs and service payments",
     intentFact: "intent.fees-and-payments",
+    evidenceRefs: ["pricing.mjs","README.md","TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md"],
     answer: "For a supported DevNet token transaction, the selected wallet pays the blockchain's required rent and network fee after the user approves the transaction. Mainnet and Testnet issuance are unavailable, so no transaction fee can be quoted for those modes. Token Studio checkout and paid service fulfilment are not connected in this implementation.",
     steps: [
       "Review the exact network fee, required rent and total wallet balance in the transaction review.",
@@ -124,6 +133,7 @@ const HELP_TOPICS = Object.freeze([
     id: "artwork-and-metadata",
     title: "Artwork and metadata availability",
     intentFact: "intent.artwork-and-metadata",
+    evidenceRefs: ["asset-compatibility.mjs","README.md","TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md"],
     answer: "This implementation accepts a user-supplied HTTPS metadata URI or no off-chain media. It does not upload, generate, host, pin or permanently publish artwork or metadata. Compatibility depends on the selected token standard and the available evidence.",
     steps: [
       "Use a metadata URI only when you control the resource and have checked that it is reachable.",
@@ -136,6 +146,7 @@ const HELP_TOPICS = Object.freeze([
     id: "possible-platform-defect",
     title: "Possible Token Studio technical problem",
     intentFact: "intent.possible-platform-defect",
+    evidenceRefs: ["TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md","README.md"],
     answer: "This may be a problem with Token Studio itself. I can help you identify the affected step and understand the error, but this preview has no connected internal technical-issue inbox. No ticket or report has been created or sent.",
     steps: [
       "Note the affected Token Studio feature and the selected network/mode.",
@@ -206,6 +217,7 @@ export function answerTokenStudioHelp(input) {
     answer: match.id === "network-status" ? buildNetworkStatusAnswer() : match.answer,
     steps: [...match.steps],
     kind: match.kind,
+    evidenceRefs: [...match.evidenceRefs],
     reasoning: {
       inferredFacts: [...reasoning.facts],
       firedRules: [...reasoning.firedRules]
