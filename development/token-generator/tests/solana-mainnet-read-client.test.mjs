@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSolanaMainnetReadClient } from "../solana-mainnet-read-client.mjs";
+import {
+  parseJsonWithBigInts,
+  stringifyJsonWithBigInts
+} from "@solana/rpc-spec-types";
 
 const WORKSPACE_ID = "abcdefghijklmnopqrstuv";
 const ORIGIN = "https://astrocrown.test";
-const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 const MAX_U64 = "18446744073709551615";
 
 function jsonResponse(body, status = 200) {
@@ -21,17 +25,17 @@ function mockMainnetFetch({
 } = {}) {
   const calls = [];
   const fetchImpl = async (url, options = {}) => {
-    const payload = JSON.parse(options.body);
+    const payload = parseJsonWithBigInts(options.body);
     calls.push({ url, options, payload });
     if (payload.method === "getGenesisHash") {
       if (identityStatus !== 200) {
-        return jsonResponse(JSON.stringify({
+        return jsonResponse(stringifyJsonWithBigInts({
           jsonrpc: "2.0",
           id: payload.id,
           error: { code: -32000, message: "Provider is not configured." }
         }), identityStatus);
       }
-      return jsonResponse(JSON.stringify({
+      return jsonResponse(stringifyJsonWithBigInts({
         jsonrpc: "2.0",
         id: payload.id,
         result: genesisHash
@@ -39,7 +43,7 @@ function mockMainnetFetch({
     }
     const value = onRead(payload);
     const response = { jsonrpc: "2.0", id: payload.id, ...value };
-    return jsonResponse(JSON.stringify(response));
+    return jsonResponse(stringifyJsonWithBigInts(response));
   };
   return { fetchImpl, calls };
 }
