@@ -33,11 +33,14 @@ import {
 } from "./asset-workspace.mjs";
 import { initializeSharedSiteHeader } from "./site-header.mjs";
 import {
+  archiveTokenStudioProject,
   deleteTokenStudioProject,
+  duplicateTokenStudioProject,
   exportTokenStudioBlueprint,
   getTokenStudioProject,
   listTokenStudioProjects,
   parseTokenStudioBlueprint,
+  restoreTokenStudioProject,
   saveTokenStudioProject,
   TOKEN_STUDIO_PROJECTS_STORAGE_KEY
 } from "./project-workspace.mjs";
@@ -110,6 +113,8 @@ const projectNameInput = document.querySelector("#project-name");
 const savedProjectsSelect = document.querySelector("#saved-projects");
 const openProjectButton = document.querySelector("#open-project-button");
 const deleteProjectButton = document.querySelector("#delete-project-button");
+const duplicateProjectButton = document.querySelector("#duplicate-project-button");
+const archiveProjectButton = document.querySelector("#archive-project-button");
 const exportProjectButton = document.querySelector("#export-project-button");
 const importProjectInput = document.querySelector("#import-project-input");
 const saveStatus = document.querySelector("#save-status");
@@ -1828,6 +1833,21 @@ function applyLocalSnapshot(snapshot, statusMessage) {
   setGuidedStep(3);
   saveStatus.textContent = statusMessage;
 }
+function updateProjectSelectionControls() {
+  let selectedProject = null;
+  try {
+    selectedProject = getTokenStudioProject(window.localStorage, savedProjectsSelect.value);
+  } catch {
+    // renderSavedProjects reports storage errors; keep destructive actions disabled here.
+  }
+  const hasSelection = Boolean(selectedProject);
+  openProjectButton.disabled = !hasSelection;
+  deleteProjectButton.disabled = !hasSelection;
+  duplicateProjectButton.disabled = !hasSelection;
+  archiveProjectButton.disabled = !hasSelection;
+  exportProjectButton.disabled = !hasSelection;
+  archiveProjectButton.textContent = selectedProject?.archivedAt ? "Restore selected" : "Archive selected";
+}
 function renderSavedProjects() {
   let projects;
   try {
@@ -1836,6 +1856,8 @@ function renderSavedProjects() {
     saveStatus.textContent = error instanceof Error ? error.message : "Saved local projects could not be read.";
     openProjectButton.disabled = true;
     deleteProjectButton.disabled = true;
+    duplicateProjectButton.disabled = true;
+    archiveProjectButton.disabled = true;
     exportProjectButton.disabled = true;
     return;
   }
@@ -1851,14 +1873,11 @@ function renderSavedProjects() {
   for (const project of projects) {
     const option = document.createElement("option");
     option.value = project.id;
-    option.textContent = project.name + " · " + new Date(project.updatedAt).toLocaleString();
+    option.textContent = (project.archivedAt ? "Archived · " : "") + project.name + " · " + new Date(project.updatedAt).toLocaleString();
     savedProjectsSelect.append(option);
   }
   savedProjectsSelect.value = activeLocalProjectId ?? "";
-  const hasSelection = Boolean(savedProjectsSelect.value);
-  openProjectButton.disabled = !hasSelection;
-  deleteProjectButton.disabled = !hasSelection;
-  exportProjectButton.disabled = !hasSelection;
+  updateProjectSelectionControls();
 }
 function renderSavedTokenAssets() {
   let assets;
@@ -2488,6 +2507,39 @@ function openSelectedProject() {
     saveStatus.textContent = error instanceof Error ? error.message : "The selected local project could not be opened.";
   }
 }
+function duplicateSelectedProject() {
+  const id = savedProjectsSelect.value;
+  if (!id) return;
+  try {
+    const project = duplicateTokenStudioProject(window.localStorage, id);
+    activeLocalProjectId = project.id;
+    applyLocalSnapshot(project.snapshot, "Duplicated “" + project.name + "”. The copy is an independent local draft; no token or wallet action occurred.");
+    projectNameInput.value = project.name;
+    renderSavedProjects();
+    saveStatus.textContent = "Duplicated the project as “" + project.name + "”. The new draft can be edited independently.";
+  } catch (error) {
+    saveStatus.textContent = error instanceof Error ? error.message : "The selected project could not be duplicated.";
+  }
+}
+function toggleSelectedProjectArchive() {
+  const id = savedProjectsSelect.value;
+  if (!id) return;
+  try {
+    const project = getTokenStudioProject(window.localStorage, id);
+    if (!project) throw new Error("The selected project no longer exists.");
+    const wasArchived = Boolean(project.archivedAt);
+    const changed = wasArchived
+      ? restoreTokenStudioProject(window.localStorage, id)
+      : archiveTokenStudioProject(window.localStorage, id);
+    if (!changed) throw new Error("The selected project archive state has already changed. Refresh the project list.");
+    renderSavedProjects();
+    saveStatus.textContent = wasArchived
+      ? "Restored “" + project.name + "” to active local projects. No deployed token or wallet was changed."
+      : "Archived “" + project.name + "”. It remains available in this browser and can be restored later. No deployed token or wallet was changed.";
+  } catch (error) {
+    saveStatus.textContent = error instanceof Error ? error.message : "The selected project archive state could not be changed.";
+  }
+}
 function deleteSelectedProject() {
   const id = savedProjectsSelect.value;
   if (!id) return;
@@ -2648,6 +2700,8 @@ newProjectButton.addEventListener("click", () => {
 });
 openProjectButton.addEventListener("click", openSelectedProject);
 deleteProjectButton.addEventListener("click", deleteSelectedProject);
+duplicateProjectButton.addEventListener("click", duplicateSelectedProject);
+archiveProjectButton.addEventListener("click", toggleSelectedProjectArchive);
 exportProjectButton.addEventListener("click", exportSelectedProject);
 importProjectInput.addEventListener("change", importLocalProject);
 inspectTokenAssetButton.addEventListener("click", inspectTokenAsset);
@@ -2692,12 +2746,7 @@ fields.metadataUri.addEventListener("input", () => {
   invalidatePreparedDevnetCreation("Metadata changed. Review the configuration and prepare a fresh transaction before signing.");
   render();
 });
-savedProjectsSelect.addEventListener("change", () => {
-  const hasSelection = Boolean(savedProjectsSelect.value);
-  openProjectButton.disabled = !hasSelection;
-  deleteProjectButton.disabled = !hasSelection;
-  exportProjectButton.disabled = !hasSelection;
-});
+savedProjectsSelect.addEventListener("change", updateProjectSelectionControls);
 initializeSharedSiteHeader();
 setGuidedStep(1);
 renderSavedProjects();
