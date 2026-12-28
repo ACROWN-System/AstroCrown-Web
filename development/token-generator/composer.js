@@ -2232,8 +2232,7 @@ async function submitAdditionalMint() {
       additionalMintStatus.dataset.tone = "error";
       additionalMintStatus.textContent = "The DevNet transaction finalized with an on-chain error. No additional supply from this transaction should be treated as created. The network fee may still have been charged. Signature: " + result.signature;
     } else if (result.status === "signed-not-submitted" && result.reason === "recovery-record-not-saved") {
-      additionalMintSubmissionLocked = false;
-      pendingDevnetAdditionalMint = null;
+      additionalMintSubmissionLocked = Boolean(pendingDevnetAdditionalMint);
       additionalMintStatus.dataset.tone = "error";
       additionalMintStatus.textContent = "The wallet signed the transaction, but the recovery record could not be safely saved. Token Studio did not broadcast it. Enable browser local storage and prepare a fresh quote before trying again. Signature: " + result.signature;
     } else {
