@@ -412,7 +412,11 @@ async function reconcilePendingDevnetAdditionalMint() {
   additionalMintRecoveryStatus.textContent = "Checking the saved signature, finalized mint instruction and recipient token account. This is read-only; no wallet prompt or transaction is sent.";
   try {
     const result = await inspectSolanaDevnetAdditionalMintSubmission(pendingDevnetAdditionalMint);
-    if (result.status === "verified") {
+    if (result.status === "not-submitted") {
+      clearPendingDevnetAdditionalMint();
+      additionalMintRecoveryStatus.dataset.tone = "success";
+      additionalMintRecoveryStatus.textContent = "The signed transaction was confirmed as never submitted to RPC. No on-chain mint occurred; select the live authority wallet and prepare a fresh review.";
+    } else if (result.status === "verified") {
       clearPendingDevnetAdditionalMint();
       additionalMintRecoveryStatus.dataset.tone = "success";
       additionalMintRecoveryStatus.textContent = "The finalized mint instruction and recipient account are verified. Additional supply: "
