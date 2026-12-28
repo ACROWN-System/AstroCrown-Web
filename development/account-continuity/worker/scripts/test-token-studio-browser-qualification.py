@@ -368,6 +368,13 @@ def main() -> int:
 
             response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
             assert response is not None and response.status == 200, "Token Studio did not load from the local Worker."
+            duplicate_ids = page.locator("[id]").evaluate_all(
+                "(elements) => { const ids = elements.map((element) => element.id); "
+                "const counts = new Map(); for (const id of ids) counts.set(id, (counts.get(id) || 0) + 1); "
+                "return [...counts.entries()].filter(([id, count]) => id && count > 1); }"
+            )
+            assert duplicate_ids == [], "Token Studio must not render duplicate element IDs: " + str(duplicate_ids)
+            record("Token Studio renders unique DOM IDs for its shared project and Asset Workspace controls.")
 
             # The required page-status acknowledgement uses a modal dialog.
             # The document behind it is inert until the user explicitly
@@ -592,19 +599,21 @@ def main() -> int:
             page.locator("#token-assets-workspace > summary").click()
             record("Mainnet Asset Workspace refuses to inspect a mint before successful explicit identity verification; no additional provider request is sent.")
 
-                        # Mainnet mint inspection remains behind the successful identity gate.
+            # Testnet is configuration-only; its Asset Workspace path must not
+            # silently fall through to DevNet or Mainnet.
+            page.locator('input[name="operating-mode"][value="testnet"]').check()
             page.locator("#token-assets-workspace > summary").click()
             page.locator("#asset-mint-address").fill(asset_mint_address)
-            mainnet_requests_before_asset = len(mainnet_gateway_requests)
+            mainnet_requests_before_testnet_asset = len(mainnet_gateway_requests)
             page.locator("#inspect-token-asset").click()
             assert page.locator("#asset-inspection-status").get_attribute("data-tone") == "warning"
-            assert "Verify Solana Mainnet Beta identity first" in page.locator("#asset-inspection-status").inner_text()
-            assert len(mainnet_gateway_requests) == mainnet_requests_before_asset, (
-                "Mainnet asset inspection must not call the gateway before a successful explicit identity check."
+            assert "Testnet mint inspection is not yet qualified" in page.locator("#asset-inspection-status").inner_text()
+            assert len(mainnet_gateway_requests) == mainnet_requests_before_testnet_asset, (
+                "Testnet asset inspection must not call the Mainnet gateway."
             )
             assert page.locator("#asset-inspection-result").is_hidden()
             page.locator("#token-assets-workspace > summary").click()
-            record("Mainnet Asset Workspace refuses to inspect a mint before successful explicit identity verification; no additional provider request is sent.")
+            record("Token Asset Workspace refuses unqualified Testnet inspection without falling through to DevNet or Mainnet RPC.");
 
             for expected_step in range(5, 2, -1):
                 page.locator("#guided-previous-step").click()
