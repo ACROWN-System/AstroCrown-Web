@@ -913,6 +913,11 @@ def main() -> int:
             assert rpc_methods == [], "Invalid local simulation input must not invoke blockchain RPC."
             record("The local simulator rejects invalid reserves and still performs no blockchain RPC.")
 
+            # Restore Mainnet after the explicit Testnet rejection case so the
+            # remaining pre-existing Mainnet-default and DevNet journeys are isolated.
+            page.locator('input[name="operating-mode"][value="mainnet"]').evaluate(
+                "(input) => { input.checked = true; input.dispatchEvent(new Event('change', { bubbles: true })); }"
+            )
             for expected_step in range(4, 7):
                 page.locator("#guided-next-step").click()
                 assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
@@ -920,7 +925,7 @@ def main() -> int:
             assert page.locator('input[name="operating-mode"][value="mainnet"]').is_checked()
             assert verify_button.is_disabled(), "DevNet identity verification must be disabled in Mainnet mode."
             assert rpc_methods == [], "Page load must not issue a blockchain RPC request."
-            record("Mainnet remains the configuration default and page load performs no blockchain RPC request.")
+            record("Mainnet is restored before the remaining default-mode checks; no blockchain RPC request occurs automatically.")
 
             for expected_step in range(5, 0, -1):
                 page.locator("#guided-previous-step").click()
