@@ -289,3 +289,9 @@ Each clean CI and manual staging build generates an ephemeral npm lockfile from 
 - [Solana Kit: sending transactions](https://www.solanakit.com/docs/guides/sending-transactions)
 - [Orca Whirlpools: executing a DevNet token swap](https://docs.orca.so/developers/sdks/trade)
 - [Raydium: DevNet quick start and liquidity notes](https://docs.raydium.io/quick-start)
+
+## Mainnet RPC client status
+
+An internal Solana Kit-based read-only Mainnet client now exists in `solana-mainnet-read-client.mjs`. Its public facade exposes only blockhash/height, account balance/info, fee/rent and transaction-status reads; each read first verifies the Mainnet identity through the authenticated Account Worker gateway. The raw RPC client is not exported, and the transport independently rejects methods outside the read-only allowlist. Response integers remain `bigint` through the browser-side Kit parser.
+
+This is an internal implementation foundation, **not a user-facing or operational Mainnet capability**. It is not initialized during page load and is not connected to the Asset Workspace UI. The private provider secret is still unconfigured, so the gateway fails closed and no live Mainnet provider result is claimed. Mainnet issuance, simulation, transaction submission, token management and liquidity remain unavailable.
