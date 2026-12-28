@@ -171,7 +171,9 @@ const HELP_TOPICS = Object.freeze([
     patterns: [
       /\b(bug|malfunction|incorrect behavior|wrong balance|wrong result|platform error|service failure|button does not work|page does not work)\b/,
       /\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b.{0,60}\b(not working|stopped working|incorrect|broken|crashed|error)\b/,
-      /\b(not working|stopped working|incorrect|broken|crashed|error)\b.{0,60}\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b/
+      /\b(not working|stopped working|incorrect|broken|crashed|error)\b.{0,60}\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b/,
+      /\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b.{0,80}\b(does not|doesn't|did not|didn't|cannot|can't|failed to|fails to)\b.{0,50}\b(show|display|load|save|open|respond|update|refresh|create|appear|work|list)\b/,
+      /\b(does not|doesn't|did not|didn't|cannot|can't|failed to|fails to)\b.{0,50}\b(show|display|load|save|open|respond|update|refresh|create|appear|work|list)\b.{0,80}\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b/
     ],
     answer: "This may be a problem with Token Studio itself. I can help you identify the affected step and understand the error, but this preview has no connected internal technical-issue inbox. No ticket or report has been created or sent.",
     steps: [
@@ -383,8 +385,8 @@ export function initializeTokenStudioHelp(root = document) {
 
   launcher.addEventListener("click", () => panel.hidden ? openPanel() : closePanel());
   closeButton.addEventListener("click", closePanel);
-  panel.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !panel.hidden) {
       event.preventDefault();
       closePanel();
     }
