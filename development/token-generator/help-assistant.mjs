@@ -89,10 +89,10 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "additional-mint",
-    title: "Minting additional supply is authority-gated",
+    title: "Token management availability and authority checks",
     intentFact: "intent.token-management",
     evidenceRefs: ["solana-devnet-token-management.mjs","TOKEN-STUDIO-ACCEPTANCE-CRITERIA.md"],
-    answer: "The only currently implemented post-creation write is conditional additional minting for a verified Classic SPL mint on Solana DevNet. It is enabled only when the selected live signer is the mint's current mint authority. Other token-management writes are not available in this implementation.",
+    answer: "The only currently implemented post-creation write is conditional add-supply minting for a verified Classic SPL mint on Solana DevNet. It is enabled only when the selected live signer is the mint's current mint authority. Burning, freezing/unfreezing, authority transfer and metadata updates are not available in this implementation.",
     steps: [
       "Inspect the mint again to read its current finalized authority and supply.",
       "Select the live signer that matches the current mint authority.",
