@@ -302,6 +302,15 @@ export function getTokenStudioProject(storage, id) {
   return readWorkspace(storage).projects.find((project) => project.id === id) ?? null;
 }
 
+export function assertTokenStudioDeploymentCapacity(storage, id) {
+  const project = getTokenStudioProject(storage, id);
+  if (!project) throw new Error("The saved project no longer exists; no wallet signature was requested.");
+  if (project.deployments.length >= MAX_PROJECT_DEPLOYMENTS) {
+    throw new Error("This project already has the maximum of 10 linked DevNet deployments. Duplicate it or create a new project before creating another token; no wallet signature was requested.");
+  }
+  return true;
+}
+
 export function saveTokenStudioProject(storage, input, options = {}) {
   if (!isRecord(input)) throw new TypeError("Project details are required.");
   const workspace = readWorkspace(storage);
