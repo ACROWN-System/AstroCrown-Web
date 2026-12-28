@@ -415,6 +415,24 @@ test("does not sign after mint authority or supply changes following quote", asy
   });
 });
 
+test("does not sign when the existing recipient balance changes after the quote", async () => {
+  const fixture = await makeFixture({ recipientExists: true });
+  fixture.setAccountValue(recipientAccount(fixture.recipient, { amount: "250001" }));
+  let signCalls = 0;
+  await assert.rejects(
+    executeSolanaDevnetAdditionalMint(fixture.prepared, {
+      verifyEndpoint: async () => IDENTITY,
+      fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, fixture.prepared.currentSupply) }),
+      signTransactionMessageWithSignersImpl: async () => { signCalls += 1; return {}; },
+      isAuthorized() { return true; },
+      onSigned() { return true; }
+    }),
+    /recipient token account identity, state or balance changed after review/
+  );
+  assert.equal(signCalls, 0);
+  assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+});
+
 test("does not sign when the wallet balance falls after the quote", async () => {
   const fixture = await makeFixture({ balanceValues: [10_000_000_000n, 0n] });
   let signCalls = 0;
