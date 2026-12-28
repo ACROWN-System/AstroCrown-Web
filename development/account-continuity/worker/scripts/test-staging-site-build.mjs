@@ -251,6 +251,8 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /price pending/i);
   const stagedTokenConfig = readPageStatusConfig(tokenGenerator);
   assert.equal(stagedTokenConfig.stagingNoticeVersion, "2026-12-01-public-staging-v4");
+  assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "devnet-additional-mint").state, "TEST_ONLY");
+
   assert.ok(tokenGenerator.includes('<meta name="astro-staging-ack-version" content="2026-12-01-public-staging-v4">'));
 
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "configure-token").state, "ENABLED");
@@ -292,6 +294,9 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.ok(tokenComposer.includes("prepareSolanaDevnetAdditionalMint"));
   assert.ok(tokenComposer.includes("inspectSolanaDevnetAdditionalMintSubmission"));
   assert.ok(tokenComposer.includes("validateAdditionalMintRecoveryRecord"));
+  assert.ok(solanaDevnetTokenManagement.includes("info.mintAuthority ?? info.authority"));
+  assert.ok(solanaDevnetTokenManagement.includes("matchesFinalizedAdditionalMintInstruction"));
+
   assert.ok(tokenComposer.includes("PENDING_DEVNET_ADDITIONAL_MINT_KEY"));
   const additionalMintRecoverySave = solanaDevnetTokenManagement.indexOf("persisted = onSigned(record)");
   const additionalMintBroadcast = solanaDevnetTokenManagement.indexOf("sendTransaction(wire");
