@@ -71,6 +71,7 @@ export async function verifySolanaMainnetEndpoint({
   fetchImpl = globalThis.fetch,
   origin = globalThis.location?.origin,
   timeoutMs = 10000,
+  signal,
 } = {}) {
   if (typeof workspaceId !== "string" || !WORKSPACE_ID_PATTERN.test(workspaceId)) {
     throw new TypeError("An active AstroCrown Account workspace is required for the Mainnet identity check.");
@@ -83,6 +84,17 @@ export async function verifySolanaMainnetEndpoint({
   }
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) {
     throw new RangeError("The Mainnet identity-check timeout must be between 100 and 30000 milliseconds.");
+  }
+  if (signal !== undefined && (
+    !signal ||
+    typeof signal.aborted !== "boolean" ||
+    typeof signal.addEventListener !== "function" ||
+    typeof signal.removeEventListener !== "function"
+  )) {
+    throw new TypeError("The Mainnet identity-check abort signal is invalid.");
+  }
+  if (signal?.aborted) {
+    throw new Error("Mainnet identity check cancelled.");
   }
 
   let gatewayUrl;
@@ -97,6 +109,8 @@ export async function verifySolanaMainnetEndpoint({
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const abortFromCaller = () => controller.abort();
+  signal?.addEventListener("abort", abortFromCaller, { once: true });
   let response;
   let raw;
   try {
@@ -138,6 +152,9 @@ export async function verifySolanaMainnetEndpoint({
     }
     raw = await readBoundedResponseBody(response, controller.signal);
   } catch (error) {
+    if (signal?.aborted) {
+      throw new Error("Mainnet identity check cancelled. No wallet or transaction action was attempted.");
+    }
     if (controller.signal.aborted) {
       throw new Error("Mainnet identity check timed out. No wallet or transaction action was attempted.");
     }
@@ -153,6 +170,7 @@ export async function verifySolanaMainnetEndpoint({
     throw new Error("AstroCrown's Mainnet gateway response could not be read.");
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener("abort", abortFromCaller);
   }
 
   let payload;
