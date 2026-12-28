@@ -201,6 +201,31 @@ test("deletes a project without disturbing other saved projects", () => {
   assert.deepEqual(listTokenStudioProjects(storage).map((project) => project.name), ["Second"]);
 });
 
+test("supports a zero-supply verified deployment without inventing a recipient token account", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Zero supply", snapshot: snapshot() }, {
+    createId: () => "project-identifier-zero-supply"
+  });
+  const record = recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({
+    supplyBaseUnits: "0",
+    associatedTokenAddress: null
+  }));
+  assert.equal(record.supplyBaseUnits, "0");
+  assert.equal(record.associatedTokenAddress, null);
+});
+
+test("legacy project records without deployment metadata remain readable", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Legacy no deployments", snapshot: snapshot() }, {
+    createId: () => "project-identifier-legacy-deploy"
+  });
+  const workspace = JSON.parse(storage.getItem(TOKEN_STUDIO_PROJECTS_STORAGE_KEY));
+  delete workspace.projects[0].deployments;
+  storage.setItem(TOKEN_STUDIO_PROJECTS_STORAGE_KEY, JSON.stringify(workspace));
+  assert.deepEqual(getTokenStudioProject(storage, project.id).deployments, []);
+  assert.equal(listTokenStudioProjects(storage)[0].deploymentCount, 0);
+});
+
 test("duplicates a project into an independent active draft with collision-safe names", () => {
   const storage = new MemoryStorage();
   const original = saveTokenStudioProject(storage, { name: "Community token", snapshot: snapshot() }, {
