@@ -677,6 +677,52 @@ def main() -> int:
             assert rpc_methods == [], "Local project save/import/export must not invoke blockchain RPC."
             record("Named Token Studio projects survive reload, remain separate, and export/import as portable validated blueprints without blockchain RPC.")
 
+            # Duplicate a saved project, then archive and restore the duplicate.
+            # These are browser-local record operations only; they must not call
+            # Solana RPC, connect a wallet or request a signature.
+            project_select.select_option(first_project_id)
+            page.locator("#duplicate-project-button").click()
+            page.wait_for_function(
+                "() => document.querySelectorAll('#saved-projects option').length === 5",
+                timeout=10000,
+            )
+            duplicate_project_id = project_select.input_value()
+            assert duplicate_project_id and duplicate_project_id != first_project_id
+            assert project_select.locator("option:checked").inner_text().startswith(
+                "Browser qualification project copy"
+            )
+            assert page.locator("#project-name").input_value() == "Browser qualification project copy"
+            assert page.locator("#token-name").input_value() == "Example Token"
+            assert page.locator("#save-status").inner_text().startswith("Duplicated the project")
+            page.locator("#archive-project-button").click()
+            assert page.locator("#archive-project-button").inner_text() == "Restore selected"
+            assert page.locator("#save-status").inner_text().startswith("Archived")
+            archived_option = project_select.locator("option:checked").inner_text()
+            assert archived_option.startswith("Archived · Browser qualification project copy")
+
+            # Archived records remain in the list across reloads and expose the
+            # restore action; restoring clears the archived marker.
+            page.reload()
+            page.locator("#project-workspace > summary").click()
+            project_select = page.locator("#saved-projects")
+            assert project_select.locator("option").count() == 5
+            project_select.select_option(duplicate_project_id)
+            assert page.locator("#archive-project-button").inner_text() == "Restore selected"
+            assert project_select.locator("option:checked").inner_text().startswith(
+                "Archived · Browser qualification project copy"
+            )
+            page.locator("#archive-project-button").click()
+            assert page.locator("#save-status").inner_text().startswith("Restored")
+            project_select.select_option(duplicate_project_id)
+            assert page.locator("#archive-project-button").inner_text() == "Archive selected"
+            assert project_select.locator("option:checked").inner_text().startswith(
+                "Browser qualification project copy"
+            )
+            assert rpc_methods == [], "Duplicate/archive/restore must not invoke blockchain RPC."
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            record("Local project duplication creates an independent active copy; archive/restore survives reload and causes no wallet or blockchain activity.")
+
             page.locator("#advanced-tools > summary").click()
             simulator = page.locator("#liquidity-simulation-result")
             page.locator("#sim-asset-a-symbol").fill("TEST-A")
