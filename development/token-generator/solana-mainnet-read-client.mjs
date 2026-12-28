@@ -7,12 +7,14 @@ import {
   SOLANA_MAINNET_RPC_PATH,
   verifySolanaMainnetEndpoint
 } from "./solana-mainnet-rpc.mjs";
+import { isValidSolanaPublicKey } from "./solana-token-config.mjs";
 
 const DEFAULT_TIMEOUT_MS = 12_000;
 const MAX_TIMEOUT_MS = 30_000;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const WORKSPACE_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const BASE58_PATTERN = /^[1-9A-HJ-NP-Za-km-z]+$/;
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const ALLOWED_METHODS = new Set([
   "getLatestBlockhash",
   "getMinimumBalanceForRentExemption",
@@ -42,22 +44,36 @@ function requireAbortSignal(signal) {
   return signal;
 }
 
+function decodedBase58ByteLength(value) {
+  if (typeof value !== "string" || !BASE58_PATTERN.test(value)) return null;
+  let decoded = 0n;
+  for (const character of value) {
+    const digit = BASE58_ALPHABET.indexOf(character);
+    if (digit < 0) return null;
+    decoded = decoded * 58n + BigInt(digit);
+  }
+  let decodedBytes = 0;
+  while (decoded > 0n) {
+    decoded >>= 8n;
+    decodedBytes += 1;
+  }
+  let leadingZeroBytes = 0;
+  while (leadingZeroBytes < value.length && value[leadingZeroBytes] === "1") {
+    leadingZeroBytes += 1;
+  }
+  return leadingZeroBytes + decodedBytes;
+}
+
 function requirePublicAddress(address) {
-  if (typeof address !== "string" ||
-      address.length < 32 ||
-      address.length > 44 ||
-      !BASE58_PATTERN.test(address)) {
-    throw new TypeError("A valid public Solana address is required.");
+  if (!isValidSolanaPublicKey(address)) {
+    throw new TypeError("A valid 32-byte public Solana address is required.");
   }
   return address;
 }
 
 function requireSignature(signature) {
-  if (typeof signature !== "string" ||
-      signature.length < 87 ||
-      signature.length > 88 ||
-      !BASE58_PATTERN.test(signature)) {
-    throw new TypeError("A valid base58 Solana transaction signature is required.");
+  if (decodedBase58ByteLength(signature) !== 64) {
+    throw new TypeError("A valid 64-byte base58 Solana transaction signature is required.");
   }
   return signature;
 }
@@ -282,7 +298,8 @@ export function createSolanaMainnetReadClient({
     const result = await verifySolanaMainnetEndpoint({
       workspaceId,
       fetchImpl,
-      origin: parsedOrigin.origin
+      origin: parsedOrigin.origin,
+      signal
     });
     if (signal?.aborted) throw new Error("The Mainnet RPC read was cancelled.");
     if (result?.verified !== true ||
