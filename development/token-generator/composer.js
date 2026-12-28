@@ -701,7 +701,9 @@ async function prepareDevnetToken() {
     || !supportsLegacySolanaTransactions(session.wallet, session.account, "solana:devnet")
     || currentMode() !== "devnet" || !devnetIdentityVerified) return;
   restorePendingDevnetIssuance();
-  if (devnetSubmissionLocked || pendingDevnetIssuance
+  restorePendingDevnetAdditionalMint();
+  if (devnetCreationInProgress || additionalMintInProgress
+    || devnetSubmissionLocked || pendingDevnetIssuance
     || additionalMintSubmissionLocked || pendingDevnetAdditionalMint) {
     devnetCreationStatus.dataset.tone = "warning";
     devnetCreationStatus.textContent = "A DevNet token transaction is awaiting reconciliation. Do not create another token or additional supply until the saved signature has been verified.";
@@ -777,6 +779,7 @@ async function createDevnetToken() {
     return;
   }
   devnetCreationInProgress = true;
+  renderAdditionalMintManagementGate();
   createDevnetTokenButton.disabled = true;
   prepareDevnetTokenButton.disabled = true;
   devnetCreationStatus.dataset.tone = "warning";
@@ -888,6 +891,7 @@ async function createDevnetToken() {
     }
   } finally {
     devnetCreationInProgress = false;
+    renderAdditionalMintManagementGate();
     if (devnetSubmissionLocked) {
       prepareDevnetTokenButton.disabled = true;
       createDevnetTokenButton.disabled = true;
@@ -2144,6 +2148,8 @@ async function submitAdditionalMint() {
     return;
   }
   additionalMintInProgress = true;
+  renderDevnetIssuanceGate();
+  renderAdditionalMintManagementGate();
   confirmAdditionalMintButton.disabled = true;
   prepareAdditionalMintButton.disabled = true;
   additionalMintStatus.dataset.tone = "warning";
@@ -2220,6 +2226,7 @@ async function submitAdditionalMint() {
     }
   } finally {
     additionalMintInProgress = false;
+    renderDevnetIssuanceGate();
     renderAdditionalMintRecovery();
     renderAdditionalMintManagementGate();
     renderDevnetIssuanceGate();
