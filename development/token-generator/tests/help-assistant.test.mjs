@@ -50,6 +50,12 @@ test("symbolic inference is bounded and returns no intent for unknown input", ()
   assert.ok(oversized.facts.length <= 64);
 });
 
+test("a fixed-supply initial mint is not confused with additional minting", () => {
+  const answer = answerTokenStudioHelp("How do I mint a token with a fixed supply?");
+  assert.equal(answer.topic, "create-devnet-token");
+  assert.match(answer.answer, /Classic SPL fungible token/i);
+});
+
 test("initial mint-token phrasing selects creation rather than additional-supply management", () => {
   const answer = answerTokenStudioHelp("How do I mint a token on DevNet?");
   assert.equal(answer.topic, "create-devnet-token");
