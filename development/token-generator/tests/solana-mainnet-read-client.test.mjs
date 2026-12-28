@@ -182,4 +182,9 @@ test("Mainnet account, fee, block and signature reads use only the gateway allow
     ].includes(call.payload.method)));
   const accountRequest = mock.calls.find((call) => call.payload.method === "getAccountInfo");
   assert.equal(accountRequest.payload.params[1].encoding, "base64");
+  const signatureRequest = mock.calls.find((call) => call.payload.method === "getSignatureStatuses");
+  assert.deepEqual(signatureRequest.payload.params[1], {
+    commitment: "confirmed",
+    searchTransactionHistory: false
+  });
 });
