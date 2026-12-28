@@ -398,6 +398,23 @@ test("does not broadcast if the recovery record cannot be saved", async () => {
   assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
 });
 
+test("marks a signed transaction as not-submitted when the initial recovery write fails before broadcast", async () => {
+  const fixture = await makeFixture();
+  let marker = null;
+  const result = await executeSolanaDevnetAdditionalMint(fixture.prepared, {
+    verifyEndpoint: async () => IDENTITY,
+    fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, fixture.prepared.currentSupply) }),
+    signTransactionMessageWithSignersImpl: async () => ({ syntheticSignedTransaction: true }),
+    getSignatureFromTransactionImpl: () => SIGNATURE,
+    onSigned() { return false; },
+    onNotSubmitted(record) { marker = record; return true; },
+    isAuthorized() { return true; }
+  });
+  assert.equal(result.status, "not-submitted");
+  assert.equal(marker.submissionDisposition, "not-submitted");
+  assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+});
+
 test("marks a signed transaction as known-not-submitted when the live session changes before broadcast", async () => {
   const fixture = await makeFixture();
   let savedRecord = null;
