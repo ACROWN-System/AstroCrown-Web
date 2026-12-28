@@ -152,10 +152,16 @@ test("Mainnet account, fee, block and signature reads use only the gateway allow
           lastValidBlockHeight: 400n
         } } };
       }
-      if (payload.method === "getFeeForMessage") return { result: 500n };
+      if (payload.method === "getFeeForMessage") return {
+        result: { context: { slot: 13n }, value: 500n }
+      };
       if (payload.method === "getBlockHeight") return { result: 401n };
-      if (payload.method === "getAccountInfo") return { result: null };
-      if (payload.method === "getSignatureStatuses") return { result: [null] };
+      if (payload.method === "getAccountInfo") return {
+        result: { context: { slot: 14n }, value: null }
+      };
+      if (payload.method === "getSignatureStatuses") return {
+        result: { context: { slot: 15n }, value: [null] }
+      };
       return { result: null };
     }
   });
@@ -168,10 +174,13 @@ test("Mainnet account, fee, block and signature reads use only the gateway allow
   const statuses = await client.getSignatureStatuses(["1".repeat(88)]);
 
   assert.equal(blockhash.value.lastValidBlockHeight, 400n);
-  assert.equal(fee, 500n);
+  assert.equal(fee.value, 500n);
+  assert.equal(fee.context.slot, 13n);
   assert.equal(height, 401n);
-  assert.equal(account, null);
-  assert.deepEqual(statuses, [null]);
+  assert.equal(account.value, null);
+  assert.equal(account.context.slot, 14n);
+  assert.deepEqual(statuses.value, [null]);
+  assert.equal(statuses.context.slot, 15n);
   assert.ok(mock.calls.filter((call) => call.payload.method !== "getGenesisHash")
     .every((call) => [
       "getLatestBlockhash",
