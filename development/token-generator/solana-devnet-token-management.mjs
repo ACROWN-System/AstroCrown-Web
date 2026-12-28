@@ -342,12 +342,16 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
       const accountData = ataNow.value.data;
       const data = accountData?.parsed;
       const info = data?.info;
-      if (ataNow.value.owner !== TOKEN_PROGRAM_ADDRESS || accountData?.program !== "spl-token"
-        || data?.type !== "account" || info?.mint !== prepared.mintAddress
-        || info?.owner !== prepared.recipientAddress || info?.state !== "initialized"
-        || info.tokenAmount?.decimals !== prepared.decimals) {
+      const liveRecipientAmount = info?.tokenAmount?.amount;
+      if (ataNow.value.owner !== TOKEN_PROGRAM_ADDRESS || ataNow.value.executable !== false
+        || accountData?.program !== "spl-token" || data?.type !== "account"
+        || info?.mint !== prepared.mintAddress || info?.owner !== prepared.recipientAddress
+        || info?.state !== "initialized" || info.tokenAmount?.decimals !== prepared.decimals
+        || typeof liveRecipientAmount !== "string" || !/^\\d{1,20}$/u.test(liveRecipientAmount)
+        || BigInt(liveRecipientAmount) > U64_MAX
+        || BigInt(liveRecipientAmount) !== prepared.currentRecipientBalance) {
         prepared.status = "invalidated";
-        throw new Error("The recipient token account no longer matches the reviewed initialized account.");
+        throw new Error("The recipient token account identity, state or balance changed after review. Inspect the account and prepare a fresh quote.");
       }
     }
     if (!isAuthorized({ requireRecoveryRecord: false })) {
