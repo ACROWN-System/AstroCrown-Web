@@ -736,7 +736,7 @@
 
     <details class="project-workspace" id="token-assets-workspace">
       <summary>Token Asset Workspace · Read-only DevNet and Mainnet Beta (provider-gated)</summary>
-      <p class="candidate-note">Inspect an existing Classic SPL token. DevNet mint and metadata inspection is qualified. Mainnet mint inspection uses the authenticated Account gateway and requires you to verify Mainnet identity first; it remains unavailable until the private provider endpoint is configured. Both paths are read-only: no wallet connection, signature, or token change is requested. Mainnet owner-balance lookup is not yet enabled.</p>
+      <p class="candidate-note">Inspect an existing Classic SPL token created in Token Studio or elsewhere. DevNet inspection verifies the fixed DevNet identity; Mainnet inspection requires a successful explicit Mainnet identity check and the current authenticated Account workspace, then uses the private read-only gateway. Mainnet remains provider-gated until its private endpoint is configured and qualified. Both paths are read-only: no wallet connection, signature, transaction or token change is requested. Mainnet owner-balance lookup is not yet enabled.</p>
       <div class="fields-two">
         <div class="field">
           <label for="asset-mint-address">Solana mint address for the selected network</label>
@@ -757,50 +757,6 @@
         <input id="import-token-assets" type="file" accept="application/json,.json" aria-label="Import a Token Studio asset-reference list">
       </div>
       <p class="status" id="asset-inspection-status" data-tone="neutral" role="status" aria-live="polite">Choose DevNet or Mainnet in Step 1 and explicitly inspect a public mint. No chain request runs automatically.</p>
-      <section id="asset-inspection-result" class="transaction-review" hidden aria-labelledby="asset-inspection-title">
-        <h3 id="asset-inspection-title">Verified on-chain token information</h3>
-        <div class="review-grid">
-          <div class="review-item"><small>Network</small><strong id="asset-network">—</strong></div>
-          <div class="review-item"><small>Mint address</small><strong id="asset-mint">—</strong></div>
-          <div class="review-item"><small>Token program</small><strong id="asset-program">—</strong></div>
-          <div class="review-item"><small>Total supply</small><strong id="asset-supply">—</strong></div>
-          <div class="review-item"><small>Decimals</small><strong id="asset-decimals">—</strong></div>
-          <div class="review-item"><small>Mint authority</small><strong id="asset-mint-authority">—</strong></div>
-          <div class="review-item"><small>Freeze authority</small><strong id="asset-freeze-authority">—</strong></div>
-          <div class="review-item"><small>Metadata status</small><strong id="asset-metadata-status">—</strong></div>
-          <div class="review-item"><small>Token name</small><strong id="asset-name">—</strong></div>
-          <div class="review-item"><small>Token symbol</small><strong id="asset-symbol">—</strong></div>
-          <div class="review-item"><small>Metadata update authority</small><strong id="asset-update-authority">—</strong></div>
-          <div class="review-item"><small>Metadata mutable</small><strong id="asset-mutable">—</strong></div>
-          <div class="review-item"><small>Observed slot</small><strong id="asset-slot">—</strong></div>
-          <div class="review-item"><small>Read time</small><strong id="asset-checked-at">—</strong></div>
-        </div>
-        <p class="candidate-note" id="asset-metadata-uri"></p>
-        <section class="asset-balance-lookup" aria-labelledby="asset-balance-title">
-          <h4 id="asset-balance-title">Check a public DevNet address's token balance</h4>
-          <p class="candidate-note">This lookup is currently DevNet-only. Enter any public Solana DevNet owner address to check its balance of this verified mint. Public address entry does not prove you control that address. This is a read-only lookup: no wallet connection, signature or transaction is requested.</p>
-      <summary>Token Asset Workspace · Read-only Solana DevNet</summary>
-      <p class="candidate-note">Inspect a Classic SPL token you created in Token Studio or elsewhere. Token Studio verifies the fixed Solana DevNet identity, then reads the public mint, supply, decimals, authorities and Metaplex metadata. This does not connect a wallet, sign, or change the token.</p>
-      <div class="fields-two">
-        <div class="field">
-          <label for="asset-mint-address">Solana DevNet mint address</label>
-          <input id="asset-mint-address" type="text" maxlength="44" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Paste a public mint address">
-        </div>
-        <div class="field">
-          <label for="saved-token-assets">Saved mint references in this browser</label>
-          <select id="saved-token-assets"><option value="">No saved token references</option></select>
-        </div>
-      </div>
-      <div class="project-actions">
-        <button class="button" type="button" id="inspect-token-asset">Inspect on Solana DevNet</button>
-        <button class="button secondary" type="button" id="save-token-asset" disabled>Save mint reference</button>
-        <button class="button secondary" type="button" id="open-token-asset" disabled>Load selected reference</button>
-        <button class="button secondary" type="button" id="delete-token-asset" disabled>Remove selected reference</button>
-        <button class="button secondary" type="button" id="export-token-assets" disabled>Export reference list</button>
-        <label class="button secondary" for="import-token-assets">Import reference list</label>
-        <input id="import-token-assets" type="file" accept="application/json,.json" aria-label="Import a Token Studio asset-reference list">
-      </div>
-      <p class="status" id="asset-inspection-status" data-tone="neutral" role="status" aria-live="polite">No asset inspection has been requested. No chain request runs automatically.</p>
       <section id="asset-inspection-result" class="transaction-review" hidden aria-labelledby="asset-inspection-title">
         <h3 id="asset-inspection-title">Verified on-chain token information</h3>
         <div class="review-grid">
