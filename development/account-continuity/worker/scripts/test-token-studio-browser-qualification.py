@@ -601,7 +601,9 @@ def main() -> int:
 
             # Testnet is configuration-only; its Asset Workspace path must not
             # silently fall through to DevNet or Mainnet.
-            page.locator('input[name="operating-mode"][value="testnet"]').check()
+            page.locator('input[name="operating-mode"][value="testnet"]').evaluate(
+                "(input) => { input.checked = true; input.dispatchEvent(new Event('change', { bubbles: true })); }"
+            )
             page.locator("#token-assets-workspace > summary").click()
             page.locator("#asset-mint-address").fill(asset_mint_address)
             mainnet_requests_before_testnet_asset = len(mainnet_gateway_requests)
