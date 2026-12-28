@@ -1,0 +1,181 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createSolanaMainnetReadClient } from "../solana-mainnet-read-client.mjs";
+
+const WORKSPACE_ID = "abcdefghijklmnopqrstuv";
+const ORIGIN = "https://astrocrown.test";
+const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+const MAX_U64 = "18446744073709551615";
+
+function jsonResponse(body, status = 200) {
+  return new Response(body, {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8" }
+  });
+}
+
+function mockMainnetFetch({
+  genesisHash = MAINNET_GENESIS_HASH,
+  onRead = () => ({ result: null }),
+  identityStatus = 200
+} = {}) {
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    const payload = JSON.parse(options.body);
+    calls.push({ url, options, payload });
+    if (payload.method === "getGenesisHash") {
+      if (identityStatus !== 200) {
+        return jsonResponse(JSON.stringify({
+          jsonrpc: "2.0",
+          id: payload.id,
+          error: { code: -32000, message: "Provider is not configured." }
+        }), identityStatus);
+      }
+      return jsonResponse(JSON.stringify({
+        jsonrpc: "2.0",
+        id: payload.id,
+        result: genesisHash
+      }));
+    }
+    const value = onRead(payload);
+    const response = { jsonrpc: "2.0", id: payload.id, ...value };
+    return jsonResponse(JSON.stringify(response));
+  };
+  return { fetchImpl, calls };
+}
+
+function createClient(fetchImpl) {
+  return createSolanaMainnetReadClient({
+    workspaceId: WORKSPACE_ID,
+    fetchImpl,
+    origin: ORIGIN,
+    timeoutMs: 3000
+  });
+}
+
+test("Mainnet read client verifies network identity before every read", async () => {
+  const mock = mockMainnetFetch({
+    onRead: () => ({ result: { context: { slot: 9 }, value: 1234 } })
+  });
+  const client = createClient(mock.fetchImpl);
+  const result = await client.getBalance("11111111111111111111111111111111");
+
+  assert.equal(result.value, 1234n);
+  assert.deepEqual(mock.calls.map((call) => call.payload.method), [
+    "getGenesisHash",
+    "getBalance"
+  ]);
+  assert.ok(mock.calls.every((call) => call.url ===
+    `${ORIGIN}/w/${WORKSPACE_ID}/api/token-studio/solana/mainnet-rpc`));
+});
+
+test("Mainnet balance and rent reads preserve u64 values as BigInt", async () => {
+  const mock = mockMainnetFetch({
+    onRead: (payload) => payload.method === "getBalance"
+      ? { result: { context: { slot: 123n }, value: BigInt(MAX_U64) } }
+      : { result: BigInt(MAX_U64) }
+  });
+  const client = createClient(mock.fetchImpl);
+  const balance = await client.getBalance("11111111111111111111111111111111");
+  const rent = await client.getMinimumBalanceForRentExemption(82);
+
+  assert.equal(balance.value, BigInt(MAX_U64));
+  assert.equal(balance.context.slot, 123n);
+  assert.equal(rent, BigInt(MAX_U64));
+});
+
+test("read transport is same-origin, credentialed, non-redirecting and no-store", async () => {
+  const mock = mockMainnetFetch({
+    onRead: () => ({ result: { context: { slot: 1 }, value: 7 } })
+  });
+  const client = createClient(mock.fetchImpl);
+  await client.getBalance("11111111111111111111111111111111");
+
+  const readCall = mock.calls.find((call) => call.payload.method === "getBalance");
+  assert.equal(readCall.options.method, "POST");
+  assert.equal(readCall.options.credentials, "same-origin");
+  assert.equal(readCall.options.redirect, "error");
+  assert.equal(readCall.options.cache, "no-store");
+  assert.equal(readCall.options.headers["Content-Type"], "application/json");
+});
+
+test("read-only facade does not expose transaction or generic RPC methods", () => {
+  const mock = mockMainnetFetch();
+  const client = createClient(mock.fetchImpl);
+  assert.equal("sendTransaction" in client, false);
+  assert.equal("simulateTransaction" in client, false);
+  assert.equal("request" in client, false);
+  assert.equal(Object.isFrozen(client), true);
+});
+
+test("wrong network identity fails closed before the requested read", async () => {
+  const mock = mockMainnetFetch({ genesisHash: "not-mainnet" });
+  const client = createClient(mock.fetchImpl);
+  await assert.rejects(
+    client.getBalance("11111111111111111111111111111111"),
+    /Mainnet identity|network identity|genesis/i
+  );
+  assert.deepEqual(mock.calls.map((call) => call.payload.method), ["getGenesisHash"]);
+});
+
+test("an unconfigured provider does not fall back to a public RPC", async () => {
+  const mock = mockMainnetFetch({ identityStatus: 503 });
+  const client = createClient(mock.fetchImpl);
+  await assert.rejects(
+    client.getBalance("11111111111111111111111111111111"),
+    /Mainnet identity|gateway|provider|503/i
+  );
+  assert.equal(mock.calls.length, 1);
+  assert.match(mock.calls[0].url, /astrocrown\.test/);
+});
+
+test("Mainnet read facade validates commitments, account sizes and method inputs", async () => {
+  const mock = mockMainnetFetch();
+  const client = createClient(mock.fetchImpl);
+  assert.throws(() => client.getBlockHeight({ commitment: "processed" }), /commitment/i);
+  assert.throws(() => client.getMinimumBalanceForRentExemption(Number.MAX_SAFE_INTEGER + 1), /range/i);
+  assert.throws(() => client.getFeeForMessage("not base64"), /base64/i);
+  assert.throws(() => client.getSignatureStatuses([], {}), /signatures/i);
+  assert.equal(mock.calls.length, 0);
+});
+
+test("Mainnet account, fee, block and signature reads use only the gateway allowlist", async () => {
+  const mock = mockMainnetFetch({
+    onRead: (payload) => {
+      if (payload.method === "getLatestBlockhash") {
+        return { result: { context: { slot: 12 }, value: {
+          blockhash: "11111111111111111111111111111111",
+          lastValidBlockHeight: 400n
+        } } };
+      }
+      if (payload.method === "getFeeForMessage") return { result: 500n };
+      if (payload.method === "getBlockHeight") return { result: 401n };
+      if (payload.method === "getAccountInfo") return { result: null };
+      if (payload.method === "getSignatureStatuses") return { result: [null] };
+      return { result: null };
+    }
+  });
+  const client = createClient(mock.fetchImpl);
+
+  const blockhash = await client.getLatestBlockhash();
+  const fee = await client.getFeeForMessage("AQID");
+  const height = await client.getBlockHeight();
+  const account = await client.getAccountInfo("11111111111111111111111111111111");
+  const statuses = await client.getSignatureStatuses(["1".repeat(88)]);
+
+  assert.equal(blockhash.value.lastValidBlockHeight, 400n);
+  assert.equal(fee, 500n);
+  assert.equal(height, 401n);
+  assert.equal(account, null);
+  assert.deepEqual(statuses, [null]);
+  assert.ok(mock.calls.filter((call) => call.payload.method !== "getGenesisHash")
+    .every((call) => [
+      "getLatestBlockhash",
+      "getFeeForMessage",
+      "getBlockHeight",
+      "getAccountInfo",
+      "getSignatureStatuses"
+    ].includes(call.payload.method)));
+  const accountRequest = mock.calls.find((call) => call.payload.method === "getAccountInfo");
+  assert.equal(accountRequest.payload.params[1].encoding, "base64");
+});
