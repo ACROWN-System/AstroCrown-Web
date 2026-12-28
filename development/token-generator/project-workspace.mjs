@@ -62,13 +62,16 @@ function validateDeployment(value) {
   const publicAddressFields = [
     "transactionSigner",
     "recipientAddress",
-    "metadataAddress",
-    "associatedTokenAddress"
+    "metadataAddress"
   ];
   for (const field of publicAddressFields) {
     if (!isValidSolanaPublicKey(value[field])) {
       throw new Error("The verified deployment contains an invalid public address: " + field + ".");
     }
+  }
+  if (value.supplyBaseUnits === "0" ? value.associatedTokenAddress !== null
+    : !isValidSolanaPublicKey(value.associatedTokenAddress)) {
+    throw new Error("The verified deployment contains an invalid recipient token-account reference.");
   }
   for (const field of ["mintAuthorityAddress", "freezeAuthorityAddress"]) {
     if (value[field] !== null && !isValidSolanaPublicKey(value[field])) {
