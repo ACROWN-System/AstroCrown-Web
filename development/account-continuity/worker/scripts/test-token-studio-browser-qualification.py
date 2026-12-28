@@ -772,6 +772,10 @@ def main() -> int:
             assert "1 DevNet deployment reference" in project_select.locator("option:checked").inner_text(), (
                 "Archiving, restoring or duplicating another project must not remove the original deployment link."
             )
+            # Return the selector to the project that remains open in the form;
+            # selecting a different option alone does not load that project's draft.
+            project_select.select_option(duplicate_project_id)
+            assert project_select.input_value() == duplicate_project_id
             assert rpc_methods == []
             record("Local project duplication creates an independent active copy without inheriting deployed-token links; archive/restore preserves the original link across reload and causes no wallet or blockchain activity.")
 
