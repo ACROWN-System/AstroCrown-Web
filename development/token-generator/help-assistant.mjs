@@ -169,8 +169,9 @@ const HELP_TOPICS = Object.freeze([
     priority: 11,
     title: "Possible Token Studio technical problem",
     patterns: [
-      /\b(bug|malfunction|crash|broken|incorrect behavior|wrong balance|wrong result|platform error|service failure|button does not work|page does not work)\b/,
-      /\b(token studio|this page|the interface)\b.*\b(not working|stopped working|incorrect|broken|error)\b/
+      /\b(bug|malfunction|incorrect behavior|wrong balance|wrong result|platform error|service failure|button does not work|page does not work)\b/,
+      /\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b.{0,60}\b(not working|stopped working|incorrect|broken|crashed|error)\b/,
+      /\b(not working|stopped working|incorrect|broken|crashed|error)\b.{0,60}\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b/
     ],
     answer: "This may be a problem with Token Studio itself. I can help you identify the affected step and understand the error, but this preview has no connected internal technical-issue inbox. No ticket or report has been created or sent.",
     steps: [
