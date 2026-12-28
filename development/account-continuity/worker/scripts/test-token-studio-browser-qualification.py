@@ -713,7 +713,7 @@ def main() -> int:
             page.locator("#project-workspace > summary").click()
             project_select = page.locator("#saved-projects")
             project_select.select_option(first_project_id)
-            assert "1 verified DevNet token" in project_select.locator("option:checked").inner_text(), (
+            assert "1 DevNet deployment reference" in project_select.locator("option:checked").inner_text(), (
                 "A previously verified deployment reference must remain visible in its originating project."
             )
 
