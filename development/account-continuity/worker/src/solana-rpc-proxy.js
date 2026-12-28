@@ -198,7 +198,6 @@ function scanJsonValueEnd(source, start) {
       }
       expectedClosers.push(character === "{" ? "}" : "]");
     } else if (character === "}" || character === "]") {
-    } else if (character === "}" || character === "]") {
       if (expectedClosers.pop() !== character) {
         throw new Error("The JSON value has mismatched delimiters.");
       }
