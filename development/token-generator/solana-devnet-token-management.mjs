@@ -548,6 +548,10 @@ export function validateAdditionalMintRecoveryRecord(record) {
     || !Number.isInteger(record.decimals) || record.decimals < 0 || record.decimals > 255) {
     throw new Error("The saved additional-mint recovery record is invalid. Keep management locked and inspect the signature manually.");
   }
+  if (record.submissionDisposition !== undefined
+    && record.submissionDisposition !== "not-submitted") {
+    throw new Error("The saved additional-mint recovery disposition is invalid. Keep management locked.");
+  }
   const currentSupply = BigInt(record.currentSupply);
   const additionalSupply = BigInt(record.additionalSupply);
   const expectedSupply = BigInt(record.expectedSupply);
