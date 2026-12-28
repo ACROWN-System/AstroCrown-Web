@@ -50,6 +50,24 @@ test("symbolic inference is bounded and returns no intent for unknown input", ()
   assert.ok(oversized.facts.length <= 64);
 });
 
+test("initial mint-token phrasing selects creation rather than additional-supply management", () => {
+  const answer = answerTokenStudioHelp("How do I mint a token on DevNet?");
+  assert.equal(answer.topic, "create-devnet-token");
+});
+
+test("add-supply phrasing selects the authority-gated management flow", () => {
+  const answer = answerTokenStudioHelp("Can I add supply on DevNet?");
+  assert.equal(answer.topic, "additional-mint");
+  assert.match(answer.answer, /current mint authority/i);
+});
+
+test("answer knowledge carries source references and symbolic inference provenance", () => {
+  const answer = answerTokenStudioHelp("How do I save and export a project?");
+  assert.ok(answer.evidenceRefs.includes("project-workspace.mjs"));
+  assert.ok(answer.reasoning.inferredFacts.includes("intent.project-continuity"));
+  assert.ok(answer.reasoning.firedRules.includes("TS-HLP-011-project-continuity"));
+});
+
 test("quick prompts are a small immutable, local help entry point", () => {
   const prompts = getTokenStudioHelpPrompts();
   assert.ok(prompts.length >= 4);
