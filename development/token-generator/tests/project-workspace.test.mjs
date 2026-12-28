@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  archiveTokenStudioProject,
   deleteTokenStudioProject,
+  duplicateTokenStudioProject,
   exportTokenStudioBlueprint,
   getTokenStudioProject,
   listTokenStudioProjects,
   parseTokenStudioBlueprint,
+  restoreTokenStudioProject,
   saveTokenStudioProject,
   TOKEN_STUDIO_PROJECTS_STORAGE_KEY
 } from "../project-workspace.mjs";
@@ -177,6 +180,80 @@ test("deletes a project without disturbing other saved projects", () => {
   assert.equal(deleteTokenStudioProject(storage, first.id), true);
   assert.equal(deleteTokenStudioProject(storage, first.id), false);
   assert.deepEqual(listTokenStudioProjects(storage).map((project) => project.name), ["Second"]);
+});
+
+test("duplicates a project into an independent active draft with collision-safe names", () => {
+  const storage = new MemoryStorage();
+  const original = saveTokenStudioProject(storage, { name: "Community token", snapshot: snapshot() }, {
+    now: "2026-12-27T00:00:00.000Z",
+    createId: () => "project-identifier-original"
+  });
+  const sameNameCopy = saveTokenStudioProject(storage, { name: "Community token copy", snapshot: snapshot() }, {
+    createId: () => "project-identifier-copy-0001"
+  });
+  const firstCopy = duplicateTokenStudioProject(storage, original.id, {
+    now: "2026-12-28T01:00:00.000Z",
+    createId: () => "project-identifier-copy-0002"
+  });
+  const secondCopy = duplicateTokenStudioProject(storage, original.id, {
+    now: "2026-12-28T02:00:00.000Z",
+    createId: () => "project-identifier-copy-0003"
+  });
+
+  assert.equal(firstCopy.name, "Community token copy 2");
+  assert.equal(secondCopy.name, "Community token copy 3");
+  assert.notEqual(firstCopy.id, original.id);
+  assert.notEqual(secondCopy.id, firstCopy.id);
+  assert.equal(firstCopy.archivedAt, null);
+  assert.equal(firstCopy.snapshot.savedAt, "2026-12-28T01:00:00.000Z");
+  assert.deepEqual(firstCopy.snapshot.token, original.snapshot.token);
+  assert.equal(getTokenStudioProject(storage, original.id).name, "Community token");
+  assert.equal(getTokenStudioProject(storage, sameNameCopy.id).name, "Community token copy");
+});
+
+test("archives and restores a project without deleting its blueprint or deployed token", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Retained draft", snapshot: snapshot() }, {
+    now: "2026-12-27T00:00:00.000Z",
+    createId: () => "project-identifier-archive"
+  });
+  assert.equal(archiveTokenStudioProject(storage, project.id, { now: "2026-12-28T03:00:00.000Z" }), true);
+  assert.equal(archiveTokenStudioProject(storage, project.id), false);
+  const archived = getTokenStudioProject(storage, project.id);
+  assert.equal(archived.archivedAt, "2026-12-28T03:00:00.000Z");
+  assert.equal(archived.updatedAt, "2026-12-28T03:00:00.000Z");
+  assert.equal(parseTokenStudioBlueprint(exportTokenStudioBlueprint(archived)).name, "Retained draft");
+
+  assert.equal(restoreTokenStudioProject(storage, project.id, { now: "2026-12-28T04:00:00.000Z" }), true);
+  assert.equal(restoreTokenStudioProject(storage, project.id), false);
+  assert.equal(getTokenStudioProject(storage, project.id).archivedAt, null);
+  assert.equal(listTokenStudioProjects(storage)[0].name, "Retained draft");
+});
+
+test("legacy local project records without archive metadata remain active", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Legacy project", snapshot: snapshot() }, {
+    createId: () => "project-identifier-legacy-archive"
+  });
+  const legacyWorkspace = JSON.parse(storage.getItem(TOKEN_STUDIO_PROJECTS_STORAGE_KEY));
+  delete legacyWorkspace.projects[0].archivedAt;
+  storage.setItem(TOKEN_STUDIO_PROJECTS_STORAGE_KEY, JSON.stringify(legacyWorkspace));
+  assert.equal(getTokenStudioProject(storage, project.id).archivedAt, null);
+});
+
+test("saving a renamed archived project preserves its archived state", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Before", snapshot: snapshot() }, {
+    createId: () => "project-identifier-archive-save"
+  });
+  archiveTokenStudioProject(storage, project.id, { now: "2026-12-28T05:00:00.000Z" });
+  const renamed = saveTokenStudioProject(storage, {
+    id: project.id,
+    name: "After",
+    snapshot: snapshot({ token: { ...snapshot().token, name: "Renamed Token" } })
+  }, { now: "2026-12-28T06:00:00.000Z" });
+  assert.equal(renamed.name, "After");
+  assert.equal(renamed.archivedAt, "2026-12-28T05:00:00.000Z");
 });
 
 test("refuses to overwrite a corrupt workspace and rejects an untrusted blueprint shape", () => {
