@@ -535,6 +535,51 @@ test("reconciles a finalized saved mint instruction without creating or signing 
   assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
 });
 
+test("keeps additional-mint recovery locked when expired signature history is unavailable", async () => {
+  const record = {
+    version: 1,
+    action: "mint-additional-supply",
+    network: "solana-devnet",
+    signature: SIGNATURE,
+    mintAddress: MINT,
+    recipientAddress: RECIPIENT,
+    associatedTokenAddress: ATA,
+    signerAddress: "11111111111111111111111111111114",
+    decimals: 6,
+    currentSupply: "1000000000",
+    additionalSupply: "2500000",
+    expectedSupply: "1002500000",
+    lastValidBlockHeight: "123456"
+  };
+  const rpcCalls = [];
+  const client = {
+    rpc: {
+      getSignatureStatuses(_signatures, config) {
+        rpcCalls.push("getSignatureStatuses");
+        assert.equal(config.searchTransactionHistory, true);
+        return { async send() { return { value: [null] }; } };
+      },
+      getBlockHeight() {
+        rpcCalls.push("getBlockHeight");
+        return { async send() { return 123457n; } };
+      },
+      getTransaction(_signature, config) {
+        rpcCalls.push("getTransaction");
+        assert.equal(config.commitment, "finalized");
+        return { async send() { return null; } };
+      }
+    }
+  };
+  const result = await inspectSolanaDevnetAdditionalMintSubmission(record, {
+    verifyEndpoint: async () => IDENTITY,
+    createClientImpl: () => client
+  });
+  assert.equal(result.status, "unknown");
+  assert.ok(rpcCalls.includes("getTransaction"));
+  assert.equal(rpcCalls.includes("getBlockHeight"), false);
+  assert.equal(rpcCalls.includes("sendTransaction"), false);
+});
+
 test("validates public additional-mint recovery records and rejects malformed arithmetic", () => {
   const valid = {
     version: 1,
