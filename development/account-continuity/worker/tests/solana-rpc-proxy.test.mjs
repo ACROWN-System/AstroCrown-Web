@@ -146,6 +146,9 @@ test("rejects unknown RPC methods and malformed or excessive parameters before f
     ["getGenesisHash", ["unexpected"]],
     ["getBalance", ["not-a-public-key"]],
     ["getAccountInfo", ["11111111111111111111111111111111", { encoding: "jsonParsed" }]],
+    ["getSignatureStatuses", [["1".repeat(64)], { commitment: "processed" }]],
+    ["getSignatureStatuses", [["1".repeat(64)], { searchTransactionHistory: "true" }]],
+    ["getSignatureStatuses", [["1".repeat(64)], { commitment: "confirmed", includeTransactions: true }]],
     ["sendTransaction", ["%%%not-base64", { encoding: "base64", skipPreflight: false, preflightCommitment: "confirmed", maxRetries: 1 }]],
     ["sendTransaction", ["QUJD", { encoding: "base64", skipPreflight: true, preflightCommitment: "confirmed", maxRetries: 1 }]],
     ["sendTransaction", ["QUJD", { encoding: "base64", skipPreflight: false, preflightCommitment: "processed", maxRetries: 99 }]],
@@ -171,7 +174,7 @@ test("allows only the token issuer's read, fee, finality, account and send metho
     ["getBlockHeight", [{ commitment: "confirmed" }]],
     ["getBalance", ["11111111111111111111111111111111", { commitment: "confirmed" }]],
     ["getAccountInfo", ["11111111111111111111111111111111", { encoding: "base64", commitment: "finalized" }]],
-    ["getSignatureStatuses", [["1".repeat(64)], { searchTransactionHistory: true }]],
+    ["getSignatureStatuses", [["1".repeat(64)], { commitment: "confirmed", searchTransactionHistory: true }]],
   ];
   for (const [method, params] of cases) {
     await t.test(method, async () => {
