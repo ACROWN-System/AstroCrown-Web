@@ -9,11 +9,13 @@ import {
   listTokenStudioProjects,
   parseTokenStudioBlueprint,
   recordVerifiedTokenStudioDeployment,
+  assertTokenStudioDeploymentCapacity,
   restoreTokenStudioProject,
   saveTokenStudioProject,
   TOKEN_STUDIO_PROJECTS_STORAGE_KEY
 } from "../project-workspace.mjs";
 
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const verifiedDeployment = (overrides = {}) => ({
   network: "solana-devnet",
   mintAddress: "11111111111111111111111111111111",
@@ -287,6 +289,37 @@ test("records a verified DevNet deployment against its saved project and keeps i
   assert.equal(getTokenStudioProject(storage, project.id).deployments.length, 1);
   assert.equal(restoreTokenStudioProject(storage, project.id, { now: "2026-12-28T11:00:00.000Z" }), true);
   assert.equal(getTokenStudioProject(storage, project.id).deployments[0].signature, deployment.signature);
+});
+
+test("checks project deployment capacity before signing and preserves idempotent relinking at capacity", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Deployment capacity", snapshot: snapshot() }, {
+    createId: () => "project-identifier-capacity"
+  });
+  const first = verifiedDeployment();
+  recordVerifiedTokenStudioDeployment(storage, project.id, first);
+  assert.equal(assertTokenStudioDeploymentCapacity(storage, project.id), true);
+
+  for (let index = 0; index < 9; index += 1) {
+    const suffix = BASE58_ALPHABET[index + 1];
+    recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({
+      mintAddress: "1".repeat(31) + suffix,
+      signature: "1".repeat(63) + suffix,
+      finalizedSlot: 987655 + index
+    }));
+  }
+
+  assert.equal(getTokenStudioProject(storage, project.id).deployments.length, 10);
+  assert.throws(() => assertTokenStudioDeploymentCapacity(storage, project.id), /maximum of 10.*no wallet signature was requested/);
+  assert.throws(() => recordVerifiedTokenStudioDeployment(storage, project.id, verifiedDeployment({
+    mintAddress: "1".repeat(31) + "B",
+    signature: "1".repeat(63) + "B",
+    finalizedSlot: 987700
+  })), /maximum of 10/);
+
+  const repeated = recordVerifiedTokenStudioDeployment(storage, project.id, first);
+  assert.equal(repeated.signature, first.signature);
+  assert.equal(getTokenStudioProject(storage, project.id).deployments.length, 10);
 });
 
 test("rejects malformed or unsupported deployment references and missing projects", () => {
