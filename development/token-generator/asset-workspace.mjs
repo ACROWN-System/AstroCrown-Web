@@ -2,6 +2,11 @@ import { isValidSolanaPublicKey } from "./solana-token-config.mjs";
 
 export const TOKEN_STUDIO_ASSETS_STORAGE_KEY = "astrocrown.token-studio.assets.v1";
 export const TOKEN_STUDIO_ASSET_ARCHIVE_KIND = "astro-token-studio-asset-references";
+export const TOKEN_STUDIO_ASSET_NETWORKS = Object.freeze([
+  "solana-devnet",
+  "solana-mainnet-beta"
+]);
+const SUPPORTED_ASSET_NETWORKS = new Set(TOKEN_STUDIO_ASSET_NETWORKS);
 const MAX_ASSETS = 25;
 const MAX_STORAGE_BYTES = 32768;
 const MAX_ARCHIVE_BYTES = 32768;
@@ -30,14 +35,14 @@ function makeId() {
 }
 
 function validateReference(value) {
-  if (!isRecord(value) || value.network !== "solana-devnet"
+  if (!isRecord(value) || !SUPPORTED_ASSET_NETWORKS.has(value.network)
     || !isValidSolanaPublicKey(value.mintAddress)
     || typeof value.id !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(value.id)) {
     throw new Error("The local asset reference is invalid or uses an unsupported network.");
   }
   return Object.freeze({
     id: value.id,
-    network: "solana-devnet",
+    network: value.network,
     mintAddress: value.mintAddress,
     createdAt: normalizeTimestamp(value.createdAt),
     updatedAt: normalizeTimestamp(value.updatedAt)
@@ -65,11 +70,12 @@ function readReferences(storage) {
   const mints = new Set();
   return parsed.assets.map((item) => {
     const reference = validateReference(item);
-    if (ids.has(reference.id) || mints.has(reference.mintAddress)) {
-      throw new Error("The local asset-reference list contains a duplicate identifier or mint.");
+    const mintKey = reference.network + ":" + reference.mintAddress;
+    if (ids.has(reference.id) || mints.has(mintKey)) {
+      throw new Error("The local asset-reference list contains a duplicate identifier or network/mint pair.");
     }
     ids.add(reference.id);
-    mints.add(reference.mintAddress);
+    mints.add(mintKey);
     return reference;
   });
 }
@@ -92,11 +98,13 @@ export function saveTokenStudioAsset(storage, {
   now,
   createId = makeId
 } = {}) {
-  if (network !== "solana-devnet" || !isValidSolanaPublicKey(mintAddress)) {
-    throw new Error("Only a valid Classic SPL mint address on Solana DevNet can be saved in this asset workspace.");
+  if (!SUPPORTED_ASSET_NETWORKS.has(network) || !isValidSolanaPublicKey(mintAddress)) {
+    throw new Error("A valid Classic SPL mint address and supported Solana network are required.");
   }
   const assets = readReferences(storage);
-  const existingByMint = assets.find((item) => item.mintAddress === mintAddress);
+  const existingByMint = assets.find((item) =>
+    item.network === network && item.mintAddress === mintAddress
+  );
   if (existingByMint) return existingByMint;
   if (assets.length >= MAX_ASSETS) throw new Error("The local asset workspace is full. Export or remove an asset reference before adding another.");
   const timestamp = normalizeTimestamp(now);
@@ -152,11 +160,12 @@ export function parseTokenStudioAssetLibrary(serialized) {
   const mints = new Set();
   const assets = parsed.assets.map((item) => {
     const reference = validateReference(item);
-    if (ids.has(reference.id) || mints.has(reference.mintAddress)) {
-      throw new Error("The asset-reference archive contains a duplicate identifier or mint.");
+    const mintKey = reference.network + ":" + reference.mintAddress;
+    if (ids.has(reference.id) || mints.has(mintKey)) {
+      throw new Error("The asset-reference archive contains a duplicate identifier or network/mint pair.");
     }
     ids.add(reference.id);
-    mints.add(reference.mintAddress);
+    mints.add(mintKey);
     return reference;
   });
   return Object.freeze(assets);
@@ -165,11 +174,12 @@ export function parseTokenStudioAssetLibrary(serialized) {
 export function importTokenStudioAssetLibrary(storage, serialized, options = {}) {
   const imported = parseTokenStudioAssetLibrary(serialized);
   const assets = readReferences(storage);
-  const byMint = new Set(assets.map((item) => item.mintAddress));
+  const byMint = new Set(assets.map((item) => item.network + ":" + item.mintAddress));
   const byId = new Set(assets.map((item) => item.id));
   const added = [];
   for (const reference of imported) {
-    if (byMint.has(reference.mintAddress)) continue;
+    const mintKey = reference.network + ":" + reference.mintAddress;
+    if (byMint.has(mintKey)) continue;
     if (assets.length >= MAX_ASSETS) {
       throw new Error("The local asset workspace is full. Remove or export references before importing this archive.");
     }
@@ -182,7 +192,7 @@ export function importTokenStudioAssetLibrary(storage, serialized, options = {})
     });
     if (byId.has(next.id)) throw new Error("The imported asset reference identifier already exists.");
     assets.push(next);
-    byMint.add(next.mintAddress);
+    byMint.add(next.network + ":" + next.mintAddress);
     byId.add(next.id);
     added.push(next);
   }
