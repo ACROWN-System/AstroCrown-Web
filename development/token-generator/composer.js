@@ -650,13 +650,6 @@ async function reconcilePendingDevnetIssuance() {
       const recoveredRecord = pendingDevnetIssuance;
       let projectLinkFailed = false;
       const recoveryMessages = [];
-      try {
-        saveVerifiedDevnetAssetReference(result.mintAddress);
-        recoveryMessages.push("The public mint reference is saved in the local Asset Workspace.");
-      } catch (assetError) {
-        recoveryMessages.push("The mint is verified, but its local asset reference could not be saved: "
-          + (assetError instanceof Error ? assetError.message : "browser storage is unavailable."));
-      }
       if (recoveredRecord?.projectId) {
         try {
           const linkedProject = linkVerifiedDevnetDeployment(recoveredRecord.projectId, {
@@ -684,6 +677,13 @@ async function reconcilePendingDevnetIssuance() {
         devnetRecoveryStatus.textContent = "The transaction is finalized and verified, but the project link is not yet saved. Resolve the local project/storage issue and use Check previous transaction to retry. Mint: "
           + result.mintAddress + " " + recoveryMessages.join(" ");
       } else {
+        try {
+          saveVerifiedDevnetAssetReference(result.mintAddress);
+          recoveryMessages.push("The public mint reference is saved in the local Asset Workspace.");
+        } catch (assetError) {
+          recoveryMessages.push("The mint is verified, but its local Asset Workspace reference could not be saved: "
+            + (assetError instanceof Error ? assetError.message : "browser storage is unavailable."));
+        }
         clearPendingDevnetIssuance();
         devnetRecoveryStatus.dataset.tone = "success";
         devnetRecoveryStatus.textContent = "The previous DevNet transaction is finalized and the mint, metadata, supply and recipient account match the saved intended configuration. No retry is needed. Mint: "
@@ -977,17 +977,9 @@ async function createDevnetToken() {
       }
     } else if (result.status === "verified" && result.verification?.verified === true) {
       let assetReferenceSaved = false;
-      let projectLinkFailed = false;
       let projectDeploymentLinked = false;
+      let projectLinkFailed = false;
       let linkedProjectName = "";
-      try {
-        saveVerifiedDevnetAssetReference(result.mintAddress);
-        assetReferenceSaved = true;
-      } catch (assetError) {
-        assetInspectionStatus.dataset.tone = "warning";
-        assetInspectionStatus.textContent = "The token was verified on-chain, but its local asset reference could not be saved: "
-          + (assetError instanceof Error ? assetError.message : "browser storage is unavailable.");
-      }
       if (sourceProjectId) {
         try {
           const linkedProject = linkVerifiedDevnetDeployment(sourceProjectId, {
@@ -1014,20 +1006,30 @@ async function createDevnetToken() {
         }
       }
       if (!projectLinkFailed) {
+        try {
+          saveVerifiedDevnetAssetReference(result.mintAddress);
+          assetReferenceSaved = true;
+        } catch (assetError) {
+          assetInspectionStatus.dataset.tone = "warning";
+          assetInspectionStatus.textContent = "The token was verified on-chain, but its local asset reference could not be saved: "
+            + (assetError instanceof Error ? assetError.message : "browser storage is unavailable.");
+        }
         clearPendingDevnetIssuance();
       } else {
         devnetRecoveryStatus.dataset.tone = "warning";
-        devnetRecoveryStatus.textContent = "The transaction is finalized and verified, but the originating project link is not yet saved. Resolve the local project/storage issue and use Check previous transaction to retry.";
+        devnetRecoveryStatus.textContent = "The transaction is finalized and verified, but the originating project link is not yet saved. The signed recovery reference has been retained; resolve the local project/storage issue and use Check previous transaction to retry.";
         renderDevnetPendingRecovery();
       }
       devnetCreationStatus.dataset.tone = "success";
       const assetMessage = assetReferenceSaved
         ? "Added to the local Token Asset Workspace; inspect again for fresh chain state."
-        : "The verified mint remains available in the explorer result.";
+        : projectLinkFailed
+          ? "The project link is being retained for recovery before the secondary asset-list update."
+          : "The verified mint remains available in the explorer result.";
       const projectMessage = projectDeploymentLinked
         ? " Linked to saved project “" + linkedProjectName + "”; this records the verified public reference, not a live chain cache."
         : sourceProjectId
-          ? " The token was not linked to its originating local project; see the project status for details."
+          ? " The token was not yet linked to its originating local project; see the recovery status."
           : " No saved project was active, so no project link was created.";
       devnetCreationStatus.textContent = "Success: the Solana DevNet transaction is finalized and the mint, metadata, configured authorities, supply and recipient token account were read back and verified. Mint: "
         + result.mintAddress + " · " + assetMessage + projectMessage;
