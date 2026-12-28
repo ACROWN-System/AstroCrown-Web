@@ -305,9 +305,10 @@ export function createSolanaMainnetReadClient({
 
     getLatestBlockhash({ commitment = "confirmed", signal } = {}) {
       requireAbortSignal(signal);
+      const safeCommitment = requireCommitment(commitment);
       return readAfterIdentity(
         () => rpc.getLatestBlockhash({
-          commitment: requireCommitment(commitment)
+          commitment: safeCommitment
         }),
         signal
       );
@@ -324,9 +325,10 @@ export function createSolanaMainnetReadClient({
       if (size === null || size < 0n || size > BigInt(Number.MAX_SAFE_INTEGER)) {
         throw new RangeError("Account size is outside the currently validated RPC range.");
       }
+      const safeCommitment = requireCommitment(commitment);
       return readAfterIdentity(
         () => rpc.getMinimumBalanceForRentExemption(size, {
-          commitment: requireCommitment(commitment)
+          commitment: safeCommitment
         }),
         signal
       );
@@ -340,9 +342,10 @@ export function createSolanaMainnetReadClient({
           !/^[A-Za-z0-9+/]+={0,2}$/.test(base64Message)) {
         throw new TypeError("A bounded base64 transaction message is required.");
       }
+      const safeCommitment = requireCommitment(commitment);
       return readAfterIdentity(
         () => rpc.getFeeForMessage(base64Message, {
-          commitment: requireCommitment(commitment)
+          commitment: safeCommitment
         }),
         signal
       );
@@ -350,9 +353,10 @@ export function createSolanaMainnetReadClient({
 
     getBlockHeight({ commitment = "confirmed", signal } = {}) {
       requireAbortSignal(signal);
+      const safeCommitment = requireCommitment(commitment);
       return readAfterIdentity(
         () => rpc.getBlockHeight({
-          commitment: requireCommitment(commitment)
+          commitment: safeCommitment
         }),
         signal
       );
@@ -361,9 +365,10 @@ export function createSolanaMainnetReadClient({
     getBalance(address, { commitment = "confirmed", signal } = {}) {
       requireAbortSignal(signal);
       const publicAddress = requirePublicAddress(address);
+      const safeCommitment = requireCommitment(commitment);
       return readAfterIdentity(
         () => rpc.getBalance(publicAddress, {
-          commitment: requireCommitment(commitment)
+          commitment: safeCommitment
         }),
         signal
       );
@@ -372,20 +377,23 @@ export function createSolanaMainnetReadClient({
     getAccountInfo(address, { commitment = "confirmed", signal } = {}) {
       requireAbortSignal(signal);
       const publicAddress = requirePublicAddress(address);
+      const safeCommitment = requireCommitment(commitment);
       return readAfterIdentity(
         () => rpc.getAccountInfo(publicAddress, {
           encoding: "base64",
-          commitment: requireCommitment(commitment)
+          commitment: safeCommitment
         }),
         signal
       );
     },
 
     getSignatureStatuses(signatures, {
+      commitment = "confirmed",
       searchTransactionHistory = false,
       signal
     } = {}) {
       requireAbortSignal(signal);
+      const safeCommitment = requireCommitment(commitment);
       if (!Array.isArray(signatures) ||
           signatures.length < 1 ||
           signatures.length > 5) {
@@ -397,6 +405,7 @@ export function createSolanaMainnetReadClient({
       }
       return readAfterIdentity(
         () => rpc.getSignatureStatuses(signatures, {
+          commitment: safeCommitment,
           searchTransactionHistory
         }),
         signal
