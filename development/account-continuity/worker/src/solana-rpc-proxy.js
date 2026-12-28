@@ -365,7 +365,6 @@ export async function proxySolanaMainnetRpc(request, endpointValue, {
     }
     return {
       status: 200,
-      payload: { jsonrpc: "2.0", id: payload.id, result: upstream.result },
       rawBody: `{"jsonrpc":"2.0","id":${JSON.stringify(payload.id)},"result":${rawResult}}`,
     };
   } catch {
