@@ -718,7 +718,11 @@ def main() -> int:
             assert project_select.locator("option:checked").inner_text().startswith(
                 "Browser qualification project copy"
             )
-            assert rpc_methods == [], "Duplicate/archive/restore must not invoke blockchain RPC."
+            page.locator("#open-project-button").click()
+            assert page.locator("#guided-flow").get_attribute("data-current-step") == "3"
+            assert page.locator("#project-name").input_value() == "Browser qualification project copy"
+            assert page.locator("#token-name").input_value() == "Example Token"
+            assert rpc_methods == [], "Duplicate/archive/restore and reopening a restored draft must not invoke blockchain RPC."
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             record("Local project duplication creates an independent active copy; archive/restore survives reload and causes no wallet or blockchain activity.")
