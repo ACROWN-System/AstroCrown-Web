@@ -416,6 +416,17 @@ export async function executeSolanaDevnetAdditionalMint(prepared, {
     let persisted = false;
     try { persisted = onSigned(record) === true; } catch { persisted = false; }
     if (!persisted) {
+      // No RPC call has been made. Retry only the public disposition write so
+      // a partial recovery-store failure cannot leave a stale ambiguous record.
+      let markedNotSubmitted = false;
+      try {
+        markedNotSubmitted = typeof onNotSubmitted === "function"
+          && onNotSubmitted({ ...record, submissionDisposition: "not-submitted" }) === true;
+      } catch { markedNotSubmitted = false; }
+      if (markedNotSubmitted) {
+        prepared.status = "not-submitted";
+        return { status: "not-submitted", signature, mintAddress: prepared.mintAddress };
+      }
       prepared.status = "signed-not-submitted";
       return { status: "signed-not-submitted", reason: "recovery-record-not-saved", signature, mintAddress: prepared.mintAddress };
     }
