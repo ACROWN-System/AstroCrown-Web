@@ -166,6 +166,43 @@ test("unexpected content types, invalid JSON and oversized bodies fail closed", 
   });
 });
 
+test("caller cancellation aborts the Mainnet identity request", async (t) => {
+  await t.test("already-aborted signal prevents the request", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    let called = false;
+    await assert.rejects(
+      verifySolanaMainnetEndpoint({
+        workspaceId: WORKSPACE_ID,
+        origin: ORIGIN,
+        signal: controller.signal,
+        fetchImpl: async () => { called = true; }
+      }),
+      /identity check cancelled/i
+    );
+    assert.equal(called, false);
+  });
+
+  await t.test("cancellation during the request aborts the in-flight fetch", async () => {
+    const controller = new AbortController();
+    let requestSignal;
+    const pending = verifySolanaMainnetEndpoint({
+      workspaceId: WORKSPACE_ID,
+      origin: ORIGIN,
+      signal: controller.signal,
+      fetchImpl: (_url, options) => {
+        requestSignal = options.signal;
+        return new Promise((_resolve, reject) => {
+          options.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+        });
+      }
+    });
+    controller.abort();
+    await assert.rejects(pending, /identity check cancelled/i);
+    assert.equal(requestSignal.aborted, true);
+  });
+});
+
 test("timeouts before response headers and during response body reads fail closed", async (t) => {
   await t.test("waiting for headers", async () => {
     await assert.rejects(
