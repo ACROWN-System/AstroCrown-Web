@@ -470,6 +470,7 @@ def main() -> int:
                 lambda request: help_network_requests.append(request.url)
                 if request.resource_type in {"fetch", "xhr", "websocket"} else None,
             )
+            help_request_count_before = len(help_network_requests)
             page.locator("#token-help-launcher").click()
             assert page.locator("#token-help-panel").is_visible()
             assert page.locator("#token-help-launcher").get_attribute("aria-expanded") == "true"
@@ -500,7 +501,7 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             assert rpc_methods == []
-            assert help_network_requests == [], (
+            assert len(help_network_requests) == help_request_count_before, (
                 "The local deterministic help and feedback controls must not call external models or APIs."
             )
             record("Local GOFAI help answers verified capability questions, distinguishes possible platform defects from ordinary support, reports no fictitious ticket, escapes user text, and makes no external, wallet or blockchain calls.")
