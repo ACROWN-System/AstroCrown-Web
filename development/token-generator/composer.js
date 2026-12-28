@@ -2545,6 +2545,12 @@ function renderAssetInspectionResult(asset) {
 async function inspectTokenAsset() {
   const address = assetMintAddressInput.value.trim();
   const mode = currentMode();
+  if (mode !== "devnet" && mode !== "mainnet") {
+    assetInspectionStatus.dataset.tone = "warning";
+    assetInspectionStatus.textContent = "Asset inspection is currently supported only on Solana DevNet and Mainnet Beta. Testnet mint inspection is not yet qualified; no chain request was made.";
+    clearAssetInspectionResult();
+    return;
+  }
   const network = mode === "mainnet" ? "solana-mainnet-beta" : "solana-devnet";
   if (!isValidSolanaPublicKey(address)) {
     assetInspectionStatus.dataset.tone = "warning";
