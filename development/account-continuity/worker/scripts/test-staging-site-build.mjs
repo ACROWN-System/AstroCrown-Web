@@ -317,6 +317,11 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
     "missing signature history after blockhash expiry must not unlock another additional mint");
   assert.doesNotMatch(tokenComposer, /The transaction blockhash expired and the signature was not found on-chain/,
     "the additional-mint recovery UI must not claim an absent RPC history proves non-landing");
+  assert.ok(solanaDevnetTokenManagement.includes("submissionDisposition"));
+  assert.ok(solanaDevnetTokenManagement.includes("onNotSubmitted"));
+  assert.ok(tokenComposer.includes("onNotSubmitted: (record) => savePendingDevnetAdditionalMint(record)"));
+  assert.ok(tokenComposer.includes('result.status === "not-submitted"'));
+  assert.ok(tokenComposer.includes("Token Studio recorded that no RPC submission occurred"));
   assert.ok(tokenComposer.includes("renderDevnetIssuanceGate();") && tokenComposer.includes("renderAdditionalMintManagementGate();"));
   assert.doesNotMatch(solanaDevnetTokenManagement, /requestAirdrop/);
   assert.ok(tokenComposer.includes('for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"])'));
