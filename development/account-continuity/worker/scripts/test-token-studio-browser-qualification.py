@@ -380,7 +380,7 @@ def main() -> int:
                     timeout=10000,
                 )
             if notice.count() and notice.is_visible():
-                assert notice.locator("[data-page-status-environment]").inner_text().startswith("STAGING")
+                assert notice.locator("[data-page-status-environment]").inner_text().startswith("DEVELOPMENT")
                 notice.locator("[data-page-status-ack]").check()
                 notice.locator("[data-page-status-continue]").click()
                 page.wait_for_function(
