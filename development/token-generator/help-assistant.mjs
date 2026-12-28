@@ -11,7 +11,7 @@ const HELP_TOPICS = Object.freeze([
     ],
     answer: "When a wallet has signed a transaction, a missing or delayed response does not prove that the network did not receive it. Do not create the token again or submit a second transaction until the original signature has been reconciled.",
     steps: [
-      "Use the existing Check previous transaction / recovery control for the known signature.",
+      "Reconcile the saved transaction signature using the existing Check previous transaction / recovery control.",
       "Keep the creation or management action locked while its outcome is uncertain.",
       "Compare the finalized transaction and resulting mint state with the exact reviewed configuration.",
       "Retry only after Token Studio establishes that the original operation did not land or reports a finalized on-chain failure."
@@ -48,7 +48,7 @@ const HELP_TOPICS = Object.freeze([
       "Select an already-authorized live Solana wallet account, or explicitly choose to connect one when none is available.",
       "Complete the token identity, supply, recipient and authority settings.",
       "Prepare the transaction and review the exact rent, network fee, payer balance and token instructions.",
-      "Choose Create only after reviewing the final transaction in the wallet."
+      "Choose Create only after reviewing the final transaction and approving the final wallet signature request."
     ],
     kind: "workflow"
   },
