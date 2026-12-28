@@ -45,7 +45,7 @@ test("stores only public DevNet mint references and does not duplicate the same 
 test("rejects invalid addresses and unsupported networks without modifying storage", () => {
   const storage = new MemoryStorage();
   assert.throws(() => saveTokenStudioAsset(storage, { mintAddress: "not-a-mint" }), /valid Classic SPL mint/);
-  assert.throws(() => saveTokenStudioAsset(storage, { mintAddress: MINT_A, network: "solana-mainnet-beta" }), /valid Classic SPL mint/);
+  assert.throws(() => saveTokenStudioAsset(storage, { mintAddress: MINT_A, network: "solana-testnet" }), /valid Classic SPL mint/);
   assert.equal(storage.raw(TOKEN_STUDIO_ASSETS_STORAGE_KEY), null);
 });
 
@@ -91,6 +91,65 @@ test("exports and imports portable references while deduplicating by mint addres
   assert.deepEqual(listTokenStudioAssets(destination).map((item) => item.mintAddress).sort(), [MINT_A, MINT_B]);
 });
 
+test("stores the same public mint separately for DevNet and Mainnet references", () => {
+  const storage = new MemoryStorage();
+  const devnet = saveTokenStudioAsset(storage, {
+    network: "solana-devnet",
+    mintAddress: MINT_A
+  }, {
+    now: NOW,
+    createId: () => "asset-reference-devnet"
+  });
+  const mainnet = saveTokenStudioAsset(storage, {
+    network: "solana-mainnet-beta",
+    mintAddress: MINT_A
+  }, {
+    now: "2026-12-28T02:00:00.000Z",
+    createId: () => "asset-reference-mainnet"
+  });
+
+  assert.notEqual(devnet.id, mainnet.id);
+  assert.deepEqual(
+    listTokenStudioAssets(storage).map((item) => [item.network, item.mintAddress]).sort(),
+    [
+      ["solana-devnet", MINT_A],
+      ["solana-mainnet-beta", MINT_A]
+    ]
+  );
+
+  const archive = exportTokenStudioAssetLibrary(storage);
+  const destination = new MemoryStorage();
+  const imported = importTokenStudioAssetLibrary(destination, archive, {
+    now: NOW,
+    createId: (() => {
+      let count = 0;
+      return () => "asset-reference-imported-" + (++count);
+    })()
+  });
+  assert.equal(imported.added.length, 2);
+  assert.deepEqual(
+    listTokenStudioAssets(destination).map((item) => item.network).sort(),
+    ["solana-devnet", "solana-mainnet-beta"]
+  );
+});
+
+test("keeps legacy DevNet-only asset references readable without schema migration", () => {
+  const storage = new MemoryStorage();
+  storage.setItem(TOKEN_STUDIO_ASSETS_STORAGE_KEY, JSON.stringify({
+    schemaVersion: 1,
+    assets: [{
+      id: "legacy-devnet-ref",
+      network: "solana-devnet",
+      mintAddress: MINT_A,
+      createdAt: NOW,
+      updatedAt: NOW
+    }]
+  }));
+  const [asset] = listTokenStudioAssets(storage);
+  assert.equal(asset.network, "solana-devnet");
+  assert.equal(asset.mintAddress, MINT_A);
+});
+
 test("rejects unsupported, malformed, oversized and duplicate asset archives", () => {
   assert.throws(() => parseTokenStudioAssetLibrary("not json"), /valid JSON/);
   assert.throws(() => parseTokenStudioAssetLibrary("x".repeat(32769)), /smaller than 32 KB/);
@@ -104,7 +163,7 @@ test("rejects unsupported, malformed, oversized and duplicate asset archives", (
       { id: "asset-reference-0002", network: "solana-devnet", mintAddress: MINT_A, createdAt: NOW, updatedAt: NOW }
     ]
   };
-  assert.throws(() => parseTokenStudioAssetLibrary(JSON.stringify(duplicate)), /duplicate identifier or mint/);
+  assert.throws(() => parseTokenStudioAssetLibrary(JSON.stringify(duplicate)), /duplicate identifier or network\/mint pair/);
 });
 
 test("corrupt local storage is not overwritten and deletion removes only the selected reference", () => {

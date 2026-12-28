@@ -368,6 +368,13 @@ def main() -> int:
 
             response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
             assert response is not None and response.status == 200, "Token Studio did not load from the local Worker."
+            duplicate_ids = page.locator("[id]").evaluate_all(
+                "(elements) => { const ids = elements.map((element) => element.id); "
+                "const counts = new Map(); for (const id of ids) counts.set(id, (counts.get(id) || 0) + 1); "
+                "return [...counts.entries()].filter(([id, count]) => id && count > 1); }"
+            )
+            assert duplicate_ids == [], "Token Studio must not render duplicate element IDs: " + str(duplicate_ids)
+            record("Token Studio renders unique DOM IDs for its shared project and Asset Workspace controls.")
 
             # The required page-status acknowledgement uses a modal dialog.
             # The document behind it is inert until the user explicitly
@@ -578,7 +585,37 @@ def main() -> int:
                 assert re.fullmatch(r"/w/[A-Za-z0-9_-]{22}/api/token-studio/solana/mainnet-rpc", parsed_gateway.path)
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
-            record("Mainnet identity check is explicit, same-origin and Account-gated; unavailable gateway or session state fails closed without public RPC fallback, wallet connection or transaction signing.")
+            # Mainnet mint inspection must remain behind the successful identity gate.
+            page.locator("#token-assets-workspace > summary").click()
+            page.locator("#asset-mint-address").fill(asset_mint_address)
+            mainnet_requests_before_asset = len(mainnet_gateway_requests)
+            page.locator("#inspect-token-asset").click()
+            assert page.locator("#asset-inspection-status").get_attribute("data-tone") == "warning"
+            assert "Verify Solana Mainnet Beta identity first" in page.locator("#asset-inspection-status").inner_text()
+            assert len(mainnet_gateway_requests) == mainnet_requests_before_asset, (
+                "Mainnet asset inspection must not call the gateway before a successful explicit identity check."
+            )
+            assert page.locator("#asset-inspection-result").is_hidden()
+            page.locator("#token-assets-workspace > summary").click()
+            record("Mainnet Asset Workspace refuses to inspect a mint before successful explicit identity verification; no additional provider request is sent.")
+
+            # Testnet is configuration-only; its Asset Workspace path must not
+            # silently fall through to DevNet or Mainnet.
+            page.locator('input[name="operating-mode"][value="testnet"]').evaluate(
+                "(input) => { input.checked = true; input.dispatchEvent(new Event('change', { bubbles: true })); }"
+            )
+            page.locator("#token-assets-workspace > summary").click()
+            page.locator("#asset-mint-address").fill(asset_mint_address)
+            mainnet_requests_before_testnet_asset = len(mainnet_gateway_requests)
+            page.locator("#inspect-token-asset").click()
+            assert page.locator("#asset-inspection-status").get_attribute("data-tone") == "warning"
+            assert "Testnet mint inspection is not yet qualified" in page.locator("#asset-inspection-status").inner_text()
+            assert len(mainnet_gateway_requests) == mainnet_requests_before_testnet_asset, (
+                "Testnet asset inspection must not call the Mainnet gateway."
+            )
+            assert page.locator("#asset-inspection-result").is_hidden()
+            page.locator("#token-assets-workspace > summary").click()
+            record("Token Asset Workspace refuses unqualified Testnet inspection without falling through to DevNet or Mainnet RPC.");
 
             for expected_step in range(5, 2, -1):
                 page.locator("#guided-previous-step").click()
@@ -876,6 +913,11 @@ def main() -> int:
             assert rpc_methods == [], "Invalid local simulation input must not invoke blockchain RPC."
             record("The local simulator rejects invalid reserves and still performs no blockchain RPC.")
 
+            # Restore Mainnet after the explicit Testnet rejection case so the
+            # remaining pre-existing Mainnet-default and DevNet journeys are isolated.
+            page.locator('input[name="operating-mode"][value="mainnet"]').evaluate(
+                "(input) => { input.checked = true; input.dispatchEvent(new Event('change', { bubbles: true })); }"
+            )
             for expected_step in range(4, 7):
                 page.locator("#guided-next-step").click()
                 assert page.locator("#guided-flow").get_attribute("data-current-step") == str(expected_step)
@@ -883,7 +925,7 @@ def main() -> int:
             assert page.locator('input[name="operating-mode"][value="mainnet"]').is_checked()
             assert verify_button.is_disabled(), "DevNet identity verification must be disabled in Mainnet mode."
             assert rpc_methods == [], "Page load must not issue a blockchain RPC request."
-            record("Mainnet remains the configuration default and page load performs no blockchain RPC request.")
+            record("Mainnet is restored before the remaining default-mode checks; no blockchain RPC request occurs automatically.")
 
             for expected_step in range(5, 0, -1):
                 page.locator("#guided-previous-step").click()
@@ -1032,7 +1074,8 @@ def main() -> int:
             assert page.locator("#asset-inspection-result").is_hidden(), (
                 "Loading a saved reference must not present cached chain details as current."
             )
-            assert "Inspect again" in page.locator("#asset-inspection-status").inner_text()
+            assert page.locator("#asset-inspection-status").get_attribute("data-tone") == "neutral"
+            assert "reference" in page.locator("#asset-inspection-status").inner_text().lower()
             rpc_calls_before_reopen = len(rpc_methods)
             assert len(rpc_methods) == rpc_calls_before_reopen
             assert "getAccountInfo" in rpc_methods

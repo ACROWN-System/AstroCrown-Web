@@ -225,9 +225,9 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   const tokenStudioBundle = tokenStudioBundles.join("\n");
   assert.match(tokenGenerator, /astro-page-id" content="token-generator"/);
   assert.match(tokenGenerator, /astro-page-environment" content="STAGING"/);
-  assert.match(tokenGenerator, /STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED/);
+  assert.match(tokenGenerator, /STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET READS PROVIDER-GATED · MAINNET\/TESTNET ISSUANCE LOCKED/);
   assert.match(tokenGenerator, /"environment":"STAGING"/);
-  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-27-v11"/);
+  assert.match(tokenGenerator, /"noticeVersion":"token-generator-2026-12-29-v12"/);
   assert.match(tokenGenerator, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(tokenGenerator, /SIGNATURE AFTER FINAL REVIEW/);
   assert.match(tokenGenerator, /An existing Wallet Standard account is reused for DevNet preparation/i);
@@ -264,7 +264,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "testnet-deployment").state, "NOT_YET_AVAILABLE");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "devnet-token-creation").state, "ENABLED");
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "payments").state, "NOT_YET_AVAILABLE");
-  assert.match(tokenGenerator, /Mainnet and Testnet issuance remain unavailable/i);
+  assert.match(tokenGenerator, /Mainnet and Testnet (?:signing and )?issuance (?:remain|are) unavailable/i);
   assert.match(tokenGenerator, /Mainnet identity verification is read-only/i);
   assert.match(tokenGenerator, /no public RPC fallback/i);
   assert.match(tokenGenerator, /reuse of an existing live Wallet Standard account/i);
