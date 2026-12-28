@@ -1,14 +1,11 @@
 import { getChainAdapter, getNetworkCapability, getSelectableChains } from "./chain-capabilities.mjs";
+import { inferTokenStudioHelpIntent } from "./help-reasoner.mjs";
 
 const HELP_TOPICS = Object.freeze([
   {
     id: "transaction-recovery",
-    priority: 12,
     title: "Do not repeat an uncertain transaction",
-    patterns: [
-      /\b(pending|submitted|broadcast|signature|transaction status|finali[sz]ed|reconcil|dropped transaction)\b/,
-      /\b(wallet signed|already signed|sent the transaction|transaction failed)\b/
-    ],
+    intentFact: "intent.transaction-recovery",
     answer: "When a wallet has signed a transaction, a missing or delayed response does not prove that the network did not receive it. Do not create the token again or submit a second transaction until the original signature has been reconciled.",
     steps: [
       "Reconcile the saved transaction signature using the existing Check previous transaction / recovery control.",
@@ -20,11 +17,8 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "network-status",
-    priority: 9,
     title: "Which networks are currently usable?",
-    patterns: [
-      /\b(mainnet|testnet|devnet|network mode|network status|solana network|which network)\b/
-    ],
+    intentFact: "intent.network-status",
     answer: "Solana is the only selectable chain in this implementation. DevNet has the qualified Classic SPL Token + Metaplex test-issuance path. Mainnet is a configuration target only: its available identity check is read-only and does not enable signing or issuance. Testnet is configuration-only and has no qualified issuance path.",
     steps: [
       "Choose DevNet for the currently supported token-creation test flow.",
@@ -35,13 +29,8 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "create-devnet-token",
-    priority: 6,
     title: "Create a Solana DevNet token",
-    patterns: [
-      /\b(create|make|mint|deploy|launch)\b.*\b(token|coin|asset)\b/,
-      /\b(token|coin|asset)\b.*\b(create|make|mint|deploy)\b/,
-      /\bhow do i create\b/
-    ],
+    intentFact: "intent.create-devnet-token",
     answer: "Token Studio's current issuance path creates a Classic SPL fungible token with Metaplex metadata on Solana DevNet. Configuration alone does not sign or submit anything; the user must complete the explicit review and final wallet signature.",
     steps: [
       "Select DevNet and explicitly verify the DevNet network identity.",
@@ -54,11 +43,8 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "wallet-roles",
-    priority: 5,
     title: "Account owner and transaction signer are different roles",
-    patterns: [
-      /\b(wallet|signer|owner address|connected account|connect wallet|wallet standard|payer)\b/
-    ],
+    intentFact: "intent.wallet-roles",
     answer: "The permanent AstroCrown Account owner wallet, linked wallets and the live wallet account selected to sign a particular token operation are distinct. Account sign-in is not transaction authorization, and a wallet connection does not authorize token creation.",
     steps: [
       "Check which live wallet account Token Studio identifies as the transaction signer and fee payer.",
@@ -70,11 +56,8 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "project-continuity",
-    priority: 5,
     title: "Save, reopen and export a project",
-    patterns: [
-      /\b(project|save draft|saved draft|blueprint|archive|restore project|duplicate project|export project|import project)\b/
-    ],
+    intentFact: "intent.project-continuity",
     answer: "Token Studio project drafts are currently stored in this browser only. They are not synchronized to the AstroCrown Account or another device. A Token Blueprint can be exported and imported to move configuration data.",
     steps: [
       "Use the project workspace to save a named project in this browser.",
@@ -87,11 +70,8 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "inspect-token",
-    priority: 9,
     title: "Inspect a DevNet token or public balance",
-    patterns: [
-      /\b(inspect|inspection|balance|token account|mint address|owner address|asset workspace|read.?only)\b/
-    ],
+    intentFact: "intent.inspect-token",
     answer: "The Asset Workspace can inspect a public Classic SPL mint on Solana DevNet and check the finalized balance of that mint for a user-supplied public owner address. These are read-only lookups; they do not connect a wallet or request a signature.",
     steps: [
       "Select DevNet and enter the public mint address for inspection.",
@@ -103,11 +83,8 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "additional-mint",
-    priority: 11,
     title: "Minting additional supply is authority-gated",
-    patterns: [
-      /\b(add supply|additional mint|mint additional supply|mint more|mint more tokens|increase supply|increase token supply|mint authority|freeze authority|revoke authority|burn tokens|freeze tokens|change authority)\b/
-    ],
+    intentFact: "intent.additional-mint",
     answer: "The only currently implemented post-creation write is conditional additional minting for a verified Classic SPL mint on Solana DevNet. It is enabled only when the selected live signer is the mint's current mint authority. Other token-management writes are not available in this implementation.",
     steps: [
       "Inspect the mint again to read its current finalized authority and supply.",
@@ -120,11 +97,8 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "liquidity",
-    priority: 8,
     title: "Simulation is not a live exchange",
-    patterns: [
-      /\b(liquidity|swap|dex|exchange|pool|trading|trade|slippage|market price)\b/
-    ],
+    intentFact: "intent.liquidity",
     answer: "The current liquidity tool is a local constant-product simulation using virtual reserves supplied by the user. It does not contact a DEX, create a pool, provide liquidity or execute a swap.",
     steps: [
       "Use the simulator only to explore modeled price impact and output.",
@@ -135,11 +109,8 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "fees-and-payments",
-    priority: 10,
     title: "Network costs and service payments",
-    patterns: [
-      /\b(fee|fees|cost|price|payment|pay|checkout|purchase|rent|gas|sol)\b/
-    ],
+    intentFact: "intent.fees-and-payments",
     answer: "For a supported DevNet token transaction, the selected wallet pays the blockchain's required rent and network fee after the user approves the transaction. Mainnet and Testnet issuance are unavailable, so no transaction fee can be quoted for those modes. Token Studio checkout and paid service fulfilment are not connected in this implementation.",
     steps: [
       "Review the exact network fee, required rent and total wallet balance in the transaction review.",
@@ -151,11 +122,8 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "artwork-and-metadata",
-    priority: 8,
     title: "Artwork and metadata availability",
-    patterns: [
-      /\b(artwork|logo|image|animation|metadata|uri|hosting|upload|pinning|ipfs)\b/
-    ],
+    intentFact: "intent.artwork-and-metadata",
     answer: "This implementation accepts a user-supplied HTTPS metadata URI or no off-chain media. It does not upload, generate, host, pin or permanently publish artwork or metadata. Compatibility depends on the selected token standard and the available evidence.",
     steps: [
       "Use a metadata URI only when you control the resource and have checked that it is reachable.",
@@ -166,15 +134,8 @@ const HELP_TOPICS = Object.freeze([
   },
   {
     id: "possible-platform-defect",
-    priority: 11,
     title: "Possible Token Studio technical problem",
-    patterns: [
-      /\b(bug|malfunction|incorrect behavior|wrong balance|wrong result|platform error|service failure|button does not work|page does not work)\b/,
-      /\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b.{0,60}\b(not working|stopped working|incorrect|broken|crashed|error)\b/,
-      /\b(not working|stopped working|incorrect|broken|crashed|error)\b.{0,60}\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b/,
-      /\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b.{0,80}\b(does not|doesn't|did not|didn't|cannot|can't|failed to|fails to)\b.{0,50}\b(show|display|load|save|open|respond|update|refresh|create|appear|work|list)\b/,
-      /\b(does not|doesn't|did not|didn't|cannot|can't|failed to|fails to)\b.{0,50}\b(show|display|load|save|open|respond|update|refresh|create|appear|work|list)\b.{0,80}\b(token studio|this page|the interface|the form|the button|the composer|the asset workspace)\b/
-    ],
+    intentFact: "intent.possible-platform-defect",
     answer: "This may be a problem with Token Studio itself. I can help you identify the affected step and understand the error, but this preview has no connected internal technical-issue inbox. No ticket or report has been created or sent.",
     steps: [
       "Note the affected Token Studio feature and the selected network/mode.",
@@ -193,16 +154,6 @@ const QUICK_PROMPTS = Object.freeze([
   "How do I save a project?",
   "Are swaps connected to a real DEX?"
 ]);
-
-function normalizeQuestion(value) {
-  if (typeof value !== "string") return "";
-  return value.slice(0, 500).normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}\s'-]/gu, " ")
-    .replace(/\s+/g, " ").trim();
-}
-
-function scoreTopic(question, topic) {
-  return topic.patterns.reduce((score, pattern) => score + (pattern.test(question) ? 1 : 0), 0);
-}
 
 function buildNetworkStatusAnswer() {
   const selectableChains = getSelectableChains().map((chain) => chain.label);
@@ -229,8 +180,8 @@ export function getTokenStudioHelpPrompts() {
 }
 
 export function answerTokenStudioHelp(input) {
-  const question = normalizeQuestion(input);
-  if (!question) {
+  const reasoning = inferTokenStudioHelpIntent(input);
+  if (!reasoning.normalizedLength) {
     return {
       topic: "empty",
       title: "What would you like help with?",
@@ -239,11 +190,7 @@ export function answerTokenStudioHelp(input) {
       kind: "guidance"
     };
   }
-  const ranked = HELP_TOPICS
-    .map((topic, index) => ({ topic, index, score: scoreTopic(question, topic) }))
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score || (b.topic.priority ?? 0) - (a.topic.priority ?? 0) || a.index - b.index);
-  const match = ranked[0]?.topic;
+  const match = HELP_TOPICS.find((topic) => topic.intentFact === reasoning.intent);
   if (!match) {
     return {
       topic: "outside-known-scope",
@@ -258,7 +205,11 @@ export function answerTokenStudioHelp(input) {
     title: match.title,
     answer: match.id === "network-status" ? buildNetworkStatusAnswer() : match.answer,
     steps: [...match.steps],
-    kind: match.kind
+    kind: match.kind,
+    reasoning: {
+      inferredFacts: [...reasoning.facts],
+      firedRules: [...reasoning.firedRules]
+    }
   };
 }
 
