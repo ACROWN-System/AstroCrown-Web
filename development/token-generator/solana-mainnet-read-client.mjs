@@ -27,7 +27,8 @@ const ALLOWED_METHODS = new Set([
   "getBlockHeight",
   "getBalance",
   "getAccountInfo",
-  "getSignatureStatuses"
+  "getSignatureStatuses",
+  "getTokenAccountsByOwner"
 ]);
 
 function requireCommitment(value = "confirmed") {
@@ -427,6 +428,19 @@ export function createSolanaMainnetReadClient({
         () => rpc.getAccountInfo(publicAddress, {
           encoding: "base64",
           commitment: safeCommitment
+        }),
+        signal
+      );
+    },
+
+    getTokenAccountsByOwner(ownerAddress, mintAddress, { signal } = {}) {
+      requireAbortSignal(signal);
+      const owner = requirePublicAddress(ownerAddress);
+      const mint = requirePublicAddress(mintAddress);
+      return readAfterIdentity(
+        () => rpc.getTokenAccountsByOwner(owner, { mint }, {
+          encoding: "jsonParsed",
+          commitment: "finalized"
         }),
         signal
       );
