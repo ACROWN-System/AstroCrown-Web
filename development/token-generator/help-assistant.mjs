@@ -97,7 +97,7 @@ const HELP_TOPICS = Object.freeze([
     id: "additional-mint",
     title: "Minting additional supply is authority-gated",
     patterns: [
-      /\b(additional mint|mint more|mint more tokens|increase supply|mint authority|freeze authority|revoke authority|burn tokens|freeze tokens|change authority)\b/
+      /\b(add supply|additional mint|mint additional supply|mint more|mint more tokens|increase supply|increase token supply|mint authority|freeze authority|revoke authority|burn tokens|freeze tokens|change authority)\b/
     ],
     answer: "The only currently implemented post-creation write is conditional additional minting for a verified Classic SPL mint on Solana DevNet. It is enabled only when the selected live signer is the mint's current mint authority. Other token-management writes are not available in this implementation.",
     steps: [
@@ -349,12 +349,18 @@ export function initializeTokenStudioHelp(root = document) {
 
   launcher.addEventListener("click", () => panel.hidden ? openPanel() : closePanel());
   closeButton.addEventListener("click", closePanel);
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closePanel();
+    }
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     send(input.value);
   });
   quickPrompts.addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-help-prompt]");
+    const button = event.target?.closest?.("button[data-help-prompt]");
     if (button && quickPrompts.contains(button)) send(button.dataset.helpPrompt);
   });
   return true;
