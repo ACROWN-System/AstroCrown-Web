@@ -89,6 +89,19 @@ test("lossless result extraction handles nested objects, arrays, and delimiters 
   );
 });
 
+test("rejects excessive upstream JSON nesting after envelope validation", async () => {
+  const deeplyNestedResult = "[".repeat(130) + "0" + "]".repeat(130);
+  const upstreamBody = '{"jsonrpc":"2.0","id":17,"result":' + deeplyNestedResult + '}';
+  const result = await proxySolanaMainnetRpc(validRequest("getGenesisHash"), endpoint, {
+    fetchImpl: async () => new Response(upstreamBody, {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }),
+  });
+  assert.equal(result.status, 502);
+  assert.match(result.payload.error.message, /invalid result value/i);
+});
+
 test("missing or unsafe provider configuration fails closed before network access", async (t) => {
   const invalid = [
     undefined,
