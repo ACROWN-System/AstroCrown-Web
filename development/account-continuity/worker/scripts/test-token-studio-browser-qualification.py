@@ -737,7 +737,25 @@ def main() -> int:
             assert page.locator("#project-name").input_value() == "Browser qualification project copy"
             assert page.locator("#token-name").input_value() == "Example Token"
             assert page.locator("#save-status").inner_text().startswith("Duplicated the project")
+            # Selecting a project other than the open editor must remain selected
+            # after a list redraw, so Archive/Restore can never silently target
+            # the currently open project instead of the selected project.
+            project_select.select_option(first_project_id)
             page.locator("#archive-project-button").click()
+            assert project_select.input_value() == first_project_id
+            assert page.locator("#archive-project-button").inner_text() == "Restore selected"
+            assert page.locator("#save-status").inner_text().startswith("Archived")
+            assert project_select.locator("option:checked").inner_text().startswith(
+                "Archived · Browser qualification project"
+            )
+            page.locator("#archive-project-button").click()
+            assert project_select.input_value() == first_project_id
+            assert page.locator("#archive-project-button").inner_text() == "Archive selected"
+            assert page.locator("#save-status").inner_text().startswith("Restored")
+
+            project_select.select_option(duplicate_project_id)
+            page.locator("#archive-project-button").click()
+            assert project_select.input_value() == duplicate_project_id
             assert page.locator("#archive-project-button").inner_text() == "Restore selected"
             assert page.locator("#save-status").inner_text().startswith("Archived")
             archived_option = project_select.locator("option:checked").inner_text()
