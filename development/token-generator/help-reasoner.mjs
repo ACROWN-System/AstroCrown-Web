@@ -66,20 +66,23 @@ const INFERENCE_RULES = Object.freeze([
   },
   {
     id: "TS-HLP-004-mainnet-creation-is-network-status",
-    all: ["action.create", "entity.token", "network.mainnet"],
+    all: ["entity.token", "network.mainnet"],
+    any: ["action.create", "action.mint"],
     none: [],
     derive: ["intent.network-status", "capability.mainnet-issuance-unavailable"]
   },
   {
     id: "TS-HLP-005-testnet-creation-is-network-status",
-    all: ["action.create", "entity.token", "network.testnet"],
+    all: ["entity.token", "network.testnet"],
+    any: ["action.create", "action.mint"],
     none: [],
     derive: ["intent.network-status", "capability.testnet-issuance-unavailable"]
   },
   {
     id: "TS-HLP-006-devnet-token-creation",
-    all: ["action.create", "entity.token"],
-    none: ["intent.token-management", "network.mainnet", "network.testnet"],
+    all: ["entity.token"],
+    any: ["action.create", "action.mint"],
+    none: ["intent.token-management", "network.mainnet", "network.testnet", "role.wallet"],
     derive: ["intent.create-devnet-token"]
   },
   {
