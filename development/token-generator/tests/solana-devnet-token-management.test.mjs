@@ -398,22 +398,51 @@ test("does not broadcast if the recovery record cannot be saved", async () => {
   assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
 });
 
-test("does not broadcast when the live session changes after recovery persistence", async () => {
+test("marks a signed transaction as known-not-submitted when the live session changes before broadcast", async () => {
   const fixture = await makeFixture();
-  let saved = false;
+  let savedRecord = null;
   const result = await executeSolanaDevnetAdditionalMint(fixture.prepared, {
     verifyEndpoint: async () => IDENTITY,
     fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, fixture.prepared.currentSupply) }),
     signTransactionMessageWithSignersImpl: async () => ({ syntheticSignedTransaction: true }),
     getSignatureFromTransactionImpl: () => SIGNATURE,
-    onSigned() { saved = true; return true; },
+    onSigned(record) { savedRecord = record; return true; },
+    onNotSubmitted(record) { savedRecord = record; return true; },
     isAuthorized({ requireRecoveryRecord = false } = {}) {
       return requireRecoveryRecord ? false : true;
     }
   });
-  assert.equal(saved, true);
+  assert.equal(result.status, "not-submitted");
+  assert.equal(savedRecord.submissionDisposition, "not-submitted");
+  assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
+
+  let rpcCalls = 0;
+  const recovered = await inspectSolanaDevnetAdditionalMintSubmission(savedRecord, {
+    createClientImpl: () => ({
+      rpc: {
+        getSignatureStatuses() { rpcCalls += 1; throw new Error("must not query RPC for a locally confirmed non-submission"); }
+      }
+    })
+  });
+  assert.equal(recovered.status, "not-submitted");
+  assert.equal(rpcCalls, 0);
+});
+
+test("keeps a session-changed signed transaction locked if its not-submitted disposition cannot be saved", async () => {
+  const fixture = await makeFixture();
+  const result = await executeSolanaDevnetAdditionalMint(fixture.prepared, {
+    verifyEndpoint: async () => IDENTITY,
+    fetchMintImpl: async () => ({ data: mintData(fixture.payer.address, fixture.prepared.currentSupply) }),
+    signTransactionMessageWithSignersImpl: async () => ({ syntheticSignedTransaction: true }),
+    getSignatureFromTransactionImpl: () => SIGNATURE,
+    onSigned() { return true; },
+    onNotSubmitted() { return false; },
+    isAuthorized({ requireRecoveryRecord = false } = {}) {
+      return requireRecoveryRecord ? false : true;
+    }
+  });
   assert.equal(result.status, "signed-not-submitted");
-  assert.equal(result.reason, "session-changed");
+  assert.equal(result.reason, "session-changed-recovery-not-marked");
   assert.equal(fixture.rpcMethods.includes("sendTransaction"), false);
 });
 
