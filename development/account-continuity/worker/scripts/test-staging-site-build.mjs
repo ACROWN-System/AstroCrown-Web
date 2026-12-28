@@ -215,6 +215,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   const solanaDevnetAssetInspector = await readFile(resolve(tokenStudioSource, "solana-devnet-asset-inspector.mjs"), "utf8");
   const tokenAssetWorkspace = await readFile(resolve(tokenStudioSource, "asset-workspace.mjs"), "utf8");
   const solanaDevnetOwnerTokenBalance = await readFile(resolve(tokenStudioSource, "solana-devnet-owner-token-balance.mjs"), "utf8");
+  const solanaDevnetTokenManagement = await readFile(resolve(tokenStudioSource, "solana-devnet-token-management.mjs"), "utf8");
   const solanaTokenState = await readFile(resolve(tokenStudioSource, "solana-token-state.mjs"), "utf8");
   const solanaWalletSession = await readFile(resolve(tokenStudioSource, "solana-wallet-session.mjs"), "utf8");
   const tokenStudioAssetNames = await readdir(resolve(publicRoot, "token-generator/assets"));
@@ -250,6 +251,8 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /price pending/i);
   const stagedTokenConfig = readPageStatusConfig(tokenGenerator);
   assert.equal(stagedTokenConfig.stagingNoticeVersion, "2026-12-01-public-staging-v4");
+  assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "devnet-additional-mint").state, "TEST_ONLY");
+
   assert.ok(tokenGenerator.includes('<meta name="astro-staging-ack-version" content="2026-12-01-public-staging-v4">'));
 
   assert.equal(stagedTokenConfig.actionCapabilities.find((action) => action.id === "configure-token").state, "ENABLED");
@@ -287,6 +290,45 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.match(tokenComposer, /currentMode\(\) !== "devnet"/);
   assert.match(tokenComposer, /localStorage/);
   assert.match(tokenComposer, /withExclusiveDevnetIssuanceLock/);
+  assert.ok(tokenComposer.includes("executeSolanaDevnetAdditionalMint"));
+  assert.ok(tokenComposer.includes("prepareSolanaDevnetAdditionalMint"));
+  assert.ok(tokenComposer.includes("inspectSolanaDevnetAdditionalMintSubmission"));
+  assert.ok(tokenComposer.includes("validateAdditionalMintRecoveryRecord"));
+  assert.ok(solanaDevnetTokenManagement.includes("info?.mintAuthority ?? info?.authority"));
+  assert.ok(solanaDevnetTokenManagement.includes("matchesFinalizedAdditionalMintInstruction"));
+
+  assert.ok(tokenComposer.includes("PENDING_DEVNET_ADDITIONAL_MINT_KEY"));
+  const additionalMintRecoverySave = solanaDevnetTokenManagement.indexOf("persisted = onSigned(record)");
+  const additionalMintBroadcast = solanaDevnetTokenManagement.indexOf("sendTransaction(wire");
+  const additionalMintAuthorization = solanaDevnetTokenManagement.indexOf("isAuthorized({ requireRecoveryRecord: true, record })");
+  const additionalMintSigning = solanaDevnetTokenManagement.indexOf("signTransactionMessageWithSignersImpl(prepared.transactionMessage)");
+  assert.ok(additionalMintRecoverySave >= 0 && additionalMintAuthorization > additionalMintRecoverySave
+    && additionalMintBroadcast > additionalMintAuthorization && additionalMintSigning >= 0
+    && additionalMintRecoverySave > additionalMintSigning,
+    "additional mint recovery must be persisted and re-authorized after signing but before transaction submission");
+  const additionalMintAuthorityCheck = solanaDevnetTokenManagement.indexOf("isLiveMintAuthority(mintNow?.data");
+  assert.ok(additionalMintAuthorityCheck >= 0 && additionalMintAuthorityCheck < additionalMintSigning,
+    "the live mint authority must be checked before any wallet signing request");
+  const additionalMintRecipientQuoteCheck = solanaDevnetTokenManagement.indexOf("BigInt(liveRecipientAmount) !== prepared.currentRecipientBalance");
+  assert.ok(additionalMintRecipientQuoteCheck >= 0 && additionalMintRecipientQuoteCheck < additionalMintSigning,
+    "an existing recipient account's raw balance must still match the reviewed quote before signing");
+  assert.ok(solanaDevnetTokenManagement.includes("ataNow.value.executable !== false"));
+  assert.doesNotMatch(solanaDevnetTokenManagement, /status:\s*["']expired-unlanded["']/,
+    "missing signature history after blockhash expiry must not unlock another additional mint");
+  assert.doesNotMatch(tokenComposer, /The transaction blockhash expired and the signature was not found on-chain/,
+    "the additional-mint recovery UI must not claim an absent RPC history proves non-landing");
+  assert.ok(solanaDevnetTokenManagement.includes("submissionDisposition"));
+  assert.ok(solanaDevnetTokenManagement.includes("onNotSubmitted"));
+  assert.ok(tokenComposer.includes("onNotSubmitted: (record) => savePendingDevnetAdditionalMint(record)"));
+  assert.ok(tokenComposer.includes('result.status === "not-submitted"'));
+  assert.ok(tokenComposer.includes("Token Studio recorded that no RPC submission occurred"));
+  assert.ok(tokenComposer.includes("releaseKnownNotSubmittedAdditionalMint"));
+  assert.ok(tokenComposer.includes('validated.submissionDisposition === "not-submitted"'));
+  const additionalMintKnownNotSubmitted = solanaDevnetTokenManagement.indexOf('submissionDisposition: "not-submitted"');
+  assert.ok(additionalMintKnownNotSubmitted >= 0 && additionalMintKnownNotSubmitted < additionalMintBroadcast,
+    "a known-not-submitted disposition must be persisted before the only additional-mint RPC broadcast call");
+  assert.ok(tokenComposer.includes("renderDevnetIssuanceGate();") && tokenComposer.includes("renderAdditionalMintManagementGate();"));
+  assert.doesNotMatch(solanaDevnetTokenManagement, /requestAirdrop/);
   assert.ok(tokenComposer.includes('for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"])'));
   assert.match(tokenComposer, /navigator\.locks\.request/);
   assert.match(tokenComposer, /window\.addEventListener\("storage"/);
@@ -367,6 +409,22 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.ok(tokenGenerator.includes('id="inspect-token-balance"'));
   assert.ok(tokenGenerator.includes('id="asset-balance-result"'));
   assert.ok(tokenGenerator.includes('id="asset-balance-accounts"'));
+  assert.ok(tokenGenerator.includes('id="additional-mint-management"'));
+  assert.ok(tokenGenerator.includes('id="additional-mint-eligibility"'));
+  assert.ok(tokenGenerator.includes('id="additional-mint-amount"'));
+  assert.ok(tokenGenerator.includes('id="additional-mint-recipient"'));
+  assert.ok(tokenGenerator.includes('id="prepare-additional-mint"'));
+  assert.ok(tokenGenerator.includes('id="additional-mint-review"'));
+  assert.ok(tokenGenerator.includes('id="confirm-additional-mint"'));
+  assert.ok(tokenGenerator.includes('id="additional-mint-recovery"'));
+  assert.ok(tokenGenerator.includes('id="reconcile-additional-mint"'));
+  assert.ok(tokenGenerator.includes('id="additional-mint-management"'));
+  assert.ok(tokenGenerator.includes('id="additional-mint-amount"'));
+  assert.ok(tokenGenerator.includes('id="additional-mint-recipient"'));
+  assert.ok(tokenGenerator.includes('id="prepare-additional-mint"'));
+  assert.ok(tokenGenerator.includes('id="confirm-additional-mint"'));
+  assert.ok(tokenGenerator.includes('id="additional-mint-recovery"'));
+  assert.ok(tokenGenerator.includes('id="reconcile-additional-mint"'));
   assert.ok(tokenGenerator.includes("no wallet connection, signature or transaction is requested."));
   assert.ok(tokenComposer.includes('import { inspectSolanaDevnetOwnerTokenBalance } from "./solana-devnet-owner-token-balance.mjs"'));
   assert.ok(tokenComposer.includes("assetBalanceInspectionSequence"));
@@ -378,6 +436,20 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.ok(solanaDevnetOwnerTokenBalance.includes("info.owner !== ownerAddress"));
   assert.ok(solanaDevnetOwnerTokenBalance.includes("info.mint !== mintAddress"));
   assert.ok(solanaDevnetOwnerTokenBalance.includes("MAX_TOKEN_ACCOUNTS = 1024"));
+  assert.ok(solanaDevnetTokenManagement.includes("prepareSolanaDevnetAdditionalMint"));
+  assert.ok(solanaDevnetTokenManagement.includes("executeSolanaDevnetAdditionalMint"));
+  assert.ok(solanaDevnetTokenManagement.includes("inspectSolanaDevnetAdditionalMintSubmission"));
+  assert.ok(solanaDevnetTokenManagement.includes("validateAdditionalMintRecoveryRecord"));
+  assert.ok(solanaDevnetTokenManagement.includes("getMintToCheckedInstruction"));
+  assert.ok(solanaDevnetTokenManagement.includes("getCreateAssociatedTokenIdempotentInstructionAsync"));
+  assert.ok(solanaDevnetTokenManagement.includes("verifySolanaDevnetEndpoint"));
+  assert.ok(solanaDevnetTokenManagement.includes("isLiveMintAuthority"));
+  assert.ok(solanaDevnetTokenManagement.includes("INSUFFICIENT_DEVNET_BALANCE"));
+  assert.doesNotMatch(solanaDevnetTokenManagement, /requestAirdrop/);
+  assert.match(tokenComposer, /PENDING_DEVNET_ADDITIONAL_MINT_KEY/);
+  assert.match(tokenComposer, /restorePendingDevnetAdditionalMint\(\)/);
+  assert.match(tokenComposer, /additionalMintSubmissionLocked/);
+  assert.match(tokenComposer, /withExclusiveDevnetIssuanceLock/);
   assert.ok(solanaDevnetOwnerTokenBalance.includes("mintInspection.programAddress !== TOKEN_PROGRAM_ADDRESS"));
   assert.ok(solanaDevnetOwnerTokenBalance.includes("mintInspection.initialized !== true"));
   assert.doesNotMatch(solanaDevnetOwnerTokenBalance, /mintInspection\.supplyBaseUnits/);

@@ -368,18 +368,31 @@ def main() -> int:
 
             response = page.goto(args.base_url, wait_until="domcontentloaded", timeout=30000)
             assert response is not None and response.status == 200, "Token Studio did not load from the local Worker."
-            page.locator("#guided-flow").wait_for(state="visible", timeout=20000)
-            assert page.locator("#token-config-form").count() == 1, "Token configuration form must be present for progressive guided validation."
 
+            # The required page-status acknowledgement uses a modal dialog.
+            # The document behind it is inert until the user explicitly
+            # acknowledges it, so handle the notice before waiting for visible
+            # Token Studio content.
             notice = page.locator("[data-page-status-dialog]")
+            if notice.count():
+                page.wait_for_function(
+                    "() => { const dialog = document.querySelector('[data-page-status-dialog]'); return !dialog || dialog.open; }",
+                    timeout=10000,
+                )
             if notice.count() and notice.is_visible():
-                assert notice.locator("[data-page-status-environment]").inner_text().startswith("STAGING")
+                notice_environment = notice.locator("[data-page-status-environment]").inner_text().split(" · ", 1)[0]
+                assert notice_environment in {"DEVELOPMENT", "STAGING"}, (
+                    "The local Worker page-status notice must remain non-production; received " + notice_environment
+                )
                 notice.locator("[data-page-status-ack]").check()
                 notice.locator("[data-page-status-continue]").click()
                 page.wait_for_function(
                     "() => !document.querySelector('[data-page-status-dialog]')?.open",
                     timeout=10000,
                 )
+
+            page.locator("#guided-flow").wait_for(state="visible", timeout=20000)
+            assert page.locator("#token-config-form").count() == 1, "Token configuration form must be present for progressive guided validation."
 
             try:
                 page.wait_for_function(
@@ -856,6 +869,20 @@ def main() -> int:
             assert "getAccountInfo" in rpc_methods
             record("Saved asset references store only the public mint address; loading one does not trigger RPC or reuse cached chain values.")
 
+            # A verified mint may be inspected before a wallet is selected,
+            # but authority alone does not authorize a management transaction.
+            page.locator("#inspect-token-asset").click()
+            page.wait_for_function(
+                "() => document.querySelector('#asset-inspection-status')?.dataset.tone === 'success'",
+                timeout=20000,
+            )
+            assert page.locator("#additional-mint-management").is_visible()
+            assert "Select a live Wallet Standard DevNet account" in page.locator("#additional-mint-eligibility").inner_text()
+            assert page.locator("#prepare-additional-mint").is_disabled()
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
+            record("A verified mint does not enable management until the current live authority wallet is explicitly selected.")
+
             wallet_select = page.get_by_role(
                 "button",
                 name=re.compile(r"Use AstroCrown Synthetic DevNet Wallet"),
@@ -870,6 +897,44 @@ def main() -> int:
             )
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             record("Token Studio reuses the live Wallet Standard account already authorized by Account; selecting it triggers no duplicate connection prompt.")
+
+            # Reinspect the imported mint after selecting the live wallet. The
+            # wallet is eligible only because this mint's current authority is
+            # the exact selected account.
+            page.locator("#inspect-token-asset").click()
+            page.wait_for_function(
+                "() => document.querySelector('#asset-inspection-status')?.dataset.tone === 'success'",
+                timeout=20000,
+            )
+            assert page.locator("#additional-mint-eligibility").get_attribute("data-tone") == "success"
+            assert not page.locator("#additional-mint-amount").is_disabled()
+            page.locator("#additional-mint-amount").fill("2.5")
+            page.locator("#additional-mint-recipient").fill(recipient_address)
+            assert not page.locator("#prepare-additional-mint").is_disabled(), (
+                "A matching live mint authority may prepare only after a positive amount is entered."
+            )
+            rpc_calls_before_additional_mint_prepare = len(rpc_methods)
+            signature_calls_before_additional_mint_prepare = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
+            page.locator("#prepare-additional-mint").click()
+            page.locator("#additional-mint-review").wait_for(state="visible", timeout=20000)
+            assert page.locator("#additional-mint-mint").inner_text() == asset_mint_address
+            assert page.locator("#additional-mint-authority").inner_text() == expected_wallet_address
+            assert page.locator("#additional-mint-signer").inner_text() == expected_wallet_address
+            assert page.locator("#additional-mint-recipient-review").inner_text() == recipient_address
+            assert page.locator("#additional-mint-current-supply").inner_text() == "123.456789"
+            assert page.locator("#additional-mint-amount-review").inner_text() == "2.5 (2500000 base units)"
+            assert page.locator("#additional-mint-expected-supply").inner_text() == "125.956789"
+            assert page.locator("#additional-mint-ata-state").inner_text() == "New associated token account · rent required"
+            assert page.locator("#additional-mint-ata-rent").inner_text() == "0.010000000 SOL"
+            assert page.locator("#additional-mint-fee").inner_text() == "0.000005000 SOL"
+            assert page.locator("#additional-mint-wallet-balance").inner_text() == "10.000000000 SOL"
+            assert page.locator("#additional-mint-total").inner_text() == "0.010005000 SOL"
+            assert "Sufficient for the quoted rent and fee" in page.locator("#additional-mint-balance-status").inner_text()
+            assert not page.locator("#confirm-additional-mint").is_disabled()
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_additional_mint_prepare
+            assert rpc_methods.count("sendTransaction") == 0
+            assert len(rpc_methods) > rpc_calls_before_additional_mint_prepare
+            record("Additional-supply review verifies the current mint authority, keeps signer and recipient distinct, quotes new ATA rent and the exact fee, and does not request a signature or submit.")
 
             page.get_by_role("button", name="Prepare token and live fee review").wait_for(state="visible", timeout=15000)
             page.locator("#prepare-devnet-token").wait_for(state="visible")
