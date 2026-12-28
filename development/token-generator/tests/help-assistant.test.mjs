@@ -28,6 +28,12 @@ test("network guidance clearly separates DevNet, Mainnet and Testnet capability"
   assert.match(answer.answer, /Testnet is configuration-only/i);
 });
 
+test("Mainnet creation questions are answered with availability, not DevNet instructions", () => {
+  const answer = answerTokenStudioHelp("Can I create a token on Mainnet?");
+  assert.equal(answer.topic, "network-status");
+  assert.match(answer.answer, /Mainnet is a configuration target only/i);
+});
+
 test("token creation guidance requires explicit DevNet identity, wallet selection and review", () => {
   const answer = answerTokenStudioHelp("How do I create a token?");
   assert.equal(answer.topic, "create-devnet-token");
@@ -77,6 +83,12 @@ test("liquidity guidance distinguishes simulator from a real DEX", () => {
   assert.equal(answer.topic, "liquidity");
   assert.match(answer.answer, /local constant-product simulation/i);
   assert.match(answer.answer, /does not contact a DEX/i);
+});
+
+test("fee questions take precedence over broad network mentions and disclose unavailable Mainnet fees", () => {
+  const answer = answerTokenStudioHelp("What is the Mainnet transaction fee?");
+  assert.equal(answer.topic, "fees-and-payments");
+  assert.match(answer.answer, /no transaction fee can be quoted for those modes/i);
 });
 
 test("cost guidance does not imply checkout or zero prices", () => {
