@@ -2212,7 +2212,7 @@ async function submitAdditionalMint() {
         assetInspectionStatus.textContent = "Mint details refreshed from finalized DevNet state after additional minting.";
       }
     } else if (result.status === "not-submitted") {
-      clearPendingDevnetAdditionalMint();
+      releaseKnownNotSubmittedAdditionalMint();
       preparedDevnetAdditionalMint = null;
       additionalMintReview.hidden = true;
       additionalMintStatus.dataset.tone = "warning";
