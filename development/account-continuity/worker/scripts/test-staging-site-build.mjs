@@ -322,6 +322,11 @@ assert.doesNotMatch(tokenGenerator, /separate transaction-signing setup step|ena
   assert.ok(tokenComposer.includes("onNotSubmitted: (record) => savePendingDevnetAdditionalMint(record)"));
   assert.ok(tokenComposer.includes('result.status === "not-submitted"'));
   assert.ok(tokenComposer.includes("Token Studio recorded that no RPC submission occurred"));
+  assert.ok(tokenComposer.includes("releaseKnownNotSubmittedAdditionalMint"));
+  assert.ok(tokenComposer.includes('validated.submissionDisposition === "not-submitted"'));
+  const additionalMintKnownNotSubmitted = solanaDevnetTokenManagement.indexOf('submissionDisposition: "not-submitted"');
+  assert.ok(additionalMintKnownNotSubmitted >= 0 && additionalMintKnownNotSubmitted < additionalMintBroadcast,
+    "a known-not-submitted disposition must be persisted before the only additional-mint RPC broadcast call");
   assert.ok(tokenComposer.includes("renderDevnetIssuanceGate();") && tokenComposer.includes("renderAdditionalMintManagementGate();"));
   assert.doesNotMatch(solanaDevnetTokenManagement, /requestAirdrop/);
   assert.ok(tokenComposer.includes('for (const key of ["name","symbol","initialSupply","mintAuthorityPolicy","freezeAuthority","metadataUri"])'));
