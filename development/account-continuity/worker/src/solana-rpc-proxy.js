@@ -351,7 +351,20 @@ export async function proxySolanaMainnetRpc(request, endpointValue, {
         },
       };
     }
-    return { status: 200, payload: { jsonrpc: "2.0", id: payload.id, result: upstream.result } };
+    let rawResult;
+    try {
+      rawResult = extractTopLevelJsonValue(upstreamText, "result");
+    } catch {
+      return errorResponse(502, "The Mainnet RPC provider returned an invalid result value.", payload.id);
+    }
+    if (rawResult === null) {
+      return errorResponse(502, "The Mainnet RPC provider omitted its result value.", payload.id);
+    }
+    return {
+      status: 200,
+      payload: { jsonrpc: "2.0", id: payload.id, result: upstream.result },
+      rawBody: `{"jsonrpc":"2.0","id":${JSON.stringify(payload.id)},"result":${rawResult}}`,
+    };
   } catch {
     return errorResponse(
       controller.signal.aborted ? 504 : 502,
