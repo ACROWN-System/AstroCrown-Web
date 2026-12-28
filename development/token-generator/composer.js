@@ -648,7 +648,7 @@ async function reconcilePendingDevnetIssuance() {
       renderDevnetPendingRecovery();
     } else if (result.status === "verified") {
       const recoveredRecord = pendingDevnetIssuance;
-      clearPendingDevnetIssuance();
+      let projectLinkFailed = false;
       const recoveryMessages = [];
       try {
         saveVerifiedDevnetAssetReference(result.mintAddress);
@@ -672,13 +672,23 @@ async function reconcilePendingDevnetIssuance() {
           });
           recoveryMessages.push("Linked to saved project “" + linkedProject.name + "”.");
         } catch (projectError) {
-          recoveryMessages.push("The verified mint could not be linked to its saved project: "
-            + (projectError instanceof Error ? projectError.message : "browser storage is unavailable."));
+          projectLinkFailed = true;
+          recoveryMessages.push("The verified mint could not yet be linked to its saved project: "
+            + (projectError instanceof Error ? projectError.message : "browser storage is unavailable.")
+            + " The signed recovery reference has been retained so linking can be retried.");
         }
       }
-      devnetRecoveryStatus.dataset.tone = "success";
-      devnetRecoveryStatus.textContent = "The previous DevNet transaction is finalized and the mint, metadata, supply and recipient account match the saved intended configuration. No retry is needed. Mint: "
-        + result.mintAddress + " " + recoveryMessages.join(" ");
+      if (projectLinkFailed) {
+        devnetSubmissionLocked = true;
+        devnetRecoveryStatus.dataset.tone = "warning";
+        devnetRecoveryStatus.textContent = "The transaction is finalized and verified, but the project link is not yet saved. Resolve the local project/storage issue and use Check previous transaction to retry. Mint: "
+          + result.mintAddress + " " + recoveryMessages.join(" ");
+      } else {
+        clearPendingDevnetIssuance();
+        devnetRecoveryStatus.dataset.tone = "success";
+        devnetRecoveryStatus.textContent = "The previous DevNet transaction is finalized and the mint, metadata, supply and recipient account match the saved intended configuration. No retry is needed. Mint: "
+          + result.mintAddress + " " + recoveryMessages.join(" ");
+      }
     } else if (result.status === "failed") {
       clearPendingDevnetIssuance();
       devnetRecoveryStatus.dataset.tone = "error";
@@ -878,7 +888,28 @@ async function createDevnetToken() {
     invalidatePreparedDevnetCreation("The configuration no longer matches the quoted transaction. Prepare and review a new transaction.");
     return;
   }
-  const sourceProjectId = activeLocalProjectId;
+  let sourceProjectId = activeLocalProjectId;
+  if (sourceProjectId) {
+    try {
+      const savedProject = saveTokenStudioProject(window.localStorage, {
+        id: sourceProjectId,
+        name: projectNameInput.value,
+        snapshot: captureLocalSnapshot()
+      });
+      activeLocalProjectId = savedProject.id;
+      projectNameInput.value = savedProject.name;
+      sourceProjectId = savedProject.id;
+      renderSavedProjects();
+      saveStatus.textContent = "Saved the current Token Studio settings to “" + savedProject.name
+        + "” before the transaction review was signed. The verified deployment will link to this exact draft.";
+    } catch (projectSaveError) {
+      devnetCreationStatus.dataset.tone = "error";
+      devnetCreationStatus.textContent = "The current project could not be saved safely, so Token Studio did not request a wallet signature or submit a transaction: "
+        + (projectSaveError instanceof Error ? projectSaveError.message : "browser storage is unavailable.");
+      updateDevnetCreationButton();
+      return;
+    }
+  }
   if (prepared.config.mintAuthorityPolicy === "revoke-after-initial-mint" && !acknowledgeMintRevocation.checked) {
     devnetCreationStatus.dataset.tone = "warning";
     devnetCreationStatus.textContent = "Acknowledge the irreversible mint-authority revocation before creating this token.";
@@ -945,8 +976,8 @@ async function createDevnetToken() {
         renderDevnetPendingRecovery();
       }
     } else if (result.status === "verified" && result.verification?.verified === true) {
-      clearPendingDevnetIssuance();
       let assetReferenceSaved = false;
+      let projectLinkFailed = false;
       let projectDeploymentLinked = false;
       let linkedProjectName = "";
       try {
@@ -975,9 +1006,19 @@ async function createDevnetToken() {
           linkedProjectName = linkedProject.name;
           projectDeploymentLinked = true;
         } catch (projectError) {
-          saveStatus.textContent = "The token was verified on-chain, but its deployment could not be linked to the saved project: "
-            + (projectError instanceof Error ? projectError.message : "browser storage is unavailable.");
+          projectLinkFailed = true;
+          devnetSubmissionLocked = true;
+          saveStatus.textContent = "The token was verified on-chain, but its deployment could not yet be linked to the saved project: "
+            + (projectError instanceof Error ? projectError.message : "browser storage is unavailable.")
+            + " The signed recovery reference has been retained so linking can be retried.";
         }
+      }
+      if (!projectLinkFailed) {
+        clearPendingDevnetIssuance();
+      } else {
+        devnetRecoveryStatus.dataset.tone = "warning";
+        devnetRecoveryStatus.textContent = "The transaction is finalized and verified, but the originating project link is not yet saved. Resolve the local project/storage issue and use Check previous transaction to retry.";
+        renderDevnetPendingRecovery();
       }
       devnetCreationStatus.dataset.tone = "success";
       const assetMessage = assetReferenceSaved
