@@ -256,6 +256,25 @@ test("saving a renamed archived project preserves its archived state", () => {
   assert.equal(renamed.archivedAt, "2026-12-28T05:00:00.000Z");
 });
 
+test("duplication respects the 25-project browser-local workspace limit", () => {
+  const storage = new MemoryStorage();
+  let sourceId = "";
+  for (let index = 0; index < 25; index += 1) {
+    const project = saveTokenStudioProject(storage, {
+      name: "Project " + index,
+      snapshot: snapshot()
+    }, {
+      createId: () => "project-identifier-" + String(index).padStart(4, "0")
+    });
+    if (index === 0) sourceId = project.id;
+  }
+  assert.equal(listTokenStudioProjects(storage).length, 25);
+  assert.throws(() => duplicateTokenStudioProject(storage, sourceId, {
+    createId: () => "project-identifier-over-limit"
+  }), /maximum of 25 saved projects/);
+  assert.equal(listTokenStudioProjects(storage).length, 25);
+});
+
 test("refuses to overwrite a corrupt workspace and rejects an untrusted blueprint shape", () => {
   const storage = new MemoryStorage();
   storage.setItem(TOKEN_STUDIO_PROJECTS_STORAGE_KEY, "{broken");
