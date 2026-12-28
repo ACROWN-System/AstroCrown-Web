@@ -194,8 +194,8 @@ const QUICK_PROMPTS = Object.freeze([
 
 function normalizeQuestion(value) {
   if (typeof value !== "string") return "";
-  return value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}\s'-]/gu, " ")
-    .replace(/\s+/g, " ").trim().slice(0, 500);
+  return value.slice(0, 500).normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}\s'-]/gu, " ")
+    .replace(/\s+/g, " ").trim();
 }
 
 function scoreTopic(question, topic) {
