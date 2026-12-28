@@ -158,6 +158,20 @@ export async function inspectSolanaMainnetMint(mintAddress, {
         updateAuthority: null,
         mutable: null
       });
+    } else if (metadataAccountResponse.value.owner !== METADATA_PROGRAM_ADDRESS
+      || metadataAccountResponse.value.executable === true
+      || !Array.isArray(metadataAccountResponse.value.data)
+      || typeof metadataAccountResponse.value.data[0] !== "string"
+      || metadataAccountResponse.value.data[1] !== "base64") {
+      metadata = Object.freeze({
+        status: "unreadable",
+        address: metadataPda,
+        name: "",
+        symbol: "",
+        uri: "",
+        updateAuthority: null,
+        mutable: null
+      });
     } else {
       try {
         const metadataAccount = await fetchMetadataImpl(rpc, metadataPda, {
