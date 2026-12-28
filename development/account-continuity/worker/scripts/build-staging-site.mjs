@@ -134,8 +134,8 @@ await cp(tokenStudioDist, tokenStudioPublic, { recursive: true });
 
 const tokenStudioHtmlSource = join(tokenStudioDist, "index.html");
 let tokenStudioHtml = await readFile(tokenStudioHtmlSource, "utf8");
-const tokenStudioSourceRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED</span></div>';
-const tokenStudioStagingRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET LOCKED</span></div>';
+const tokenStudioSourceRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>DEVELOPMENT PREVIEW · SOLANA DEVNET TEST ISSUANCE · MAINNET READS PROVIDER-GATED · MAINNET ISSUANCE LOCKED</span></div>';
+const tokenStudioStagingRibbon = '<div class="ribbon"><span class="dot" aria-hidden="true"></span><span data-page-environment>STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET READS PROVIDER-GATED · MAINNET ISSUANCE LOCKED</span></div>';
 tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml, tokenStudioSourceRibbon, tokenStudioStagingRibbon, "Token Studio staging ribbon");
 if (!tokenStudioHtml.includes('<meta name="astro-account-runtime"')) {
   tokenStudioHtml = replaceExactlyOnce(
@@ -150,14 +150,14 @@ tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
   '<meta name="astro-page-environment" content="STAGING">',
   "Token Studio hosting environment");
 tokenStudioHtml = replaceExactlyOnce(tokenStudioHtml,
-  'content="token-generator-2026-12-27-v10"',
-  'content="token-generator-2026-12-27-v11"',
+  'content="token-generator-2026-12-29-v11"',
+  'content="token-generator-2026-12-29-v12"',
   "Token Studio notice version");
 tokenStudioHtml = updatePageStatusConfig(tokenStudioHtml, (config) => {
   config.environment = "STAGING";
-  config.noticeVersion = "token-generator-2026-12-27-v11";
+  config.noticeVersion = "token-generator-2026-12-29-v12";
   config.deploymentVersion = stagingBuildVersion;
-  config.readinessLabel = "STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET + TESTNET LOCKED";
+  config.readinessLabel = "STAGING · SOLANA DEVNET TEST ISSUANCE · MAINNET READS PROVIDER-GATED · MAINNET/TESTNET ISSUANCE LOCKED";
   config.restrictedActions.push("Staging publication does not enable Solana Testnet or Mainnet signing or issuance, payments, permanent metadata hosting, external registration or liquidity. Solana DevNet issuance is limited to the gated Classic SPL + Metaplex flow described in the page.");
 }, "Token Studio staging status");
 await writeFile(join(tokenStudioPublic, "index.html"), tokenStudioHtml, "utf8");
