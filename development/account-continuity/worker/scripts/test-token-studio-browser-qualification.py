@@ -495,6 +495,10 @@ def main() -> int:
             page.locator("#token-help-form button[type='submit']").click()
             assert page.locator("#token-help-log img").count() == 0
             assert page.evaluate("window.__tokenStudioHelpInjected") == 0
+            # Move focus behind the non-modal panel; Escape must still
+            # dismiss it through the document-level handler.
+            page.locator("#open-account-dialog").focus()
+            assert page.evaluate("document.activeElement.id") == "open-account-dialog"
             page.keyboard.press("Escape")
             assert page.locator("#token-help-panel").is_hidden()
             assert page.locator("#token-help-launcher").get_attribute("aria-expanded") == "false"
