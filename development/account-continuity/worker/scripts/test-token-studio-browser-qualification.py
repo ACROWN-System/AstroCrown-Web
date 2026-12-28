@@ -1100,6 +1100,15 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
             record("A fresh quote can be prepared after the insufficient-balance rejection.")
 
+            # The active named draft must be refreshed with the exact reviewed
+            # configuration before the wallet is asked to sign. A rejection
+            # must still leave the saved project consistent with the review.
+            active_project_id = page.locator("#saved-projects").input_value()
+            assert active_project_id, "The browser flow should still have an active named project."
+            expected_project_token_name = page.locator("#token-name").input_value()
+            expected_project_symbol = page.locator("#token-symbol").input_value()
+            expected_project_name = page.locator("#project-name").input_value()
+
             page.evaluate("window.__tokenStudioWalletCalls.rejectNextSignature = true")
             page.locator("#create-devnet-token").click()
             page.wait_for_function(
@@ -1115,8 +1124,22 @@ def main() -> int:
             assert not page.locator("#create-devnet-token").is_disabled(), (
                 "A wallet rejection before signing must leave the reviewed transaction retryable."
             )
+            saved_project = page.evaluate(
+                """
+                (projectId) => {
+                    const workspace = JSON.parse(localStorage.getItem("astrocrown.token-studio.projects.v1"));
+                    return workspace.projects.find((item) => item.id === projectId) ?? null;
+                }
+                """,
+                active_project_id,
+            )
+            assert saved_project is not None
+            assert saved_project["name"] == expected_project_name
+            assert saved_project["snapshot"]["token"]["name"] == expected_project_token_name
+            assert saved_project["snapshot"]["token"]["symbol"] == expected_project_symbol
+            assert saved_project["snapshot"]["mode"] == "devnet"
             record(
-                "The explicit Create action reaches the synthetic wallet, but a wallet rejection produces no signature, recovery record or transaction submission.",
+                "The explicit Create action first saves the exact current configuration to its active project; wallet rejection produces no transaction and the project remains consistent with the reviewed draft.",
                 wallet_signature_requests=1,
                 wallet_signature_rejections=1,
             )
