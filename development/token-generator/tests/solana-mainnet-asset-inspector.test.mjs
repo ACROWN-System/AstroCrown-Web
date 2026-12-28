@@ -177,6 +177,20 @@ test("rejects invalid mint-account data and uninitialized mint state", async () 
   assert.equal(uninitializedResult.status, "not-initialized");
 });
 
+test("does not decode a derived metadata account owned by another program", async () => {
+  const fixture = createFixture({
+    metadataAccount: {
+      owner: TOKEN_PROGRAM_ADDRESS,
+      executable: false,
+      data: ["AQID", "base64"]
+    }
+  });
+  const result = await inspectSolanaMainnetMint(MINT, fixture.resultOptions);
+  assert.equal(result.status, "verified");
+  assert.equal(result.metadata.status, "unreadable");
+  assert.equal(fixture.requested.some((item) => item.method === "fetchMetadata"), false);
+});
+
 test("keeps verified mint facts separate from missing, mismatched or unreadable metadata", async () => {
   const missing = createFixture({ metadataAccount: null });
   const missingResult = await inspectSolanaMainnetMint(MINT, missing.resultOptions);
