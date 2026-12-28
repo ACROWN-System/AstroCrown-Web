@@ -40,6 +40,7 @@ import {
   getTokenStudioProject,
   listTokenStudioProjects,
   parseTokenStudioBlueprint,
+  recordVerifiedTokenStudioDeployment,
   restoreTokenStudioProject,
   saveTokenStudioProject,
   TOKEN_STUDIO_PROJECTS_STORAGE_KEY
@@ -805,6 +806,7 @@ async function createDevnetToken() {
     invalidatePreparedDevnetCreation("The configuration no longer matches the quoted transaction. Prepare and review a new transaction.");
     return;
   }
+  const sourceProjectId = activeLocalProjectId;
   if (prepared.config.mintAuthorityPolicy === "revoke-after-initial-mint" && !acknowledgeMintRevocation.checked) {
     devnetCreationStatus.dataset.tone = "warning";
     devnetCreationStatus.textContent = "Acknowledge the irreversible mint-authority revocation before creating this token.";
@@ -869,9 +871,11 @@ async function createDevnetToken() {
         devnetCreationStatus.textContent = "The wallet signed the reviewed transaction, but the selected mode, form or wallet session changed before submission. Token Studio did not broadcast it. Its public signature is saved; keep creation blocked and reconcile after the blockhash expiry.";
         renderDevnetPendingRecovery();
       }
-    } else if (result.status === "verified") {
+    } else if (result.status === "verified" && result.verification?.verified === true) {
       clearPendingDevnetIssuance();
       let assetReferenceSaved = false;
+      let projectDeploymentLinked = false;
+      let linkedProjectName = "";
       try {
         saveTokenStudioAsset(window.localStorage, {
           network: "solana-devnet",
@@ -884,9 +888,44 @@ async function createDevnetToken() {
         assetInspectionStatus.textContent = "The token was verified on-chain, but its local asset reference could not be saved: "
           + (assetError instanceof Error ? assetError.message : "browser storage is unavailable.");
       }
+      if (sourceProjectId) {
+        try {
+          recordVerifiedTokenStudioDeployment(window.localStorage, sourceProjectId, {
+            network: "solana-devnet",
+            mintAddress: result.mintAddress,
+            signature: result.signature,
+            finalizedSlot: result.finality.slot,
+            name: prepared.config.name,
+            symbol: prepared.config.symbol,
+            decimals: prepared.config.decimals,
+            supplyBaseUnits: result.verification.mintSupply,
+            transactionSigner: prepared.walletAddress,
+            recipientAddress: result.verification.recipientAddress,
+            mintAuthorityAddress: prepared.config.mintAuthorityPolicy === "revoke-after-initial-mint" ? null : prepared.walletAddress,
+            freezeAuthorityAddress: prepared.config.freezeAuthority === "creator" ? prepared.walletAddress : null,
+            metadataAddress: result.verification.metadataAddress,
+            associatedTokenAddress: result.verification.associatedTokenAddress
+          });
+          const linkedProject = getTokenStudioProject(window.localStorage, sourceProjectId);
+          linkedProjectName = linkedProject?.name ?? "";
+          projectDeploymentLinked = Boolean(linkedProject);
+          renderSavedProjects();
+        } catch (projectError) {
+          saveStatus.textContent = "The token was verified on-chain, but its deployment could not be linked to the saved project: "
+            + (projectError instanceof Error ? projectError.message : "browser storage is unavailable.");
+        }
+      }
       devnetCreationStatus.dataset.tone = "success";
+      const assetMessage = assetReferenceSaved
+        ? "Added to the local Token Asset Workspace; inspect again for fresh chain state."
+        : "The verified mint remains available in the explorer result.";
+      const projectMessage = projectDeploymentLinked
+        ? " Linked to saved project “" + linkedProjectName + "”; this records the verified public reference, not a live chain cache."
+        : sourceProjectId
+          ? " The token was not linked to its originating local project; see the project status for details."
+          : " No saved project was active, so no project link was created.";
       devnetCreationStatus.textContent = "Success: the Solana DevNet transaction is finalized and the mint, metadata, configured authorities, supply and recipient token account were read back and verified. Mint: "
-        + result.mintAddress + (assetReferenceSaved ? " · Added to the local Token Asset Workspace; inspect again for fresh chain state." : " · The verified mint remains available in the explorer result.");
+        + result.mintAddress + " · " + assetMessage + projectMessage;
     } else if (result.status === "pending") {
       devnetSubmissionLocked = true;
       devnetCreationStatus.dataset.tone = "warning";
@@ -1878,7 +1917,11 @@ function renderSavedProjects() {
   for (const project of projects) {
     const option = document.createElement("option");
     option.value = project.id;
-    option.textContent = (project.archivedAt ? "Archived · " : "") + project.name + " · " + new Date(project.updatedAt).toLocaleString();
+    const deploymentSummary = project.deploymentCount
+      ? " · " + project.deploymentCount + " verified DevNet token" + (project.deploymentCount === 1 ? "" : "s")
+      : "";
+    option.textContent = (project.archivedAt ? "Archived · " : "") + project.name + deploymentSummary
+      + " · " + new Date(project.updatedAt).toLocaleString();
     savedProjectsSelect.append(option);
   }
   savedProjectsSelect.value = activeLocalProjectId ?? "";
@@ -2504,7 +2547,10 @@ function openSelectedProject() {
   try {
     const project = getTokenStudioProject(window.localStorage, savedProjectsSelect.value);
     if (!project) throw new Error("Select a saved project first.");
-    applyLocalSnapshot(project.snapshot, "Opened “" + project.name + "”. Review its settings before preparing or signing any transaction.");
+    const deploymentNote = project.deployments.length
+      ? " This project has " + project.deployments.length + " previously verified DevNet token link(s); inspect a linked mint again for current chain state."
+      : "";
+    applyLocalSnapshot(project.snapshot, "Opened “" + project.name + "”. Review its settings before preparing or signing any transaction." + deploymentNote);
     activeLocalProjectId = project.id;
     projectNameInput.value = project.name;
     renderSavedProjects();
@@ -2521,7 +2567,7 @@ function duplicateSelectedProject() {
     applyLocalSnapshot(project.snapshot, "Duplicated “" + project.name + "”. The copy is an independent local draft; no token or wallet action occurred.");
     projectNameInput.value = project.name;
     renderSavedProjects();
-    saveStatus.textContent = "Duplicated the project as “" + project.name + "”. The new draft can be edited independently.";
+    saveStatus.textContent = "Duplicated the project as “" + project.name + "”. The new draft is independent and does not inherit links to tokens deployed from the original project.";
   } catch (error) {
     saveStatus.textContent = error instanceof Error ? error.message : "The selected project could not be duplicated.";
   }
@@ -2551,7 +2597,11 @@ function deleteSelectedProject() {
   try {
     const project = getTokenStudioProject(window.localStorage, id);
     if (!project) throw new Error("The selected project no longer exists.");
-    if (!window.confirm("Delete the local project “" + project.name + "”? This removes only this browser's saved draft, not any deployed token or wallet data.")) return;
+    const linkedCount = project.deployments.length;
+    const linkedNote = linkedCount
+      ? " This also removes " + linkedCount + " local deployment link(s); the deployed token(s) remain on Solana DevNet."
+      : "";
+    if (!window.confirm("Delete the local project “" + project.name + "”? This removes only this browser's saved project record, not any deployed token or wallet data." + linkedNote)) return;
     deleteTokenStudioProject(window.localStorage, id);
     if (activeLocalProjectId === id) {
       activeLocalProjectId = null;
@@ -2578,7 +2628,7 @@ function exportSelectedProject() {
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    saveStatus.textContent = "Exported a portable Token Blueprint for “" + project.name + "”. It contains configuration only, not wallet credentials or signing authority.";
+    saveStatus.textContent = "Exported a portable Token Blueprint for “" + project.name + "”. It contains configuration only; local deployment links remain in this browser and are not included. No wallet credentials or signing authority are exported.";
   } catch (error) {
     saveStatus.textContent = error instanceof Error ? error.message : "The selected project could not be exported.";
   }
