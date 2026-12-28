@@ -188,11 +188,15 @@ function readWorkspace(storage) {
     const normalizedName = name.toLocaleLowerCase();
     if (names.has(normalizedName)) throw new Error("The local workspace contains duplicate project names.");
     names.add(normalizedName);
+    const archivedAt = project.archivedAt === undefined || project.archivedAt === null
+      ? null
+      : normalizeTimestamp(project.archivedAt);
     return {
       id: project.id,
       name,
       createdAt: normalizeTimestamp(project.createdAt),
       updatedAt: normalizeTimestamp(project.updatedAt),
+      archivedAt,
       snapshot: validateSnapshot(project.snapshot)
     };
   });
@@ -209,7 +213,7 @@ function writeWorkspace(storage, workspace) {
 
 export function listTokenStudioProjects(storage) {
   return readWorkspace(storage).projects
-    .map(({ id, name, createdAt, updatedAt }) => ({ id, name, createdAt, updatedAt }))
+    .map(({ id, name, createdAt, updatedAt, archivedAt }) => ({ id, name, createdAt, updatedAt, archivedAt }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -247,11 +251,72 @@ export function saveTokenStudioProject(storage, input, options = {}) {
     }
   }
 
-  const project = { id, name, createdAt, updatedAt: now, snapshot };
+  const archivedAt = existingIndex >= 0 ? workspace.projects[existingIndex].archivedAt : null;
+  const project = { id, name, createdAt, updatedAt: now, archivedAt, snapshot };
   if (existingIndex >= 0) workspace.projects[existingIndex] = project;
   else workspace.projects.push(project);
   writeWorkspace(storage, workspace);
   return project;
+}
+
+export function duplicateTokenStudioProject(storage, id, options = {}) {
+  const workspace = readWorkspace(storage);
+  const source = workspace.projects.find((project) => project.id === id);
+  if (!source) throw new Error("The selected project no longer exists.");
+  if (workspace.projects.length >= MAX_PROJECTS) {
+    throw new Error("This browser already has the maximum of 25 saved projects. Export or delete one before duplicating.");
+  }
+
+  const now = normalizeTimestamp(options.now);
+  let name = "";
+  for (let attempt = 1; attempt <= 10000; attempt += 1) {
+    const suffix = attempt === 1 ? " copy" : " copy " + attempt;
+    const base = source.name.slice(0, MAX_PROJECT_NAME - suffix.length).trimEnd();
+    const candidate = normalizeName((base || "Token project") + suffix);
+    if (!workspace.projects.some((project) => project.name.toLocaleLowerCase() === candidate.toLocaleLowerCase())) {
+      name = candidate;
+      break;
+    }
+  }
+  if (!name) throw new Error("A unique duplicate project name could not be created.");
+
+  const newId = typeof options.createId === "function" ? options.createId() : makeProjectId();
+  if (typeof newId !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(newId)
+    || workspace.projects.some((project) => project.id === newId)) {
+    throw new Error("A unique secure project identifier could not be created.");
+  }
+
+  const project = {
+    id: newId,
+    name,
+    createdAt: now,
+    updatedAt: now,
+    archivedAt: null,
+    snapshot: validateSnapshot({ ...source.snapshot, savedAt: now })
+  };
+  workspace.projects.push(project);
+  writeWorkspace(storage, workspace);
+  return project;
+}
+
+function updateTokenStudioProjectArchiveState(storage, id, archived, options = {}) {
+  if (typeof id !== "string" || !id) return false;
+  const workspace = readWorkspace(storage);
+  const project = workspace.projects.find((item) => item.id === id);
+  if (!project || Boolean(project.archivedAt) === archived) return false;
+  const now = normalizeTimestamp(options.now);
+  project.archivedAt = archived ? now : null;
+  project.updatedAt = now;
+  writeWorkspace(storage, workspace);
+  return true;
+}
+
+export function archiveTokenStudioProject(storage, id, options = {}) {
+  return updateTokenStudioProjectArchiveState(storage, id, true, options);
+}
+
+export function restoreTokenStudioProject(storage, id, options = {}) {
+  return updateTokenStudioProjectArchiveState(storage, id, false, options);
 }
 
 export function deleteTokenStudioProject(storage, id) {
