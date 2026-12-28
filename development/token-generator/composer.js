@@ -333,8 +333,8 @@ function savePendingDevnetAdditionalMint(record) {
     additionalMintStatus.textContent = "The signed mint-management recovery record was invalid. The transaction will not be submitted.";
     return false;
   }
-  pendingDevnetAdditionalMint = validated;
-  additionalMintSubmissionLocked = true;
+  const previousRecord = pendingDevnetAdditionalMint;
+  const previousLock = additionalMintSubmissionLocked;
   let persisted = false;
   try {
     const serialized = JSON.stringify(validated);
@@ -343,10 +343,20 @@ function savePendingDevnetAdditionalMint(record) {
   } catch {
     persisted = false;
   }
-  additionalMintRecoveryStatus.dataset.tone = persisted ? "warning" : "error";
-  additionalMintRecoveryStatus.textContent = persisted
-    ? "A signed additional-mint transaction reference is saved. Reconcile it before creating or managing another token."
-    : "A signed transaction exists, but its recovery record could not be verified in browser storage. It will not be submitted.";
+  if (persisted) {
+    pendingDevnetAdditionalMint = validated;
+    additionalMintSubmissionLocked = validated.submissionDisposition !== "not-submitted";
+    additionalMintRecoveryStatus.dataset.tone = validated.submissionDisposition === "not-submitted" ? "success" : "warning";
+    additionalMintRecoveryStatus.textContent = validated.submissionDisposition === "not-submitted"
+      ? "The signed transaction is recorded as never submitted to RPC. No on-chain mint occurred."
+      : "A signed additional-mint transaction reference is saved. Reconcile it before creating or managing another token.";
+  } else {
+    // Do not let an unverified in-memory marker release the original lock.
+    pendingDevnetAdditionalMint = previousRecord ?? (validated.submissionDisposition === "not-submitted" ? null : validated);
+    additionalMintSubmissionLocked = previousLock || Boolean(pendingDevnetAdditionalMint);
+    additionalMintRecoveryStatus.dataset.tone = "error";
+    additionalMintRecoveryStatus.textContent = "The signed transaction recovery disposition could not be verified in browser storage. Keep token writes locked until the same record can be safely recovered.";
+  }
   renderAdditionalMintRecovery();
   renderAdditionalMintManagementGate();
   return persisted;
