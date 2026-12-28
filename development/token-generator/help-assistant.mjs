@@ -1,3 +1,5 @@
+import { getChainAdapter, getNetworkCapability, getSelectableChains } from "./chain-capabilities.mjs";
+
 const HELP_TOPICS = Object.freeze([
   {
     id: "transaction-recovery",
@@ -199,6 +201,26 @@ function scoreTopic(question, topic) {
   return topic.patterns.reduce((score, pattern) => score + (pattern.test(question) ? 1 : 0), 0);
 }
 
+function buildNetworkStatusAnswer() {
+  const selectableChains = getSelectableChains().map((chain) => chain.label);
+  const chainSummary = selectableChains.length ? selectableChains.join(", ") : "No chain adapter";
+  const solana = getChainAdapter("solana");
+  const devnetCapability = getNetworkCapability("solana", "devnet");
+  const mainnetCapability = getNetworkCapability("solana", "mainnet");
+  const testnetCapability = getNetworkCapability("solana", "testnet");
+  const devnetSummary = devnetCapability === "gated-classic-spl-issuance-and-additional-mint"
+    ? "Solana DevNet has the gated Classic SPL Token + Metaplex test-issuance path."
+    : "Solana DevNet issuance is not enabled by the current capability registry.";
+  const mainnetSummary = mainnetCapability === "read-only-gateway-pending-provider"
+    ? "Mainnet is a configuration target only; its identity path is read-only and does not enable signing or issuance."
+    : "Mainnet issuance is not enabled by the current capability registry.";
+  const testnetSummary = testnetCapability === "configuration-only"
+    ? "Testnet is configuration-only and has no qualified issuance path."
+    : "Testnet issuance is not enabled by the current capability registry.";
+  const standards = solana?.tokenStandards?.length ? solana.tokenStandards.join(", ") : "no qualified token standard";
+  return `${chainSummary} is currently selectable. ${devnetSummary} The current DevNet token standard is ${standards}. ${mainnetSummary} ${testnetSummary}`;
+}
+
 export function getTokenStudioHelpPrompts() {
   return [...QUICK_PROMPTS];
 }
@@ -231,7 +253,7 @@ export function answerTokenStudioHelp(input) {
   return {
     topic: match.id,
     title: match.title,
-    answer: match.answer,
+    answer: match.id === "network-status" ? buildNetworkStatusAnswer() : match.answer,
     steps: [...match.steps],
     kind: match.kind
   };
