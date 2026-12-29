@@ -30,7 +30,7 @@ Candidate row fields:
 - `project_json`: validated Token Studio project snapshot and permitted public deployment references.
 - `revision`: monotonically increasing optimistic-concurrency version.
 - `created_at`, `updated_at`: server timestamps.
-- `deleted_at`: a durable deletion marker used to prevent stale devices from silently resurrecting a deleted project. On deletion, the stored project JSON is reduced to `{}` while the small tombstone and name/revision metadata remain.
+- `deleted_at`: a durable deletion marker used to prevent stale devices from silently resurrecting a deleted project. On deletion, the stored project JSON is reduced to `{}` while the small tombstone and revision metadata remain; the original project name is replaced with a generic deletion label.
 
 Use an account-scoped unique key on `(account_id, project_id)` and an index for account/project update ordering. Never accept `account_id`, owner identity or authorization scope from the request body as authority.
 
