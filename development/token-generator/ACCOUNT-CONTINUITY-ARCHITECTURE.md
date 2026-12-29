@@ -61,11 +61,12 @@ The source implementation:
 - keeps browser-local projects and deployment recovery references available, and supports portable Token Blueprint export independently;
 - scopes local sync metadata to a SHA-256 hash of the authenticated Account identifier and stores only per-project revisions, fingerprints and deletion markers there;
 - compares validated project content using SHA-256 fingerprints and optimistic remote revisions; it never applies last-write-wins;
+- rechecks the complete captured browser project record before a delayed Account restore or local deletion; timestamps alone are not treated as unique revisions, so a same-millisecond edit is not overwritten or deleted;
 - detects concurrent local edits and offers explicit **Keep browser copy** / **Use Account copy** conflict choices;
 - retains Account deletion tombstones so stale devices do not silently resurrect deleted projects;
 - imports Account projects only into the local Token Studio workspace and never copies detailed project data into the Account dashboard.
 
-These are source-level behaviors with deterministic unit/flow tests. They are not yet operational across devices because migration `0014_token-studio-projects.sql` and the matching Account Worker endpoints have not been activated in staging. A failed or interrupted transfer must leave enough local data and recovery references to retry synchronization; unresolved conflicts remain under the user's control.
+These are source-level behaviors with deterministic unit/flow tests, including a regression test where a local edit reuses the same timestamp but must still block an Account restore or deletion. They are not yet operational across devices because migration `0014_token-studio-projects.sql` and the matching Account Worker endpoints have not been activated in staging. A failed or interrupted transfer must leave enough local data and recovery references to retry synchronization; unresolved conflicts remain under the user's control.
 
 ## 6. Account dashboard boundary
 
