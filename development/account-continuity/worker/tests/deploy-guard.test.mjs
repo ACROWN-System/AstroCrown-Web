@@ -110,15 +110,16 @@ test("remote diagnostics smoke check enforces immutable owner-wallet access with
   assert.equal(deployScript.includes("restore the same primary wallet through the wallet provider or the owner's offline backup"), false);
 });
 
-test("public Genesis deployment smoke check matches the canonical disabled-payment API fields", async () => {
+test("public staging fails closed for Genesis APIs without asserting live programme status", async () => {
   const supportersPath = new URL("../src/supporters.js", import.meta.url);
   const supportersSource = await readFile(supportersPath, "utf8");
-  assert.match(deployScript, /paymentAcceptance\?\.enabled !== false/);
-  assert.equal((deployScript.match(/paymentAcceptance\?\.qualifyingPaymentsAccepted !== false/g) || []).length, 2);
+  assert.match(deployScript, /publicGenesisStatus\.status !== 503/);
+  assert.match(deployScript, /publicGenesisPayload\.error\.toLowerCase\(\)\.includes\("not bound"\)/);
+  assert.match(deployScript, /anonymousGenesisProfile\.status !== 503/);
+  assert.match(deployScript, /disabledGenesisWrite\.status !== 503/);
   assert.match(supportersSource, /qualifyingPaymentsAccepted:\s*false/);
   assert.match(supportersSource, /enabled:\s*false/);
-  assert.equal(deployScript.includes("publicSupportersPayload.paymentAcceptance?.contributionsAccepted"), false);
-  assert.equal(deployScript.includes("supporters.paymentAcceptance?.contributionsAccepted"), false);
+  assert.doesNotMatch(deployScript, /paymentAcceptance\?\.enabled|paymentAcceptance\?\.qualifyingPaymentsAccepted/);
 });
 
 
