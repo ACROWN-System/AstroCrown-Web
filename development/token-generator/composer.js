@@ -1282,6 +1282,8 @@ async function verifySelectedMainnet() {
   const sequence = ++mainnetCheckSequence;
   mainnetIdentityVerified = false;
   mainnetVerifiedWorkspaceId = null;
+  clearAssetBalanceResult();
+  inspectTokenBalanceButton.disabled = true;
   mainnetCheckInProgress = true;
   verifyMainnetButton.disabled = true;
   verifyMainnetButton.textContent = "Checking Mainnet identity…";
@@ -2004,6 +2006,11 @@ function applyLocalSnapshot(snapshot, statusMessage) {
   if (typeof snapshot.mediaSelections?.animationFormat === "string") animationFormatInput.value = snapshot.mediaSelections.animationFormat;
   resetMainnetIdentityCheck();
   resetDevnetIdentityCheck();
+  clearAssetInspectionResult();
+  assetInspectionStatus.dataset.tone = "neutral";
+  assetInspectionStatus.textContent = "A local project was opened. Inspect a mint again to confirm fresh chain state for the selected network.";
+  assetBalanceStatus.dataset.tone = "neutral";
+  assetBalanceStatus.textContent = "A local project was opened. Re-verify network identity and inspect a mint before checking an owner balance.";
   invalidatePreparedDevnetCreation("A local project was opened. Review the configuration and prepare a fresh transaction before signing.");
   render();
   renderDevnetWalletState();
