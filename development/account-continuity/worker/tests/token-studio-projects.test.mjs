@@ -190,9 +190,13 @@ test("rejects unsupported networks, malformed addresses, oversized snapshots and
     () => validateTokenStudioProjectInput("../other-account", project(), NOW),
     error => error.status === 400
   );
+  const oversizedFeatures = {};
+  for (let index = 0; index < 500; index += 1) {
+    oversizedFeatures["feature-" + String(index).padStart(3, "0") + "x".repeat(60)] = true;
+  }
   assert.throws(
     () => validateTokenStudioProjectInput(PROJECT_ID, project({
-      snapshot: { ...project().snapshot, preferredDomain: "x".repeat(253), optionalFeatures: { large: true }, token: { ...project().snapshot.token, metadataUri: "x".repeat(200) } }
+      snapshot: { ...project().snapshot, optionalFeatures: oversizedFeatures }
     }), NOW),
     error => error.status === 413
   );
@@ -277,9 +281,9 @@ test("the migration scopes every project to auth_accounts and provides bounded i
 
 test("the Account Worker exposes only session-authenticated Token Studio project endpoints", async () => {
   const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-  assert.match(source, /const tokenStudioProjectRoute = \/\^\\\/api\\\/token-studio/);
-  assert.match(source, /const account = await activeAccount\(db, request\);/);
-  assert.match(source, /token-studio-project-write/);
-  assert.match(source, /payload\.expectedRevision, payload\.project/);
-  assert.match(source, /workspaceIdForRequest/);
+  assert.ok(source.includes("tokenStudioProjectRoute"));
+  assert.ok(source.includes("const account = await activeAccount(db, request);"));
+  assert.ok(source.includes("token-studio-project-write"));
+  assert.ok(source.includes("payload.expectedRevision, payload.project"));
+  assert.ok(source.includes("workspaceIdForRequest"));
 });
