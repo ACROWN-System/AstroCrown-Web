@@ -28,6 +28,12 @@ Avoid ambiguous repository language such as “PR target”, “PR branch” or 
 
 - `ASTROCROWN-SPACE-EMPIRE-STRATEGIC-TARGET-UNIVERSE-2026-10-03.md` — active strategic X/public-relations target universe.
 
+## Dated audience-demand observations
+
+- `WEEKLY-AUDIENCE-DEMAND-AND-TOPIC-PRIORITIES-2026-11-30.md` — weekly topic-priority scan with X-access limitations, public X-indexed search queries, external research signals, project-evidence checks and disclosure boundaries. It is not a platform-wide demand measurement or an approved-post queue.
+
+Keep these dated scans separate from the strategic target universe. Do not convert an inferred topic opportunity into an observed X trend without current X-native evidence.
+
 ## Boundary with verification
 
 `development/verification/` remains responsible for external verification, audit, standards, assurance, benchmarking, regulatory and trust mechanisms.
