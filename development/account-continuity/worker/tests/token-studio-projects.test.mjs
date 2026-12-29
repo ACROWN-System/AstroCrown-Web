@@ -136,7 +136,7 @@ class MemoryD1 {
           row.archived_at = archivedAt;
           return { meta: { changes: 1 } };
         }
-        if (sql.startsWith("UPDATE token_studio_projects SET project_json = '{}'")) {
+        if (sql.startsWith("UPDATE token_studio_projects SET project_name = 'Deleted project'")) {
           const [deletedAt, updatedAt, accountId, projectId, revision] = parameters;
           const row = db.rows.get(db.key(accountId, projectId));
           if (!row || row.deleted_at || row.revision !== revision) return { meta: { changes: 0 } };
@@ -255,6 +255,7 @@ test("deletes with a revisioned tombstone and does not expose deleted project JS
   assert.equal(deleted.revision, 2);
   assert.equal((await listAccountTokenStudioProjects(db, ACCOUNT_A))[0].deletedAt, deleted.deletedAt);
   assert.equal(db.rows.get(db.key(ACCOUNT_A, PROJECT_ID)).project_json, "{}");
+  assert.equal(db.rows.get(db.key(ACCOUNT_A, PROJECT_ID)).project_name, "Deleted project");
   await assert.rejects(
     () => getAccountTokenStudioProject(db, ACCOUNT_A, PROJECT_ID),
     error => error.status === 404
