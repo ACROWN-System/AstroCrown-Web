@@ -726,7 +726,7 @@
     </div>
 
     <details class="project-workspace" id="project-workspace">
-            <summary>Local project workspace · Browser-local drafts</summary>
+            <summary>Project workspace · Local drafts and Account sync</summary>
             <div class="fields-two">
               <div class="field"><label for="project-name">Project name</label><input id="project-name" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Community token"></div>
               <div class="field"><label for="saved-projects">Saved projects in this browser</label><select id="saved-projects"><option value="">No saved projects in this browser</option></select></div>
@@ -743,7 +743,7 @@
               <label class="button secondary" for="import-project-input">Import blueprint</label>
               <input id="import-project-input" type="file" accept="application/json,.json" aria-label="Import a Token Blueprint file">
             </div>
-            <p class="candidate-note">Local drafts remain available in this browser. Use **Sync with Account** only when you explicitly want to compare or transfer project copies. Synchronization is never automatic: it previews changes, asks for confirmation, keeps local copies, and detects concurrent edits rather than overwriting them. Export a Token Blueprint whenever you want an independent backup. Project records never contain wallet credentials, private keys or signing authority.</p>
+            <p class="candidate-note">Local drafts remain available in this browser. Use <strong>Sync with Account</strong> only when you explicitly want to compare or transfer project copies. Synchronization is never automatic: it previews changes, asks for confirmation, keeps local copies, and detects concurrent edits rather than overwriting them. Export a Token Blueprint whenever you want an independent backup. Project records never contain wallet credentials, private keys or signing authority.</p>
             <p class="candidate-note" id="save-status" aria-live="polite">No project is saved yet.</p>
             <p class="candidate-note" id="account-project-sync-status" role="status" aria-live="polite">Account synchronization is available only in the authenticated AstroCrown staging workspace. Local saving and export remain available independently.</p>
             <div class="project-sync-conflicts" id="account-project-sync-conflicts" hidden aria-live="polite"></div>
