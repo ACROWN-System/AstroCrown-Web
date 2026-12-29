@@ -487,5 +487,5 @@ export function initializeTokenStudioAccountSync(options = {}) {
   }
 
   button.addEventListener("click", () => void sync());
-  return { available: true, sync, get pendingConflicts() { return new Map(pendingConflicts); } };
+  return { available: true, sync, resolve: resolveConflict, get pendingConflicts() { return new Map(pendingConflicts); } };
 }
