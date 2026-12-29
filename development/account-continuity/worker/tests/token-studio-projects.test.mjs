@@ -256,6 +256,7 @@ test("deletes with a revisioned tombstone and does not expose deleted project JS
   assert.equal(deleted.revision, 2);
   assert.equal((await listAccountTokenStudioProjects(db, ACCOUNT_A))[0].deletedAt, deleted.deletedAt);
   assert.equal(db.rows.get(db.key(ACCOUNT_A, PROJECT_ID)).project_json, "{}");
+  assert.equal(db.rows.get(db.key(ACCOUNT_A, PROJECT_ID)).project_name, "Deleted project");
   await assert.rejects(
     () => getAccountTokenStudioProject(db, ACCOUNT_A, PROJECT_ID),
     error => error.status === 404
