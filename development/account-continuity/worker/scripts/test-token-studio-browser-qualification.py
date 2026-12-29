@@ -1093,8 +1093,10 @@ def main() -> int:
                 "() => document.querySelector('#asset-inspection-status')?.dataset.tone === 'success'",
                 timeout=20000,
             )
+            assert page.locator("#asset-origin").inner_text() == "External token reference"
+            assert "does not establish ownership" in page.locator("#asset-inspection-result").inner_text().lower()
             assert page.locator("#additional-mint-management").is_visible()
-            assert "Select a live Wallet Standard DevNet account" in page.locator("#additional-mint-eligibility").inner_text()
+            assert "External token reference" in page.locator("#additional-mint-eligibility").inner_text()
             assert page.locator("#prepare-additional-mint").is_disabled()
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == 0
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == 0
@@ -1123,7 +1125,10 @@ def main() -> int:
                 "() => document.querySelector('#asset-inspection-status')?.dataset.tone === 'success'",
                 timeout=20000,
             )
+            assert page.locator("#asset-origin").inner_text() == "External token reference"
             assert page.locator("#additional-mint-eligibility").get_attribute("data-tone") == "success"
+            assert "External token" in page.locator("#additional-mint-eligibility").inner_text()
+            assert "not proof of broader ownership" in page.locator("#additional-mint-eligibility").inner_text()
             assert not page.locator("#additional-mint-amount").is_disabled()
             page.locator("#additional-mint-amount").fill("2.5")
             page.locator("#additional-mint-recipient").fill(recipient_address)
