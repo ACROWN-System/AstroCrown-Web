@@ -14,7 +14,7 @@ Account authentication is not wallet authorization. Saving or loading a project 
 
 ## 2. Current baseline
 
-The current browser-local workspace uses `astrocrown.token-studio.projects.v1`, supports up to 25 projects and a 512 KB workspace limit, and already supports rename, duplicate, archive/restore, delete and portable Token Blueprint import/export. DevNet deployment references are linked only after independent finalized readback. The local workspace is not account-bound and is not synchronized across devices.
+The current browser-local workspace uses `astrocrown.token-studio.projects.v1`, supports up to 25 total project records (including archived records), and applies a 512,000-character serialized-workspace ceiling plus a 32,768-character serialized-snapshot ceiling. These current local checks use JavaScript string length, not UTF-8 byte length; the server must enforce actual request and stored-payload byte limits independently. The workspace already supports rename, duplicate, archive/restore, delete and portable Token Blueprint import/export. DevNet deployment references are linked only after independent finalized readback. The local workspace is not account-bound and is not synchronized across devices.
 
 The Account Worker already provides same-origin authenticated sessions, path-scoped browser-workspace sessions and an authenticated Mainnet read-only RPC gateway. Its per-browser workspace identifier is routing/session-isolation metadata, not a durable account identifier. Project records must therefore be keyed to the server-authenticated account, never to a client-supplied account ID or browser workspace ID.
 
@@ -35,7 +35,7 @@ Candidate row fields:
 
 Use an account-scoped unique key on `(account_id, project_id)` and an index for account/project update ordering. Never accept `account_id`, owner identity or authorization scope from the request body as authority.
 
-The server must enforce the existing product limits or a separately approved equivalent: at most 25 active projects per account and no more than the existing 512 KB aggregate workspace budget. Bound each request before parsing, validate the full project shape server-side, reject unknown or oversized fields, and preserve exact integer/string representations in on-chain references.
+The server must enforce the existing product limits or a separately approved equivalent: at most 25 total project records per account, including archived records, and an independently defined aggregate payload budget based on measured UTF-8 bytes. Bound each request before parsing, validate the full project shape server-side, reject unknown or oversized fields, and preserve exact integer/string representations in on-chain references.
 
 Persist only information needed to restore the Token Studio project: user-selected configuration, supported options, project lifecycle state, NOVA decisions/explanations that are part of the saved project, quote versions, outstanding tasks and public on-chain references. Do not persist general help-chat transcripts. Never persist private keys, seed phrases, wallet credentials, provider secrets or signed transaction payloads.
 
