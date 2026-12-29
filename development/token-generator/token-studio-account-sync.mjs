@@ -387,7 +387,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
         (counts.import || 0) + " download",
         (counts["delete-local"] || 0) + (counts["remote-deleted-locally"] || 0) + " deletion",
         conflicts.length + " conflict"
-      ].join(", ");
+      ].join("\n");
       const actionNames = writeActions.slice(0, 25).map(item => {
         const name = item.local?.name || item.remoteDetail?.project?.name || item.remote?.name || item.projectId;
         return "• " + item.action + ": " + name;
@@ -417,7 +417,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
         setStatus("Your browser and Account copies are already synchronized. " + description + ".", "success");
         return true;
       }
-      if (writeActions.length && !globalThis.confirm("Synchronize Token Studio projects for this AstroCrown Account?\n\n" + description + ".\n\nLocal drafts remain available. No wallet connection, signature, token transaction or payment is requested.")) {
+      if (writeActions.length && !globalThis.confirm("Synchronize Token Studio projects?\n\n" + preview + "\n\nLocal drafts remain available. No wallet connection, signature, token transaction or payment is requested.")) {
         setStatus("Synchronization cancelled. No project data was changed.");
         return false;
       }
