@@ -84,6 +84,7 @@ The default guided flow covers:
 - [ ] Token Studio independently verifies the identifier and reads supported on-chain identity, supply, metadata and authority information before displaying it as verified.
 - [x] Saved Asset Workspace references distinguish tokens whose successful Token Studio DevNet creation was independently finalized and read back from externally created/imported token references. Legacy references without provenance are conservatively classified as external. Portable reference archives cannot confer AstroCrown-created provenance: every newly imported reference is classified as external, even if the archive claims otherwise. This is local reference provenance only, not proof of ownership or authority.
 - [ ] Imported-token management is read-only unless the user proves current authority for the specific action through a live, selected wallet and the chain-specific authorization checks.
+  Current scope note: The only imported-token write path in this release is the Solana DevNet additional-supply operation. It requires fresh finalized mint inspection and a currently authorized live signer that exactly matches the on-chain mint authority; Mainnet and all other imported-token operations remain read-only. This does not complete the broader multi-chain management criterion.
 - [ ] An imported token is never silently claimed, modified, migrated or made dependent on AstroCrown.
 
 ## 5. Shared Account and wallet-role contract
