@@ -72,6 +72,8 @@ The default guided flow covers:
 - [x] Browser-local project records can be renamed, duplicated, reversibly archived/restored and deleted with clear consequences. This completes only local project-record lifecycle controls; it does not claim cross-device/account persistence.
 - [ ] Project persistence is designed and tested for privacy, ownership, data isolation, deletion, backup and recovery. Browser-local persistence may support an explicitly labelled local-draft mode, but it does not satisfy cross-device/account continuity.
 - [ ] Account-backed project persistence uses the simplest sound architecture. The existing Account database may be reused when appropriate, with an explicitly reviewed account-scoped authorization and data boundary; a separate database is not assumed. Do not make schema, migration or resource changes without separate authorization.
+
+  The source now contains an account-scoped project table migration and revisioned Account Worker endpoints. This does not satisfy this criterion until the staging migration and matching Worker are activated and the explicit local-to-account synchronization, remote restoration, conflict handling and cross-device browser qualification are complete.
 - [x] Users can export and restore a portable Token Blueprint without needing AstroCrown hosting or an AstroCrown subscription to interpret their own project data. The current validated blueprint contains project configuration only, not wallet credentials or signing authority.
 
 ### 4.2 Import and external assets

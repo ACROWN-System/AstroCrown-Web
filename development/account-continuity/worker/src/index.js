@@ -2,6 +2,7 @@ import { getAddress, isAddress, recoverMessageAddress } from "viem";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
 import { proxySolanaMainnetRpc } from "./solana-rpc-proxy.js";
+import { listAccountTokenStudioProjects, getAccountTokenStudioProject, saveAccountTokenStudioProject, deleteAccountTokenStudioProject } from "./token-studio-projects.js";
 import { normalizeSolanaAddress, createSolanaPrimaryWalletSignInMessage, verifySolanaPrimaryWalletSignature } from "./solana-auth.js";
 import { normalizeBitcoinMainnetAddress, createBitcoinPrimaryWalletSignInMessage, verifyBitcoinBip322SimpleSignature, BITCOIN_MAINNET_CHAIN_REFERENCE, BITCOIN_MAINNET_CHAIN_NAMESPACE, BITCOIN_BIP322_PROOF_METHOD, BITCOIN_WALLET_FAMILY } from "./bitcoin-auth.js";
 import { normalizeTronPrimaryWalletAddress, createTronPrimaryWalletSignInMessage, verifyTronPrimaryWalletSignature, TRON_MAINNET_CHAIN_REFERENCE, TRON_MAINNET_CHAIN_NAMESPACE, TRON_TIP191_PROOF_METHOD, TRON_WALLET_FAMILY, TRON_ADDRESS_FORMAT } from "./tron-auth.js";
@@ -2449,9 +2450,48 @@ async function communications(db, request) {
   if (!(await activeAccount(db, request))) throw fail(401, "Sign in to view account communications.");
   return json(200, { items: [], unreadCounts: { alerts: 0, messages: 0 }, nextCursor: null, available: false, message: "Staging communications are disabled in this qualification build." });
 }
+async function tokenStudioProjectsApi(db, env, request, projectId) {
+  const account = await activeAccount(db, request);
+  if (!account) throw fail(401, "Sign in before accessing saved Token Studio projects.");
+  const method = request.method;
+  const accountKey = String(account.account_id);
+
+  if (method === "GET" && projectId === undefined) {
+    await rateLimit(db, env, request, "token-studio-project-list", accountKey, 120, 60);
+    return json(200, { projects: await listAccountTokenStudioProjects(db, accountKey) });
+  }
+  if (method === "GET" && projectId !== undefined) {
+    await rateLimit(db, env, request, "token-studio-project-read", accountKey, 120, 60);
+    return json(200, await getAccountTokenStudioProject(db, accountKey, projectId));
+  }
+  if (method === "PUT" && projectId !== undefined) {
+    await rateLimit(db, env, request, "token-studio-project-write", accountKey, 30, 60);
+    const payload = await bodyJson(request);
+    if (Object.keys(payload).length !== 2 || !Object.hasOwn(payload, "expectedRevision") || !Object.hasOwn(payload, "project")) {
+      throw fail(400, "Provide only the expected project revision and project data.");
+    }
+    return json(200, await saveAccountTokenStudioProject(
+      db, accountKey, projectId, payload.expectedRevision, payload.project
+    ));
+  }
+  if (method === "DELETE" && projectId !== undefined) {
+    await rateLimit(db, env, request, "token-studio-project-delete", accountKey, 20, 60);
+    const payload = await bodyJson(request);
+    if (Object.keys(payload).length !== 1 || !Object.hasOwn(payload, "expectedRevision")) {
+      throw fail(400, "Provide only the expected project revision.");
+    }
+    return json(200, await deleteAccountTokenStudioProject(
+      db, accountKey, projectId, payload.expectedRevision
+    ));
+  }
+  throw fail(405, "This Token Studio project operation is not available.");
+}
+
 async function api(request, env, config) {
   const url = new URL(request.url);
   const db = env.DB;
+  const tokenStudioProjectRoute = /^\/api\/token-studio\/projects(?:\/([A-Za-z0-9-]{16,80}))?$/.exec(url.pathname);
+  if (tokenStudioProjectRoute) return tokenStudioProjectsApi(db, env, request, tokenStudioProjectRoute[1]);
   if ((url.pathname === "/api/genesis/status" || url.pathname === "/api/supporters/status") && request.method === "GET") return supporterStatusResponse(env);
   if (url.pathname === "/api/genesis/directory" || url.pathname.startsWith("/api/genesis/")) {
     const account = await activeAccount(db, request);

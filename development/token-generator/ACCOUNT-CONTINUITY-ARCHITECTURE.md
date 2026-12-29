@@ -1,6 +1,6 @@
-# Token Studio Account Continuity — Architecture Proposal
+# Token Studio Account Continuity — Architecture and Implementation Status
 
-**Status:** Design proposal only; no persistence API or database change is implemented.
+**Status:** Account-scoped persistence API and migration are implemented in source. The migration is not applied, the Worker is not deployed with these endpoints, and Token Studio's browser UI does not yet synchronize projects.
 **Reviewed against:** Token Studio mainline commit `1d3e97fcc8330b3a203fcb32c52fe7f94ba4d4ca`
 **Scope:** Account-backed project continuity for Token Studio.
 
@@ -8,7 +8,7 @@
 
 Allow a user to resume Token Studio projects after sign-out, on another browser or on another device, without rebuilding their configuration.
 
-Token Studio remains the authoritative product workspace and owns the project schema, lifecycle, validation, deployment references and user experience. The Account system supplies authenticated account identity and, if separately approved, a narrowly scoped persistence transport. The Account dashboard receives only a Token Studio entry point and selected aggregate capability/status information. It must not receive project names, configurations, source previews, detailed creation history, deployment internals or private project content.
+Token Studio remains the authoritative product workspace and owns the project schema, lifecycle, validation, deployment references and user experience. The Account system supplies authenticated account identity and a narrowly scoped persistence transport through the existing Account Worker. The Account dashboard receives only a Token Studio entry point and selected aggregate capability/status information. It must not receive project names, configurations, source previews, detailed creation history, deployment internals or private project content.
 
 Account authentication is not wallet authorization. Saving or loading a project must never connect a wallet, request a signature, prepare a transaction, change token settings or authorize a payment.
 
@@ -18,28 +18,27 @@ The current browser-local workspace uses `astrocrown.token-studio.projects.v1`, 
 
 The Account Worker already provides same-origin authenticated sessions, path-scoped browser-workspace sessions and an authenticated Mainnet read-only RPC gateway. Its per-browser workspace identifier is routing/session-isolation metadata, not a durable account identifier. Project records must therefore be keyed to the server-authenticated account, never to a client-supplied account ID or browser workspace ID.
 
-## 3. Proposed storage boundary
+## 3. Implemented storage boundary
 
-If approved after review, use a dedicated Token Studio persistence table in the existing Account D1 database rather than placing project data in profile JSON, wallet records, session records or unrelated product tables. A separate database is not assumed.
+Migration `development/account-continuity/worker/migrations/0014_token-studio-projects.sql` adds a dedicated Token Studio table to the existing Account D1 schema. It does not create a separate database, change the D1 binding or modify the pinned database ID. The table stores only an account-scoped project record, revision, timestamps and a deletion tombstone.
 
 Candidate row fields:
 
 - `account_id`: foreign key obtained only from the authenticated server-side account context.
 - `project_id`: cryptographically random opaque Token Studio project identifier, unique within the account.
-- `schema_version`: explicit project snapshot format version.
 - `project_name`: validated display name.
 - `project_json`: validated Token Studio project snapshot and permitted public deployment references.
 - `revision`: monotonically increasing optimistic-concurrency version.
 - `created_at`, `updated_at`: server timestamps.
-- `deleted_at`: nullable deletion marker only if a bounded tombstone is needed to synchronize deletion across devices.
+- `deleted_at`: a durable deletion marker used to prevent stale devices from silently resurrecting a deleted project. On deletion, the stored project JSON is reduced to `{}` while the small tombstone and revision metadata remain; the original project name is replaced with a generic deletion label.
 
 Use an account-scoped unique key on `(account_id, project_id)` and an index for account/project update ordering. Never accept `account_id`, owner identity or authorization scope from the request body as authority.
 
-The server must enforce the existing product limits or a separately approved equivalent: at most 25 total project records per account, including archived records, and an independently defined aggregate payload budget based on measured UTF-8 bytes. Bound each request before parsing, validate the full project shape server-side, reject unknown or oversized fields, and preserve exact integer/string representations in on-chain references.
+The server enforces at most 25 non-deleted project records per account, including archived records, a 40 KB UTF-8 byte ceiling per stored project JSON document, and a 512,000-byte aggregate ceiling across non-deleted project JSON documents. Snapshot payloads retain the existing 32,768-byte ceiling. The migration independently constrains stored project JSON to 40,960 bytes. Bound each request before parsing, validate the full project shape server-side, reject unknown or oversized fields, and preserve exact integer/string representations in on-chain references.
 
 Persist only information needed to restore the Token Studio project: user-selected configuration, supported options, project lifecycle state, NOVA decisions/explanations that are part of the saved project, quote versions, outstanding tasks and public on-chain references. Do not persist general help-chat transcripts. Never persist private keys, seed phrases, wallet credentials, provider secrets or signed transaction payloads.
 
-## 4. Proposed API contract
+## 4. Implemented API contract
 
 All endpoints remain same-origin and under the existing workspace-prefixed Account Worker route. The server authenticates the current session and derives the account identity before accessing project data.
 
@@ -48,9 +47,9 @@ All endpoints remain same-origin and under the existing workspace-prefixed Accou
 - `PUT /api/token-studio/projects/{projectId}`: create or update a project with an expected revision.
 - `DELETE /api/token-studio/projects/{projectId}`: delete the selected project and propagate deletion safely to other devices.
 
-A revision mismatch returns a conflict response; it must not silently overwrite a newer project. The client presents the conflict and lets the user choose which version to retain. Do not use last-write-wins for token configuration or deployment records.
+A revision mismatch returns HTTP 409; it never silently overwrites a newer project. `expectedRevision: 0` is create-only; updates and deletes must supply the current positive revision. Delete creates a tombstone and strips the stored project JSON, while list responses retain only minimal tombstone metadata. Do not use last-write-wins for token configuration or deployment records. The API is source-implemented but not operational until the migration and Worker are deployed together.
 
-The API must reuse the Worker's existing session, origin/CSRF protections, request-size limits, no-store response policy, per-account rate limiting and secure headers. Add endpoint-specific limits and authorization tests. The API must not broaden the existing Mainnet RPC proxy or create a general-purpose data endpoint.
+The API reuses the Worker's existing session, workspace-prefixed HttpOnly cookie, origin/CSRF protections, request-size limits, no-store response policy, per-account rate limiting and secure headers. Reads are rate-limited to 120 requests/minute/account, writes to 30/minute/account, and deletes to 20/minute/account. It does not broaden the Mainnet RPC proxy or create a general-purpose data endpoint. The API derives `account_id` only from `activeAccount`; neither `account_id` nor the browser workspace identifier is accepted as an ownership claim from the client.
 
 ## 5. Local-to-account synchronization
 
@@ -68,25 +67,25 @@ The Account dashboard card is an entry point, not a second Token Studio workspac
 
 The first dashboard entry card may accurately explain that current drafts are browser-local and that account synchronization is not yet enabled. Do not claim that cross-device continuity exists until the authenticated storage API and browser qualification are complete.
 
-## 7. Required qualification before persistence implementation
+## 7. Remaining qualification before activation
 
-Before any schema or Worker change:
+The source migration and Worker endpoints are deliberately not applied or deployed by this PR. Before they can serve live users:
 
-1. Review the existing Account D1 schema, pinned staging database identity, migration convention, Worker authorization flow and retention/deletion requirements.
-2. Approve the exact storage table, endpoint contract, quotas and data-retention policy.
-3. Obtain separate explicit authorization for the staging D1 migration and associated Worker implementation. This proposal does not authorize either action.
-4. Use isolated synthetic test data and disposable test databases for ordinary CI; do not create synthetic accounts or project records in the shared staging database. Preserve the pinned staging D1 identity: never recreate, adopt by database name, replace or silently rebind it.
-5. Qualify cross-account isolation, same-account multi-workspace access, cross-device resume, stale revision conflicts, duplicate requests, deletion propagation, session expiry, malformed payloads, quota exhaustion and interrupted writes.
-6. Verify that Token Studio remains usable in local-draft/export mode when Account services are unavailable.
+1. Review the exact PR diff and pass the Worker unit, browser, security and static-build workflows.
+2. Confirm the existing staging Account D1 ID from the repository's pinned deployment state. Never recreate, adopt by database name, replace or silently rebind that database.
+3. Apply only migration `0014_token-studio-projects.sql` to the existing staging Account D1 through the established, explicitly authorized migration workflow; do not run it against production or the separate programme database.
+4. Deploy the matching Worker and Token Studio build through the existing staging deployment workflow only after the required explicit deployment authorization.
+5. Qualify unauthenticated denial, two-account isolation, same-account multi-workspace access, revision conflicts, duplicate creates, deletion tombstones, session expiry, malformed/oversized payloads, per-account quotas and interrupted saves using isolated synthetic data. Do not create synthetic accounts or project records in the shared staging database.
+6. Keep Token Studio in browser-local draft/export mode while Account services or remote persistence are unavailable.
 
-No production D1, schema, migration, deployment, secret, paid provider, additional infrastructure or external service change is authorized by this document.
+This PR performs no D1 migration, deployment, secret update, paid provider activation, production resource change or additional infrastructure provisioning.
 
 ## 8. Delivery sequence
 
-1. Add the Account dashboard entry point and clearly state the current browser-local limitation.
-2. Complete and approve this architecture and data-boundary review.
-3. Implement the Account-backed persistence API only after separate authorization.
-4. Add explicit local-to-account sync and cross-device resume flows.
-5. Qualify the exact staging build after separate staging-deployment authorization.
+1. [x] Add the Account dashboard entry point and clearly state the current browser-local limitation (PR #330).
+2. [x] Define the data boundary and add the account-scoped migration/API in source (this implementation PR).
+3. [ ] Add the explicit local-to-account sync, remote restore and conflict-resolution UI; preserve local copies until remote readback is confirmed.
+4. [ ] Apply the migration and deploy the matching Worker to staging through the approved workflow.
+5. [ ] Qualify cross-device resume, multiple workspace isolation, concurrent edits, deletion propagation, quota boundaries and graceful local-only operation.
 
 Mainnet issuance and other chain adapters remain separate acceptance work; they do not replace the continuity milestone.
