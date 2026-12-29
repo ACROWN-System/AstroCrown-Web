@@ -86,11 +86,11 @@ test("deployment stops before network access unless both pre-existing D1 UUIDs a
 });
 
 test("deployment never creates, searches for or adopts a D1 database by name", () => {
-  assert.match(deployScript, /await getDatabase\\(accountId, suppliedDatabaseId\\)/);
+  assert.ok(deployScript.includes("await getDatabase(accountId, suppliedDatabaseId)"));
   assert.match(deployScript, /ASTROCROWN_STAGING_D1_DATABASE_ID must contain the exact, previously verified UUID/);
   assert.match(deployScript, /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID must contain the exact, previously verified UUID/);
-  assert.doesNotMatch(deployScript, /cloudflare\\("POST", "\\/accounts\\/" \\+ accountId \\+ "\\/d1\\/database"/);
-  assert.doesNotMatch(deployScript, /\\/d1\\/database\\?name=/);
+  assert.equal(deployScript.includes('cloudflare("POST", "/accounts/" + accountId + "/d1/database"'), false);
+  assert.equal(deployScript.includes("/d1/database?name="), false);
   assert.doesNotMatch(deployScript, /Creating one isolated staging D1 database|Creating the separate Supporter Programme D1 database/);
 });
 
