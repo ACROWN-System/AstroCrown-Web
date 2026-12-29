@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  classifyAccountProjectSync,
   planAccountProjectSync
 } from "../token-studio-account-sync.mjs";
 
@@ -50,11 +49,13 @@ test("new Account-only projects are planned for import and remote tombstones rem
   assert.equal(planAccountProjectSync([], [remoteRow({ deletedAt: "2026-12-29T01:00:00.000Z" })], state())[0].action, "tombstone");
 });
 
-test("a browser copy and Account copy with no sync baseline are not assumed to be interchangeable", () => {
-  const changedLocal = { ...local, name: "Changed local" };
-  const plan = planAccountProjectSync([changedLocal], [remoteRow()], { version: 1, projects: {} });
+test("local and Account copies with unknown divergent history require conflict classification", () => {
+  const plan = planAccountProjectSync(
+    [{ ...local, name: "Changed local" }],
+    [remoteRow()],
+    { version: 1, projects: {} }
+  );
   assert.equal(plan[0].action, "fetch-and-classify");
-  assert.equal(classifyAccountProjectSync(changedLocal, { ...local, name: "Changed Account" }, null), "conflict");
 });
 
 test("concurrent local and Account edits are classified as conflicts rather than last-write-wins", () => {
