@@ -242,7 +242,10 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(tokenGenerator, /id="saved-projects"/);
   assert.match(tokenGenerator, /id="export-project-button"/);
   assert.match(tokenGenerator, /id="import-project-input"/);
-  assert.match(tokenGenerator, /not synced to your AstroCrown Account or other devices/i);
+  assert.match(tokenGenerator, /id="sync-account-projects-button"/);
+  assert.match(tokenGenerator, /Sync with Account/);
+  assert.match(tokenGenerator, /Local drafts remain available in this browser/i);
+  assert.match(tokenGenerator, /id="account-project-sync-status"/);
   assert.match(tokenGenerator, /id="guided-flow"/);
   assert.match(tokenGenerator, /id="token-purpose"/);
   assert.match(tokenGenerator, /data-guided-step-panel="6"/);

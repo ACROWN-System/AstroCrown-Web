@@ -406,6 +406,17 @@
     .token-help-compose button{min-width:65px;border:1px solid rgba(255,215,0,.4);border-radius:8px;background:var(--gold);color:#171b23;font-size:11px;font-weight:850;cursor:pointer}
     .token-help-status{min-height:26px;margin:0;padding:4px 12px 8px;background:#07111f;color:#9cadc3;font-size:9px;line-height:1.4}
     @media(max-width:560px){.token-help-launcher{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));min-height:44px;padding:0 14px}.token-help-panel{right:8px;bottom:calc(66px + env(safe-area-inset-bottom));width:calc(100vw - 16px);max-height:min(74dvh,620px)}.token-help-log{min-height:130px;padding:10px}.token-help-head{padding:12px}.token-help-prompts{padding:8px}}
+    .project-sync-conflicts {
+      margin-top:12px;padding:12px;border:1px solid rgba(255,215,0,.35);border-radius:10px;
+      background:rgba(255,215,0,.045);color:var(--ink);font-size:12px;
+    }
+    .project-sync-conflicts[hidden] { display:none; }
+    .project-sync-conflict { margin-top:10px;padding-top:10px;border-top:1px solid var(--line); }
+    .project-sync-conflict p { color:var(--muted);line-height:1.55; }
+    .project-sync-conflict button { margin:0 8px 5px 0; }
+    #account-project-sync-status[data-tone="error"] { color:#ff9999; }
+    #account-project-sync-status[data-tone="success"] { color:#71e3a8; }
+    #account-project-sync-status[data-tone="warning"] { color:#f4d46d; }
   </style>
 </head>
 
@@ -714,13 +725,14 @@
     </div>
 
     <details class="project-workspace" id="project-workspace">
-            <summary>Local project workspace · Browser-local drafts</summary>
+            <summary>Project workspace · Local drafts and Account sync</summary>
             <div class="fields-two">
               <div class="field"><label for="project-name">Project name</label><input id="project-name" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Community token"></div>
               <div class="field"><label for="saved-projects">Saved projects in this browser</label><select id="saved-projects"><option value="">No saved projects in this browser</option></select></div>
             </div>
             <div class="project-actions">
               <button class="button" type="button" id="save-project-button">Save project locally</button>
+              <button class="button secondary" type="button" id="sync-account-projects-button">Sync with Account</button>
               <button class="button secondary" type="button" id="new-project-button">New project</button>
               <button class="button secondary" type="button" id="open-project-button" disabled>Open selected</button>
               <button class="button secondary" type="button" id="duplicate-project-button" disabled>Duplicate selected</button>
@@ -730,8 +742,10 @@
               <label class="button secondary" for="import-project-input">Import blueprint</label>
               <input id="import-project-input" type="file" accept="application/json,.json" aria-label="Import a Token Blueprint file">
             </div>
-            <p class="candidate-note">Named drafts are stored only in this browser. They are not synced to your AstroCrown Account or other devices. You can duplicate a draft or archive and restore it without affecting any deployed token. Export a Token Blueprint to move a project or keep your own backup. Drafts contain configuration only, never wallet credentials or private keys.</p>
+            <p class="candidate-note">Local drafts remain available in this browser. Use <strong>Sync with Account</strong> only when you explicitly want to compare or transfer project copies. Synchronization is never automatic: it previews changes, asks for confirmation, keeps local copies, and detects concurrent edits rather than overwriting them. Export a Token Blueprint whenever you want an independent backup. Project records never contain wallet credentials, private keys or signing authority.</p>
             <p class="candidate-note" id="save-status" aria-live="polite">No project is saved yet.</p>
+            <p class="candidate-note" id="account-project-sync-status" role="status" aria-live="polite">Account synchronization is available only in the authenticated AstroCrown staging workspace. Local saving and export remain available independently.</p>
+            <div class="project-sync-conflicts" id="account-project-sync-conflicts" hidden aria-live="polite"></div>
     </details>
 
     <details class="project-workspace" id="token-assets-workspace">
