@@ -59,7 +59,7 @@ function validateEnv() {
   requireConfirmation(
     "ASTROCROWN_CONFIRM_REMOTE_STAGING_DEPLOY",
     "I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY",
-    "Confirm that you authorize deployment of the staging Worker using only the two pre-existing D1 databases pinned by exact UUID. No D1 database will be created, adopted by name or replaced. This does not authorize a production deployment."
+    "Confirm that you authorize applying the checked-in migrations to the two pre-existing staging D1 databases identified by their exact protected UUIDs and deploying the staging Worker only. No D1 database will be created, adopted by name or replaced. This does not authorize a production deployment."
   );
 
   const token = process.env.CLOUDFLARE_API_TOKEN || "";
