@@ -519,6 +519,21 @@ export function restoreTokenStudioProject(storage, id, options = {}) {
   return updateTokenStudioProjectArchiveState(storage, id, false, options);
 }
 
+export function deleteTokenStudioProjectIfUnchanged(storage, id, expectedUpdatedAt) {
+  if (typeof expectedUpdatedAt !== "string" || !Number.isFinite(Date.parse(expectedUpdatedAt))) {
+    throw new TypeError("A current local project timestamp is required before deletion.");
+  }
+  const workspace = readWorkspace(storage);
+  const index = workspace.projects.findIndex(project => project.id === id);
+  if (index < 0) return false;
+  if (workspace.projects[index].updatedAt !== normalizeTimestamp(expectedUpdatedAt)) {
+    throw new Error("This browser project changed while Account synchronization was in progress. It was not deleted.");
+  }
+  workspace.projects.splice(index, 1);
+  writeWorkspace(storage, workspace);
+  return true;
+}
+
 export function deleteTokenStudioProject(storage, id) {
   if (typeof id !== "string" || !id) return false;
   const workspace = readWorkspace(storage);
