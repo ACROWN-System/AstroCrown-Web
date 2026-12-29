@@ -52,12 +52,6 @@
           "database_name": "acrown-account-staging",
           "database_id": "00000000-0000-0000-0000-000000000000",
           "migrations_dir": "migrations"
-        },
-        {
-          "binding": "SUPPORTERS_DB",
-          "database_name": "acrown-supporters-mainnet",
-          "database_id": "00000000-0000-0000-0000-000000000000",
-          "migrations_dir": "migrations/supporters"
         }
       ],
       "ratelimits": [

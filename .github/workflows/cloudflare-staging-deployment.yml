@@ -13,7 +13,7 @@ on:
           - I_CONFIRMED_WORKERS_FREE_NO_CARD
         default: DO_NOT_DEPLOY
       staging_deployment_authorization:
-        description: Explicitly authorize applying checked-in migrations to the two pre-existing staging D1 databases pinned by exact UUID and deploying the staging Worker only. Missing or mismatched UUIDs stop; no D1 database is created, adopted by name or replaced.
+        description: Explicitly authorize applying checked-in migrations only to the pre-existing acrown-account-staging D1 database pinned by its exact UUID and deploying the public staging Worker. The persistent acrown-supporters-mainnet database is not bound, queried, migrated or changed. Missing or mismatched Account D1 UUID stops; no D1 database is created, adopted by name or replaced.
         required: true
         type: choice
         options:
@@ -91,7 +91,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID_02 }}
           ASTROCROWN_RATE_LIMIT_HMAC_KEY: ${{ secrets.ASTROCROWN_RATE_LIMIT_HMAC_KEY }}
           ASTROCROWN_STAGING_D1_DATABASE_ID: ${{ vars.ASTROCROWN_STAGING_D1_DATABASE_ID }}
-          ASTROCROWN_SUPPORTERS_D1_DATABASE_ID: ${{ vars.ASTROCROWN_SUPPORTERS_D1_DATABASE_ID }}
           ASTROCROWN_CONFIRM_WORKERS_FREE_NO_CARD: ${{ inputs.free_no_card_confirmation == 'I_CONFIRMED_WORKERS_FREE_NO_CARD' && 'I_CONFIRMED_WORKERS_FREE_NO_CARD' || '' }}
           ASTROCROWN_CONFIRM_REMOTE_STAGING_DEPLOY: ${{ inputs.staging_deployment_authorization == 'I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY' && 'I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY' || '' }}
         run: |
@@ -107,7 +106,6 @@ jobs:
           DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
           STAGING_ORIGIN: ${{ steps.deploy.outputs.staging_origin }}
           STAGING_D1_DATABASE_ID: ${{ steps.deploy.outputs.staging_d1_database_id }}
-          SUPPORTERS_D1_DATABASE_ID: ${{ steps.deploy.outputs.supporters_d1_database_id }}
         run: |
           {
             echo "## Cloudflare staging workflow"
@@ -119,9 +117,6 @@ jobs:
             if [ -n "$STAGING_D1_DATABASE_ID" ]; then
               echo "- Account D1 database ID (non-secret): $STAGING_D1_DATABASE_ID"
             fi
-            if [ -n "$SUPPORTERS_D1_DATABASE_ID" ]; then
-              echo "- Dedicated Supporter Programme D1 database ID (non-secret): $SUPPORTERS_D1_DATABASE_ID"
-              echo "- Keep ASTROCROWN_SUPPORTERS_D1_DATABASE_ID pinned to this exact UUID in the protected cloudflare-staging environment."
-            fi
+            echo "- D1 scope: only the existing Account staging database is migrated; the persistent Genesis Programme database is not accessed."
             echo "- No production deployment, paid upgrade, billing change, or automatic resource deletion is performed by this workflow."
           } >> "$GITHUB_STEP_SUMMARY"

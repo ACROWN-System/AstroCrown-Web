@@ -504,21 +504,22 @@ jobs:
               !deployScript.includes("privacyAcknowledged: true")) {
             throw new Error("Deployment smoke test must acknowledge current Account Terms and Privacy Policy.");
           }
-          if (!Array.isArray(stage.d1_databases) || stage.d1_databases.length !== 2) {
-            throw new Error("Staging must have separate account and programme D1 data bindings.");
+          if (!Array.isArray(stage.d1_databases) || stage.d1_databases.length !== 1) {
+            throw new Error("Public staging must bind only the Account staging D1 database.");
           }
-          const programmeDb = stage.d1_databases[1];
+          const accountDb = stage.d1_databases[0];
           if (
-            programmeDb.binding !== "SUPPORTERS_DB" ||
-            programmeDb.database_name !== "acrown-supporters-mainnet" ||
-            programmeDb.database_id !== "00000000-0000-0000-0000-000000000000" ||
-            programmeDb.migrations_dir !== "migrations/supporters"
+            accountDb.binding !== "DB" ||
+            accountDb.database_name !== "acrown-account-staging" ||
+            accountDb.database_id !== "00000000-0000-0000-0000-000000000000" ||
+            accountDb.migrations_dir !== "migrations"
           ) {
-            throw new Error("The Genesis programme D1 binding must retain its separate non-deployable sentinel.");
+            throw new Error("The Account staging D1 binding must retain its exact non-deployable sentinel.");
           }
-          if (!deployScript.includes("resolveSupportersDatabase") ||
-              !deployScript.includes("ASTROCROWN_SUPPORTERS_D1_DATABASE_ID")) {
-            throw new Error("Deployment must identity-pin the separate programme data database.");
+          if (deployScript.includes("resolveSupportersDatabase") ||
+              deployScript.includes("ASTROCROWN_SUPPORTERS_D1_DATABASE_ID") ||
+              deployScript.includes("supportersDatabaseName")) {
+            throw new Error("Public staging deployment must not resolve, bind or migrate the persistent Genesis Programme database.");
           }
           const workerGuard = deployScript.indexOf("await requireExistingStagingWorker(accountId, sourceConfig.env.staging.name)");
           const usageModelReport = deployScript.indexOf("await reportWorkersUsageModel(accountId)");
