@@ -58,7 +58,7 @@ function validateEnv() {
   requireConfirmation(
     "ASTROCROWN_CONFIRM_REMOTE_STAGING_DEPLOY",
     "I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY",
-    "Confirm that you authorize applying the checked-in migrations to the two pre-existing staging D1 databases identified by their exact protected UUIDs and deploying the staging Worker only. No D1 database will be created, adopted by name or replaced. This does not authorize a production deployment."
+    "Confirm that you authorize applying the checked-in migrations only to the pre-existing acrown-account-staging D1 database identified by its exact protected UUID and deploying the public staging Worker only. The persistent acrown-supporters-mainnet database is not bound, queried, migrated or changed. No D1 database will be created, adopted by name or replaced. This does not authorize a production deployment."
   );
 
   const token = process.env.CLOUDFLARE_API_TOKEN || "";
@@ -618,7 +618,7 @@ async function main() {
   console.log("Installing the staging-only rate-limit and acknowledgement-signing key.");
   await setSecret("RATE_LIMIT_HMAC_KEY", rateLimitKey);
 
-  console.log("Checking public homepage access, notice acknowledgement, wallet-first challenge, same-account Genesis access, retired passkey-route removal and wrong-Origin rejection.");
+  console.log("Checking public homepage access, notice acknowledgement, wallet-first challenge, Genesis fail-closed isolation, retired passkey-route removal and wrong-Origin rejection.");
   const evidence = await smokeTest(configInfo.origin, stagingNoticeVersion);
 
   console.log("");
@@ -631,7 +631,7 @@ async function main() {
   console.log("Genesis Programme API: unavailable in public staging because no programme database is bound; no persistent programme database was queried or changed.");
   console.log("");
   console.log("This is only initial deployment smoke evidence, not full remote account qualification.");
-  console.log("A real remote browser must still prove new account creation with both consents, repeat sign-in, sign-out, wrong-wallet rejection, same-account Genesis profile access and optional secondary-wallet linking.");
+  console.log("A real remote browser must still prove new account creation with both consents, repeat sign-in, sign-out, wrong-wallet rejection and optional secondary-wallet linking. Genesis identity/profile behavior requires a separately isolated, disposable non-production database and is not part of public staging.");
   console.log("Use synthetic data only. Use synthetic data only. AstroCrown provides no account-recovery path. Losing access to the immutable owner wallet permanently means losing access to the account. Additional wallets cannot restore access. No passkey or recovery-key account path remains.");
   console.log("This script does not enable billing, add a payment method, deploy production, or delete resources after a failed run.");
   console.log("Record three-pass cleanup and the provider's retention quarantine before closing this staging environment.");
