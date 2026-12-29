@@ -37,6 +37,7 @@ function makeId() {
 function validateReference(value) {
   if (!isRecord(value) || !SUPPORTED_ASSET_NETWORKS.has(value.network)
     || !isValidSolanaPublicKey(value.mintAddress)
+    || (value.origin !== undefined && !["created-here", "external"].includes(value.origin))
     || typeof value.id !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(value.id)) {
     throw new Error("The local asset reference is invalid or uses an unsupported network.");
   }
@@ -44,6 +45,7 @@ function validateReference(value) {
     id: value.id,
     network: value.network,
     mintAddress: value.mintAddress,
+    origin: value.origin === undefined ? "external" : value.origin,
     createdAt: normalizeTimestamp(value.createdAt),
     updatedAt: normalizeTimestamp(value.updatedAt)
   });
@@ -93,7 +95,8 @@ export function listTokenStudioAssets(storage) {
 export function saveTokenStudioAsset(storage, {
   id = null,
   network = "solana-devnet",
-  mintAddress
+  mintAddress,
+  origin = "external"
 }, {
   now,
   createId = makeId
@@ -112,6 +115,7 @@ export function saveTokenStudioAsset(storage, {
     id: id ?? createId(),
     network,
     mintAddress,
+    origin,
     createdAt: timestamp,
     updatedAt: timestamp
   });
@@ -186,6 +190,7 @@ export function importTokenStudioAssetLibrary(storage, serialized, options = {})
     const timestamp = normalizeTimestamp(options.now);
     const next = validateReference({
       ...reference,
+      origin: "external",
       id: options.createId ? options.createId() : makeId(),
       createdAt: timestamp,
       updatedAt: timestamp
