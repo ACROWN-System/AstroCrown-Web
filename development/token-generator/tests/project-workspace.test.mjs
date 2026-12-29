@@ -6,6 +6,8 @@ import {
   duplicateTokenStudioProject,
   exportTokenStudioBlueprint,
   getTokenStudioProject,
+  importTokenStudioAccountProject,
+  replaceTokenStudioAccountProject,
   listTokenStudioProjects,
   parseTokenStudioBlueprint,
   recordVerifiedTokenStudioDeployment,
@@ -424,4 +426,82 @@ test("refuses to overwrite a corrupt workspace and rejects an untrusted blueprin
     name: "Bad",
     snapshot: snapshot({ mode: "mainnet" })
   })), /mode and network do not match/);
+});
+
+test("imports an Account project locally while preserving its validated ID and deployment references", () => {
+  const storage = new MemoryStorage();
+  const remote = {
+    id: "project-identifier-account-0001",
+    name: "Account project",
+    createdAt: "2026-12-28T00:00:00.000Z",
+    updatedAt: "2026-12-29T01:00:00.000Z",
+    archivedAt: null,
+    deployments: [],
+    snapshot: snapshot()
+  };
+  const imported = importTokenStudioAccountProject(storage, remote);
+  assert.equal(imported.id, remote.id);
+  assert.equal(imported.updatedAt, remote.updatedAt);
+  assert.equal(getTokenStudioProject(storage, remote.id).name, "Account project");
+});
+
+test("Account project import rejects unknown authority fields, duplicate IDs and duplicate names", () => {
+  const storage = new MemoryStorage();
+  const remote = {
+    id: "project-identifier-account-0002",
+    name: "Account project",
+    createdAt: "2026-12-28T00:00:00.000Z",
+    updatedAt: "2026-12-29T01:00:00.000Z",
+    archivedAt: null,
+    deployments: [],
+    snapshot: snapshot()
+  };
+  importTokenStudioAccountProject(storage, remote);
+  assert.throws(() => importTokenStudioAccountProject(storage, { ...remote, id: "project-identifier-account-0003", accountId: "other" }), /unsupported shape/);
+  assert.throws(() => importTokenStudioAccountProject(storage, remote), /already exists/);
+  assert.throws(() => importTokenStudioAccountProject(storage, { ...remote, id: "project-identifier-account-0004", name: "Account project" }), /already uses this name/);
+});
+
+test("restoring an Account revision replaces only a local copy that has not changed during the request", () => {
+  const storage = new MemoryStorage();
+  const local = saveTokenStudioProject(storage, { name: "Original local", snapshot: snapshot() }, {
+    createId: () => "project-identifier-account-0005",
+    now: "2026-12-28T00:00:00.000Z"
+  });
+  const remote = {
+    id: local.id,
+    name: "Account revision",
+    createdAt: local.createdAt,
+    updatedAt: "2026-12-29T01:00:00.000Z",
+    archivedAt: null,
+    deployments: [],
+    snapshot: snapshot({ token: { ...snapshot().token, name: "Account Token" } })
+  };
+  const replaced = replaceTokenStudioAccountProject(storage, remote, local.updatedAt);
+  assert.equal(replaced.name, "Account revision");
+  assert.equal(getTokenStudioProject(storage, local.id).snapshot.token.name, "Account Token");
+});
+
+test("Account restore refuses to overwrite a local edit made after the sync read", () => {
+  const storage = new MemoryStorage();
+  const local = saveTokenStudioProject(storage, { name: "Original local", snapshot: snapshot() }, {
+    createId: () => "project-identifier-account-0006",
+    now: "2026-12-28T00:00:00.000Z"
+  });
+  saveTokenStudioProject(storage, {
+    id: local.id,
+    name: local.name,
+    snapshot: snapshot({ token: { ...snapshot().token, name: "Edited locally" } })
+  }, { now: "2026-12-29T02:00:00.000Z" });
+  const remote = {
+    id: local.id,
+    name: "Account revision",
+    createdAt: local.createdAt,
+    updatedAt: "2026-12-29T01:00:00.000Z",
+    archivedAt: null,
+    deployments: [],
+    snapshot: snapshot({ token: { ...snapshot().token, name: "Account Token" } })
+  };
+  assert.throws(() => replaceTokenStudioAccountProject(storage, remote, local.updatedAt), /changed while Account synchronization/);
+  assert.equal(getTokenStudioProject(storage, local.id).snapshot.token.name, "Edited locally");
 });
