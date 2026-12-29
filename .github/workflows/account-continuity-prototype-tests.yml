@@ -57,6 +57,8 @@ jobs:
               '(browserPreviewMode ? "" : \'<section class="account-dashboard-card account-token-studio-card"',
               "browserPreviewMode = forceBrowserDemo || !workerStagingMode",
               "data-account-feature=\"token-studio\"",
+              "DevNet test issuance · staging qualification pending",
+              "Live staging qualification is still pending",
               "Project drafts are currently stored in this browser",
               "Account synchronization and cross-device continuity are not yet enabled",
               'href="./token-generator/"',
