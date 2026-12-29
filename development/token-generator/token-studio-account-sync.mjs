@@ -135,6 +135,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
     status.textContent = "Account synchronization is available in the authenticated staging workspace only. Local project saving and export remain available here.";
     return { available: false, sync: async () => false };
   }
+  status.textContent = "Press Sync with Account to check the current Account session and project-storage availability. Nothing is uploaded or downloaded automatically.";
 
   let busy = false;
   const pendingConflicts = new Map();
