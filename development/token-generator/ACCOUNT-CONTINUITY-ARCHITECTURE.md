@@ -37,7 +37,7 @@ Use an account-scoped unique key on `(account_id, project_id)` and an index for 
 
 The server must enforce the existing product limits or a separately approved equivalent: at most 25 active projects per account and no more than the existing 512 KB aggregate workspace budget. Bound each request before parsing, validate the full project shape server-side, reject unknown or oversized fields, and preserve exact integer/string representations in on-chain references.
 
-Persist only information needed to restore the project: user-selected configuration, supported options, project lifecycle state and public on-chain references. Never persist private keys, seed phrases, wallet credentials, provider secrets, signed transaction payloads or unnecessary help-chat content.
+Persist only information needed to restore the Token Studio project: user-selected configuration, supported options, project lifecycle state, NOVA decisions/explanations that are part of the saved project, quote versions, outstanding tasks and public on-chain references. Do not persist general help-chat transcripts. Never persist private keys, seed phrases, wallet credentials, provider secrets or signed transaction payloads.
 
 ## 4. Proposed API contract
 
@@ -75,7 +75,7 @@ Before any schema or Worker change:
 1. Review the existing Account D1 schema, pinned staging database identity, migration convention, Worker authorization flow and retention/deletion requirements.
 2. Approve the exact storage table, endpoint contract, quotas and data-retention policy.
 3. Obtain separate explicit authorization for the staging D1 migration and associated Worker implementation. This proposal does not authorize either action.
-4. Use isolated synthetic test data and disposable test databases for ordinary CI; do not create synthetic accounts or project records in the shared staging database.
+4. Use isolated synthetic test data and disposable test databases for ordinary CI; do not create synthetic accounts or project records in the shared staging database. Preserve the pinned staging D1 identity: never recreate, adopt by database name, replace or silently rebind it.
 5. Qualify cross-account isolation, same-account multi-workspace access, cross-device resume, stale revision conflicts, duplicate requests, deletion propagation, session expiry, malformed payloads, quota exhaustion and interrupted writes.
 6. Verify that Token Studio remains usable in local-draft/export mode when Account services are unavailable.
 
