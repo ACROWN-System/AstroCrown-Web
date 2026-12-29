@@ -596,8 +596,13 @@ def main() -> int:
                 "Mainnet asset inspection must not call the gateway before a successful explicit identity check."
             )
             assert page.locator("#asset-inspection-result").is_hidden()
+            assert page.locator("#inspect-token-balance").is_disabled(), (
+                "Mainnet owner balance must remain disabled until a Mainnet mint is verified."
+            )
+            assert not any(request.get("method") == "getTokenAccountsByOwner"
+                           for request in mainnet_gateway_requests)
             page.locator("#token-assets-workspace > summary").click()
-            record("Mainnet Asset Workspace refuses to inspect a mint before successful explicit identity verification; no additional provider request is sent.")
+            record("Mainnet mint inspection and owner-balance lookup both remain gated until explicit Mainnet identity and mint verification.")
 
             # Testnet is configuration-only; its Asset Workspace path must not
             # silently fall through to DevNet or Mainnet.

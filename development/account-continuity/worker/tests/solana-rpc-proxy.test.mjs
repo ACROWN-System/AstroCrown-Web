@@ -146,6 +146,12 @@ test("rejects unknown RPC methods and malformed or excessive parameters before f
     ["getGenesisHash", ["unexpected"]],
     ["getBalance", ["not-a-public-key"]],
     ["getAccountInfo", ["11111111111111111111111111111111", { encoding: "jsonParsed" }]],
+    ["getTokenAccountsByOwner", ["2".repeat(32), { mint: "11111111111111111111111111111111" }, { encoding: "jsonParsed", commitment: "finalized" }]],
+    ["getTokenAccountsByOwner", ["11111111111111111111111111111111", { programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" }, { encoding: "jsonParsed", commitment: "finalized" }]],
+    ["getTokenAccountsByOwner", ["11111111111111111111111111111111", { mint: "11111111111111111111111111111111", programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" }, { encoding: "jsonParsed", commitment: "finalized" }]],
+    ["getTokenAccountsByOwner", ["11111111111111111111111111111111", { mint: "11111111111111111111111111111111" }, { encoding: "jsonParsed", commitment: "confirmed" }]],
+    ["getTokenAccountsByOwner", ["11111111111111111111111111111111", { mint: "11111111111111111111111111111111" }, { encoding: "base64", commitment: "finalized" }]],
+    ["getTokenAccountsByOwner", ["11111111111111111111111111111111", { mint: "11111111111111111111111111111111" }, { encoding: "jsonParsed", commitment: "finalized", minContextSlot: 100 }]],
     ["getSignatureStatuses", [["1".repeat(64)], { commitment: "processed" }]],
     ["getSignatureStatuses", [["1".repeat(64)], { searchTransactionHistory: "true" }]],
     ["getSignatureStatuses", [["1".repeat(64)], { commitment: "confirmed", includeTransactions: true }]],
@@ -174,6 +180,7 @@ test("allows only the token issuer's read, fee, finality, account and send metho
     ["getBlockHeight", [{ commitment: "confirmed" }]],
     ["getBalance", ["11111111111111111111111111111111", { commitment: "confirmed" }]],
     ["getAccountInfo", ["11111111111111111111111111111111", { encoding: "base64", commitment: "finalized" }]],
+    ["getTokenAccountsByOwner", ["11111111111111111111111111111111", { mint: "11111111111111111111111111111112" }, { encoding: "jsonParsed", commitment: "finalized" }]],
     ["getSignatureStatuses", [["1".repeat(64)], { commitment: "confirmed", searchTransactionHistory: true }]],
   ];
   for (const [method, params] of cases) {
