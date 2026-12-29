@@ -93,6 +93,29 @@ test("exports and imports portable references while deduplicating by mint addres
   assert.deepEqual(listTokenStudioAssets(destination).map((item) => item.mintAddress).sort(), [MINT_A, MINT_B]);
 });
 
+test("upgrades an existing external reference only after the verified-creation path marks it created here", () => {
+  const storage = new MemoryStorage();
+  const external = saveTokenStudioAsset(storage, {
+    network: "solana-devnet",
+    mintAddress: MINT_A
+  }, {
+    now: NOW,
+    createId: () => "asset-reference-external"
+  });
+  assert.equal(external.origin, "external");
+
+  const created = saveTokenStudioAsset(storage, {
+    network: "solana-devnet",
+    mintAddress: MINT_A,
+    origin: "created-here"
+  }, {
+    now: "2026-12-29T02:00:00.000Z"
+  });
+  assert.equal(created.id, external.id);
+  assert.equal(created.origin, "created-here");
+  assert.equal(listTokenStudioAssets(storage)[0].origin, "created-here");
+});
+
 test("records AstroCrown-created provenance locally but never trusts provenance imported from an archive", () => {
   const source = new MemoryStorage();
   const created = saveTokenStudioAsset(source, {
