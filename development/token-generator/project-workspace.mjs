@@ -302,6 +302,84 @@ export function getTokenStudioProject(storage, id) {
   return readWorkspace(storage).projects.find((project) => project.id === id) ?? null;
 }
 
+function normalizeAccountProject(project) {
+  if (!isRecord(project) || Object.keys(project).some(key =>
+    !["id", "name", "createdAt", "updatedAt", "archivedAt", "deployments", "snapshot"].includes(key)
+  )) throw new Error("The Account project has an unsupported shape.");
+  if (typeof project.id !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(project.id)) {
+    throw new Error("The Account project identifier is invalid.");
+  }
+  const name = normalizeName(project.name);
+  const createdAt = normalizeTimestamp(project.createdAt);
+  const updatedAt = normalizeTimestamp(project.updatedAt);
+  const archivedAt = project.archivedAt === null ? null : normalizeTimestamp(project.archivedAt);
+  if (!Array.isArray(project.deployments) || project.deployments.length > MAX_PROJECT_DEPLOYMENTS) {
+    throw new Error("The Account project deployment references are invalid or oversized.");
+  }
+  const deployments = project.deployments.map(validateDeployment);
+  const signatures = new Set();
+  const mints = new Set();
+  for (const deployment of deployments) {
+    if (signatures.has(deployment.signature) || mints.has(deployment.mintAddress)) {
+      throw new Error("The Account project contains duplicate deployment references.");
+    }
+    signatures.add(deployment.signature);
+    mints.add(deployment.mintAddress);
+  }
+  const snapshot = validateSnapshot(project.snapshot);
+  const normalized = { id: project.id, name, createdAt, updatedAt, archivedAt, deployments, snapshot };
+  if (JSON.stringify(normalized).length > MAX_SNAPSHOT_BYTES + 8192) {
+    throw new Error("The Account project exceeds the local project limit.");
+  }
+  return normalized;
+}
+
+/**
+ * Import one already-authenticated Account project without changing the
+ * Account copy. This is used only after an explicit user-initiated sync.
+ */
+export function importTokenStudioAccountProject(storage, input) {
+  const workspace = readWorkspace(storage);
+  const project = normalizeAccountProject(input);
+  if (workspace.projects.some(item => item.id === project.id)) {
+    throw new Error("This Account project already exists in the browser workspace.");
+  }
+  if (workspace.projects.some(item => item.name.toLocaleLowerCase() === project.name.toLocaleLowerCase())) {
+    throw new Error("A local project already uses this name. Rename the local project before importing the Account copy.");
+  }
+  if (workspace.projects.length >= MAX_PROJECTS) {
+    throw new Error("This browser already has the maximum of 25 saved projects. Export or delete an older project before syncing.");
+  }
+  workspace.projects.push(project);
+  writeWorkspace(storage, workspace);
+  return project;
+}
+
+/**
+ * Replace an unchanged local copy with a newer Account revision. The caller
+ * must pass the local updatedAt captured before the network request so a
+ * concurrent local edit cannot be overwritten during the request.
+ */
+export function replaceTokenStudioAccountProject(storage, input, expectedLocalUpdatedAt) {
+  if (typeof expectedLocalUpdatedAt !== "string" || !Number.isFinite(Date.parse(expectedLocalUpdatedAt))) {
+    throw new TypeError("A current local project timestamp is required before replacing it.");
+  }
+  const workspace = readWorkspace(storage);
+  const project = normalizeAccountProject(input);
+  const index = workspace.projects.findIndex(item => item.id === project.id);
+  if (index < 0) throw new Error("The local project no longer exists.");
+  if (workspace.projects[index].updatedAt !== normalizeTimestamp(expectedLocalUpdatedAt)) {
+    throw new Error("This browser project changed while Account synchronization was in progress. No local changes were overwritten.");
+  }
+  if (workspace.projects.some(item => item.id !== project.id
+    && item.name.toLocaleLowerCase() === project.name.toLocaleLowerCase())) {
+    throw new Error("Another local project already uses the Account project name. Rename it before restoring this copy.");
+  }
+  workspace.projects[index] = project;
+  writeWorkspace(storage, workspace);
+  return project;
+}
+
 export function assertTokenStudioDeploymentCapacity(storage, id) {
   const project = getTokenStudioProject(storage, id);
   if (!project) throw new Error("The saved project no longer exists; no wallet signature was requested.");
