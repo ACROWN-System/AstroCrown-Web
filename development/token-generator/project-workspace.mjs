@@ -312,6 +312,9 @@ function normalizeAccountProject(project) {
   const name = normalizeName(project.name);
   const createdAt = normalizeTimestamp(project.createdAt);
   const updatedAt = normalizeTimestamp(project.updatedAt);
+  if (!Object.hasOwn(project, "archivedAt") || (project.archivedAt !== null && typeof project.archivedAt !== "string")) {
+    throw new Error("The Account project archive state is invalid.");
+  }
   const archivedAt = project.archivedAt === null ? null : normalizeTimestamp(project.archivedAt);
   if (!Array.isArray(project.deployments) || project.deployments.length > MAX_PROJECT_DEPLOYMENTS) {
     throw new Error("The Account project deployment references are invalid or oversized.");
