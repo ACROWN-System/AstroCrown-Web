@@ -37,8 +37,9 @@ test("stores only public DevNet mint references and does not duplicate the same 
   assert.equal(saved.id, "asset-reference-0001");
   assert.equal(duplicate.id, saved.id);
   assert.equal(listTokenStudioAssets(storage).length, 1);
+  assert.equal(saved.origin, "external");
   assert.deepEqual(Object.keys(JSON.parse(storage.raw(TOKEN_STUDIO_ASSETS_STORAGE_KEY)).assets[0]).sort(), [
-    "createdAt", "id", "mintAddress", "network", "updatedAt"
+    "createdAt", "id", "mintAddress", "network", "origin", "updatedAt"
   ]);
 });
 
@@ -89,6 +90,44 @@ test("exports and imports portable references while deduplicating by mint addres
     createId: () => "asset-reference-collision"
   }), /identifier already exists/);
   assert.deepEqual(listTokenStudioAssets(destination).map((item) => item.mintAddress).sort(), [MINT_A, MINT_B]);
+});
+
+test("records AstroCrown-created provenance locally but never trusts provenance imported from an archive", () => {
+  const source = new MemoryStorage();
+  const created = saveTokenStudioAsset(source, {
+    network: "solana-devnet",
+    mintAddress: MINT_A,
+    origin: "created-here"
+  }, {
+    now: NOW,
+    createId: () => "asset-reference-created"
+  });
+  assert.equal(created.origin, "created-here");
+
+  const archive = exportTokenStudioAssetLibrary(source);
+  const destination = new MemoryStorage();
+  const imported = importTokenStudioAssetLibrary(destination, archive, {
+    now: NOW,
+    createId: () => "asset-reference-imported"
+  });
+  assert.equal(imported.added.length, 1);
+  assert.equal(imported.added[0].origin, "external");
+  assert.equal(listTokenStudioAssets(destination)[0].origin, "external");
+});
+
+test("legacy asset references without provenance remain readable and are treated as external", () => {
+  const storage = new MemoryStorage();
+  storage.setItem(TOKEN_STUDIO_ASSETS_STORAGE_KEY, JSON.stringify({
+    schemaVersion: 1,
+    assets: [{
+      id: "legacy-devnet-ref",
+      network: "solana-devnet",
+      mintAddress: MINT_A,
+      createdAt: NOW,
+      updatedAt: NOW
+    }]
+  }));
+  assert.equal(listTokenStudioAssets(storage)[0].origin, "external");
 });
 
 test("stores the same public mint separately for DevNet and Mainnet references", () => {
