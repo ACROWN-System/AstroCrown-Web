@@ -44,12 +44,54 @@ test("only remote Wrangler migration, deploy and secret operations opt into Clou
   assert.match(deployScript, /wrangler", "secret", "put"[\s\S]*allowCloudflareCredentials: true/);
 });
 
-test("new D1 identity is persisted exclusively before database setup continues", () => {
-  assert.match(deployScript, /flag: "wx"/);
-  assert.match(deployScript, /mode: 0o700/);
-  assert.match(deployScript, /mode: 0o600/);
-  assert.match(deployScript, /await persistCreatedDatabaseState\(createdState\);[\s\S]*return createdState;/);
-  assert.match(deployScript, /Do not retry database creation/);
+test("deployment stops before network access unless both pre-existing D1 UUIDs are pinned", () => {
+  const common = {
+    ...process.env,
+    ASTROCROWN_CONFIRM_WORKERS_FREE_NO_CARD: "I_CONFIRMED_WORKERS_FREE_NO_CARD",
+    ASTROCROWN_CONFIRM_REMOTE_STAGING_DEPLOY: "I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY",
+    CLOUDFLARE_API_TOKEN: "test-cloudflare-token-00000000000000000000",
+    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    ASTROCROWN_RATE_LIMIT_HMAC_KEY: "h".repeat(40),
+    GITHUB_ACTIONS: "true",
+    ASTROCROWN_SUPPORTERS_D1_DATABASE_ID: "22222222-2222-2222-2222-222222222222",
+  };
+  const cases = [
+    {
+      name: "Account D1 UUID",
+      remove: "ASTROCROWN_STAGING_D1_DATABASE_ID",
+      expected: /ASTROCROWN_STAGING_D1_DATABASE_ID must contain the exact, previously verified UUID/,
+    },
+    {
+      name: "Supporter Programme D1 UUID",
+      remove: "ASTROCROWN_SUPPORTERS_D1_DATABASE_ID",
+      expected: /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID must contain the exact, previously verified UUID/,
+      accountId: "11111111-1111-1111-1111-111111111111",
+    },
+  ];
+  for (const item of cases) {
+    const env = { ...common, ASTROCROWN_STAGING_D1_DATABASE_ID: "11111111-1111-1111-1111-111111111111" };
+    if (item.accountId) env.ASTROCROWN_STAGING_D1_DATABASE_ID = item.accountId;
+    delete env[item.remove];
+    const result = spawnSync(process.execPath, [scriptPath], {
+      cwd: fileURLToPath(workerRoot),
+      env,
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    assert.notEqual(result.status, 0, item.name + " must be mandatory");
+    assert.match(result.stderr, /STOPPED BEFORE NETWORK ACCESS/);
+    assert.match(result.stderr, item.expected);
+    assert.doesNotMatch(result.stderr, /Cloudflare API/);
+  }
+});
+
+test("deployment never creates, searches for or adopts a D1 database by name", () => {
+  assert.match(deployScript, /await getDatabase\\(accountId, suppliedDatabaseId\\)/);
+  assert.match(deployScript, /ASTROCROWN_STAGING_D1_DATABASE_ID must contain the exact, previously verified UUID/);
+  assert.match(deployScript, /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID must contain the exact, previously verified UUID/);
+  assert.doesNotMatch(deployScript, /cloudflare\\("POST", "\\/accounts\\/" \\+ accountId \\+ "\\/d1\\/database"/);
+  assert.doesNotMatch(deployScript, /\\/d1\\/database\\?name=/);
+  assert.doesNotMatch(deployScript, /Creating one isolated staging D1 database|Creating the separate Supporter Programme D1 database/);
 });
 
 test("remote wallet-only smoke checks are not represented as full account qualification", () => {
@@ -95,14 +137,15 @@ test("GitHub-hosted public staging requires a protected HMAC key and no shared B
   assert.doesNotMatch(deployScript, /HTTP Basic Auth access code/);
 });
 
-test("GitHub-hosted reruns require the recorded D1 UUID and never adopt by database name", () => {
+test("GitHub-hosted deployment validates both exact protected D1 identities", () => {
   assert.match(deployScript, /ASTROCROWN_STAGING_D1_DATABASE_ID/);
+  assert.match(deployScript, /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID/);
   assert.match(deployScript, /identity-supplied-by-protected-github-environment-variable/);
-  assert.match(deployScript, /never adopt a database by name alone/);
+  assert.match(deployScript, /never creates or adopts a D1 database by name/);
   assert.match(deployScript, /staging_d1_database_id=/);
+  assert.match(deployScript, /supporters_d1_database_id=/);
   assert.match(deployScript, /GITHUB_STEP_SUMMARY/);
 });
-
 
 test("GitHub staging deployment workflow is manual, main-only and environment-scoped", async () => {
   const workflowPath = new URL("../../../../.github/workflows/cloudflare-staging-deployment.yml", import.meta.url);
