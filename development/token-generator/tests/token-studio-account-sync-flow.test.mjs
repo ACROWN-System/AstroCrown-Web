@@ -191,11 +191,44 @@ test("Sync with Account uploads a local project only after explicit user confirm
     const api = createAccountApi();
     const ui = initialize(storage, api);
     assert.equal(ui.handler.available, true);
+    assert.equal(api.requests.length, 0, "Account synchronization must not run during initialization.");
     assert.equal(await ui.handler.sync(), true, ui.status.textContent);
     assert.equal(api.rows.size, 1);
     assert.equal(api.rows.get(PROJECT_ID).project.name, "Browser project");
     assert.equal(getTokenStudioProject(storage, PROJECT_ID).name, "Browser project");
     assert.ok(api.requests.some(item => item.method === "PUT" && item.path.endsWith(PROJECT_ID)));
+    assert.match(ui.status.textContent, /Completed 1 safe project synchronization action/);
+  });
+});
+
+test("an interrupted Account upload preserves the local project and can be retried", async () => {
+  await withBrowserGlobals(async () => {
+    const storage = new MemoryStorage();
+    makeLocalProject(storage);
+    const api = createAccountApi();
+    const originalFetch = api.fetchImpl;
+    let failFirstUpload = true;
+    api.fetchImpl = async (url, init = {}) => {
+      if ((init.method || "GET") === "PUT" && failFirstUpload) {
+        failFirstUpload = false;
+        return {
+          ok: false,
+          status: 503,
+          json: async () => ({ error: "Temporary Account project-storage outage." })
+        };
+      }
+      return originalFetch(url, init);
+    };
+    const ui = initialize(storage, api);
+    assert.equal(api.requests.length, 0, "Initialization must not call Account endpoints.");
+    assert.equal(await ui.handler.sync(), false);
+    assert.equal(getTokenStudioProject(storage, PROJECT_ID).name, "Browser project");
+    assert.equal(api.rows.size, 0);
+    assert.match(ui.status.textContent, /Temporary Account project-storage outage/);
+
+    assert.equal(await ui.handler.sync(), true, ui.status.textContent);
+    assert.equal(api.rows.size, 1);
+    assert.equal(getTokenStudioProject(storage, PROJECT_ID).name, "Browser project");
     assert.match(ui.status.textContent, /Completed 1 safe project synchronization action/);
   });
 });
