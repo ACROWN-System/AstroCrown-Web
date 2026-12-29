@@ -191,7 +191,7 @@ test("Sync with Account uploads a local project only after explicit user confirm
     const api = createAccountApi();
     const ui = initialize(storage, api);
     assert.equal(ui.handler.available, true);
-    assert.equal(await ui.handler.sync(), true);
+    assert.equal(await ui.handler.sync(), true, ui.status.textContent);
     assert.equal(api.rows.size, 1);
     assert.equal(api.rows.get(PROJECT_ID).project.name, "Browser project");
     assert.equal(getTokenStudioProject(storage, PROJECT_ID).name, "Browser project");
@@ -241,12 +241,12 @@ test("concurrent browser and Account edits are surfaced and resolved with an exp
     remote.revision = 2;
     remote.updatedAt = "2026-12-29T04:01:00.000Z";
 
-    assert.equal(await ui.handler.sync(), false);
+    assert.equal(await ui.handler.sync(), false, ui.status.textContent);
     assert.equal(ui.handler.pendingConflicts.size, 1);
     assert.match(ui.status.textContent, /1 conflict/);
     assert.equal(api.rows.get(PROJECT_ID).project.name, "Account changed");
 
-    assert.equal(await ui.handler.resolve(PROJECT_ID, "local"), true);
+    assert.equal(await ui.handler.resolve(PROJECT_ID, "local"), true, ui.status.textContent);
     assert.equal(api.rows.get(PROJECT_ID).project.name, "Browser changed");
     assert.equal(api.rows.get(PROJECT_ID).revision, 3);
     assert.equal(ui.handler.pendingConflicts.size, 0);
