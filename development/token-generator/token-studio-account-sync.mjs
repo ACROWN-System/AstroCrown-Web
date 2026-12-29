@@ -353,7 +353,10 @@ export function initializeTokenStudioAccountSync(options = {}) {
         } else if (row && !local && !previous) {
           item.action = "import";
         } else if (row && !local && previous) {
-          item.action = "remote-deleted-locally";
+          const remote = details.get(item.projectId);
+          const remoteHash = await fingerprintHash(remote.project, cryptoApi);
+          item.action = previous.fingerprint === remoteHash ? "remote-deleted-locally" : "conflict";
+          item.remoteHash = remoteHash;
         } else if (!row && local && !previous) {
           item.action = "upload";
         } else if (!row && local && previous) {
