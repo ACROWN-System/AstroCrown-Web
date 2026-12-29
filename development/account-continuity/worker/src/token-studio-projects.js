@@ -75,7 +75,7 @@ function normalizeDeployment(value) {
     throw error(400, "The deployment token identity is invalid.");
   }
   if (!Number.isInteger(value.decimals) || value.decimals < 0 || value.decimals > 9
-    || typeof value.supplyBaseUnits !== "string" || !/^\\d{1,20}$/.test(value.supplyBaseUnits)
+    || typeof value.supplyBaseUnits !== "string" || !/^\d{1,20}$/.test(value.supplyBaseUnits)
     || BigInt(value.supplyBaseUnits) > U64_MAX) {
     throw error(400, "The deployment supply or decimals are invalid.");
   }
@@ -174,7 +174,7 @@ export function validateTokenStudioProjectInput(projectId, input, now = new Date
   exactKeys(input, ["name", "createdAt", "archivedAt", "deployments", "snapshot"], "The Token Studio project");
   if (typeof input.name !== "string") throw error(400, "Enter a project name.");
   const name = input.name.trim();
-  if (!name || name.length > 80 || /[\\u0000-\\u001f\\u007f]/.test(name)) throw error(400, "Project names must contain 1–80 visible characters.");
+  if (!name || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name)) throw error(400, "Project names must contain 1–80 visible characters.");
   const createdAt = timestamp(input.createdAt, "The project creation time");
   const archivedAt = input.archivedAt === null ? null : timestamp(input.archivedAt, "The project archive time");
   if (!Array.isArray(input.deployments) || input.deployments.length > MAX_DEPLOYMENTS) throw error(400, "The deployment history is invalid or too large.");
