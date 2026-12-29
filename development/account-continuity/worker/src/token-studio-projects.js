@@ -242,7 +242,9 @@ export async function saveAccountTokenStudioProject(db, accountId, projectId, ex
   const updatedAt = normalized.project.updatedAt;
   const archivedAt = normalized.project.archivedAt;
   if (expectedRevision === 0) {
-    const result = await db.prepare(
+    let result;
+    try {
+      result = await db.prepare(
       "INSERT INTO token_studio_projects(account_id,project_id,project_name,project_json,revision,created_at,updated_at,archived_at) " +
       "SELECT ?,?,?,?,?,?,?,? WHERE " +
       "(SELECT COUNT(*) FROM token_studio_projects WHERE account_id = ? AND deleted_at IS NULL) < ? AND " +
@@ -250,7 +252,12 @@ export async function saveAccountTokenStudioProject(db, accountId, projectId, ex
     ).bind(
       accountId, projectId, normalized.project.name, normalized.json, 1, normalized.project.createdAt, updatedAt, archivedAt,
       accountId, MAX_PROJECTS, accountId, normalized.json, MAX_WORKSPACE_BYTES
-    ).run();
+      ).run();
+    } catch (cause) {
+      const message = String(cause?.message || "");
+      if (message.includes("UNIQUE constraint failed")) throw error(409, "A Token Studio project with this identifier or name already exists in the account.");
+      throw cause;
+    }
     if (Number(result.meta?.changes || 0) !== 1) throw error(413, "The Account Token Studio workspace is full or the project limit has been reached.");
   } else {
     const current = await db.prepare(
@@ -258,14 +265,21 @@ export async function saveAccountTokenStudioProject(db, accountId, projectId, ex
     ).bind(accountId, projectId).first();
     if (!current || current.deleted_at) throw error(404, "The Token Studio project was not found in this account.");
     if (Number(current.revision) !== expectedRevision) throw error(409, "This project changed on another device. Review the latest version before saving again.");
-    const result = await db.prepare(
+    let result;
+    try {
+      result = await db.prepare(
       "UPDATE token_studio_projects SET project_name = ?,project_json = ?,revision = revision + 1,updated_at = ?,archived_at = ? " +
       "WHERE account_id = ? AND project_id = ? AND revision = ? AND deleted_at IS NULL AND " +
       "(SELECT COALESCE(SUM(length(CAST(project_json AS BLOB))),0) FROM token_studio_projects WHERE account_id = ? AND deleted_at IS NULL AND project_id <> ?) + length(CAST(? AS BLOB)) <= ?"
     ).bind(
       normalized.project.name, normalized.json, updatedAt, archivedAt, accountId, projectId, expectedRevision,
       accountId, projectId, normalized.json, MAX_WORKSPACE_BYTES
-    ).run();
+      ).run();
+    } catch (cause) {
+      const message = String(cause?.message || "");
+      if (message.includes("UNIQUE constraint failed")) throw error(409, "A Token Studio project with this name already exists in the account.");
+      throw cause;
+    }
     if (Number(result.meta?.changes || 0) !== 1) throw error(409, "This project changed or the Account Token Studio workspace reached its storage limit. Refresh before retrying.");
   }
   return getAccountTokenStudioProject(db, accountId, projectId);
@@ -277,7 +291,7 @@ export async function deleteAccountTokenStudioProject(db, accountId, projectId, 
   if (typeof projectId !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(projectId)) throw error(400, "The Token Studio project identifier is invalid.");
   const deletedAt = new Date(now).toISOString();
   const result = await db.prepare(
-    "UPDATE token_studio_projects SET deleted_at = ?,updated_at = ?,revision = revision + 1 WHERE account_id = ? AND project_id = ? AND revision = ? AND deleted_at IS NULL"
+    "UPDATE token_studio_projects SET project_json = '{}',deleted_at = ?,updated_at = ?,revision = revision + 1 WHERE account_id = ? AND project_id = ? AND revision = ? AND deleted_at IS NULL"
   ).bind(deletedAt, deletedAt, accountId, projectId, expectedRevision).run();
   if (Number(result.meta?.changes || 0) !== 1) {
     const current = await db.prepare(
