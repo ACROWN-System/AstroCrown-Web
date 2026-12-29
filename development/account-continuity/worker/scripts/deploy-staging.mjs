@@ -21,7 +21,6 @@ const databaseName = "acrown-account-staging";
 const ACCOUNT_TERMS_VERSION = "account-terms-draft-0.6-2026-12-03";
 const WALLET_TERMS_VERSION = "wallet-connection-terms-draft-0.1-2026-12-02";
 const PRIVACY_POLICY_VERSION = "privacy-policy-draft-0.6-2026-12-03";
-const supportersDatabaseName = "acrown-supporters-mainnet";
 const REQUIRED_WALLET_AUTH_FAMILIES = Object.freeze([
   "evm-eoa",
   "solana-wallet-standard",
@@ -81,14 +80,7 @@ function validateEnv() {
   if (!/^[a-f0-9-]{36}$/i.test(suppliedDatabaseId)) {
     fail("ASTROCROWN_STAGING_D1_DATABASE_ID must be a valid 36-character D1 database UUID.");
   }
-  const supportersDatabaseId = process.env.ASTROCROWN_SUPPORTERS_D1_DATABASE_ID || "";
-  if (!supportersDatabaseId) {
-    fail("STOPPED BEFORE NETWORK ACCESS. ASTROCROWN_SUPPORTERS_D1_DATABASE_ID must contain the exact, previously verified UUID for the existing acrown-supporters-mainnet database. Deployment never creates or adopts a D1 database by name.");
-  }
-  if (!/^[a-f0-9-]{36}$/i.test(supportersDatabaseId)) {
-    fail("ASTROCROWN_SUPPORTERS_D1_DATABASE_ID must be a valid 36-character D1 database UUID.");
-  }
-  return { token, accountId, stagingDatabaseId: suppliedDatabaseId, supportersDatabaseId };
+  return { token, accountId, stagingDatabaseId: suppliedDatabaseId };
 }
 
 async function cloudflare(method, path, body) {
@@ -182,8 +174,8 @@ async function loadOrCreateLocalSecret(path, bytes = 32, environmentVariableName
 
 function assertSentinelConfig(config) {
   const stage = config?.env?.staging;
-  if (!stage || !Array.isArray(stage.d1_databases) || stage.d1_databases.length !== 2) {
-    fail("The staging Wrangler configuration must contain separate account and Supporter Programme D1 bindings.");
+  if (!stage || !Array.isArray(stage.d1_databases) || stage.d1_databases.length !== 1) {
+    fail("The public staging Wrangler configuration must contain exactly one D1 binding: the pinned Account staging database. The persistent Genesis Programme database must not be bound to staging.");
   }
   if (stage.vars?.ENVIRONMENT !== "staging") fail("The staging environment marker is not exact.");
   if (stage.vars?.STAGING_ACCESS_MODE !== "public") fail("Staging must explicitly select the qualified public-access mode.");
@@ -193,13 +185,6 @@ function assertSentinelConfig(config) {
     fail("The checked-in staging D1 ID is not the expected sentinel. Review the configuration manually.");
   }
   if (stage.d1_databases[0].database_name !== databaseName || stage.d1_databases[0].binding !== "DB") fail("The account staging D1 binding changed unexpectedly.");
-  const supportersBinding = stage.d1_databases[1];
-  if (
-    supportersBinding.binding !== "SUPPORTERS_DB" ||
-    supportersBinding.database_name !== supportersDatabaseName ||
-    supportersBinding.database_id !== "00000000-0000-0000-0000-000000000000" ||
-    supportersBinding.migrations_dir !== "migrations/supporters"
-  ) fail("The isolated Supporter Programme D1 sentinel or binding changed unexpectedly.");
   if (!/^astrocrown-account-staging-staging$/.test(stage.name || "")) {
     fail("The staging Worker script name changed unexpectedly; refusing to infer a hostname.");
   }
@@ -256,19 +241,6 @@ async function resolveDatabase(accountId, suppliedDatabaseId) {
   };
 }
 
-async function resolveSupportersDatabase(accountId, suppliedDatabaseId) {
-  if (typeof suppliedDatabaseId !== "string" || !/^[a-f0-9-]{36}$/i.test(suppliedDatabaseId)) {
-    fail("The exact, previously verified Supporter Programme D1 UUID is required. No database lookup by name or creation is permitted.");
-  }
-  await getDatabase(accountId, suppliedDatabaseId, supportersDatabaseName);
-  return {
-    accountId,
-    databaseName: supportersDatabaseName,
-    databaseId: suppliedDatabaseId,
-    createdAt: "identity-supplied-by-protected-github-environment-variable",
-  };
-}
-
 async function publishGithubD1Identity(state) {
   if (process.env.GITHUB_ACTIONS !== "true") return;
 
@@ -296,34 +268,7 @@ async function publishGithubD1Identity(state) {
   }
 }
 
-async function publishGithubSupportersD1Identity(state) {
-  if (process.env.GITHUB_ACTIONS !== "true") return;
-
-  const outputPath = process.env.GITHUB_OUTPUT;
-  if (outputPath) {
-    await appendFile(outputPath, "supporters_d1_database_id=" + state.databaseId + "\n", "utf8");
-  }
-
-  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
-  if (summaryPath) {
-    await appendFile(
-      summaryPath,
-      [
-        "## AstroCrown Supporter Programme D1 identity",
-        "",
-        "- Dedicated database: " + supportersDatabaseName,
-        "- Database ID (non-secret): " + state.databaseId,
-        "- Purpose: isolated supporter membership, wallet and financial-entitlement records; not the test-account database",
-        "",
-        "Keep ASTROCROWN_SUPPORTERS_D1_DATABASE_ID pinned to this exact UUID in the protected cloudflare-staging GitHub environment. Preserve it if migration or deployment fails; never adopt another database by name.",
-        "",
-      ].join("\n") + "\n",
-      "utf8",
-    );
-  }
-}
-
-async function publishGithubDeploymentMetadata(state, supportersState, configInfo) {
+async function publishGithubDeploymentMetadata(state, configInfo) {
   if (process.env.GITHUB_ACTIONS !== "true") return;
 
   const outputPath = process.env.GITHUB_OUTPUT;
@@ -338,17 +283,16 @@ async function publishGithubDeploymentMetadata(state, supportersState, configInf
       [
         "## AstroCrown staging deployment",
         "",
-        "- Result: initial deployment smoke checks only",
+        "- Result: initial smoke checks only",
         "- Worker: " + configInfo.scriptName,
         "- Staging origin: " + configInfo.origin,
         "- Account D1 database name: " + databaseName,
         "- Account D1 database ID (non-secret): " + state.databaseId,
-        "- Dedicated Supporter Programme D1 database: " + supportersDatabaseName,
-        "- Supporter Programme D1 database ID (non-secret): " + supportersState.databaseId,
+        "- D1 scope: Account staging only; the persistent Genesis Programme database is not bound, queried, or migrated",
         "- Access mode: public staging; no shared Basic Authentication prompt",
         "- Full remote browser and credential qualification: still required",
         "",
-        "The account and Supporter Programme D1 UUIDs used by this deployment must remain pinned as ASTROCROWN_STAGING_D1_DATABASE_ID and ASTROCROWN_SUPPORTERS_D1_DATABASE_ID respectively.",
+        "Keep ASTROCROWN_STAGING_D1_DATABASE_ID pinned to this exact UUID in the protected cloudflare-staging GitHub environment. Never bind the persistent acrown-supporters-mainnet database to the public staging Worker.",
         "",
       ].join("\n") + "\n",
       "utf8",
@@ -356,7 +300,7 @@ async function publishGithubDeploymentMetadata(state, supportersState, configInf
   }
 }
 
-function writeRemoteConfig(sourceConfig, subdomain, databaseId, supportersDatabaseId) {
+function writeRemoteConfig(sourceConfig, subdomain, databaseId) {
   const config = structuredClone(sourceConfig);
   const stage = config.env.staging;
   const scriptName = stage.name;
@@ -365,7 +309,6 @@ function writeRemoteConfig(sourceConfig, subdomain, databaseId, supportersDataba
   stage.vars.RP_ID = host;
   stage.vars.EXPECTED_ORIGIN = origin;
   stage.d1_databases[0].database_id = databaseId;
-  stage.d1_databases[1].database_id = supportersDatabaseId;
   return writeFile(remoteConfigPath, JSON.stringify(config, null, 2) + "\n", "utf8").then(() => ({ host, origin, scriptName }));
 }
 
@@ -445,15 +388,13 @@ async function smokeTest(origin, stagingNoticeVersion) {
   ) fail("The unbuilt document route did not publish the complete staging Coming Soon page and page-specific acknowledgement configuration.");
 
   const publicGenesisStatus = await fetch(origin + "/api/supporters/status", { signal: AbortSignal.timeout(30000) });
-  if (publicGenesisStatus.status !== 200) {
-    fail("The public Genesis Programme status endpoint must be available without account acknowledgement (HTTP " + publicGenesisStatus.status + ").");
+  if (publicGenesisStatus.status !== 503) {
+    fail("The public staging Worker must fail closed for Genesis status because no programme database is bound (HTTP " + publicGenesisStatus.status + ").");
   }
   const publicGenesisPayload = await publicGenesisStatus.json();
-  if (
-    publicGenesisPayload.programme?.status !== "PRELAUNCH" ||
-    publicGenesisPayload.paymentAcceptance?.enabled !== false ||
-    publicGenesisPayload.paymentAcceptance?.qualifyingPaymentsAccepted !== false
-  ) fail("The public Genesis Programme status endpoint must remain in PRELAUNCH with payment intake disabled.");
+  if (typeof publicGenesisPayload.error !== "string" || !publicGenesisPayload.error.toLowerCase().includes("not bound")) {
+    fail("The public staging Genesis status response did not confirm the missing database binding.");
+  }
 
   const beforeAcknowledgement = await fetch(origin + "/api/account/status", { signal: AbortSignal.timeout(30000) });
   if (beforeAcknowledgement.status !== 428) {
@@ -534,23 +475,18 @@ async function smokeTest(origin, stagingNoticeVersion) {
   ) fail("Remote Worker diagnostics do not match the four-family, wallet-only, non-spending authentication policy.");
 
   const anonymousGenesisProfile = await fetch(origin + "/api/genesis/me", { headers, signal: AbortSignal.timeout(30000) });
-  if (anonymousGenesisProfile.status !== 401) {
-    fail("Genesis profile access must require the existing AstroCrown account session, not an independent Genesis login.");
+  if (anonymousGenesisProfile.status !== 503) {
+    fail("The public staging Genesis profile API must fail closed because no programme database is bound (HTTP " + anonymousGenesisProfile.status + ").");
   }
-
-  const supportersResponse = await fetch(origin + "/api/supporters/status", { headers, signal: AbortSignal.timeout(30000) });
-  if (supportersResponse.status !== 200) fail("The isolated Genesis Programme status endpoint failed (HTTP " + supportersResponse.status + ").");
-  const supporters = await supportersResponse.json();
-  if (
-    supporters.environment !== "MAINNET" ||
-    supporters.programme?.status !== "PRELAUNCH" ||
-    supporters.paymentAcceptance?.enabled !== false ||
-    supporters.paymentAcceptance?.qualifyingPaymentsAccepted !== false ||
-    supporters.purchaseAllowance?.automaticTokenIssuance !== false ||
-    !Array.isArray(supporters.networks) ||
-    supporters.networks.map((item) => item.network).join(",") !== "ethereum,tron,solana" ||
-    supporters.networks.some((item) => item.networkConfigured !== false || item.treasuryConfigured !== true)
-  ) fail("The isolated Genesis Programme status must report three-network PRELAUNCH with all payment intake disabled.");
+  const disabledGenesisWrite = await fetch(origin + "/api/genesis/enrol/challenge", {
+    method: "POST",
+    headers: { ...headers, Origin: origin, "Content-Type": "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(30000),
+  });
+  if (disabledGenesisWrite.status !== 503) {
+    fail("The public staging Worker must not expose Genesis profile or wallet-write operations without an isolated programme database (HTTP " + disabledGenesisWrite.status + ").");
+  }
 
   const removedPasskeyRoute = await fetch(origin + "/api/passkeys/authentication/options", {
     method: "POST",
@@ -610,7 +546,7 @@ async function requireExistingStagingWorker(accountId, workerName) {
 }
 
 async function main() {
-  const { accountId, stagingDatabaseId, supportersDatabaseId } = validateEnv();
+  const { accountId, stagingDatabaseId } = validateEnv();
   const sourceConfig = JSON.parse(await readFile(sourceConfigPath, "utf8"));
   assertSentinelConfig(sourceConfig);
 
@@ -637,12 +573,10 @@ async function main() {
   const state = await resolveDatabase(accountId, stagingDatabaseId);
   // Publish both non-secret D1 UUIDs immediately after exact-ID verification.
   await publishGithubD1Identity(state);
-  const supportersState = await resolveSupportersDatabase(accountId, supportersDatabaseId);
-  await publishGithubSupportersD1Identity(supportersState);
   if (state.subdomain && state.subdomain !== subdomain) {
     fail("The Cloudflare workers.dev subdomain differs from the saved staging state. Review the account/domain change manually.");
   }
-  const configInfo = await writeRemoteConfig(sourceConfig, subdomain, state.databaseId, supportersState.databaseId);
+  const configInfo = await writeRemoteConfig(sourceConfig, subdomain, state.databaseId);
 
   // Validate the exact named staging environment before migrations or remote
   // deployment. The earlier package check only dry-runs the top-level config.
@@ -670,17 +604,11 @@ async function main() {
     32,
     "ASTROCROWN_RATE_LIMIT_HMAC_KEY",
   );
-  await publishGithubDeploymentMetadata(completeState, supportersState, configInfo);
+  await publishGithubDeploymentMetadata(completeState, configInfo);
 
   console.log("Applying the staging D1 migration to the isolated remote database.");
   runNpx(
     ["wrangler", "d1", "migrations", "apply", databaseName, "--remote", "--env", "staging", "--config", ".wrangler.remote-staging.jsonc"],
-    { input: "y\n", allowCloudflareCredentials: true },
-  );
-
-  console.log("Applying the separate Supporter Programme schema to its isolated remote database.");
-  runNpx(
-    ["wrangler", "d1", "migrations", "apply", supportersDatabaseName, "--remote", "--env", "staging", "--config", ".wrangler.remote-staging.jsonc"],
     { input: "y\n", allowCloudflareCredentials: true },
   );
 
@@ -700,9 +628,7 @@ async function main() {
   console.log("Account API: server-enforced staging acknowledgement, qualified EVM/Solana/Bitcoin/TRON wallet sign-in adapters and per-IP wallet rate limits are active.");
   console.log("Account D1 database name: " + databaseName);
   console.log("Account D1 database ID: " + state.databaseId);
-  console.log("Supporter Programme D1 database name: " + supportersDatabaseName);
-  console.log("Supporter Programme D1 database ID: " + supportersState.databaseId);
-  console.log("Supporter Programme status: PRELAUNCH; mainnet payment acceptance remains disabled.");
+  console.log("Genesis Programme API: unavailable in public staging because no programme database is bound; no persistent programme database was queried or changed.");
   console.log("");
   console.log("This is only initial deployment smoke evidence, not full remote account qualification.");
   console.log("A real remote browser must still prove new account creation with both consents, repeat sign-in, sign-out, wrong-wallet rejection, same-account Genesis profile access and optional secondary-wallet linking.");
