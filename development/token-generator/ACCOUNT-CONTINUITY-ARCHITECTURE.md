@@ -1,6 +1,6 @@
 # Token Studio Account Continuity — Architecture and Implementation Status
 
-**Status:** Account-scoped persistence API, migration and explicit Token Studio sync/restore UI are implemented in source. The migration is not applied and the matching Worker is not deployed; live synchronization and cross-device continuity are therefore unavailable.
+**Status:** Account-scoped persistence API and migration are implemented in source. The migration is not applied, the Worker is not deployed with these endpoints, and Token Studio's browser UI does not yet synchronize projects.
 **Reviewed against:** Token Studio mainline commit `1d3e97fcc8330b3a203fcb32c52fe7f94ba4d4ca`
 **Scope:** Account-backed project continuity for Token Studio.
 
@@ -51,27 +51,21 @@ A revision mismatch returns HTTP 409; it never silently overwrites a newer proje
 
 The API reuses the Worker's existing session, workspace-prefixed HttpOnly cookie, origin/CSRF protections, request-size limits, no-store response policy, per-account rate limiting and secure headers. Reads are rate-limited to 120 requests/minute/account, writes to 30/minute/account, and deletes to 20/minute/account. It does not broaden the Mainnet RPC proxy or create a general-purpose data endpoint. The API derives `account_id` only from `activeAccount`; neither `account_id` nor the browser workspace identifier is accepted as an ownership claim from the client.
 
-## 5. Explicit local-to-Account synchronization
+## 5. Local-to-account synchronization
 
-The Token Studio browser source now implements this flow; it is not operational until the Account D1 migration and Worker deployment are activated together in staging.
-
-- Sync is available only when the page has the HTTPS Account Worker runtime marker. Static previews remain disabled.
-- No sign-in probe, project listing, upload, download, or mutation occurs on page load, navigation, refresh, or passive account session restoration. All sync network requests begin only after the user presses **Sync with Account**.
-- The current Account session is checked first. The client derives the workspace-prefixed API route from the shared Account UI helper; the server derives ownership solely from its authenticated session.
-- Before any transfer, the confirmation preview names the destination Account and affected project names/actions. Cancel makes no project changes.
-- The browser stores only the confirmed Account project revision, a SHA-256 fingerprint and a deletion marker in small Account-keyed synchronization metadata. The Account identifier is hashed for local key separation; project content is not copied into sync metadata.
-- Local-only projects are uploaded with create-only revision zero. Account-only projects are downloaded as validated local copies. A local copy that has not changed since the previous sync can be restored from a newer Account revision; an Account copy that has not changed can be updated from the browser revision.
-- When both copies changed after the last confirmed synchronization, the client does not choose last-write-wins. It shows a conflict with explicit **Keep browser copy** and **Use Account copy** actions. Both actions re-check the Account session and current revision; local timestamp checks protect against concurrent local edits.
-- If a local deletion is detected, the remote copy is deleted only when its fingerprint still matches the last confirmed revision. A remote deletion is applied locally only when the browser copy has not changed since that revision. Otherwise the conflict is preserved for user choice.
-- A failed API request, expired session, stale revision, name conflict, local storage error or interrupted operation never clears the local project or pending deployment recovery record. Completed project operations are recorded individually so a later sync can reconcile partial progress.
-- No wallet connection, signature, transaction preparation, token operation, payment or supplier request is involved in saving or restoring a project.
-- Portable Token Blueprint export/import remains independently available.
+- Keep the existing browser-local workspace available as a local-draft mode.
+- Do not silently upload local projects when a user signs in.
+- Offer an explicit user-controlled import/sync step that previews the number of projects and any name/ID conflicts before transfer.
+- Preserve the local copy until the account copy has been confirmed by a successful readback.
+- A failed, interrupted or ambiguous save must not discard the local project or deployment recovery record.
+- On another device, list and load only projects belonging to the authenticated account.
+- Keep portable Token Blueprint export/import available independently of Account access.
 
 ## 6. Account dashboard boundary
 
 The Account dashboard card is an entry point, not a second Token Studio workspace. It may show a small, read-only capability summary or aggregate project count after a qualified Token Studio status source exists. It must not expose project names, token settings, source/instruction previews, transaction history or other detailed project data. The dashboard must not become the source of truth for Token Studio projects.
 
-The Account dashboard card remains only an entry/status surface. It does not receive project names, configurations, source previews, deployment history or sync metadata. Do not claim that cross-device continuity exists until the migration and Worker are active in staging and the browser workflow has independently verified it.
+The first dashboard entry card may accurately explain that current drafts are browser-local and that account synchronization is not yet enabled. Do not claim that cross-device continuity exists until the authenticated storage API and browser qualification are complete.
 
 ## 7. Remaining qualification before activation
 
@@ -90,8 +84,8 @@ This PR performs no D1 migration, deployment, secret update, paid provider activ
 
 1. [x] Add the Account dashboard entry point and clearly state the current browser-local limitation (PR #330).
 2. [x] Define the data boundary and add the account-scoped migration/API in source (this implementation PR).
-3. [x] Add explicit local-to-account sync, remote restore and revision-conflict choices in source; the UI preserves local copies until remote readback is confirmed.
+3. [ ] Add the explicit local-to-account sync, remote restore and conflict-resolution UI; preserve local copies until remote readback is confirmed.
 4. [ ] Apply the migration and deploy the matching Worker to staging through the approved workflow.
-5. [ ] Qualify cross-device resume, multiple workspace isolation, concurrent edits, deletion propagation, quota boundaries and graceful local-only operation against the activated staging build.
+5. [ ] Qualify cross-device resume, multiple workspace isolation, concurrent edits, deletion propagation, quota boundaries and graceful local-only operation.
 
 Mainnet issuance and other chain adapters remain separate acceptance work; they do not replace the continuity milestone.
