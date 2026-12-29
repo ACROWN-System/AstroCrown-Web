@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   archiveTokenStudioProject,
   deleteTokenStudioProject,
+  deleteTokenStudioProjectIfUnchanged,
   duplicateTokenStudioProject,
   exportTokenStudioBlueprint,
   getTokenStudioProject,
@@ -504,4 +505,24 @@ test("Account restore refuses to overwrite a local edit made after the sync read
   };
   assert.throws(() => replaceTokenStudioAccountProject(storage, remote, local.updatedAt), /changed while Account synchronization/);
   assert.equal(getTokenStudioProject(storage, local.id).snapshot.token.name, "Edited locally");
+});
+
+test("Account synchronization deletes only the exact local project revision it reviewed", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Revision checked", snapshot: snapshot() }, {
+    createId: () => "project-identifier-sync-delete1",
+    now: "2026-12-28T00:00:00.000Z"
+  });
+  saveTokenStudioProject(storage, {
+    id: project.id,
+    name: project.name,
+    snapshot: snapshot({ token: { ...snapshot().token, name: "Changed locally" } })
+  }, { now: "2026-12-29T00:00:00.000Z" });
+  assert.throws(
+    () => deleteTokenStudioProjectIfUnchanged(storage, project.id, project.updatedAt),
+    /changed while Account synchronization/
+  );
+  assert.ok(getTokenStudioProject(storage, project.id));
+  assert.equal(deleteTokenStudioProjectIfUnchanged(storage, project.id, "2026-12-29T00:00:00.000Z"), true);
+  assert.equal(getTokenStudioProject(storage, project.id), null);
 });
