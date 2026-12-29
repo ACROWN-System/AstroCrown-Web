@@ -1,5 +1,5 @@
 import {
-  deleteTokenStudioProject,
+  deleteTokenStudioProjectIfUnchanged,
   getTokenStudioProject,
   importTokenStudioAccountProject,
   listTokenStudioProjects,
@@ -274,7 +274,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
             if (!latestLocal || latestLocal.updatedAt !== local.updatedAt) {
               throw new Error("This browser project changed while you were resolving the conflict. No local copy was deleted.");
             }
-            deleteTokenStudioProject(storage, projectId);
+            deleteTokenStudioProjectIfUnchanged(storage, projectId, local.updatedAt);
           }
           state.projects[projectId] = { revision: row.revision, fingerprint: null, deletedAt: row.deletedAt };
           writeSyncState(storage, stateKey, state);
@@ -443,11 +443,14 @@ export function initializeTokenStudioAccountSync(options = {}) {
           writeSyncState(storage, stateKey, state);
           completed += 1;
         } else if (item.action === "delete-local") {
-          deleteTokenStudioProject(storage, item.projectId);
+          deleteTokenStudioProjectIfUnchanged(storage, item.projectId, local.updatedAt);
           state.projects[item.projectId] = { revision: row.revision, fingerprint: null, deletedAt: row.deletedAt };
           writeSyncState(storage, stateKey, state);
           completed += 1;
         } else if (item.action === "remote-deleted-locally") {
+          if (getTokenStudioProject(storage, item.projectId)) {
+            throw new Error("A browser project was recreated while synchronization was running. No Account deletion was sent.");
+          }
           await deleteRemote(item.projectId, item.remoteDetail.revision);
           const updatedList = await request("/api/token-studio/projects");
           const tombstone = (updatedList.projects || []).find(value => value.projectId === item.projectId);
