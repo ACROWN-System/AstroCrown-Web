@@ -84,35 +84,6 @@ function writeSyncState(storage, key, state) {
   }
 }
 
-export function classifyAccountProjectSync(localProject, remoteProject, previousState) {
-  if (!localProject && !remoteProject) return "unchanged";
-  if (!localProject && remoteProject?.deletedAt) return "tombstone";
-  if (!localProject && remoteProject) {
-    return previousState ? "conflict" : "import";
-  }
-  if (localProject && !remoteProject) {
-    return previousState ? "conflict" : "upload";
-  }
-  if (remoteProject.deletedAt) {
-    if (!previousState) return "conflict";
-    return "conflict";
-  }
-  const localFingerprint = accountProjectFingerprint(localProject);
-  const remoteFingerprint = accountProjectFingerprint(remoteProject.project);
-  if (!previousState) return localFingerprint === remoteFingerprint ? "baseline" : "conflict";
-  if (previousState.deletedAt) return "conflict";
-  if (localFingerprint === remoteFingerprint) return "baseline";
-  if (localFingerprint === previousState.fingerprint) return "restore";
-  if (remoteFingerprint === previousState.fingerprint) return "update";
-  return "conflict";
-}
-
-function syncSummary(plan) {
-  const counts = {};
-  for (const item of plan) counts[item.action] = (counts[item.action] || 0) + 1;
-  return counts;
-}
-
 export function planAccountProjectSync(localProjects, remoteRows, previousState) {
   const localById = new Map(localProjects.map(project => [project.id, project]));
   const remoteById = new Map(remoteRows.map(project => [project.projectId, project]));
