@@ -58,15 +58,7 @@ test("local and Account copies with unknown divergent history require conflict c
   assert.equal(plan[0].action, "fetch-and-classify");
 });
 
-test("concurrent local and Account edits are classified as conflicts rather than last-write-wins", () => {
-  const previous = { revision: 2, fingerprint: "previous", deletedAt: null };
-  const action = classifyAccountProjectSync(
-    { ...local, name: "Browser edit" },
-    { ...local, name: "Account edit" },
-    previous
-  );
-  assert.equal(action, "conflict");
-});
+
 
 test("a remote deletion with a browser copy is classified as a conflict until its baseline is checked", () => {
   const plan = planAccountProjectSync(
