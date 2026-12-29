@@ -347,7 +347,9 @@ export function initializeTokenStudioAccountSync(options = {}) {
         } else if (row?.deletedAt && !local) {
           item.action = "tombstone";
         } else if (row && !local && !previous) {
-          item.action = "import";
+          item.action = localProjects.some(project =>
+            project.name.toLocaleLowerCase() === String(row.name || "").toLocaleLowerCase()
+          ) ? "conflict" : "import";
         } else if (row && !local && previous) {
           const remote = details.get(item.projectId);
           const remoteHash = await fingerprintHash(remote.project, cryptoApi);
@@ -367,6 +369,9 @@ export function initializeTokenStudioAccountSync(options = {}) {
         if (!activeConflictIds.has(projectId)) pendingConflicts.delete(projectId);
       }
       const counts = syncSummary(plans);
+      if (localProjects.length + (counts.import || 0) > 25) {
+        throw new Error("This browser workspace cannot hold all Account projects. Export or delete a local project before importing more; no project data was changed.");
+      }
       const description = [
         (counts.upload || 0) + " upload",
         (counts.update || 0) + " update",
