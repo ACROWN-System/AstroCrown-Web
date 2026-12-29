@@ -59,7 +59,7 @@ function validateEnv() {
   requireConfirmation(
     "ASTROCROWN_CONFIRM_REMOTE_STAGING_DEPLOY",
     "I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY",
-    "Confirm that you authorize creation of the isolated AstroCrown staging D1 database and deployment of the staging Worker. This does not authorize a production deployment."
+    "Confirm that you authorize deployment of the staging Worker using only the two pre-existing D1 databases pinned by exact UUID. No D1 database will be created, adopted by name or replaced. This does not authorize a production deployment."
   );
 
   const token = process.env.CLOUDFLARE_API_TOKEN || "";
@@ -286,9 +286,9 @@ async function publishGithubD1Identity(state) {
         "",
         "- Database name: " + databaseName,
         "- Database ID (non-secret): " + state.databaseId,
-        "- State: verified or created; remote migration/deployment may still be pending",
+        "- State: verified against the exact protected UUID; remote migration/deployment may still be pending",
         "",
-        "Keep ASTROCROWN_STAGING_D1_DATABASE_ID pinned to this exact UUID in the protected cloudflare-staging GitHub environment. Preserve it if a later deployment step fails; do not retry database creation or adopt by name.",
+        "Keep ASTROCROWN_STAGING_D1_DATABASE_ID pinned to this exact UUID in the protected cloudflare-staging GitHub environment. Preserve it if a later deployment step fails; do not re-create, replace or rebind the database.",
         "",
       ].join("\n") + "\n",
       "utf8",
@@ -597,13 +597,13 @@ async function requireExistingStagingWorker(accountId, workerName) {
     "/accounts/" + accountId + "/workers/scripts?per_page=100&page=1",
   );
   if (!Array.isArray(scripts)) {
-    fail("Cloudflare did not return the existing Worker inventory. No D1 resource was created.");
+    fail("Cloudflare did not return the existing Worker inventory. No D1 lookup or mutation was attempted.");
   }
   if (!scripts.some((script) => script && script.id === workerName)) {
     fail(
       "The staging Worker " + workerName + " does not already exist. The configured Workers Editor token can deploy to an existing Worker but cannot create a new Worker. " +
       "Create an empty Worker with this exact name in the Cloudflare dashboard, then rerun. " +
-      "This check runs before D1 verification or mutation, so no database was created."
+      "This check runs before D1 verification or mutation, so no database was changed."
     );
   }
   console.log("The pre-existing staging Worker was found; the existing Workers Editor token can update/deploy it.");
@@ -630,8 +630,7 @@ async function main() {
   const subdomain = validateSubdomain(subdomainResponse?.subdomain);
 
   // Workers Editor can deploy an existing Worker but cannot create one. Verify
-  // the target before D1 provisioning so missing Worker permissions/resources
-  // cannot leave an unused remote database behind.
+  // the target before D1 identity checks and schema migration.
   await requireExistingStagingWorker(accountId, sourceConfig.env.staging.name);
   await reportWorkersUsageModel(accountId);
 
