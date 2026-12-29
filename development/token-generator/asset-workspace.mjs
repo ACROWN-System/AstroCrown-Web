@@ -108,7 +108,18 @@ export function saveTokenStudioAsset(storage, {
   const existingByMint = assets.find((item) =>
     item.network === network && item.mintAddress === mintAddress
   );
-  if (existingByMint) return existingByMint;
+  if (existingByMint) {
+    if (origin === "created-here" && existingByMint.origin !== "created-here") {
+      const upgraded = validateReference({
+        ...existingByMint,
+        origin: "created-here",
+        updatedAt: normalizeTimestamp(now)
+      });
+      writeReferences(storage, assets.map((item) => item.id === existingByMint.id ? upgraded : item));
+      return upgraded;
+    }
+    return existingByMint;
+  }
   if (assets.length >= MAX_ASSETS) throw new Error("The local asset workspace is full. Export or remove an asset reference before adding another.");
   const timestamp = normalizeTimestamp(now);
   const reference = validateReference({
