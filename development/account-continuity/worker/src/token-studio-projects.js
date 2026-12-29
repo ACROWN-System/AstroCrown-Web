@@ -291,7 +291,7 @@ export async function deleteAccountTokenStudioProject(db, accountId, projectId, 
   if (typeof projectId !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(projectId)) throw error(400, "The Token Studio project identifier is invalid.");
   const deletedAt = new Date(now).toISOString();
   const result = await db.prepare(
-    "UPDATE token_studio_projects SET project_json = '{}',deleted_at = ?,updated_at = ?,revision = revision + 1 WHERE account_id = ? AND project_id = ? AND revision = ? AND deleted_at IS NULL"
+    "UPDATE token_studio_projects SET project_name = 'Deleted project',project_json = '{}',deleted_at = ?,updated_at = ?,revision = revision + 1 WHERE account_id = ? AND project_id = ? AND revision = ? AND deleted_at IS NULL"
   ).bind(deletedAt, deletedAt, accountId, projectId, expectedRevision).run();
   if (Number(result.meta?.changes || 0) !== 1) {
     const current = await db.prepare(
