@@ -44,7 +44,7 @@ test("only remote Wrangler migration, deploy and secret operations opt into Clou
   assert.match(deployScript, /wrangler", "secret", "put"[\s\S]*allowCloudflareCredentials: true/);
 });
 
-test("deployment stops before network access unless both pre-existing D1 UUIDs are pinned", () => {
+test("deployment stops before network access unless the pre-existing Account staging D1 UUID is pinned", () => {
   const common = {
     ...process.env,
     ASTROCROWN_CONFIRM_WORKERS_FREE_NO_CARD: "I_CONFIRMED_WORKERS_FREE_NO_CARD",
@@ -53,24 +53,16 @@ test("deployment stops before network access unless both pre-existing D1 UUIDs a
     CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
     ASTROCROWN_RATE_LIMIT_HMAC_KEY: "h".repeat(40),
     GITHUB_ACTIONS: "true",
-    ASTROCROWN_SUPPORTERS_D1_DATABASE_ID: "22222222-2222-2222-2222-222222222222",
   };
   const cases = [
     {
-      name: "Account D1 UUID",
+      name: "Account staging D1 UUID",
       remove: "ASTROCROWN_STAGING_D1_DATABASE_ID",
       expected: /ASTROCROWN_STAGING_D1_DATABASE_ID must contain the exact, previously verified UUID/,
-    },
-    {
-      name: "Supporter Programme D1 UUID",
-      remove: "ASTROCROWN_SUPPORTERS_D1_DATABASE_ID",
-      expected: /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID must contain the exact, previously verified UUID/,
-      accountId: "11111111-1111-1111-1111-111111111111",
     },
   ];
   for (const item of cases) {
     const env = { ...common, ASTROCROWN_STAGING_D1_DATABASE_ID: "11111111-1111-1111-1111-111111111111" };
-    if (item.accountId) env.ASTROCROWN_STAGING_D1_DATABASE_ID = item.accountId;
     delete env[item.remove];
     const result = spawnSync(process.execPath, [scriptPath], {
       cwd: fileURLToPath(workerRoot),
@@ -85,13 +77,14 @@ test("deployment stops before network access unless both pre-existing D1 UUIDs a
   }
 });
 
-test("deployment never creates, searches for or adopts a D1 database by name", () => {
+test("deployment verifies only the pre-existing Account staging D1 and never creates or adopts a database", () => {
   assert.ok(deployScript.includes("await getDatabase(accountId, suppliedDatabaseId)"));
   assert.match(deployScript, /ASTROCROWN_STAGING_D1_DATABASE_ID must contain the exact, previously verified UUID/);
-  assert.match(deployScript, /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID must contain the exact, previously verified UUID/);
+  assert.doesNotMatch(deployScript, /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID|resolveSupportersDatabase|supportersDatabaseName|supportersDatabaseId/);
   assert.equal(deployScript.includes('cloudflare("POST", "/accounts/" + accountId + "/d1/database"'), false);
   assert.equal(deployScript.includes("/d1/database?name="), false);
-  assert.doesNotMatch(deployScript, /Creating one isolated staging D1 database|Creating the separate Supporter Programme D1 database/);
+  assert.doesNotMatch(deployScript, /wrangler", "d1", "migrations", "apply", supporters/);
+  assert.match(deployScript, /persistent Genesis Programme database is not bound, queried, or migrated/);
 });
 
 test("remote wallet-only smoke checks are not represented as full account qualification", () => {
@@ -137,13 +130,12 @@ test("GitHub-hosted public staging requires a protected HMAC key and no shared B
   assert.doesNotMatch(deployScript, /HTTP Basic Auth access code/);
 });
 
-test("GitHub-hosted deployment validates both exact protected D1 identities", () => {
+test("GitHub-hosted deployment validates only the exact protected Account staging D1 identity", () => {
   assert.match(deployScript, /ASTROCROWN_STAGING_D1_DATABASE_ID/);
-  assert.match(deployScript, /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID/);
+  assert.doesNotMatch(deployScript, /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID|resolveSupportersDatabase|supportersDatabaseName|supportersDatabaseId/);
   assert.match(deployScript, /identity-supplied-by-protected-github-environment-variable/);
-  assert.match(deployScript, /never creates or adopts a D1 database by name/);
   assert.match(deployScript, /staging_d1_database_id=/);
-  assert.match(deployScript, /supporters_d1_database_id=/);
+  assert.doesNotMatch(deployScript, /supporters_d1_database_id=/);
   assert.match(deployScript, /GITHUB_STEP_SUMMARY/);
 });
 
@@ -159,8 +151,9 @@ test("GitHub staging deployment workflow is manual, main-only and environment-sc
   assert.match(workflow, /secrets\.CLOUDFLARE_API_TOKEN_02/);
   assert.match(workflow, /secrets\.ASTROCROWN_RATE_LIMIT_HMAC_KEY/);
   assert.match(workflow, /vars\.ASTROCROWN_STAGING_D1_DATABASE_ID/);
-  assert.match(workflow, /vars\.ASTROCROWN_SUPPORTERS_D1_DATABASE_ID/);
-  assert.match(workflow, /pre-existing staging D1 databases pinned by exact UUID/);
+  assert.doesNotMatch(workflow, /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID|supporters_d1_database_id/);
+  assert.match(workflow, /pre-existing acrown-account-staging D1 database pinned by its exact UUID/);
+  assert.match(workflow, /acrown-supporters-mainnet database is not bound, queried, migrated or changed/);
   assert.match(workflow, /no D1 database is created, adopted by name or replaced/);
   assert.doesNotMatch(workflow, /upload-artifact/); 
 });
@@ -171,6 +164,9 @@ test("staging Wrangler environment explicitly selects public mode and keeps loca
   assert.equal(config.env.staging.vars.ENVIRONMENT, "staging");
   assert.equal(config.env.staging.vars.STAGING_ACCESS_MODE, "public");
   assert.equal(config.vars.ENVIRONMENT, "local");
+  assert.equal(config.env.staging.d1_databases.length, 1);
+  assert.deepEqual(config.env.staging.d1_databases.map((binding) => binding.binding), ["DB"]);
+  assert.equal(config.env.staging.d1_databases[0].database_name, "acrown-account-staging");
   assert.equal(config.env.staging.d1_databases[0].database_id, "00000000-0000-0000-0000-000000000000");
 });
 
