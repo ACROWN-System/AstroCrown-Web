@@ -230,6 +230,13 @@ test("uses optimistic revisions and refuses stale updates rather than overwritin
 });
 
 test("enforces the 25-project account limit and unique project names", async () => {
+  const duplicateDb = new MemoryD1();
+  await saveAccountTokenStudioProject(duplicateDb, ACCOUNT_A, PROJECT_ID, 0, project(), NOW);
+  await assert.rejects(
+    () => saveAccountTokenStudioProject(duplicateDb, ACCOUNT_A, "project-identifier-unique2", 0, project(), NOW),
+    error => error.status === 409
+  );
+
   const db = new MemoryD1();
   for (let index = 0; index < 25; index += 1) {
     const id = "project-identifier-" + String(index).padStart(4, "0");
@@ -238,10 +245,6 @@ test("enforces the 25-project account limit and unique project names", async () 
   await assert.rejects(
     () => saveAccountTokenStudioProject(db, ACCOUNT_A, "project-identifier-overlimit", 0, project({ name: "Over limit" }), NOW),
     error => error.status === 413
-  );
-  await assert.rejects(
-    () => saveAccountTokenStudioProject(db, ACCOUNT_A, "project-identifier-unique2", 0, project({ name: "Project 1" }), NOW),
-    error => error.status === 409
   );
 });
 
