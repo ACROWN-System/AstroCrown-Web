@@ -2,7 +2,7 @@ name: Account Staging Worker Qualification
 
 on:
   pull_request:
-    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication, feature/market-discovery-page-readiness, feat/token-studio-account-entry-continuity-design-2026-12-29]
+    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication, feature/market-discovery-page-readiness, feat/token-studio-mainnet-owner-balance-2026-12-29]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
@@ -522,10 +522,10 @@ jobs:
           }
           const workerGuard = deployScript.indexOf("await requireExistingStagingWorker(accountId, sourceConfig.env.staging.name)");
           const usageModelReport = deployScript.indexOf("await reportWorkersUsageModel(accountId)");
-          const d1Provision = deployScript.indexOf("const state = await resolveDatabase(accountId)");
-          if (workerGuard < 0 || usageModelReport < 0 || d1Provision < 0 ||
-              workerGuard > d1Provision || usageModelReport > d1Provision) {
-            throw new Error("Worker-existence and informational usage checks must precede D1 provisioning.");
+          const d1IdentityCheck = deployScript.indexOf("const state = await resolveDatabase(accountId, stagingDatabaseId)");
+          if (workerGuard < 0 || usageModelReport < 0 || d1IdentityCheck < 0 ||
+              workerGuard > d1IdentityCheck || usageModelReport > d1IdentityCheck) {
+            throw new Error("Worker-existence and informational usage checks must precede exact pinned D1 identity verification.");
           }
           if (!deployScript.includes("does not report subscription status or payment methods") ||
               !deployScript.includes("not treated as proof of an active paid subscription")) {
