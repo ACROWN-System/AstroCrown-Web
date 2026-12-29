@@ -350,6 +350,10 @@ export function initializeTokenStudioAccountSync(options = {}) {
 
       const writeActions = plans.filter(item => ["upload", "update", "restore", "import", "delete-local", "remote-deleted-locally"].includes(item.action));
       const conflicts = plans.filter(item => item.action === "conflict");
+      const activeConflictIds = new Set(conflicts.map(item => item.projectId));
+      for (const projectId of pendingConflicts.keys()) {
+        if (!activeConflictIds.has(projectId)) pendingConflicts.delete(projectId);
+      }
       const counts = syncSummary(plans);
       const description = [
         (counts.upload || 0) + " upload",
@@ -358,7 +362,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
         (counts.import || 0) + " download",
         (counts["delete-local"] || 0) + (counts["remote-deleted-locally"] || 0) + " deletion",
         conflicts.length + " conflict"
-      ].join("\n");
+      ].join(", ");
       const actionNames = writeActions.slice(0, 25).map(item => {
         const name = item.local?.name || item.remoteDetail?.project?.name || item.remote?.name || item.projectId;
         return "• " + item.action + ": " + name;
@@ -374,7 +378,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
         ...conflictNames,
         "",
         "Summary: " + description
-      ].join("\\n");
+      ].join("\n");
       if (!writeActions.length && !conflicts.length) {
         // Record a safe baseline only when both copies are byte-equivalent.
         for (const item of plans.filter(item => item.action === "baseline" || item.action === "tombstone")) {
@@ -393,10 +397,6 @@ export function initializeTokenStudioAccountSync(options = {}) {
         return false;
       }
 
-      const activeConflictIds = new Set(conflicts.map(item => item.projectId));
-      for (const projectId of pendingConflicts.keys()) {
-        if (!activeConflictIds.has(projectId)) pendingConflicts.delete(projectId);
-      }
       let completed = 0;
       for (const item of plans) {
         const local = localById.get(item.projectId) || null;
