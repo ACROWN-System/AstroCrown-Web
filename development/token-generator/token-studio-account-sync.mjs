@@ -86,6 +86,12 @@ function writeSyncState(storage, key, state) {
   }
 }
 
+function syncSummary(plan) {
+  const counts = {};
+  for (const item of plan) counts[item.action] = (counts[item.action] || 0) + 1;
+  return counts;
+}
+
 export function planAccountProjectSync(localProjects, remoteRows, previousState) {
   const localById = new Map(localProjects.map(project => [project.id, project]));
   const remoteById = new Map(remoteRows.map(project => [project.projectId, project]));
