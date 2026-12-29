@@ -58,7 +58,7 @@ Programme migration files live under `migrations/supporters/`. They retain immut
 
 ## Staging and qualification
 
-The staging workflow is manual, restricted to `main`, and requires the explicit free/no-card confirmation and isolated-staging authorization. It applies the account and programme migrations, deploys only the staging Worker, installs the staging HMAC secret and runs remote HTTP smoke checks.
+The staging workflow is manual, restricted to `main`, and requires the explicit free/no-card confirmation and isolated-staging authorization. It accepts only the two pre-existing D1 databases whose exact UUIDs are pinned in the protected `cloudflare-staging` environment: `ASTROCROWN_STAGING_D1_DATABASE_ID` for `acrown-account-staging` and `ASTROCROWN_SUPPORTERS_D1_DATABASE_ID` for `acrown-supporters-mainnet`. The deployment script verifies each UUID against Cloudflare and its expected database name before proceeding. Missing or mismatched IDs stop preflight; the workflow never creates a D1 database, searches for one by name to adopt it, or substitutes a replacement. After the exact identities are verified, the workflow applies the checked-in Account and Supporter Programme migrations to those existing databases, deploys only the staging Worker, installs the staging HMAC secret and runs remote HTTP smoke checks. The migration step is an explicit staging schema mutation and remains behind both manual deployment confirmations.
 
 A successful deployment smoke check is not a full browser qualification. A real browser test must still verify:
 1. Account creation only after both checkboxes are selected.
