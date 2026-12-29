@@ -159,8 +159,9 @@ test("GitHub staging deployment workflow is manual, main-only and environment-sc
   assert.match(workflow, /secrets\.CLOUDFLARE_API_TOKEN_02/);
   assert.match(workflow, /secrets\.ASTROCROWN_RATE_LIMIT_HMAC_KEY/);
   assert.match(workflow, /vars\.ASTROCROWN_STAGING_D1_DATABASE_ID/);
+  assert.match(workflow, /vars\.ASTROCROWN_SUPPORTERS_D1_DATABASE_ID/);
   assert.match(workflow, /pre-existing staging D1 databases pinned by exact UUID/);
-  assert.match(workflow, /no D1 database is created or adopted by name/);
+  assert.match(workflow, /no D1 database is created, adopted by name or replaced/);
   assert.doesNotMatch(workflow, /upload-artifact/); 
 });
 
