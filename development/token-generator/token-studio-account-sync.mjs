@@ -298,6 +298,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
         } else {
           const remote = await getRemoteDetail(projectId);
           const expectedLocalUpdatedAt = local?.updatedAt || null;
+          if (local && !globalThis.confirm("Replace the browser copy of “" + local.name + "” with the Account copy from revision " + remote.revision + "? This does not change any deployed token.")) return;
           if (!local) importTokenStudioAccountProject(storage, remote.project);
           else replaceTokenStudioAccountProject(storage, remote.project, expectedLocalUpdatedAt);
           const remoteFingerprint = await fingerprintHash(remote.project, cryptoApi);
@@ -387,6 +388,22 @@ export function initializeTokenStudioAccountSync(options = {}) {
         (counts["delete-local"] || 0) + (counts["remote-deleted-locally"] || 0) + " deletion",
         conflicts.length + " conflict"
       ].join(", ");
+      const actionNames = writeActions.slice(0, 25).map(item => {
+        const name = item.local?.name || item.remoteDetail?.project?.name || item.remote?.name || item.projectId;
+        return "• " + item.action + ": " + name;
+      });
+      const conflictNames = conflicts.slice(0, 25).map(item => {
+        const name = item.local?.name || item.remote?.name || item.projectId;
+        return "• conflict: " + name;
+      });
+      const preview = [
+        "Destination: AstroCrown Account " + accountIdentifier,
+        "",
+        ...actionNames,
+        ...conflictNames,
+        "",
+        "Summary: " + description
+      ].join("\\n");
       if (!writeActions.length && !conflicts.length) {
         // Record a safe baseline only when both copies are byte-equivalent.
         for (const item of plans.filter(item => item.action === "baseline" || item.action === "tombstone")) {
@@ -405,6 +422,10 @@ export function initializeTokenStudioAccountSync(options = {}) {
         return false;
       }
 
+      const activeConflictIds = new Set(conflicts.map(item => item.projectId));
+      for (const projectId of pendingConflicts.keys()) {
+        if (!activeConflictIds.has(projectId)) pendingConflicts.delete(projectId);
+      }
       let completed = 0;
       for (const item of plans) {
         const local = localById.get(item.projectId) || null;
