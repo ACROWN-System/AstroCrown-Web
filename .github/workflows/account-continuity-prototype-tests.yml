@@ -54,6 +54,8 @@ jobs:
           required_ui = (
               "Wallet account",
               "account-token-studio-card",
+              '(browserPreviewMode ? "" : \'<section class="account-dashboard-card account-token-studio-card"',
+              "browserPreviewMode = forceBrowserDemo || !workerStagingMode",
               "data-account-feature=\"token-studio\"",
               "Project drafts are currently stored in this browser",
               "Account synchronization and cross-device continuity are not yet enabled",
