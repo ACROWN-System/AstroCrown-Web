@@ -1,7 +1,7 @@
 # AstroCrown Token Studio — Product Acceptance Criteria
 
 **Status:** Active product contract and completion checklist  
-**Last reviewed:** 2026-12-28  
+**Last reviewed:** 2026-12-30  
 **Applies to:** Token Studio product design, implementation, verification, public claims and release decisions  
 **Authority:** This document defines what “complete Token Studio” means. It does not claim that unchecked or unqualified capabilities are implemented.
 
@@ -137,6 +137,11 @@ The default guided flow covers:
 - [ ] Optional artwork, animation, metadata publication/hosting, directory submission, liquidity/exchange integration and managed continuity are opt-in and separately described.
 - [ ] Logo and animation choices are restricted to formats supported by the selected chain's actual metadata standard. Compatibility claims distinguish official documentation, directly tested wallet behaviour, partial evidence and unknown support.
 - [ ] The customer pays AstroCrown the complete approved service price before supplier procurement or fulfilment begins. Supplier payments are AstroCrown's internal fulfilment expense, not an assumed separate customer charge or a pre-funding obligation.
+- [ ] When a customer's service requires AstroCrown to acquire or activate a shared hosting, storage, domain-management or other provider resource, the first customer whose order requires that resource funds its complete required acquisition and operating cost for the entire quoted service period, including the capacity needed to fulfil that order. The plan must not rely on later customers to contribute toward the initial resource purchase or keep that customer's service operational.
+- [ ] AstroCrown records the resource's funded period, capacity, renewal date, committed service obligations and remaining capacity. The first customer's service remains supportable for its funded period even if no further customer purchases the same resource or service.
+- [ ] Subsequent customers may be fulfilled from remaining capacity on an already-funded resource without repurchasing its base capacity. Their payments are additional AstroCrown revenue; calculate contribution/profit after attributable incremental usage, fulfilment, support, security, renewal and other service obligations. Do not misstate those later customers as funding the first customer's infrastructure.
+- [ ] When remaining capacity is insufficient, do not oversell or make existing customers dependent on future purchases. Acquire additional capacity only when its full required cost is covered by the new customer's approved prepayment or by already-available AstroCrown funds/reserves, with the resulting service period and obligations funded before activation.
+- [ ] Shared infrastructure must still enforce customer-level data, resource and permission isolation. The funding model does not permit one customer's data or service state to be exposed to another, nor does it remove the need to fund incremental security, support, redundancy and renewal obligations.
 - [ ] The quote covers any backup/failover path the user has authorized. Automated retry/failover must stay within the approved scope and spending cap, prevent duplicate purchases and reconcile ambiguous first-provider outcomes before trying another provider.
 - [ ] No provider, paid plan, API subscription, storage, hosting, domain, checkout or paid capacity is activated without a qualified quote, customer prepayment where applicable and the required explicit authorization.
 - [ ] Free/core creation and management remain distinguishable from optional paid identity and managed services. A paid-service lapse must not take ownership of a token away, invalidate its on-chain state or destroy canonical permanent publication.
