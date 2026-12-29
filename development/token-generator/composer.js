@@ -34,6 +34,7 @@ import {
 } from "./asset-workspace.mjs";
 import { initializeSharedSiteHeader } from "./site-header.mjs";
 import { initializeTokenStudioHelp } from "./help-assistant.mjs";
+import { initializeTokenStudioAccountSync } from "./token-studio-account-sync.mjs";
 import {
   archiveTokenStudioProject,
   assertTokenStudioDeploymentCapacity,
@@ -3016,6 +3017,12 @@ fields.metadataUri.addEventListener("input", () => {
 savedProjectsSelect.addEventListener("change", updateProjectSelectionControls);
 initializeSharedSiteHeader();
 initializeTokenStudioHelp(document);
+initializeTokenStudioAccountSync({
+  document,
+  storage:window.localStorage,
+  fetchImpl:window.fetch.bind(window),
+  apiPath:path => window.AstroCrownAccountWorkspaceAPI?.apiPath(path)
+});
 setGuidedStep(1);
 renderSavedProjects();
 renderSavedTokenAssets();
