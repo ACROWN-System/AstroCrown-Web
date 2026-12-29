@@ -53,6 +53,12 @@ jobs:
 
           required_ui = (
               "Wallet account",
+              "account-token-studio-card",
+              "data-account-feature=\"token-studio\"",
+              "Project drafts are currently stored in this browser",
+              "Account synchronization and cross-device continuity are not yet enabled",
+              'href="./token-generator/"',
+              "Mainnet asset inspection remains provider-gated",
               "Connect your wallet",
               "Connected wallets",
               "Add wallet",
