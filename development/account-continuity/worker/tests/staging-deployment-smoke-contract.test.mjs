@@ -33,8 +33,11 @@ test("public staging binds only the Account D1 and omits the persistent Genesis 
   assert.equal(wranglerConfig.env.staging.d1_databases[0].database_name, "acrown-account-staging");
   assert.doesNotMatch(deployment, /ASTROCROWN_SUPPORTERS_D1_DATABASE_ID|resolveSupportersDatabase|supportersDatabaseName|supportersDatabaseId/);
   assert.match(deployment, /Genesis status because no programme database is bound/);
+  assert.match(deployment, /publicGenesisStatus\.status !== 503/);
   assert.match(deployment, /Genesis profile API must fail closed/);
+  assert.match(deployment, /anonymousGenesisProfile\.status !== 503/);
   assert.match(deployment, /api\/genesis\/enrol\/challenge/);
+  assert.match(deployment, /disabledGenesisWrite\.status !== 503/);
 });
 
 test("remote staging status smoke check matches the qualified four-family account contract", () => {
