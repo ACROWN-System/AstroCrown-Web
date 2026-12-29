@@ -292,8 +292,10 @@ export function initializeTokenStudioAccountSync(options = {}) {
       }
       pendingConflicts.delete(projectId);
       renderConflicts();
+      return true;
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "The project conflict could not be resolved.", "error");
+      return false;
     } finally {
       busy = false;
       button.disabled = false;
