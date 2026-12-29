@@ -13,7 +13,7 @@ on:
           - I_CONFIRMED_WORKERS_FREE_NO_CARD
         default: DO_NOT_DEPLOY
       staging_deployment_authorization:
-        description: Explicitly authorize creation/use of the isolated staging D1 database and deployment of the staging Worker only.
+        description: Explicitly authorize applying checked-in migrations to the two pre-existing staging D1 databases pinned by exact UUID and deploying the staging Worker only. Missing or mismatched UUIDs stop; no D1 database is created, adopted by name or replaced.
         required: true
         type: choice
         options:

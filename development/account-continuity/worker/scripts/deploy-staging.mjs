@@ -59,7 +59,7 @@ function validateEnv() {
   requireConfirmation(
     "ASTROCROWN_CONFIRM_REMOTE_STAGING_DEPLOY",
     "I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY",
-    "Confirm that you authorize creation of the isolated AstroCrown staging D1 database and deployment of the staging Worker. This does not authorize a production deployment."
+    "Confirm that you authorize applying the checked-in migrations to the two pre-existing staging D1 databases identified by their exact protected UUIDs and deploying the staging Worker only. No D1 database will be created, adopted by name or replaced. This does not authorize a production deployment."
   );
 
   const token = process.env.CLOUDFLARE_API_TOKEN || "";
@@ -75,14 +75,20 @@ function validateEnv() {
   }
 
   const suppliedDatabaseId = process.env.ASTROCROWN_STAGING_D1_DATABASE_ID || "";
-  if (suppliedDatabaseId && !/^[a-f0-9-]{36}$/i.test(suppliedDatabaseId)) {
+  if (!suppliedDatabaseId) {
+    fail("STOPPED BEFORE NETWORK ACCESS. ASTROCROWN_STAGING_D1_DATABASE_ID must contain the exact, previously verified UUID for the existing acrown-account-staging database. Deployment never creates or adopts a D1 database by name.");
+  }
+  if (!/^[a-f0-9-]{36}$/i.test(suppliedDatabaseId)) {
     fail("ASTROCROWN_STAGING_D1_DATABASE_ID must be a valid 36-character D1 database UUID.");
   }
   const supportersDatabaseId = process.env.ASTROCROWN_SUPPORTERS_D1_DATABASE_ID || "";
-  if (supportersDatabaseId && !/^[a-f0-9-]{36}$/i.test(supportersDatabaseId)) {
+  if (!supportersDatabaseId) {
+    fail("STOPPED BEFORE NETWORK ACCESS. ASTROCROWN_SUPPORTERS_D1_DATABASE_ID must contain the exact, previously verified UUID for the existing acrown-supporters-mainnet database. Deployment never creates or adopts a D1 database by name.");
+  }
+  if (!/^[a-f0-9-]{36}$/i.test(supportersDatabaseId)) {
     fail("ASTROCROWN_SUPPORTERS_D1_DATABASE_ID must be a valid 36-character D1 database UUID.");
   }
-  return { token, accountId, supportersDatabaseId };
+  return { token, accountId, stagingDatabaseId: suppliedDatabaseId, supportersDatabaseId };
 }
 
 async function cloudflare(method, path, body) {
@@ -214,26 +220,11 @@ async function getDatabase(accountId, databaseId, expectedName = databaseName) {
   return result;
 }
 
-async function persistCreatedDatabaseState(state) {
-  await mkdir(localStateDir, { recursive: true, mode: 0o700 });
-  try { await chmod(localStateDir, 0o700); } catch { /* Windows ACLs govern directory access on Windows. */ }
-  try {
-    await writeFile(statePath, JSON.stringify(state, null, 2) + "\n", {
-      encoding: "utf8",
-      mode: 0o600,
-      flag: "wx",
-    });
-    try { await chmod(statePath, 0o600); } catch { /* Windows ACLs govern file access on Windows. */ }
-  } catch {
-    fail(
-      "The remote staging D1 database was created with ID " + state.databaseId +
-      ", but its local identity record could not be saved. Do not retry database creation. " +
-      "Preserve this ID and reconcile the ignored local state file manually."
-    );
+async function resolveDatabase(accountId, suppliedDatabaseId) {
+  if (typeof suppliedDatabaseId !== "string" || !/^[a-f0-9-]{36}$/i.test(suppliedDatabaseId)) {
+    fail("The exact, previously verified Account D1 UUID is required. No database lookup by name or creation is permitted.");
   }
-}
 
-async function resolveDatabase(accountId) {
   let state = null;
   try {
     state = JSON.parse(await readFile(statePath, "utf8"));
@@ -241,7 +232,6 @@ async function resolveDatabase(accountId) {
     if (error?.code !== "ENOENT") fail("The local staging deployment state file is invalid. Inspect it manually; do not overwrite it.");
   }
 
-  const suppliedDatabaseId = process.env.ASTROCROWN_STAGING_D1_DATABASE_ID || "";
   if (state) {
     if (
       state.accountId !== accountId ||
@@ -251,100 +241,31 @@ async function resolveDatabase(accountId) {
     ) {
       fail("Saved staging deployment state belongs to a different or invalid Cloudflare resource.");
     }
-    if (suppliedDatabaseId && suppliedDatabaseId !== state.databaseId) {
-      fail("The protected ASTROCROWN_STAGING_D1_DATABASE_ID does not match the saved local deployment state.");
+    if (suppliedDatabaseId !== state.databaseId) {
+      fail("The protected ASTROCROWN_STAGING_D1_DATABASE_ID does not match the previously recorded staging D1 UUID.");
     }
-    await getDatabase(accountId, state.databaseId);
-    return state;
   }
 
-  // GitHub-hosted runners are ephemeral. Pin later runs to the UUID recorded
-  // as a GitHub environment variable; never adopt a database by name alone.
-  if (suppliedDatabaseId) {
-    await getDatabase(accountId, suppliedDatabaseId);
-    return {
-      accountId,
-      databaseName,
-      databaseId: suppliedDatabaseId,
-      createdAt: "identity-supplied-by-protected-github-environment-variable",
-    };
-  }
-
-  const query = "?name=" + encodeURIComponent(databaseName) + "&per_page=100&page=1";
-  const listed = await cloudflare("GET", "/accounts/" + accountId + "/d1/database" + query);
-  if (!Array.isArray(listed) || listed.length !== 0) {
-    fail(
-      "A D1 database named " + databaseName + " already exists, but this checkout has no matching deployment-state record. " +
-      "For safety, no existing database will be adopted automatically. Inspect it and reconcile the state file manually."
-    );
-  }
-
-  const allDatabases = await cloudflare("GET", "/accounts/" + accountId + "/d1/database?per_page=100&page=1");
-  if (!Array.isArray(allDatabases)) fail("Cloudflare did not return the D1 database inventory in the expected format.");
-  const totalDatabases = Number(allDatabases.result_info?.total_count ?? allDatabases.length);
-  if (!Number.isInteger(totalDatabases) || totalDatabases < 0) fail("Cloudflare returned an invalid D1 database count.");
-  if (totalDatabases >= 10) {
-    fail(
-      "The Cloudflare Workers Free allowance is 10 D1 databases per account and this account already reports " +
-      totalDatabases + ". No database was created. Free-tier capacity must be confirmed manually; this script never upgrades a plan."
-    );
-  }
-
-  console.log("No existing D1 database with the staging name was found and the account inventory reports " +
-    totalDatabases + " of 10 Free-tier database slots in use. Creating one isolated staging database.");
-  const created = await cloudflare("POST", "/accounts/" + accountId + "/d1/database", { name: databaseName });
-  if (!created?.uuid || created.name !== databaseName) fail("Cloudflare did not return the expected new staging D1 identity.");
-
-  const createdState = {
+  await getDatabase(accountId, suppliedDatabaseId);
+  return {
+    ...(state || {}),
     accountId,
     databaseName,
-    databaseId: created.uuid,
-    createdAt: new Date().toISOString(),
+    databaseId: suppliedDatabaseId,
+    createdAt: state?.createdAt || "identity-supplied-by-protected-github-environment-variable",
   };
-  await persistCreatedDatabaseState(createdState);
-  return createdState;
 }
 
 async function resolveSupportersDatabase(accountId, suppliedDatabaseId) {
-  if (suppliedDatabaseId) {
-    await getDatabase(accountId, suppliedDatabaseId, supportersDatabaseName);
-    return {
-      accountId,
-      databaseName: supportersDatabaseName,
-      databaseId: suppliedDatabaseId,
-      createdAt: "identity-supplied-by-protected-github-environment-variable",
-    };
+  if (typeof suppliedDatabaseId !== "string" || !/^[a-f0-9-]{36}$/i.test(suppliedDatabaseId)) {
+    fail("The exact, previously verified Supporter Programme D1 UUID is required. No database lookup by name or creation is permitted.");
   }
-
-  const query = "?name=" + encodeURIComponent(supportersDatabaseName) + "&per_page=100&page=1";
-  const listed = await cloudflare("GET", "/accounts/" + accountId + "/d1/database" + query);
-  if (!Array.isArray(listed) || listed.length !== 0) {
-    fail(
-      "A Supporter Programme D1 database named " + supportersDatabaseName + " already exists, but its exact UUID was not supplied. " +
-      "No database will be adopted by name. Pin its verified UUID as ASTROCROWN_SUPPORTERS_D1_DATABASE_ID."
-    );
-  }
-
-  const allDatabases = await cloudflare("GET", "/accounts/" + accountId + "/d1/database?per_page=100&page=1");
-  if (!Array.isArray(allDatabases)) fail("Cloudflare did not return the D1 database inventory for the Supporter Programme.");
-  const totalDatabases = allDatabases.length;
-  if (totalDatabases >= 10) {
-    fail(
-      "The Cloudflare Free allowance is 10 D1 databases and this account already reports " + totalDatabases +
-      ". No Supporter Programme database was created and no plan upgrade will be attempted."
-    );
-  }
-
-  console.log("Creating the separate prelaunch Supporter Programme D1 database. Account and supporter records remain isolated.");
-  const created = await cloudflare("POST", "/accounts/" + accountId + "/d1/database", { name: supportersDatabaseName });
-  if (!created?.uuid || created.name !== supportersDatabaseName) {
-    fail("Cloudflare did not return the expected Supporter Programme D1 identity.");
-  }
+  await getDatabase(accountId, suppliedDatabaseId, supportersDatabaseName);
   return {
     accountId,
     databaseName: supportersDatabaseName,
-    databaseId: created.uuid,
-    createdAt: new Date().toISOString(),
+    databaseId: suppliedDatabaseId,
+    createdAt: "identity-supplied-by-protected-github-environment-variable",
   };
 }
 
@@ -365,9 +286,9 @@ async function publishGithubD1Identity(state) {
         "",
         "- Database name: " + databaseName,
         "- Database ID (non-secret): " + state.databaseId,
-        "- State: verified or created; remote migration/deployment may still be pending",
+        "- State: verified against the exact protected UUID; remote migration/deployment may still be pending",
         "",
-        "Keep ASTROCROWN_STAGING_D1_DATABASE_ID pinned to this exact UUID in the protected cloudflare-staging GitHub environment. Preserve it if a later deployment step fails; do not retry database creation or adopt by name.",
+        "Keep ASTROCROWN_STAGING_D1_DATABASE_ID pinned to this exact UUID in the protected cloudflare-staging GitHub environment. Preserve it if a later deployment step fails; do not re-create, replace or rebind the database.",
         "",
       ].join("\n") + "\n",
       "utf8",
@@ -676,20 +597,20 @@ async function requireExistingStagingWorker(accountId, workerName) {
     "/accounts/" + accountId + "/workers/scripts?per_page=100&page=1",
   );
   if (!Array.isArray(scripts)) {
-    fail("Cloudflare did not return the existing Worker inventory. No D1 resource was created.");
+    fail("Cloudflare did not return the existing Worker inventory. No D1 lookup or mutation was attempted.");
   }
   if (!scripts.some((script) => script && script.id === workerName)) {
     fail(
       "The staging Worker " + workerName + " does not already exist. The configured Workers Editor token can deploy to an existing Worker but cannot create a new Worker. " +
       "Create an empty Worker with this exact name in the Cloudflare dashboard, then rerun. " +
-      "This check runs before D1 provisioning, so no database was created."
+      "This check runs before D1 verification or mutation, so no database was changed."
     );
   }
   console.log("The pre-existing staging Worker was found; the existing Workers Editor token can update/deploy it.");
 }
 
 async function main() {
-  const { accountId, supportersDatabaseId } = validateEnv();
+  const { accountId, stagingDatabaseId, supportersDatabaseId } = validateEnv();
   const sourceConfig = JSON.parse(await readFile(sourceConfigPath, "utf8"));
   assertSentinelConfig(sourceConfig);
 
@@ -698,7 +619,7 @@ async function main() {
   runNpm(["--prefix", "../../token-generator", "ci", "--no-audit", "--no-fund"]);
   runNpm(["--prefix", "../../token-generator", "run", "build"]);
 
-  console.log("Running the local Worker tests, allowlisted homepage build, and non-deploying bundle check before any remote resource is created.");
+  console.log("Running the local Worker tests, allowlisted homepage build, and non-deploying bundle check before any Cloudflare API lookup or remote mutation.");
   runNpm(["test"]);
   runNpm(["run", "build:site"]);
   runNpm(["run", "check:worker"]);
@@ -709,14 +630,12 @@ async function main() {
   const subdomain = validateSubdomain(subdomainResponse?.subdomain);
 
   // Workers Editor can deploy an existing Worker but cannot create one. Verify
-  // the target before D1 provisioning so missing Worker permissions/resources
-  // cannot leave an unused remote database behind.
+  // the target before D1 identity checks and schema migration.
   await requireExistingStagingWorker(accountId, sourceConfig.env.staging.name);
   await reportWorkersUsageModel(accountId);
 
-  const state = await resolveDatabase(accountId);
-  // Publish both non-secret D1 UUIDs immediately so later failures do not
-  // leave resources without protected identity records.
+  const state = await resolveDatabase(accountId, stagingDatabaseId);
+  // Publish both non-secret D1 UUIDs immediately after exact-ID verification.
   await publishGithubD1Identity(state);
   const supportersState = await resolveSupportersDatabase(accountId, supportersDatabaseId);
   await publishGithubSupportersD1Identity(supportersState);
