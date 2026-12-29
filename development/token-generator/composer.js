@@ -557,7 +557,8 @@ function clearPendingDevnetIssuance() {
 function saveVerifiedDevnetAssetReference(mintAddress) {
   const reference = saveTokenStudioAsset(window.localStorage, {
     network: "solana-devnet",
-    mintAddress
+    mintAddress,
+    origin: "created-here"
   });
   renderSavedTokenAssets();
   return reference;
@@ -2098,8 +2099,9 @@ function renderSavedTokenAssets() {
     const networkLabel = asset.network === "solana-mainnet-beta"
       ? "Solana Mainnet Beta"
       : "Solana DevNet";
+    const originLabel = asset.origin === "created-here" ? "Created in Token Studio" : "External token";
     option.textContent = asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8)
-      + " · " + networkLabel;
+      + " · " + networkLabel + " · " + originLabel;
     savedTokenAssetsSelect.append(option);
   }
   if (assets.some((asset) => asset.id === previous)) savedTokenAssetsSelect.value = previous;
