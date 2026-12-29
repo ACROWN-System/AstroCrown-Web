@@ -656,3 +656,271 @@ The governing principles are:
 
 Do not implement a generic notice that labels the whole website TEST NETWORKS ONLY when individual pages have different approved readiness and action states. If a required page notice is missing, stale, contradictory, or cannot be resolved to an approved source of truth, do not silently show a reassuring status or enable the affected restricted functionality.
 
+## 25. Legitimate-Path Coverage and False-Positive Prevention
+
+This section applies to feature design, implementation, integration, testing and qualification across AstroCrown development. It is especially important for any mechanism that can reject, block, deny, flag, hide, rate-limit, restrict, classify or otherwise interrupt a user's legitimate action. It also applies to ordinary positive user journeys: a feature is not well-tested merely because its error cases are covered.
+
+### 25.1 Positive-path testing is a first-class requirement
+
+For every feature or material change, identify and test:
+
+- the ordinary, expected user journey;
+- every supported legitimate input and interaction class;
+- legitimate edge cases, uncommon formats and less frequent but valid workflows;
+- common/high-frequency workflows and important end-to-end journeys;
+- recovery paths for interruptions, provider errors, refreshes, retries, account/network changes and other relevant conditions;
+- invalid, hostile, malformed or unsupported inputs, separately from valid-but-unusual inputs.
+
+Test from rare and boundary legitimate cases through to the most common user journeys. Do not assume that a path is invalid merely because it is unusual, unfamiliar, infrequently used, or different from the developer's preferred workflow.
+
+Where practical, build a known-good corpus from authoritative specifications, official SDK/parser test vectors, controlled synthetic fixtures and verified examples. Keep invalid/negative cases in a separate corpus. Do not mix the two or let an invalid-input generator accidentally define what counts as valid.
+
+### 25.2 False positives are defects, not proof of stronger security
+
+For any rule that makes a decision about user input or activity, classify the evidence and consequence:
+
+- **Confirmed invalid/incompatible:** an authoritative contract or deterministic rule proves the action cannot be valid or is incompatible. A hard block may be appropriate, particularly where proceeding could cause asset loss, security compromise or irreversible harm.
+- **Valid or supported:** the input or action satisfies the applicable contract. It must pass; an unnecessary block is a defect.
+- **Ambiguous or inconclusive:** available evidence does not prove the action is invalid. Do not convert uncertainty, heuristic suspicion, missing optional metadata, a provider outage, stale lookup or an unfamiliar but supported case into a definite error. Prefer a proportionate explanation, verification request or reversible step where suitable.
+- **Confirmed false positive:** a legitimate action was incorrectly blocked, denied, hidden, flagged or materially degraded. Record the exact conditions safely, remediate the rule, and add a regression case before closing the finding.
+
+Do not use a heuristic as if it were authoritative proof. Do not make the system more restrictive simply to make negative-test counts look better. A security control that repeatedly prevents legitimate actions can itself create security, trust, retention and business risk.
+
+For irreversible or high-impact operations, maintain strong protection against technically impossible actions and non-overridable security/platform boundaries while being conservative about claiming that a user's choice is invalid. A mismatch with the user's apparent goal, recipient request or likely best interest is not automatically a security violation. When the action is technically valid, permitted and concerns the user's own decision, prefer a clear warning with an informed override over an automatic block. Hard-block thresholds must be supported by evidence appropriate to the impact.
+
+### Proportionate warnings and user verification
+
+When evidence identifies a meaningful concern but does not establish that the user's action is invalid, use a proportionate warning rather than a false error or automatic block.
+
+A useful warning should:
+- identify the actual signal that triggered it, without exaggerating what the system knows;
+- explain the specific mistake the signal could represent and the plausible consequence;
+- tell the user exactly what to double-check or how to verify it;
+- offer a clear path to edit/cancel, and where the action remains valid, an explicit user-confirmed path to continue after checking;
+- distinguish “we detected a definite problem” from “we could not verify this” and “this is unusual but may be valid.”
+
+Do not make a warning sound like a confirmed error. Do not make the user accept generic, unexplained warnings. Avoid showing repeated or low-value warnings for unchanged conditions; unnecessary warnings create alarm fatigue and make important warnings easier to ignore. Normal, supported actions without a meaningful risk signal should proceed through the ordinary user experience.
+
+Use the following decision boundary:
+
+- **Block without override:** the action cannot be validly constructed or executed under the authoritative technical contract; required input is malformed/incomplete for the selected protocol; the action is unauthorized; it attempts an exploit, bypass, abuse or other prohibited security-sensitive behaviour; or it violates a clearly documented non-overridable platform rule designed to protect other users or system integrity.
+- **Warn with informed override:** the action is technically valid and permitted, but a concrete signal suggests it may be contrary to the user's own intended outcome, may result in a loss, or differs from information supplied by a recipient/payment request. Explain the actual discrepancy and plausible consequence, offer a clear way to review/change it, and allow the user to continue after a separate explicit acknowledgement.
+- **Proceed normally:** the action is supported and no meaningful risk signal exists. Do not add warnings merely because the user's valid choice is unusual.
+- **Uncertain:** explain what cannot be verified. Do not turn a guess, heuristic or missing external data into a definite error. Where the action remains technically valid and permitted, allow the user to decide after an appropriate warning.
+
+An informed override is not permission to bypass authentication, authorization, protocol validity, safety controls protecting other people, or platform security requirements. It is also not a liability waiver. Record warning/override evidence only where proportionate and necessary for transaction/support traceability; do not use it to shift AstroCrown's own responsibilities to the user or refuse legitimate support.
+
+For every feature offering an override, test both sides of the control:
+- a valid, permitted user choice with a warning can continue after an explicit, informed user action;
+- the same control cannot be used to bypass an invalid protocol state, authentication, authorization, abuse prevention, prohibited security-sensitive action or a control protecting another user;
+- cancelling or editing remains straightforward, and the warning does not misrepresent uncertainty as certainty;
+- any acknowledgement record is limited to what is necessary to explain the user's choice and support the transaction; it is not treated as a waiver of rights or a substitute for AstroCrown's own obligations.
+
+### Post-action verification and learning
+
+When a user proceeds after a warning, verify what actually happened where reliable, proportionate evidence is available. Do not treat the user's choice to continue as proof that the warning was wrong, and do not treat a technically successful operation as proof that the user's intended goal was achieved.
+
+For each relevant case, assess two separate questions:
+
+1. **Was the warning accurate and useful?** Did the evidence that triggered it genuinely indicate the stated discrepancy or risk at the time?
+2. **Did the action achieve the user's intended outcome?** Did the operation execute, and is there reliable evidence—such as a recipient confirmation or other appropriate evidence—that the user's intended result was achieved?
+
+Use distinct outcomes, including **WARNING ACCURATE / USEFUL**, **CONFIRMED FALSE POSITIVE**, **USER OUTCOME ACHIEVED BUT WARNING SIGNAL WAS ACCURATE**, and **INCONCLUSIVE**. Do not force an outcome classification when evidence is incomplete. For example, an on-chain transaction confirmation proves execution on that chain; it does not, by itself, prove that the address belongs to the intended person.
+
+Where appropriate, offer optional, unobtrusive feedback after the action. Keep user-reported feedback distinct from independently verified evidence. Do not make feedback mandatory, repeatedly interrupt the user, or require it to unlock ordinary functionality.
+
+Keep only the minimum evidence necessary to investigate and improve the warning: rule/version, concrete signal, user's selected action, relevant operation reference/status and optional feedback. Apply data minimization and applicable retention controls. Never record wallet secrets or unrelated private information.
+
+When a false positive is confirmed:
+- record the observed conditions and evidence;
+- inspect the affected rule, source data, parser, threshold or assumptions;
+- correct the implementation/policy where justified;
+- add a reproducible regression test representing the legitimate action;
+- run positive, negative and relevant regression suites again;
+- examine whether other users or features may have been affected.
+
+Do not penalize or lower a user's trust status merely because they overrode a warning. Post-action verification exists so AstroCrown can learn when its own judgement was wrong, not to punish a user for a permitted decision.
+
+This is a shared quality obligation: evaluate the accuracy of warnings and restrictions after real outcomes, not only whether users obeyed them.
+
+The response must be proportionate to the evidence and the potential harm, not merely to how unusual an input looks.
+
+### 25.3 Broad and scalable test coverage
+
+Use test techniques appropriate to the input space and risk:
+
+- deterministic unit, integration and end-to-end examples for known cases;
+- property-based testing with generators for valid and invalid inputs;
+- fuzzing and mutation testing for boundary conditions and unexpected combinations;
+- differential testing against authoritative specifications or maintained reference implementations where appropriate;
+- combinatorial testing across supported networks, assets, wallets, browsers, account states, locales, input methods and feature settings;
+- replay of sanitized, consented, real-world defect cases where lawful and privacy-safe.
+
+For large input spaces, use seeded, reproducible runs. A practical test strategy may use a bounded, fast corpus on every change and much larger scheduled or release-qualification runs—including millions of generated cases where useful and computationally proportionate. Millions of random invalid strings alone are not meaningful coverage: generators must deliberately produce valid cases as well as invalid, ambiguous, boundary and adversarial cases.
+
+Store the random seed, generator/version, tested configuration, result summary and minimized reproduction for any discovered defect. Every confirmed failure becomes a permanent regression case. Avoid sending real-value transactions or exposing user secrets to test a hypothesis; use synthetic fixtures, local environments and test networks unless a separately approved qualification requires otherwise.
+
+### 25.4 Measure and report both sides of correctness
+
+For decision-making controls, report at least:
+
+- valid/known-good cases tested and how many passed;
+- false positives observed (legitimate cases incorrectly rejected or flagged);
+- invalid/negative cases tested and how many were correctly detected;
+- false negatives or unsafe acceptance cases observed;
+- coverage boundaries, unknowns, blocked tests and external dependencies.
+
+The target for the qualified known-good corpus is zero false blocks. Any observed false positive must be investigated and must not be dismissed as an acceptable side effect without a documented, evidence-based risk decision and appropriate authorization. Report the actual tested corpus and conditions; do not imply that a finite run proves zero false positives across every possible future input.
+
+For ordinary features that do not classify or block user actions, apply the same principle by testing supported positive user journeys and measuring whether the feature actually completes the intended task without unnecessary friction.
+
+### 25.5 Release and change gate
+
+Before a material feature or decision rule is promoted:
+
+1. Define authoritative validity rules and supported user behaviours before implementing the restriction.
+2. Review the known-good corpus with product, engineering and security perspectives; include legitimate rare cases, not only the expected happy path.
+3. Run positive, negative, boundary, regression and relevant cross-product tests on the exact candidate revision.
+4. Inspect every hard-block condition and every user-visible error for evidence, accuracy, clarity and a workable recovery path.
+5. Record false positives, false negatives, untested combinations and unresolved uncertainty honestly.
+6. Do not promote an unresolved high-impact false-positive defect or an unsafe false negative merely because the majority of tests pass.
+
+A test count, benchmark score or green CI result cannot replace inspection of whether the test cases represent legitimate user behaviour. Test quality matters as much as test volume.
+
+## 26. Durable User Value and Retained Trust
+
+AstroCrown should distinguish between attracting users and remaining valuable to them.
+
+Marketing, incentives, novelty and feature launches may help a platform attract attention or first-time use. Long-term adoption depends on users continuing to receive genuine value and having sound reasons to trust the platform. Product decisions should therefore assess both:
+
+- **Acquisition:** why would a person discover, try and choose this feature or service?
+- **Retention and non-regret:** after using it, why would the person continue choosing it, and what avoidable frustration, unfairness, uncertainty, unreliability or loss of control could make the person leave?
+
+Prioritize durable reasons to stay: consistent usefulness, dependable operation, fair and understandable rules, accurate information, privacy and security, accessible design, transparent costs, user control, interoperability where intended, and legitimate tasks that work without arbitrary obstruction.
+
+Do not rely on attention, temporary rewards, lock-in, manufactured urgency or friction that makes leaving difficult as substitutes for lasting value. Do not treat every user departure as user error; investigate whether product behaviour created a preventable reason to leave.
+
+No process can honestly guarantee that a platform will become or remain the world's most popular, or that it will never lose popularity. The practical ambition is to maximize the conditions for enduring adoption and systematically remove avoidable reasons for users to distrust, regret or abandon the platform. For every substantial product decision, ask both **“What gives people a reason to come?”** and **“What ensures we do not give them an unnecessary reason to leave?”**
+
+## 27. Discovering, Verifying, and Reusing Never-Failed Success Patterns
+
+AstroCrown should not only investigate failures and what works frequently. It must actively search for methods, behaviours, designs, decisions and workflows that **have never failed to achieve the specified, legitimate outcome in the observed cases under defined conditions**.
+
+This is intentionally stricter than “usually works”, “works repeatedly”, “has a high success rate”, “is popular” or “works most of the time”. The priority is to discover what has a zero-failure observed record for the desired outcome, including uncommon or overlooked approaches that ordinary popularity signals may hide.
+
+### 27.1 Define the exact outcome and conditions
+
+Before searching, specify:
+- the precise, legitimate outcome sought;
+- what objectively counts as success and what counts as failure;
+- the relevant action or method being examined;
+- the audience, context, environment, time window and conditions;
+- the evidence that can establish whether the outcome was achieved;
+- a suitable baseline or comparison, where available.
+
+Do not substitute visibility, popularity, clicks, engagement, activity or a proxy metric for the actual desired outcome unless that proxy is itself the goal. A widely copied method may be popular without being the method that never fails to achieve the result.
+
+### 27.2 Distinguish what people like from what people do not dislike
+
+Positive attraction and negative rejection are separate dimensions. A product, feature, message or behaviour can be liked by many people and still be strongly disliked by others. High popularity, high engagement or a large number of positive reactions must never be used to conceal or cancel out negative reactions.
+
+Investigate both questions independently:
+- **What do people like or actively choose?** This helps explain attraction and preference.
+- **What do people not dislike, reject or find needlessly frustrating?** This helps identify broad acceptance and avoidable sources of dissatisfaction.
+
+Give special priority to discovering experiences, qualities and behaviours with **zero observed negative reactions in a sufficiently tested, clearly defined scope**, including uncommon approaches that are overlooked because they are not the most popular. Classify the evidence separately from the never-failed outcome categories:
+
+- **NO OBSERVED DISLIKE IN QUALIFIED SCOPE:** the relevant audience had meaningful exposure and a fair opportunity to respond; the defined negative-reaction measures recorded zero confirmed negative responses across the stated sample, time window and conditions.
+- **LIMITED NO-DISLIKE EVIDENCE:** no negative response has been observed, but exposure, sample diversity, feedback opportunity or observation period is too limited to support a meaningful conclusion.
+- **MIXED REACTION:** positive responses coexist with confirmed negative reactions. Report both; do not call the experience universally accepted or dislike-free.
+- **UNOBSERVED / INCONCLUSIVE:** there is insufficient evidence. Silence, lack of complaints, low usage or lack of awareness does not establish that people do not dislike something.
+
+Define the relevant audience and context before drawing conclusions. No finite test can prove that no person anywhere will ever dislike an experience. A zero-negative-response result must always be described as observed within a stated scope, not as a universal guarantee.
+
+Measure negative reactions directly where possible, for example explicit dislike, complaints, requests to disable/remove a feature, negative feedback, or clearly attributable frustration. Use behavioural signals such as abandonment, repeated dismissal, muting, avoidance or support contact carefully: these may have other causes and must not automatically be labelled dislike without supporting evidence. Give users accessible, low-friction ways to express preferences and negative feedback without pressuring them to respond.
+
+Do not let positive totals mathematically cancel negative experiences. Report positive attraction, negative reaction, neutral response and unknown/unobserved cases separately. Examine whether dislike is concentrated in a particular user group, context, accessibility need, device, locale or workflow instead of hiding it in an overall average.
+
+For a durable product foundation, prioritize choices that deliver genuine value while avoiding widely shared sources of frustration, distrust, unnecessary friction, loss of control, confusing behaviour, unfairness or surprise costs. Where preferences legitimately differ, make optional experiences configurable or personalized rather than forcing one preference on everyone. The goal is not to remove every distinctive feature because someone somewhere may dislike it; the goal is to avoid preventable rejection and make differences of preference easy to accommodate.
+
+A feature can be both popular and disliked. AstroCrown must never treat popularity alone as proof of broad acceptance, and must never mistake the absence of recorded complaints for proof that nobody dislikes it.
+
+
+### 27.3 Give priority to methods with zero observed failures
+
+Search common approaches and less obvious or uncommon approaches for a method whose observed record shows that it achieved the defined outcome every time it was used under the relevant conditions.
+
+Classify the evidence precisely:
+
+- **NEVER-FAILED IN OBSERVED SCOPE:** every observed eligible use achieved the defined outcome; zero failures are present in the recorded evidence. Record the sample size, independent cases, observation period and exact conditions.
+- **LIMITED ZERO-FAILURE EVIDENCE:** no failure has yet been observed, but the sample or diversity of conditions is too small to establish meaningful reliability. Keep investigating and do not overstate the evidence.
+- **SUCCESSFUL BUT HAS OBSERVED FAILURES:** the method has achieved the outcome, but at least one eligible failure is known. It may be useful as a fallback or comparison, but it does not satisfy the never-failed priority.
+- **UNVERIFIED / INCONCLUSIVE:** there is not enough trustworthy evidence to classify the method.
+
+A method with a 99%, 90% or otherwise high success rate is not a never-failed method if even one eligible failure is known. Do not blur these categories or describe “usually works” as “never fails”.
+
+Do not infer reliability from one selected success, a highlight reel, testimonials without denominators, or examples chosen only because they worked. Record how many times the method was actually attempted, how many times it achieved the outcome, known failures, missing observations, selection bias and whether the examples are independent. A very small sample with zero observed failures remains limited evidence, not proof of a dependable pattern.
+
+### 27.4 Discover what others overlook and understand why it works
+
+Do not restrict discovery to the most popular, visible or commonly imitated behaviour. Investigate less obvious approaches and compare them with popular approaches. Look for what the successful cases have in common, including sequence, timing, audience, context, rules, quality, trust, prerequisites or other conditions.
+
+Where evidence permits, identify the underlying mechanism rather than copying only the visible surface:
+- Which element appears necessary to achieve the result?
+- Which elements are incidental?
+- Why does the method work in those conditions?
+- What could make it stop working?
+- Are there counterexamples or hidden conditions that explain apparent failures?
+
+A successful method's underlying principle may transfer to another context even when its surface form does not. Do not assume that a method proven in one environment will work in another without checking the conditions.
+
+### 27.5 Verify the zero-failure record before reuse
+
+Before treating a candidate as a reusable never-failed method:
+1. Define its eligible use cases and exclusions before evaluating the result.
+2. Reconstruct or reproduce its observed successes where possible, using reliable evidence rather than recollection alone.
+3. Seek independent observations and deliberately test relevant edge cases and different conditions.
+4. Check for failures, near-misses, hidden costs and unintended consequences; do not omit inconvenient observations.
+5. Verify in another relevant context before broad transfer, while preserving the original context's separate result.
+6. Record exactly where the method has zero observed failures, where evidence is limited, and where the method has failed or remains untested.
+
+A method may qualify as NEVER-FAILED IN OBSERVED SCOPE for one clearly defined context and not qualify for a broader one. The label must always name the scope. If one eligible failure is discovered, remove or revise the never-failed classification for that scope, investigate the cause and retain the history.
+
+“Never failed” describes the recorded evidence within specified conditions; it is not a promise that the method can never fail in the future or under every possible circumstance. Do not turn a zero-failure sample into an absolute guarantee.
+
+### 27.6 Reuse the strongest verified pattern first
+
+When several approaches are available, prioritize a sufficiently evidenced NEVER-FAILED IN OBSERVED SCOPE method whose conditions match the present task. Do not choose a merely popular or high-success-rate alternative over a better-supported never-failed method just because the latter is uncommon.
+
+If no sufficiently evidenced never-failed method is known or applicable:
+- say that no qualifying method has yet been established;
+- assess the strongest remaining alternatives honestly, preserving their observed failure rates and limitations;
+- run a proportionate, low-risk experiment to discover or validate a better method;
+- do not relabel an approach with known failures as never-failed merely to fill the gap.
+
+Recheck the pattern's scope, legality, privacy, fairness, accessibility, safety and unintended effects before applying it. Never reuse a pattern to justify spam, deception, coercion, manipulation, privacy violations, evasion of platform protections or harm to others.
+
+### 27.7 Maintain a never-failed evidence library and keep verifying
+
+For every candidate, record:
+- the precise outcome and eligible conditions;
+- the method and hypothesized underlying mechanism;
+- evidence sources, sample size, observed successes and failures;
+- independent replications and observation period;
+- exact scope for any zero-failure classification;
+- known exceptions, limitations, side effects and ethical considerations;
+- last verification date and conditions requiring re-testing.
+
+After adoption, continue checking whether the method still achieves the intended outcome. If a failure occurs, investigate it immediately, update the evidence classification and determine whether the scope or mechanism changed. Do not conceal the failure to preserve the label. Keep the prior record so AstroCrown can learn both what worked and when it stopped working.
+
+### 27.8 Apply this discovery priority across AstroCrown
+
+Apply the never-failed search to legitimate outcomes across product design, user experience, onboarding, accessibility, support, creator tools, developer workflows, quality assurance, reliability, security, cost efficiency, recommendations, operations and business processes.
+
+Where user-generated or behavioural data informs discovery, use only data AstroCrown is permitted to process for that purpose, minimize collection and retention, and protect identifiable/private information when sharing general lessons.
+
+The governing question is:
+
+**“Which method has never failed to achieve this exact legitimate outcome in the observed cases under matching conditions, including methods most people overlook; what makes it work, and how can we reproduce it without importing hidden failures or harm?”**
+
+This does not replace learning from failures. It adds a stricter positive-discovery priority: seek the methods with zero observed failures, learn their mechanism and conditions, and continue checking that they remain effective.
