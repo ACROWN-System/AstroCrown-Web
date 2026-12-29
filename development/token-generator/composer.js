@@ -2099,7 +2099,7 @@ function renderSavedTokenAssets() {
     const networkLabel = asset.network === "solana-mainnet-beta"
       ? "Solana Mainnet Beta"
       : "Solana DevNet";
-    const originLabel = asset.origin === "created-here" ? "Created in Token Studio" : "External token";
+    const originLabel = asset.origin === "created-here" ? "Local creation marker" : "External token";
     option.textContent = asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8)
       + " · " + networkLabel + " · " + originLabel;
     savedTokenAssetsSelect.append(option);
@@ -2583,7 +2583,7 @@ function getTokenAssetProvenance(asset) {
       item.network === asset.network && item.mintAddress === asset.mintAddress
     );
     if (asset.network === "solana-devnet" && reference?.origin === "created-here") {
-      return { origin: "created-here", label: "Token Studio creation record (local)" };
+      return { origin: "created-here", label: "Token Studio creation marker (local)" };
     }
   } catch {
     // Missing or corrupt local metadata must never imply AstroCrown provenance.
@@ -2715,7 +2715,7 @@ async function inspectTokenAsset() {
         + (network === "solana-mainnet-beta" ? "Solana Mainnet Beta" : "Solana DevNet")
         + " finalized state at slot " + result.slot + ". "
         + (provenance.origin === "created-here"
-          ? "A local Token Studio creation record exists; it does not prove current ownership or authority. "
+          ? "A local Token Studio creation marker exists; it is not tamper-resistant proof of creation, ownership or authority. "
           : "This is an external token reference; no Token Studio creation record is asserted. ")
         + "Metadata status is shown separately.";
     } else if (result.status === "not-found") {
@@ -2782,7 +2782,7 @@ function loadSelectedTokenAsset() {
     clearAssetInspectionResult();
     assetInspectionStatus.dataset.tone = "neutral";
     const provenanceLabel = asset.origin === "created-here"
-      ? "A local Token Studio creation record exists."
+      ? "A local Token Studio creation marker exists."
       : "This is an external token reference, not a Token Studio creation record.";
     assetInspectionStatus.textContent = "Loaded the saved public " + (targetMode === "mainnet" ? "Mainnet" : "DevNet")
       + " mint reference. " + provenanceLabel
