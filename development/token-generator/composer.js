@@ -2278,6 +2278,8 @@ function clearPreparedAdditionalMintReview(message = "Mint details or wallet sta
 }
 function renderAdditionalMintManagementGate() {
   const asset = inspectedDevnetAsset;
+  const provenance = asset?.status === "verified" ? getTokenAssetProvenance(asset) : null;
+  const externalAsset = provenance?.origin !== "created-here";
   const session = devnetWalletSession;
   const sessionCurrent = Boolean(session
     && devnetWalletClient === session.client
@@ -2308,16 +2310,22 @@ function renderAdditionalMintManagementGate() {
     additionalMintEligibility.textContent = "A DevNet token operation is in progress. No second write can be prepared.";
   } else if (!sessionCurrent) {
     additionalMintEligibility.dataset.tone = "neutral";
-    additionalMintEligibility.textContent = "Select a live Wallet Standard DevNet account using the site's shared Wallet control. No wallet connection is requested automatically.";
+    additionalMintEligibility.textContent = externalAsset
+      ? "External token reference: select a live Wallet Standard DevNet account to check whether it currently controls this mint authority. The reference itself grants no permission."
+      : "Select a live Wallet Standard DevNet account using the site's shared Wallet control. No wallet connection is requested automatically.";
   } else if (!asset.mintAuthority) {
     additionalMintEligibility.dataset.tone = "warning";
     additionalMintEligibility.textContent = "This mint's authority has been revoked. Additional supply cannot be minted.";
   } else if (asset.mintAuthority !== session.address) {
     additionalMintEligibility.dataset.tone = "warning";
-    additionalMintEligibility.textContent = "The selected signer is not the mint's current authority. Select the wallet shown as mint authority to enable this action.";
+    additionalMintEligibility.textContent = externalAsset
+      ? "External token remains read-only for this signer. The current finalized mint state names a different authority; only that authority wallet can enable this operation."
+      : "The selected signer is not the mint's current authority. Select the wallet shown as mint authority to enable this action.";
   } else {
     additionalMintEligibility.dataset.tone = "success";
-    additionalMintEligibility.textContent = "The selected live DevNet signer matches this mint's currently verified mint authority. Prepare a quote before deciding whether to mint more.";
+    additionalMintEligibility.textContent = externalAsset
+      ? "External token: the selected live signer matches the current mint authority from this finalized read. This enables only the reviewed additional-supply operation; the reference is not proof of broader ownership."
+      : "The selected live DevNet signer matches this mint's currently verified mint authority. Prepare a quote before deciding whether to mint more.";
   }
   if (!preparedDevnetAdditionalMint || preparedDevnetAdditionalMint.status !== "prepared"
     || preparedDevnetAdditionalMint.walletSession !== session) {
@@ -2569,12 +2577,32 @@ function clearAssetInspectionResult() {
   clearAssetBalanceResult();
   renderAdditionalMintManagementGate();
 }
+function getTokenAssetProvenance(asset) {
+  try {
+    const reference = listTokenStudioAssets(window.localStorage).find(item =>
+      item.network === asset.network && item.mintAddress === asset.mintAddress
+    );
+    if (asset.network === "solana-devnet" && reference?.origin === "created-here") {
+      return { origin: "created-here", label: "Token Studio creation record (local)" };
+    }
+  } catch {
+    // Missing or corrupt local metadata must never imply AstroCrown provenance.
+  }
+  return { origin: "external", label: "External token reference" };
+}
+
 function renderAssetInspectionResult(asset) {
   const networkLabel = asset.network === "solana-mainnet-beta"
     ? "Solana Mainnet Beta · finalized commitment"
     : "Solana DevNet · finalized commitment";
   setAssetInspectionText("asset-network", networkLabel);
   setAssetInspectionText("asset-mint", asset.mintAddress);
+  const provenance = getTokenAssetProvenance(asset);
+  const provenanceElement = document.querySelector("#asset-origin");
+  if (provenanceElement) {
+    provenanceElement.textContent = provenance.label;
+    provenanceElement.dataset.origin = provenance.origin;
+  }
   setAssetInspectionText("asset-program", asset.programAddress);
   setAssetInspectionText("asset-supply", formatSolanaTokenAmount(asset.supplyBaseUnits, asset.decimals));
   setAssetInspectionText("asset-decimals", asset.decimals);
@@ -2682,9 +2710,14 @@ async function inspectTokenAsset() {
     if (result.status === "verified") {
       renderAssetInspectionResult(result);
       assetInspectionStatus.dataset.tone = "success";
+      const provenance = getTokenAssetProvenance(result);
       assetInspectionStatus.textContent = "Classic SPL mint verified on "
         + (network === "solana-mainnet-beta" ? "Solana Mainnet Beta" : "Solana DevNet")
-        + " finalized state at slot " + result.slot + ". Metadata status is shown separately.";
+        + " finalized state at slot " + result.slot + ". "
+        + (provenance.origin === "created-here"
+          ? "A local Token Studio creation record exists; it does not prove current ownership or authority. "
+          : "This is an external token reference; no Token Studio creation record is asserted. ")
+        + "Metadata status is shown separately.";
     } else if (result.status === "not-found") {
       assetInspectionStatus.dataset.tone = "warning";
       assetInspectionStatus.textContent = "No account exists at that address on "
@@ -2748,8 +2781,12 @@ function loadSelectedTokenAsset() {
     assetMintAddressInput.value = asset.mintAddress;
     clearAssetInspectionResult();
     assetInspectionStatus.dataset.tone = "neutral";
+    const provenanceLabel = asset.origin === "created-here"
+      ? "A local Token Studio creation record exists."
+      : "This is an external token reference, not a Token Studio creation record.";
     assetInspectionStatus.textContent = "Loaded the saved public " + (targetMode === "mainnet" ? "Mainnet" : "DevNet")
-      + " mint reference. Verify Mainnet identity if needed, then inspect again for fresh finalized chain state.";
+      + " mint reference. " + provenanceLabel
+      + " Verify Mainnet identity if needed, then inspect again for fresh finalized chain state.";
   } catch (error) {
     assetInspectionStatus.dataset.tone = "error";
     assetInspectionStatus.textContent = error instanceof Error ? error.message : "The saved token reference could not be loaded.";
@@ -2796,7 +2833,8 @@ async function importTokenAssets(event) {
     const imported = importTokenStudioAssetLibrary(window.localStorage, await file.text());
     renderSavedTokenAssets();
     assetInspectionStatus.dataset.tone = "success";
-    assetInspectionStatus.textContent = "Imported " + imported.added.length + " new public mint reference(s). Inspect each reference to retrieve fresh finalized chain state.";
+    assetInspectionStatus.textContent = "Imported " + imported.added.length
+      + " new external public mint reference(s). Imported references do not carry Token Studio creation provenance or cached chain state. Inspect each reference to retrieve fresh finalized state; supported management actions still require their own live authority checks.";
   } catch (error) {
     assetInspectionStatus.dataset.tone = "error";
     assetInspectionStatus.textContent = error instanceof Error ? error.message : "The asset-reference list could not be imported.";
