@@ -2490,7 +2490,7 @@ async function tokenStudioProjectsApi(db, env, request, projectId) {
 async function api(request, env, config) {
   const url = new URL(request.url);
   const db = env.DB;
-  const tokenStudioProjectRoute = /^\\/api\\/token-studio\\/projects(?:\\/([A-Za-z0-9-]{16,80}))?$/.exec(url.pathname);
+  const tokenStudioProjectRoute = /^\/api\/token-studio\/projects(?:\/([A-Za-z0-9-]{16,80}))?$/.exec(url.pathname);
   if (tokenStudioProjectRoute) return tokenStudioProjectsApi(db, env, request, tokenStudioProjectRoute[1]);
   if ((url.pathname === "/api/genesis/status" || url.pathname === "/api/supporters/status") && request.method === "GET") return supporterStatusResponse(env);
   if (url.pathname === "/api/genesis/directory" || url.pathname.startsWith("/api/genesis/")) {
