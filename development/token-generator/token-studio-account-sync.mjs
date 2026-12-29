@@ -4,7 +4,6 @@ import {
   importTokenStudioAccountProject,
   listTokenStudioProjects,
   replaceTokenStudioAccountProject,
-  TOKEN_STUDIO_PROJECTS_STORAGE_KEY
 } from "./project-workspace.mjs";
 
 export const TOKEN_STUDIO_ACCOUNT_SYNC_STATE_PREFIX = "astrocrown.token-studio.account-sync.v1.";
@@ -39,6 +38,9 @@ async function fingerprintHash(project, cryptoApi = globalThis.crypto) {
 async function accountStorageKey(accountIdentifier, cryptoApi = globalThis.crypto) {
   if (typeof accountIdentifier !== "string" || !/^AC-[A-F0-9]{10}$/i.test(accountIdentifier)) {
     throw new Error("The authenticated Account identifier is unavailable. Sign in again before syncing.");
+  }
+  if (!cryptoApi?.subtle || typeof cryptoApi.subtle.digest !== "function") {
+    throw new Error("This browser cannot securely scope Account sync history. No project data was transferred.");
   }
   const digest = new Uint8Array(await cryptoApi.subtle.digest(
     "SHA-256",
@@ -253,6 +255,10 @@ export function initializeTokenStudioAccountSync(options = {}) {
         if (!row) throw new Error("The Account project is no longer available. Refresh the sync list before retrying.");
         if (!globalThis.confirm("Replace the Account copy of “" + local.name + "” with this browser copy? The update is revision-checked and will not change the deployed token.")) return;
         const remote = await getRemoteDetail(projectId);
+        const latestLocal = getTokenStudioProject(storage, projectId);
+        if (!latestLocal || latestLocal.updatedAt !== local.updatedAt) {
+          throw new Error("This browser project changed while you were resolving the conflict. No Account update was sent.");
+        }
         const saved = await putRemote(projectId, remote.revision, local);
         const remoteFingerprint = await fingerprintHash(saved.project, cryptoApi);
         state.projects[projectId] = { revision: saved.revision, fingerprint: remoteFingerprint, deletedAt: null };
@@ -262,7 +268,13 @@ export function initializeTokenStudioAccountSync(options = {}) {
         if (!row) throw new Error("The Account project is no longer available. Refresh the sync list before retrying.");
         if (row.deletedAt) {
           if (local && !globalThis.confirm("The Account project was deleted on another device. Delete this conflicting local copy as well? This changes no deployed token.")) return;
-          if (local) deleteTokenStudioProject(storage, projectId);
+          if (local) {
+            const latestLocal = getTokenStudioProject(storage, projectId);
+            if (!latestLocal || latestLocal.updatedAt !== local.updatedAt) {
+              throw new Error("This browser project changed while you were resolving the conflict. No local copy was deleted.");
+            }
+            deleteTokenStudioProject(storage, projectId);
+          }
           state.projects[projectId] = { revision: row.revision, fingerprint: null, deletedAt: row.deletedAt };
           writeSyncState(storage, stateKey, state);
           setStatus("Applied the Account deletion to this browser. No deployed token was changed.", "success");
