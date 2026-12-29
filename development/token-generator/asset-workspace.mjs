@@ -37,6 +37,7 @@ function makeId() {
 function validateReference(value) {
   if (!isRecord(value) || !SUPPORTED_ASSET_NETWORKS.has(value.network)
     || !isValidSolanaPublicKey(value.mintAddress)
+    || (value.origin !== undefined && !["created-here", "external"].includes(value.origin))
     || typeof value.id !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(value.id)) {
     throw new Error("The local asset reference is invalid or uses an unsupported network.");
   }
@@ -44,6 +45,7 @@ function validateReference(value) {
     id: value.id,
     network: value.network,
     mintAddress: value.mintAddress,
+    origin: value.origin === undefined ? "external" : value.origin,
     createdAt: normalizeTimestamp(value.createdAt),
     updatedAt: normalizeTimestamp(value.updatedAt)
   });
@@ -93,7 +95,8 @@ export function listTokenStudioAssets(storage) {
 export function saveTokenStudioAsset(storage, {
   id = null,
   network = "solana-devnet",
-  mintAddress
+  mintAddress,
+  origin = "external"
 }, {
   now,
   createId = makeId
@@ -105,13 +108,25 @@ export function saveTokenStudioAsset(storage, {
   const existingByMint = assets.find((item) =>
     item.network === network && item.mintAddress === mintAddress
   );
-  if (existingByMint) return existingByMint;
+  if (existingByMint) {
+    if (origin === "created-here" && existingByMint.origin !== "created-here") {
+      const upgraded = validateReference({
+        ...existingByMint,
+        origin: "created-here",
+        updatedAt: normalizeTimestamp(now)
+      });
+      writeReferences(storage, assets.map((item) => item.id === existingByMint.id ? upgraded : item));
+      return upgraded;
+    }
+    return existingByMint;
+  }
   if (assets.length >= MAX_ASSETS) throw new Error("The local asset workspace is full. Export or remove an asset reference before adding another.");
   const timestamp = normalizeTimestamp(now);
   const reference = validateReference({
     id: id ?? createId(),
     network,
     mintAddress,
+    origin,
     createdAt: timestamp,
     updatedAt: timestamp
   });
@@ -186,6 +201,7 @@ export function importTokenStudioAssetLibrary(storage, serialized, options = {})
     const timestamp = normalizeTimestamp(options.now);
     const next = validateReference({
       ...reference,
+      origin: "external",
       id: options.createId ? options.createId() : makeId(),
       createdAt: timestamp,
       updatedAt: timestamp
