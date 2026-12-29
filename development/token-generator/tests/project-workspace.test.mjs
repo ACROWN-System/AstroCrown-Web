@@ -8,6 +8,7 @@ import {
   exportTokenStudioBlueprint,
   getTokenStudioProject,
   importTokenStudioAccountProject,
+  isTokenStudioProjectUnchanged,
   replaceTokenStudioAccountProject,
   listTokenStudioProjects,
   parseTokenStudioBlueprint,
@@ -505,6 +506,43 @@ test("Account restore refuses to overwrite a local edit made after the sync read
   };
   assert.throws(() => replaceTokenStudioAccountProject(storage, remote, local.updatedAt), /changed while Account synchronization/);
   assert.equal(getTokenStudioProject(storage, local.id).snapshot.token.name, "Edited locally");
+});
+
+test("Account restore and deletion compare the full local project when timestamps collide", () => {
+  const storage = new MemoryStorage();
+  const original = saveTokenStudioProject(storage, {
+    name: "Same millisecond",
+    snapshot: snapshot()
+  }, {
+    createId: () => "project-identifier-same-ms",
+    now: "2026-12-29T04:00:00.000Z"
+  });
+  const captured = getTokenStudioProject(storage, original.id);
+  assert.equal(isTokenStudioProjectUnchanged(storage, captured), true);
+
+  saveTokenStudioProject(storage, {
+    id: original.id,
+    name: "Edited in same millisecond",
+    snapshot: snapshot({ token: { ...snapshot().token, name: "Edited token" } })
+  }, { now: "2026-12-29T04:00:00.000Z" });
+  const changed = getTokenStudioProject(storage, original.id);
+  assert.equal(changed.updatedAt, captured.updatedAt);
+  assert.equal(isTokenStudioProjectUnchanged(storage, captured), false);
+
+  const accountCopy = {
+    ...captured,
+    name: "Account copy",
+    updatedAt: "2026-12-29T04:01:00.000Z"
+  };
+  assert.throws(
+    () => replaceTokenStudioAccountProject(storage, accountCopy, captured),
+    /changed while Account synchronization/
+  );
+  assert.throws(
+    () => deleteTokenStudioProjectIfUnchanged(storage, original.id, captured),
+    /changed while Account synchronization/
+  );
+  assert.equal(getTokenStudioProject(storage, original.id).name, "Edited in same millisecond");
 });
 
 test("Account synchronization deletes only the exact local project revision it reviewed", () => {

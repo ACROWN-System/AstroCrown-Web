@@ -302,6 +302,22 @@ export function getTokenStudioProject(storage, id) {
   return readWorkspace(storage).projects.find((project) => project.id === id) ?? null;
 }
 
+function matchesExpectedProjectRevision(current, expectedRevision) {
+  if (typeof expectedRevision === "string") {
+    return Number.isFinite(Date.parse(expectedRevision))
+      && current.updatedAt === normalizeTimestamp(expectedRevision);
+  }
+  return isRecord(expectedRevision)
+    && expectedRevision.id === current.id
+    && JSON.stringify(current) === JSON.stringify(expectedRevision);
+}
+
+export function isTokenStudioProjectUnchanged(storage, expectedProject) {
+  if (!isRecord(expectedProject) || typeof expectedProject.id !== "string") return false;
+  const current = getTokenStudioProject(storage, expectedProject.id);
+  return Boolean(current && matchesExpectedProjectRevision(current, expectedProject));
+}
+
 function normalizeAccountProject(project) {
   if (!isRecord(project) || Object.keys(project).some(key =>
     !["id", "name", "createdAt", "updatedAt", "archivedAt", "deployments", "snapshot"].includes(key)
@@ -363,15 +379,16 @@ export function importTokenStudioAccountProject(storage, input) {
  * must pass the local updatedAt captured before the network request so a
  * concurrent local edit cannot be overwritten during the request.
  */
-export function replaceTokenStudioAccountProject(storage, input, expectedLocalUpdatedAt) {
-  if (typeof expectedLocalUpdatedAt !== "string" || !Number.isFinite(Date.parse(expectedLocalUpdatedAt))) {
-    throw new TypeError("A current local project timestamp is required before replacing it.");
+export function replaceTokenStudioAccountProject(storage, input, expectedLocalRevision) {
+  if (!(typeof expectedLocalRevision === "string" && Number.isFinite(Date.parse(expectedLocalRevision)))
+    && !(isRecord(expectedLocalRevision) && typeof expectedLocalRevision.id === "string")) {
+    throw new TypeError("A current local project snapshot or timestamp is required before replacing it.");
   }
   const workspace = readWorkspace(storage);
   const project = normalizeAccountProject(input);
   const index = workspace.projects.findIndex(item => item.id === project.id);
   if (index < 0) throw new Error("The local project no longer exists.");
-  if (workspace.projects[index].updatedAt !== normalizeTimestamp(expectedLocalUpdatedAt)) {
+  if (!matchesExpectedProjectRevision(workspace.projects[index], expectedLocalRevision)) {
     throw new Error("This browser project changed while Account synchronization was in progress. No local changes were overwritten.");
   }
   if (workspace.projects.some(item => item.id !== project.id
@@ -519,14 +536,15 @@ export function restoreTokenStudioProject(storage, id, options = {}) {
   return updateTokenStudioProjectArchiveState(storage, id, false, options);
 }
 
-export function deleteTokenStudioProjectIfUnchanged(storage, id, expectedUpdatedAt) {
-  if (typeof expectedUpdatedAt !== "string" || !Number.isFinite(Date.parse(expectedUpdatedAt))) {
-    throw new TypeError("A current local project timestamp is required before deletion.");
+export function deleteTokenStudioProjectIfUnchanged(storage, id, expectedLocalRevision) {
+  if (!(typeof expectedLocalRevision === "string" && Number.isFinite(Date.parse(expectedLocalRevision)))
+    && !(isRecord(expectedLocalRevision) && expectedLocalRevision.id === id)) {
+    throw new TypeError("A current local project snapshot or timestamp is required before deletion.");
   }
   const workspace = readWorkspace(storage);
   const index = workspace.projects.findIndex(project => project.id === id);
   if (index < 0) return false;
-  if (workspace.projects[index].updatedAt !== normalizeTimestamp(expectedUpdatedAt)) {
+  if (!matchesExpectedProjectRevision(workspace.projects[index], expectedLocalRevision)) {
     throw new Error("This browser project changed while Account synchronization was in progress. It was not deleted.");
   }
   workspace.projects.splice(index, 1);

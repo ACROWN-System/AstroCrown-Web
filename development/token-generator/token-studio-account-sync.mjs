@@ -2,6 +2,7 @@ import {
   deleteTokenStudioProjectIfUnchanged,
   getTokenStudioProject,
   importTokenStudioAccountProject,
+  isTokenStudioProjectUnchanged,
   listTokenStudioProjects,
   replaceTokenStudioAccountProject,
 } from "./project-workspace.mjs";
@@ -263,7 +264,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
         if (!globalThis.confirm("Replace the Account copy of “" + local.name + "” with this browser copy? The update is revision-checked and will not change the deployed token.")) return;
         const remote = await getRemoteDetail(projectId);
         const latestLocal = getTokenStudioProject(storage, projectId);
-        if (!latestLocal || latestLocal.updatedAt !== local.updatedAt) {
+        if (!latestLocal || !isTokenStudioProjectUnchanged(storage, local)) {
           throw new Error("This browser project changed while you were resolving the conflict. No Account update was sent.");
         }
         const saved = await putRemote(projectId, remote.revision, local);
@@ -277,20 +278,19 @@ export function initializeTokenStudioAccountSync(options = {}) {
           if (local && !globalThis.confirm("The Account project was deleted on another device. Delete this conflicting local copy as well? This changes no deployed token.")) return;
           if (local) {
             const latestLocal = getTokenStudioProject(storage, projectId);
-            if (!latestLocal || latestLocal.updatedAt !== local.updatedAt) {
+            if (!latestLocal || !isTokenStudioProjectUnchanged(storage, local)) {
               throw new Error("This browser project changed while you were resolving the conflict. No local copy was deleted.");
             }
-            deleteTokenStudioProjectIfUnchanged(storage, projectId, local.updatedAt);
+            deleteTokenStudioProjectIfUnchanged(storage, projectId, local);
           }
           state.projects[projectId] = { revision: row.revision, fingerprint: null, deletedAt: row.deletedAt };
           writeSyncState(storage, stateKey, state);
           setStatus("Applied the Account deletion to this browser. No deployed token was changed.", "success");
         } else {
           const remote = await getRemoteDetail(projectId);
-          const expectedLocalUpdatedAt = local?.updatedAt || null;
           if (local && !globalThis.confirm("Replace the browser copy of “" + local.name + "” with the Account copy from revision " + remote.revision + "? This does not change any deployed token.")) return;
           if (!local) importTokenStudioAccountProject(storage, remote.project);
-          else replaceTokenStudioAccountProject(storage, remote.project, expectedLocalUpdatedAt);
+          else replaceTokenStudioAccountProject(storage, remote.project, local);
           const remoteFingerprint = await fingerprintHash(remote.project, cryptoApi);
           state.projects[projectId] = { revision: remote.revision, fingerprint: remoteFingerprint, deletedAt: null };
           writeSyncState(storage, stateKey, state);
@@ -438,7 +438,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
           writeSyncState(storage, stateKey, state);
           completed += 1;
         } else if (item.action === "restore") {
-          replaceTokenStudioAccountProject(storage, item.remoteDetail.project, local.updatedAt);
+          replaceTokenStudioAccountProject(storage, item.remoteDetail.project, local);
           state.projects[item.projectId] = { revision: item.remoteDetail.revision, fingerprint: await fingerprintHash(item.remoteDetail.project, cryptoApi), deletedAt: null };
           writeSyncState(storage, stateKey, state);
           completed += 1;
@@ -449,7 +449,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
           writeSyncState(storage, stateKey, state);
           completed += 1;
         } else if (item.action === "delete-local") {
-          deleteTokenStudioProjectIfUnchanged(storage, item.projectId, local.updatedAt);
+          deleteTokenStudioProjectIfUnchanged(storage, item.projectId, local);
           state.projects[item.projectId] = { revision: row.revision, fingerprint: null, deletedAt: row.deletedAt };
           writeSyncState(storage, stateKey, state);
           completed += 1;
