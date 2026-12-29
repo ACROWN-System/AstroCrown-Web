@@ -21,8 +21,6 @@ A user must retain control of their wallet, token, keys, authority decisions and
 
 Competitive excellence and community-oriented impact are complementary product objectives. Token Studio must compete on product quality while solving validated problems for creators, holders and blockchain communities. Community value must strengthen the product, not excuse an inferior experience or create unnecessary delays to the first usable release.
 
-Competitive excellence and community-oriented impact are complementary product objectives. Token Studio must compete on product quality while solving validated problems for creators, holders and blockchain communities. Community value must strengthen the product, not excuse an inferior experience or create unnecessary delays to the first usable release.
-
 This document is the acceptance contract for the full product target. A capability may be released earlier only as a clearly scoped, honestly described release whose enabled network/action matrix has passed its own gates. A narrower release must not be described as the complete Token Studio.
 
 ## 2. Product priorities and governing sequence
@@ -277,45 +275,6 @@ Several thousand genuine first-month adoptions is an ambitious launch objective,
 - [ ] Maintain a separately labelled initial operational release scope and a full competitive-product scope. A narrower release must accurately disclose its supported networks, actions and missing community features; it must not be advertised as the complete Token Studio.
 - [ ] Do not delay the first usable release to implement the entire Transparency Passport, every distribution tool, all competitor features or all ecosystem partnerships. Build these capabilities incrementally against validated needs while preserving the full-product ambition.
 - [ ] The first public Mainnet release remains gated by operational Mainnet readiness for every capability advertised as available. DevNet test success does not replace required Mainnet provider and transaction-path qualification.
-
-### 13.1 Community friction and ecosystem impact
-
-Token Studio must create value beyond the token creator's initial deployment. Community-oriented capabilities are product differentiators and should be designed around demonstrated creator, holder, moderator and ecosystem-developer needs.
-
-- [ ] Maintain a prioritized community-friction register. Each entry identifies the affected persona, observed problem, evidence/source, frequency or severity where measured, current workaround, proposed intervention, expected outcome, validation method and owner.
-- [ ] Distinguish validated user problems from internal hypotheses. Do not describe a problem as widespread or solved until user research, support evidence, public research or reproducible workflow analysis supports that claim.
-- [ ] Validate proposed community features with relevant participants (including creators, token holders, community operators and ecosystem developers as appropriate) before expanding scope. Record dissenting evidence and cases where an existing ecosystem tool already solves the problem better.
-- [ ] Develop a **Token Transparency Passport** as a differentiated community-facing capability. Its public view must separate: (a) facts independently read and verified from the selected chain, (b) disclosures supplied by the creator, and (c) unknown, unavailable or stale information. It must show its network, observation time/slot, source references and verification limitations.
-- [ ] The Token Transparency Passport must support, where the selected token standard and available data permit, token identity, program/contract, supply, decimals, current authorities, metadata status, relevant authority or configuration changes, disclosed team/treasury allocations, and links to independently verifiable vesting or liquidity records. Unsupported fields are omitted or explicitly marked unknown, never inferred.
-- [ ] The Passport must not label a token, creator, pool or project as safe, audited, endorsed, legitimate or investment-worthy merely because checks pass. It is an evidence and disclosure view, not a risk guarantee, rating, certification or substitute for independent research.
-- [ ] Creator-supplied allocations, team wallets, vesting plans and project claims are clearly labelled as disclosures unless their underlying state is independently verified. Holder concentration and liquidity metrics must state coverage, exclusions, timestamp and data-source limitations.
-- [ ] Provide at least one useful community-facing read-only capability without requiring visitors to connect a wallet or create an AstroCrown Account, subject to reasonable abuse controls and infrastructure limits. Do not expose private project information or unnecessary personal data.
-- [ ] Community workflows such as distribution, vesting, snapshots, treasury visibility and launch/liquidity operations are added only when the relevant chain adapter and external protocol are independently qualified. Integrate established ecosystem infrastructure when it is the better solution; do not build a weaker substitute merely to claim feature ownership.
-- [ ] Community-facing features preserve user control, portability and non-custodial operation. They do not force users to move assets, revoke authorities, disclose private information or adopt AstroCrown as a permanent dependency.
-- [ ] Measure outcomes rather than activity alone. Suitable measures include successful verified workflows, time and steps saved, avoidable configuration or transaction errors, user understanding of authority choices, use of transparency reports, repeat project management, community education use and reproducible ecosystem integrations.
-- [ ] Adoption reporting distinguishes visits, account registrations, wallet connections, first meaningful workflow completion, repeat use and community-level use. Do not count bots, duplicate activity, internal tests, faucet requests or uncompleted drafts as genuine product adoption.
-- [ ] Publish only aggregated, privacy-conscious impact metrics with a documented counting method. Do not publish wallet-to-person mappings, private project information or identifiable user research without explicit authorization.
-- [ ] Maintain a dated ecosystem contribution pack for relevant blockchain teams: product capability matrix, reproducible demonstrations, security and network qualification evidence, useful open-source contributions, community-impact measures, known limitations and a clear request. Ecosystem recognition, recommendation, grants or partnership must never be presented as guaranteed.
-- [ ] Free community resources and open-source contributions are evaluated for genuine public value and sustainable operating cost. Do not promise unlimited free services, an SLA or ecosystem endorsement.
-
-### 13.2 First-month adoption and ecosystem recognition
-
-Several thousand genuine first-month adoptions is an ambitious launch objective, not a guaranteed result or a reason to inflate metrics.
-
-- [ ] Define a meaningful activation event for every launch cohort. Examples include a successfully verified token deployment, a completed supported token-management action, an independently verified external-asset inspection, or a published Transparency Passport based on verified public data. A visit, registration, wallet connection, simulated transaction or unfinished draft alone is not activation.
-- [ ] Establish a measurable funnel before launch: qualified reach, product visits, first useful workflow, successful completion, repeat use and referred/community-sourced use.
-- [ ] Validate acquisition assumptions through named, permission-respecting channels such as developer communities, ecosystem groups, workshops, documentation, integrations and partner referrals. Record channel-specific conversion and retention rather than assuming community announcements translate into adoption.
-- [ ] Do not purchase fake engagement, manufacture transaction volume, use sybil accounts, imply organic endorsement where content is sponsored, or pressure community administrators for recommendations.
-- [ ] Approach ecosystem teams with demonstrated product quality and community contribution. Requests for listing, recommendation, grants or collaboration must be specific, evidence-backed and respectful of each team's process.
-- [ ] A first-month target is reviewed against real results and revised transparently. Missing the target triggers funnel diagnosis and product/channel improvements, not deceptive reporting or unsafe loosening of verification.
-
-### 13.3 Relationship to staged delivery
-
-- [ ] Community-impact requirements are part of the long-term competitive product contract, but they do not automatically block the existing DevNet staging deployment or its real-wallet/live-RPC qualification.
-- [ ] Maintain a separately labelled initial operational release scope and a full competitive-product scope. A narrower release must accurately disclose its supported networks, actions and missing community features; it must not be advertised as the complete Token Studio.
-- [ ] Do not delay the first usable release to implement the entire Transparency Passport, every distribution tool, all competitor features or all ecosystem partnerships. Build these capabilities incrementally against validated needs while preserving the full-product ambition.
-- [ ] The first public Mainnet release remains gated by operational Mainnet readiness for every capability advertised as available. DevNet test success does not replace required Mainnet provider and transaction-path qualification.
-
 ## 14. Full-completion and public-release gates
 
 ### Full Token Studio completion
@@ -333,8 +292,6 @@ Token Studio is not complete merely because a token can be minted on one network
 - [ ] At least one real external test-network-to-production liquidity/launch path for the first production chain, independently qualified.
 - [ ] The Token Transparency Passport or an equivalently useful, independently verified community-facing transparency capability is implemented for the first production chain, with clear separation between on-chain facts, creator disclosures and unknown information.
 - [ ] At least one additional community workflow that addresses a validated friction (for example, verifiable vesting/distribution or a useful public education/inspection tool) is operational or its intentional exclusion from the complete product is explicitly justified.
-- [ ] The Token Transparency Passport or an equivalently useful, independently verified community-facing transparency capability is implemented for the first production chain, with clear separation between on-chain facts, creator disclosures and unknown information.
-- [ ] At least one additional community workflow that addresses a validated friction (for example, verifiable vesting/distribution or a useful public education/inspection tool) is operational or its intentional exclusion from the complete product is explicitly justified.
 - [ ] Safe failure, pending-state, duplicate-prevention and recovery coverage.
 - [ ] Security, privacy, abuse, operations, accessibility and usability evidence for the complete scope.
 
@@ -348,7 +305,6 @@ Token Studio is not complete merely because a token can be minted on one network
 - [ ] The in-product self-service help path accurately reflects shipped capability and does not promise staffed consumer support. Internal technical reports cannot be claimed as submitted without a qualified receiving system.
 - [ ] Staging and production deployments require their separate explicit authorization processes. Source merge does not equal deployment.
 - [ ] The exact release candidate has passed all required CI, browser, security and independent review checks, followed by the required manual/live qualification.
-- [ ] Public competitive claims and ecosystem-impact statements are supported by dated, reproducible evidence and do not imply market leadership, official endorsement, audit status or adoption figures that have not been established.
 - [ ] Public competitive claims and ecosystem-impact statements are supported by dated, reproducible evidence and do not imply market leadership, official endorsement, audit status or adoption figures that have not been established.
 - [ ] The public release decision records the precise chain/network/action matrix, evidence, limitations, operational owners and rollback path.
 
