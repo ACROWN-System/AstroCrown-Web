@@ -149,6 +149,14 @@ export function initializeTokenStudioAccountSync(options = {}) {
   const status = documentRef?.querySelector("#account-project-sync-status");
   const conflictContainer = documentRef?.querySelector("#account-project-sync-conflicts");
   if (!button || !status || !conflictContainer) return { available: false, sync: async () => false };
+  const runtimeMarker = documentRef.querySelector('meta[name="astro-account-runtime"]');
+  const workerRuntime = runtimeMarker?.content === "worker-staging"
+    && globalThis.location?.protocol === "https:";
+  if (!workerRuntime) {
+    button.disabled = true;
+    status.textContent = "Account synchronization is available only in the authenticated AstroCrown staging workspace. Local saving and export remain available independently.";
+    return { available: false, sync: async () => false };
+  }
   if (typeof fetchImpl !== "function" || !apiPath("/api/account/status")) {
     button.disabled = true;
     status.textContent = "Account synchronization is available in the authenticated staging workspace only. Local project saving and export remain available here.";
@@ -392,7 +400,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
         setStatus("Your browser and Account copies are already synchronized. " + description + ".", "success");
         return true;
       }
-      if (!globalThis.confirm("Synchronize Token Studio projects for this AstroCrown Account?\n\n" + description + ".\n\nLocal drafts remain available. No wallet connection, signature, token transaction or payment is requested.")) {
+      if (writeActions.length && !globalThis.confirm("Synchronize Token Studio projects for this AstroCrown Account?\n\n" + description + ".\n\nLocal drafts remain available. No wallet connection, signature, token transaction or payment is requested.")) {
         setStatus("Synchronization cancelled. No project data was changed.");
         return false;
       }
