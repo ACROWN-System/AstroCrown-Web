@@ -255,6 +255,10 @@ export function initializeTokenStudioAccountSync(options = {}) {
     busy = true;
     button.disabled = true;
     try {
+      const currentAccount = await getAuthenticatedAccount();
+      if (currentAccount !== conflict.accountIdentifier) {
+        throw new Error("The active AstroCrown Account changed. Sign in to the original Account before resolving this project conflict.");
+      }
       const summary = await request("/api/token-studio/projects");
       const row = (summary.projects || []).find(item => item.projectId === projectId);
       const local = getTokenStudioProject(storage, projectId);
@@ -268,6 +272,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
           throw new Error("The Account copy was deleted on another device. Keep this draft locally; create a separate new project before syncing it again. No local project was removed.");
         }
         if (!row) throw new Error("The Account project is no longer available. Refresh the sync list before retrying.");
+        if (!globalThis.confirm("Replace the Account copy of “" + local.name + "” with this browser copy? The update is revision-checked and will not change the deployed token.")) return;
         const remote = await getRemoteDetail(projectId);
         const saved = await putRemote(projectId, remote.revision, local);
         const remoteFingerprint = await fingerprintHash(saved.project, cryptoApi);
@@ -307,8 +312,7 @@ export function initializeTokenStudioAccountSync(options = {}) {
     if (busy) return false;
     busy = true;
     button.disabled = true;
-    conflictContainer.replaceChildren();
-    conflictContainer.hidden = true;
+    renderConflicts();
     try {
       const accountIdentifier = await getAuthenticatedAccount();
       const stateKey = await accountStorageKey(accountIdentifier, cryptoApi);
