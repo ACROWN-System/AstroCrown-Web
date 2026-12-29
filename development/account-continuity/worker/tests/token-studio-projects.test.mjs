@@ -118,7 +118,7 @@ class MemoryD1 {
           });
           return { meta: { changes: 1 } };
         }
-        if (sql.startsWith("UPDATE token_studio_projects SET project_name")) {
+        if (sql.startsWith("UPDATE token_studio_projects SET project_name = ?,project_json = ?")) {
           const [name, json, updatedAt, archivedAt, accountId, projectId, revision,
             sumAccount, excludeProjectId, sumJson, maxBytes] = parameters;
           const key = db.key(accountId, projectId);
@@ -140,6 +140,7 @@ class MemoryD1 {
           const [deletedAt, updatedAt, accountId, projectId, revision] = parameters;
           const row = db.rows.get(db.key(accountId, projectId));
           if (!row || row.deleted_at || row.revision !== revision) return { meta: { changes: 0 } };
+          row.project_name = "Deleted project";
           row.project_json = "{}";
           row.deleted_at = deletedAt;
           row.updated_at = updatedAt;
