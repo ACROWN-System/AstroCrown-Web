@@ -2,7 +2,7 @@ name: Account Browser Wallet Qualification
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/token-studio-account-project-storage-2026-12-29]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
