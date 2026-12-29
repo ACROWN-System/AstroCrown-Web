@@ -144,9 +144,14 @@ test("Wallet button rechecks the exact provider, address and network after conse
   assert.ok(connectStart >= 0 && connectEnd > connectStart);
   const connect = ui.slice(connectStart, connectEnd);
   const consentIndex = connect.indexOf("await recordWalletOnlyAgreement(wallet)");
-  const verifyIndex = connect.indexOf("await passiveWalletSessionConnectionStatus(wallet)");
+  const verifyIndex = connect.indexOf("var postConsentStatus =");
   const addIndex = connect.indexOf("walletOnlyConnections.unshift(wallet)");
   assert.ok(consentIndex >= 0 && verifyIndex > consentIndex && addIndex > verifyIndex);
+  assert.match(connect, /await passiveWalletSessionConnectionStatus\(wallet\)/);
+  assert.match(connect, /entry\.kind === "leather"/);
+  assert.match(connect, /entry\.bitcoinNetwork === "mainnet"/);
+  assert.match(connect, /entry\.bitcoinAccounts\.some\(function \(account\) \{ return account\.address === wallet\.address; \}\)/);
+  assert.match(connect, /wallet\.chainNamespace === "bip122"/);
   assert.match(connect, /WALLET_CONNECTION_CHANGED/);
 });
 

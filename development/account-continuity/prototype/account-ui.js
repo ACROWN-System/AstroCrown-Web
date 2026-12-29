@@ -2573,11 +2573,7 @@
         return canonicalBitcoinAccount(item.address, item);
       }).filter(Boolean);
     } else if (entry.kind === "leather") {
-      var leatherResponse = await provider.request("getAddresses", {
-        chains: ["bitcoin"],
-        network: "mainnet",
-        allowPolicyAccounts: false
-      });
+      var leatherResponse = await provider.request("getAddresses");
       var leather = unwrapBitcoinProviderResult(leatherResponse, "Leather");
       var leatherRows = leather && Array.isArray(leather.addresses) ? leather.addresses : [];
       var leatherNetwork = leather && (leather.network || leather.bitcoinNetwork || leather.currentNetwork);
@@ -2674,7 +2670,7 @@
     if (!accountSelect) throw new Error("The wallet address selector is unavailable. Reopen the wallet chooser and try again.");
 
     var requestedAddress = accountSelect.value || selectedWalletAddress;
-    var accounts = await connectBitcoinWallet(entry, true);
+    var accounts = await connectBitcoinWallet(entry, entry.kind !== "leather" || !requestedAddress);
     accountSelect.innerHTML = '<option value="">Choose a Bitcoin mainnet address…</option>';
     accounts.forEach(function (account) {
       var option = document.createElement("option");
@@ -3455,7 +3451,16 @@
         entry, connected.address, network.chainNamespace, network.chainReference
       );
       await recordWalletOnlyAgreement(wallet);
-      if (await passiveWalletSessionConnectionStatus(wallet) !== "connected") {
+      var leatherExplicitMatch = entry.family === "bitcoin" && entry.kind === "leather" &&
+        wallet.chainNamespace === "bip122" &&
+        wallet.chainReference === "000000000019d6689c085ae165831e93" &&
+        entry.bitcoinNetwork === "mainnet" &&
+        Array.isArray(entry.bitcoinAccounts) &&
+        entry.bitcoinAccounts.some(function (account) { return account.address === wallet.address; });
+      var postConsentStatus = leatherExplicitMatch
+        ? "connected"
+        : await passiveWalletSessionConnectionStatus(wallet);
+      if (postConsentStatus !== "connected") {
         var changedConnectionError = new Error(
           "The wallet address or network changed before AstroCrown completed the connection. Please connect again using the wallet's current address and network."
         );

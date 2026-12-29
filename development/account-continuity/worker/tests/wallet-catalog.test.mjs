@@ -634,11 +634,11 @@ test("wallet-only agreement writes are capped per originating IP before per-wall
   assert.ok(endpoint.indexOf(ipLimit) < endpoint.indexOf(identityLimit), "the IP ceiling must run before identity buckets are created");
 });
 
-test("Bitcoin Add wallet connection refreshes the provider and verifies its current mainnet address", () => {
+test("Bitcoin connection refreshes providers and retains Leather's explicit address response", () => {
   assert.match(ui, /async function connectBitcoinWallet\(entry, forceRefresh\)/);
   assert.match(ui, /if \(forceRefresh !== true && entry\.bitcoinNetwork === "mainnet" &&\s*Array\.isArray\(entry\.bitcoinAccounts\)\) return entry\.bitcoinAccounts/);
   assert.match(ui, /entry\.bitcoinAccounts = null;[\s\S]*?entry\.bitcoinNetwork = "";/);
-  assert.match(ui, /var accounts = await connectBitcoinWallet\(entry, true\)/);
+  assert.match(ui, /var accounts = await connectBitcoinWallet\(entry, entry\.kind !== "leather" \|\| !requestedAddress\)/);
   assert.match(ui, /entry\.bitcoinNetwork = "mainnet"/);
   assert.match(ui, /entry\.bitcoinNetwork !== "mainnet"/);
   assert.match(ui, /bitcoinNetworkIsMainnet\(connected\.network\)/);
