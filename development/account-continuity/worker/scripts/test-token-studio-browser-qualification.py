@@ -1144,6 +1144,7 @@ def main() -> int:
             # Opening a saved project restores its configured network. Re-select
             # DevNet and repeat the explicit identity check before inspecting again;
             # a previous project's network verification must never carry over.
+            identity_checks_before_project_reopen = rpc_methods.count("getGenesisHash")
             page.locator('input[name="operating-mode"][value="devnet"]').evaluate(
                 "(input) => { input.checked = true; input.dispatchEvent(new Event('change', { bubbles: true })); }"
             )
@@ -1153,12 +1154,13 @@ def main() -> int:
                 current_step = int(page.locator("#guided-flow").get_attribute("data-current-step"))
             verify_button = page.locator("#verify-devnet-button")
             assert not verify_button.is_disabled()
+            assert "No identity check has been run" in page.locator("#devnet-network-status").inner_text()
             verify_button.click()
             page.wait_for_function(
                 "() => document.querySelector('#devnet-network-status')?.dataset.tone === 'success'",
                 timeout=15000,
             )
-            assert rpc_methods.count("getGenesisHash") == 3
+            assert rpc_methods.count("getGenesisHash") == identity_checks_before_project_reopen + 1
             record("After opening the saved project and restoring its network configuration, Token Studio requires a fresh explicit DevNet identity check before another asset inspection.")
 
             # A verified mint may be inspected before a wallet is selected,
