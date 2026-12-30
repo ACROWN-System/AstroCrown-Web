@@ -87,6 +87,9 @@ jobs:
           if missing:
               raise SystemExit(f"Wallet-only account UI is missing required controls: {missing}")
 
+          if 'href="./token-generator/"' in ui:
+              raise SystemExit("The pre-release Account card must not link directly to the unfinished Token Studio workspace.")
+
           if "wallet_requestPermissions" in ui:
               raise SystemExit(
                   "EVM account access must reuse already-authorized eth_accounts and request "
