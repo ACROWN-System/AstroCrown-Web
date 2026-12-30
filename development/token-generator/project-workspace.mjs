@@ -1,4 +1,5 @@
 import { isValidSolanaPublicKey } from "./solana-token-config.mjs";
+import { unlinkTokenStudioAssetsFromProject } from "./asset-workspace.mjs";
 
 const PROJECTS_KEY = "astrocrown.token-studio.projects.v1";
 const MAX_PROJECTS = 25;
@@ -547,6 +548,9 @@ export function deleteTokenStudioProjectIfUnchanged(storage, id, expectedLocalRe
   if (!matchesExpectedProjectRevision(workspace.projects[index], expectedLocalRevision)) {
     throw new Error("This browser project changed while Account synchronization was in progress. It was not deleted.");
   }
+  // A local project is only an organizational pointer; preserve its asset
+  // references while removing links that would otherwise point to a missing project.
+  unlinkTokenStudioAssetsFromProject(storage, id);
   workspace.projects.splice(index, 1);
   writeWorkspace(storage, workspace);
   return true;
@@ -557,6 +561,7 @@ export function deleteTokenStudioProject(storage, id) {
   const workspace = readWorkspace(storage);
   const nextProjects = workspace.projects.filter((project) => project.id !== id);
   if (nextProjects.length === workspace.projects.length) return false;
+  unlinkTokenStudioAssetsFromProject(storage, id);
   workspace.projects = nextProjects;
   writeWorkspace(storage, workspace);
   return true;
