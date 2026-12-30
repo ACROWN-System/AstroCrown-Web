@@ -4850,8 +4850,7 @@
       if (status.authenticated) showCommunicationsPage();
       else clearAccountRoute();
     } else if (window.location.hash === "#token-studio-development") {
-      if (status.authenticated) showTokenStudioDevelopmentPage();
-      else clearAccountRoute();
+      showTokenStudioDevelopmentPage();
     } else {
       // An authenticated visitor returns to Market Discovery. Account Profile
       // is opened deliberately from the Account avatar menu.
