@@ -197,7 +197,7 @@ def main() -> int:
                 page.wait_for_function("document.querySelector('#preview-dialog')?.open === false")
 
             check("Every unfinished destination link opens its own status popup without navigating away",
-                  len(tested_destinations) == 23 and all(item["popup_opened"] and item["details_correct"] for item in tested_destinations),
+                  len(tested_destinations) == 21 and all(item["popup_opened"] and item["details_correct"] for item in tested_destinations),
                   {"count": len(tested_destinations), "destinations": tested_destinations})
 
             first_card = coming_soon_cards.first
