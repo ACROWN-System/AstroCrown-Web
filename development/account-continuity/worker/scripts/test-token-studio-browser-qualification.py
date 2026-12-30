@@ -1141,6 +1141,24 @@ def main() -> int:
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link
             record("Asset references can be linked and unlinked from the active local project without changing the token, invoking RPC, connecting a wallet or requesting a signature.")
 
+            # Opening a saved project restores its configured network. Re-select
+            # DevNet and repeat the explicit identity check before inspecting again;
+            # a previous project's network verification must never carry over.
+            page.locator('input[name="operating-mode"][value="devnet"]').check()
+            current_step = int(page.locator("#guided-flow").get_attribute("data-current-step"))
+            while current_step < 6:
+                page.locator("#guided-next-step").click()
+                current_step = int(page.locator("#guided-flow").get_attribute("data-current-step"))
+            verify_button = page.locator("#verify-devnet-button")
+            assert not verify_button.is_disabled()
+            verify_button.click()
+            page.wait_for_function(
+                "() => document.querySelector('#devnet-network-status')?.dataset.tone === 'success'",
+                timeout=15000,
+            )
+            assert rpc_methods.count("getGenesisHash") == 3
+            record("After opening the saved project and restoring its network configuration, Token Studio requires a fresh explicit DevNet identity check before another asset inspection.")
+
             # A verified mint may be inspected before a wallet is selected,
             # but authority alone does not authorize a management transaction.
             page.locator("#inspect-token-asset").click()
