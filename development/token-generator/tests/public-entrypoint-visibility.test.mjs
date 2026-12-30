@@ -40,6 +40,7 @@ test("the signed-in Account dashboard retains a safe Token Studio development en
   assert.match(accountUi, /data-account-feature="token-studio"/);
   assert.match(accountUi, /href="#token-studio-development"/);
   assert.match(accountUi, /window\.location\.hash === "#token-studio-development"/);
+  assert.match(accountUi, /window\.location\.assign\("\/#token-studio-development"\)/);
   assert.doesNotMatch(accountUi, /href="\.\/token-generator\//);
   assert.match(homeHtml, /id="token-studio-development-page"/);
   assert.match(homeHtml, /Token Studio is in active development/);
