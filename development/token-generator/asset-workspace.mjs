@@ -172,6 +172,24 @@ export function setTokenStudioAssetProject(storage, id, projectId, { now } = {})
   return updated;
 }
 
+/**
+ * Remove only the local project pointer from asset references when that
+ * project is deleted. The public mint reference and its provenance remain.
+ */
+export function unlinkTokenStudioAssetsFromProject(storage, projectId, { now } = {}) {
+  if (typeof projectId !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(projectId)) {
+    throw new Error("The local project association is invalid.");
+  }
+  const assets = readReferences(storage);
+  const linkedCount = assets.filter((item) => item.projectId === projectId).length;
+  if (!linkedCount) return 0;
+  const timestamp = normalizeTimestamp(now);
+  writeReferences(storage, assets.map((item) => item.projectId === projectId
+    ? validateReference({ ...item, projectId: null, updatedAt: timestamp })
+    : item));
+  return linkedCount;
+}
+
 export function deleteTokenStudioAsset(storage, id) {
   const assets = readReferences(storage);
   const next = assets.filter((item) => item.id !== id);
