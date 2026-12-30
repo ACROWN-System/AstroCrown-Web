@@ -1104,6 +1104,81 @@ def main() -> int:
                 public_profile_published=False,
                 profile_fields=["publicHandle", "displayName", "biography", "profileRepresentation"],
             )
+
+            # The pre-release Token Studio card must remain available in the signed-in
+            # Account dashboard but open only the temporary authenticated status page.
+            # Opening that page must not connect a wallet, request a signature, query a
+            # Token Studio API/RPC or reveal unfinished token-creation controls.
+            token_studio_card = page.locator("#account-dashboard-content .account-token-studio-card")
+            assert token_studio_card.count() == 1, (
+                "The authenticated staging Account dashboard must retain its Token Studio card."
+            )
+            assert "In active development" in token_studio_card.inner_text()
+            assert "not yet publicly available" in token_studio_card.inner_text().lower()
+            status_link = token_studio_card.locator('a[href="#token-studio-development"]')
+            assert status_link.count() == 1
+            assert status_link.inner_text() == "View development status"
+            wallet_provider_methods_before_status = list(
+                page.evaluate("window.__astroCrownTestRpcMethods || []")
+            )
+            wallet_signatures_before_status = len(signing_events)
+            feature_requests = []
+            page.on("request", lambda request: feature_requests.append(request.url))
+            request_start = len(feature_requests)
+            status_link.click()
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#token-studio-development-page'); return node && !node.hidden; }",
+                timeout=15000,
+            )
+            assert page.url.endswith("#token-studio-development"), (
+                "The Token Studio Account card did not navigate to its temporary Account status route."
+            )
+            assert page.locator("#token-studio-development-title").inner_text() == "Token Studio"
+            assert "Token Studio is in active development" in page.locator(
+                "#token-studio-development-page"
+            ).inner_text()
+            status_copy = page.locator("#token-studio-development-page").inner_text()
+            assert "Not yet publicly available." in status_copy
+            assert "does not open the unfinished workspace" in status_copy
+            assert page.locator("#token-studio-development-page button").count() == 0, (
+                "The temporary status page must not expose wallet, token-creation or transaction controls."
+            )
+            assert page.locator("#token-studio-development-page a[href='#account']").count() == 1
+            assert page.locator("#account-dashboard").is_hidden()
+            assert page.locator("#account-dialog").is_hidden()
+            assert not page.locator("dialog.account-result-dialog:visible").count()
+            assert len(signing_events) == wallet_signatures_before_status, (
+                "Opening the Token Studio status page unexpectedly requested a wallet signature."
+            )
+            wallet_provider_methods_after_status = list(
+                page.evaluate("window.__astroCrownTestRpcMethods || []")
+            )
+            assert wallet_provider_methods_after_status == wallet_provider_methods_before_status, (
+                "Opening the Token Studio status page unexpectedly called the wallet provider."
+            )
+            status_page_new_requests = feature_requests[request_start:]
+            assert not any(
+                "/api/token-studio/" in url
+                or "/api/token-studio" in url
+                or "solana" in url.lower()
+                or "rpc" in url.lower()
+                for url in status_page_new_requests
+            ), (
+                "Opening the temporary Account status page unexpectedly contacted a Token Studio or blockchain RPC endpoint."
+            )
+            page.locator("#token-studio-development-page a[href='#account']").click()
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
+                timeout=15000,
+            )
+            assert page.locator("#account-dashboard-content .account-token-studio-card").is_visible()
+            record(
+                "The signed-in Account Token Studio card opens the temporary development status page and returns to the dashboard without wallet, signature, Token Studio API or blockchain RPC activity",
+                status_route="authenticated Account SPA route",
+                wallet_signatures=0,
+                token_studio_rpc_requests=0,
+            )
+
             account_trigger.click()
             account_menu.wait_for(state="visible", timeout=10000)
 
