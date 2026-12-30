@@ -157,6 +157,8 @@ test("transaction status is terminal only after finalized success or failure", (
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: "" }), "unknown");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: false }), "unknown");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: [] }), "unknown");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: {} }), "unknown");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: { one: "error", two: "unexpected" } }), "unknown");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: null, confirmations: null, err: null }), "finalized");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: null, confirmations: 0, err: null }), "unknown");
 });
