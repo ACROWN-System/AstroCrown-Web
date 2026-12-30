@@ -151,6 +151,11 @@ test("transaction status is terminal only after finalized success or failure", (
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "confirmed", err: { InstructionError: [0, "Custom"] } }), "pending");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: { InstructionError: [0, "Custom"] } }), "failed");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: null }), "finalized");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized" }), "unknown");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: undefined }), "unknown");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: "malformed" }), "unknown");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: [] }), "unknown");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: null, err: null }), "unknown");
 });
 
 test("Metaplex selects FungibleAsset for zero decimals and Fungible for fractional tokens", () => {
@@ -293,6 +298,35 @@ test("execution requires recovery persistence and a live authorization callback 
     executeSolanaDevnetTokenCreation({ status: "prepared" }, { isAuthorized() { return true; } }),
     /recovery-record callback and a live authorization guard/
   );
+});
+
+test("read-only creation recovery keeps a malformed finalized status unknown", async () => {
+  let fetchMintCalled = false;
+  const record = {
+    version: 1,
+    network: "solana-devnet",
+    signature: "1".repeat(64),
+    mintAddress: "11111111111111111111111111111111",
+    lastValidBlockHeight: "123456",
+    expected: {
+      walletAddress: "11111111111111111111111111111111",
+      config: validConfig()
+    }
+  };
+  const result = await inspectSolanaDevnetSubmission(record, {
+    verifyEndpoint: async () => ({ verified: true, genesisHash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG" }),
+    createClientImpl: () => ({ rpc: {
+      getSignatureStatuses() {
+        return { async send() { return { value: [{ confirmationStatus: "finalized" }] }; } };
+      }
+    } }),
+    fetchMintImpl: async () => {
+      fetchMintCalled = true;
+      throw new Error("malformed status must not reach successful readback");
+    }
+  });
+  assert.equal(result.status, "unknown");
+  assert.equal(fetchMintCalled, false);
 });
 
 test("read-only recovery rejects malformed signatures, mint addresses and expiry before network access", async () => {
