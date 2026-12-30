@@ -70,9 +70,9 @@ These are source-level behaviors with deterministic unit/flow tests, including a
 
 ## 6. Account dashboard boundary
 
-The Account dashboard card is an entry point, not a second Token Studio workspace. It may show a small, read-only capability summary or aggregate project count after a qualified Token Studio status source exists. It must not expose project names, token settings, source/instruction previews, transaction history or other detailed project data. The dashboard must not become the source of truth for Token Studio projects.
+The Account dashboard card is an entry point, not a second Token Studio workspace. During pre-release development it links to a temporary authenticated Account status page explaining that Token Studio is in active development; it does not link directly to the unfinished creation workspace. After release it may show a small, read-only capability summary or aggregate project count after a qualified Token Studio status source exists. It must not expose project names, token settings, source/instruction previews, transaction history or other detailed project data. The dashboard must not become the source of truth for Token Studio projects.
 
-The dashboard entry card accurately explains that current drafts are browser-local and Account synchronization is not yet enabled. Do not claim that cross-device continuity exists until the authenticated storage API, migration and browser qualification are complete.
+The pre-release dashboard card identifies Token Studio as in active development and links to the temporary authenticated status page. That page distinguishes current source implementation from operational availability. Do not claim that cross-device continuity exists until the authenticated storage API, migration and browser qualification are complete.
 
 ## 7. Remaining qualification before activation
 
