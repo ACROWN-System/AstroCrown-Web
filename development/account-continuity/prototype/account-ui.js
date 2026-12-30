@@ -3858,6 +3858,10 @@
   }
 
   async function showTokenStudioDevelopmentPage() {
+    if (!tokenStudioDevelopmentPage) {
+      window.location.assign("/#token-studio-development");
+      return;
+    }
     var status = await refreshStatus();
     if (!status.authenticated) {
       clearAccountRoute();
