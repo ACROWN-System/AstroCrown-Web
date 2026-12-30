@@ -335,6 +335,8 @@
     .discovery-card:before { content:""; position:absolute; width:120px; height:120px; top:-67px; right:-48px; border-radius:50%; border:1px solid var(--tile-glow,rgba(255,215,0,.12)); box-shadow:0 0 0 18px rgba(255,255,255,.008),0 0 0 36px rgba(255,255,255,.006); pointer-events:none; }
     .discovery-card:hover { transform:translateY(-3px); border-color:var(--tile-glow,rgba(255,215,0,.36)); background:linear-gradient(145deg,rgba(18,38,63,.98),rgba(7,16,29,.97)); }
     .discovery-card:active { transform:translateY(-1px) scale(.997); }
+    .discovery-card-disabled { cursor:default; }
+    .discovery-card-disabled:hover,.discovery-card-disabled:active { transform:none; border-color:var(--line); background:linear-gradient(145deg,rgba(13,29,50,.94),rgba(7,16,29,.96)); }
     .tile-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
     .tile-symbol { width:38px; height:38px; display:grid; place-items:center; flex:0 0 38px; border:1px solid var(--tile-border,rgba(255,215,0,.22)); border-radius:11px; color:var(--tile-color,#ffe58b); background:var(--tile-bg,rgba(255,215,0,.07)); font-size:18px; font-weight:700; }
     .tile-arrow { color:#657991; font-size:16px; }
@@ -1075,12 +1077,12 @@
           <span class="tile-copy">A future comparison layer for routes, indicative prices, fees and execution conditions.</span>
           <span class="tile-foot"><span>Execution layer</span><span class="tile-status">Not yet available</span></span>
         </a>
-        <a class="discovery-card" href="./token-generator/">
-          <span class="tile-top"><span class="tile-symbol">✳</span><span class="tile-arrow">↗</span></span>
+        <article class="discovery-card discovery-card-disabled" aria-label="Token Studio — under development">
+          <span class="tile-top"><span class="tile-symbol">✳</span></span>
           <span class="tile-title">Token Studio</span>
-          <span class="tile-copy">Configure Solana tokens, create test tokens on DevNet and simulate liquidity locally. Mainnet issuance remains locked.</span>
-          <span class="tile-foot"><span>Creation tools</span><span class="tile-status">Public DevNet beta</span></span>
-        </a>
+          <span class="tile-copy">Token creation and management features are being developed and are not yet available to the public.</span>
+          <span class="tile-foot"><span>Creation tools</span><span class="tile-status">Under development</span></span>
+        </article>
         <a class="discovery-card" href="./coming-soon.html?destination=Website%20Studio&amp;route=%2Fwebsite-studio%2F">
           <span class="tile-top"><span class="tile-symbol">▤</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Website Studio</span>
