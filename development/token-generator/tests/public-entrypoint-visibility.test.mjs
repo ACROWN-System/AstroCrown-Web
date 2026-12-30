@@ -35,8 +35,16 @@ test("Market Discovery and Token Studio expose the same shared navigation entrie
   assert.doesNotMatch(tokenHeader, /Token Studio|token-generator\/|studio-menu/i);
 });
 
-test("the ordinary Account dashboard has no premature Token Studio card", () => {
-  assert.doesNotMatch(accountUi, /Token Studio|token-studio|token-generator/i);
+test("the signed-in Account dashboard retains a safe Token Studio development entry", () => {
+  assert.match(accountUi, /account-token-studio-card/);
+  assert.match(accountUi, /data-account-feature="token-studio"/);
+  assert.match(accountUi, /href="#token-studio-development"/);
+  assert.match(accountUi, /window\.location\.hash === "#token-studio-development"/);
+  assert.doesNotMatch(accountUi, /href="\.\/token-generator\//);
+  assert.match(homeHtml, /id="token-studio-development-page"/);
+  assert.match(homeHtml, /Token Studio is in active development/);
+  assert.match(homeHtml, /Not yet publicly available/);
+  assert.match(homeHtml, /href="#account">Return to User dashboard<\/a>/);
   assert.match(homeHtml, /id="account-dashboard-content"/);
   assert.match(tokenStudioHtml, /id="account-dashboard-content"/);
 });
