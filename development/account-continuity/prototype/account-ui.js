@@ -19,6 +19,7 @@
   var communicationsButton = document.getElementById("open-communications");
   var communicationsBadge = document.getElementById("communications-unread-count");
   var communicationsPage = document.getElementById("communications-page");
+  var tokenStudioDevelopmentPage = document.getElementById("token-studio-development-page");
   var communicationsContent = document.getElementById("communications-content");
   var communicationsState = { items: [], unreadCounts: { alerts: 0, messages: 0 }, nextCursor: null };
   var activeCommunicationsSection = "alerts";
@@ -3684,7 +3685,7 @@
       '<div class="account-dashboard-grid">' +
         '<section class="account-dashboard-card account-communications-card"><h2>Alerts &amp; Messages</h2><p class="account-dashboard-status">Not enabled in this staging release</p><p>Private account communications are not part of this qualification. No email or SMS delivery is configured and no messages are sent.</p></section>' +
         '<section class="account-dashboard-card account-user-services-card"><h2>AstroCrown services</h2><p class="account-dashboard-value">Shared member workspace</p><p>Regular users and administrators use the same user-facing AstroCrown services here. Personal activity is associated with this account.</p><p>Payments and other asset-moving workflows are not enabled in this staging environment.</p></section>' +
-        (browserPreviewMode ? "" : '<section class="account-dashboard-card account-token-studio-card" data-account-feature="token-studio"><h2>Token Studio</h2><span class="account-dashboard-status">DevNet test issuance · staging qualification pending</span><p>Configure token projects and review the implemented Solana DevNet creation workflow. Live staging qualification is still pending.</p><p>Project drafts are currently stored in this browser. Account synchronization and cross-device continuity are not yet enabled.</p><p>Mainnet asset inspection remains provider-gated and is not yet operational. Mainnet and Testnet issuance are unavailable.</p><a href="./token-generator/">Open Token Studio</a></section>') +
+        (browserPreviewMode ? "" : '<section class="account-dashboard-card account-token-studio-card" data-account-feature="token-studio"><h2>Token Studio</h2><span class="account-dashboard-status">In active development · not yet publicly available</span><p>We are building a guided token lifecycle workspace for creation, project continuity, asset management and safer wallet-authorized operations.</p><p>This dashboard entry currently opens a temporary development-status page. It does not open token creation or request wallet access.</p><a href="#token-studio-development">View development status</a></section>') +
         '<section class="account-dashboard-card account-profile-card"><h2>Profile &amp; identity</h2><p class="account-dashboard-value">' + escapeHtml(accountState.displayName || accountState.publicHandle && ("@" + accountState.publicHandle) || "Profile not configured") + '</p><p>Manage your display name, optional public handle, biography and avatar in private Settings. Saving these details does not publish a public profile.</p><button class="account-secondary" type="button" id="open-account-settings">Manage Profile &amp; identity</button></section>' +
         '<section class="account-dashboard-card account-primary-wallet-card"><h2>Primary identity wallet</h2><span class="account-dashboard-status">Immutable · Sole account owner</span>' +
           '<p class="account-dashboard-value">' + (primaryAddress ? escapeHtml(primaryAddress) : "Wallet address unavailable") + '</p>' +
@@ -3802,6 +3803,7 @@
     dashboard.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
     if (settingsPage) settingsPage.hidden = false;
     renderAccountSettings();
     var settingsTitle = document.getElementById("account-settings-title");
@@ -3810,6 +3812,7 @@
 
   function showHomepage() {
     dashboard.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
@@ -3844,6 +3847,7 @@
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
     dashboard.hidden = false;
     renderAccountDashboard();
     discoverAdditionalWalletProviders().catch(function () {
@@ -3851,6 +3855,28 @@
     });
     var dashboardTitle = document.getElementById("account-dashboard-title");
     if (dashboardTitle) dashboardTitle.focus();
+  }
+
+  async function showTokenStudioDevelopmentPage() {
+    var status = await refreshStatus();
+    if (!status.authenticated) {
+      clearAccountRoute();
+      mode = "signin";
+      render();
+      if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
+      else dialog.setAttribute("open", "open");
+      var first = content.querySelector("input, button");
+      if (first) first.focus();
+      return;
+    }
+    mainContent.hidden = true;
+    dashboard.hidden = true;
+    if (settingsPage) settingsPage.hidden = true;
+    if (adminDashboard) adminDashboard.hidden = true;
+    if (communicationsPage) communicationsPage.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = false;
+    var title = document.getElementById("token-studio-development-title");
+    if (title) title.focus();
   }
 
   function navigateToAccount() {
@@ -3930,6 +3956,7 @@
     dashboard.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
     if (communicationsPage) communicationsPage.hidden = false;
     activeCommunicationsSection = "alerts";
     try {
@@ -4080,6 +4107,7 @@
       dashboard.hidden = true;
       if (settingsPage) settingsPage.hidden = true;
       if (communicationsPage) communicationsPage.hidden = true;
+      if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
       adminDashboard.hidden = false;
       renderAdminDashboard(verified, walletOptions);
       var adminTitle = document.getElementById("admin-dashboard-title");
@@ -4099,6 +4127,8 @@
       await showAccountSettingsPage();
     } else if (window.location.hash === "#communications") {
       await showCommunicationsPage();
+    } else if (window.location.hash === "#token-studio-development") {
+      await showTokenStudioDevelopmentPage();
     } else if (window.location.hash === "#admin") {
       await showAdminDashboard();
     } else {
@@ -4814,6 +4844,9 @@
       else clearAccountRoute();
     } else if (window.location.hash === "#communications") {
       if (status.authenticated) showCommunicationsPage();
+      else clearAccountRoute();
+    } else if (window.location.hash === "#token-studio-development") {
+      if (status.authenticated) showTokenStudioDevelopmentPage();
       else clearAccountRoute();
     } else {
       // An authenticated visitor returns to Market Discovery. Account Profile
