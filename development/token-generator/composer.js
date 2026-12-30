@@ -2106,9 +2106,14 @@ function renderSavedTokenAssets() {
       ? "Solana Mainnet Beta"
       : "Solana DevNet";
     const originLabel = asset.origin === "created-here" ? "Local creation marker" : "External token";
-    const linkedProject = asset.projectId
-      ? getTokenStudioProject(window.localStorage, asset.projectId)
-      : null;
+    let linkedProject = null;
+    if (asset.projectId) {
+      try {
+        linkedProject = getTokenStudioProject(window.localStorage, asset.projectId);
+      } catch {
+        linkedProject = null;
+      }
+    }
     const projectLabel = asset.projectId
       ? " · Project: " + (linkedProject ? linkedProject.name : "missing local project")
       : "";
@@ -2792,6 +2797,7 @@ function saveInspectedTokenAsset() {
     });
     renderSavedTokenAssets();
     savedTokenAssetsSelect.value = saved.id;
+    updateTokenAssetProjectControls();
     openTokenAssetButton.disabled = false;
     deleteTokenAssetButton.disabled = false;
     assetInspectionStatus.dataset.tone = "success";
@@ -2820,6 +2826,7 @@ function linkSelectedTokenAssetToProject() {
     setTokenStudioAssetProject(window.localStorage, asset.id, project.id);
     renderSavedTokenAssets();
     savedTokenAssetsSelect.value = asset.id;
+    updateTokenAssetProjectControls();
     assetInspectionStatus.dataset.tone = "success";
     assetInspectionStatus.textContent = "Linked this Asset Workspace reference to “" + project.name + "”. This is a local organizational link only; it does not establish ownership, wallet control or management authority. No token or chain data changed.";
   } catch (error) {
@@ -2836,6 +2843,7 @@ function unlinkSelectedTokenAssetFromProject() {
     setTokenStudioAssetProject(window.localStorage, asset.id, null);
     renderSavedTokenAssets();
     savedTokenAssetsSelect.value = asset.id;
+    updateTokenAssetProjectControls();
     assetInspectionStatus.dataset.tone = "success";
     assetInspectionStatus.textContent = "Removed the local project association. The Asset Workspace reference remains saved; no ownership, wallet authority or on-chain state changed.";
   } catch (error) {
