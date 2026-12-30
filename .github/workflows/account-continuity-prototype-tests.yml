@@ -61,7 +61,7 @@ jobs:
               "Live staging qualification is still pending",
               "Project drafts are currently stored in this browser",
               "Account synchronization and cross-device continuity are not yet enabled",
-              'href="./token-generator/"',
+              'href="#token-studio-development"',
               "Mainnet asset inspection remains provider-gated",
               "Connect your wallet",
               "Connected wallets",
