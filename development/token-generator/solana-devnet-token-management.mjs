@@ -599,7 +599,7 @@ export async function inspectSolanaDevnetAdditionalMintSubmission(record, {
     const classification = classifySolanaSignatureStatus(status);
     if (classification === "failed") return { status: "failed", signature: record.signature, mintAddress: record.mintAddress };
     if (classification === "pending") return { status: "pending", signature: record.signature, mintAddress: record.mintAddress };
-    if (classification === "unknown" && status) return { status: "unknown", signature: record.signature, mintAddress: record.mintAddress };
+    if (classification === "unknown" && status !== null && status !== undefined) return { status: "unknown", signature: record.signature, mintAddress: record.mintAddress };
     if (!status) {
       // Blockhash expiry plus missing RPC history does not prove non-landing.
       // The transaction may have landed before this RPC pruned its history.
