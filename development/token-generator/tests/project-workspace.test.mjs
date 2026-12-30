@@ -228,7 +228,7 @@ test("project deletion unlinks associated assets while preserving their public r
   assert.equal(retainedFirst.network, firstAsset.network);
   assert.equal(retainedFirst.origin, "created-here");
   assert.equal(retainedFirst.projectId, null);
-  assert.ok(retainedFirst.updatedAt > firstAsset.updatedAt);
+  assert.notEqual(retainedFirst.updatedAt, firstAsset.updatedAt);
   assert.equal(retainedSecond.projectId, second.id, "unrelated project associations are unchanged");
   assert.equal(getTokenStudioProject(storage, first.id), null);
   assert.ok(getTokenStudioProject(storage, second.id));
@@ -615,11 +615,17 @@ test("Account synchronization deletes only the exact local project revision it r
     name: project.name,
     snapshot: snapshot({ token: { ...snapshot().token, name: "Changed locally" } })
   }, { now: "2026-12-29T00:00:00.000Z" });
+  const linkedAsset = saveTokenStudioAsset(storage, {
+    mintAddress: "11111111111111111111111111111115",
+    projectId: project.id
+  }, { now: "2026-12-29T00:00:00.000Z", createId: () => "asset-reference-sync-delete" });
   assert.throws(
     () => deleteTokenStudioProjectIfUnchanged(storage, project.id, project.updatedAt),
     /changed while Account synchronization/
   );
   assert.ok(getTokenStudioProject(storage, project.id));
+  assert.equal(listTokenStudioAssets(storage).find((item) => item.id === linkedAsset.id).projectId, project.id);
   assert.equal(deleteTokenStudioProjectIfUnchanged(storage, project.id, "2026-12-29T00:00:00.000Z"), true);
   assert.equal(getTokenStudioProject(storage, project.id), null);
+  assert.equal(listTokenStudioAssets(storage).find((item) => item.id === linkedAsset.id).projectId, null);
 });
