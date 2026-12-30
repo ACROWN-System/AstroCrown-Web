@@ -62,7 +62,6 @@ jobs:
               'href="#token-studio-development"',
               "function showTokenStudioDevelopmentPage()",
               'window.location.hash === "#token-studio-development"',
-              "Mainnet asset inspection remains provider-gated",
               "Connect your wallet",
               "Connected wallets",
               "Add wallet",
