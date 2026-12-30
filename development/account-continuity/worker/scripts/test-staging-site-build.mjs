@@ -97,6 +97,7 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   const noticeCss = await readPublic("page-status-notice.css");
   const noticeJs = await readPublic("page-status-notice.js");
   const walletConnectionTerms = await readPublic("account-continuity/prototype/wallet-connection-terms.html");
+  const accountUi = await readPublic("account-continuity/prototype/account-ui.js");
   const accountTerms = await readPublic("account-continuity/prototype/terms-of-use.html");
   const privacyPolicy = await readPublic("account-continuity/prototype/privacy-policy.html");
   assert.match(walletConnectionTerms, /Wallet Connection Terms &amp; Conditions/);
@@ -124,10 +125,15 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /"deploymentVersion":"STAGING_CANDIDATE:[A-Za-z0-9._-]+"/);
   assert.match(homepage, /data-page-status-dialog/);
   assert.match(homepage, /data-page-status-actions/);
-  assert.equal((homepage.match(/coming-soon\.html\?destination=/g) || []).length, 23);
-  assert.equal((homepage.match(/href="\.\/token-generator\/"/g) || []).length, 3, "desktop, mobile and feature-card navigation must open Token Studio directly");
-  assert.match(homepage, /Public DevNet beta/);
-  assert.match(homepage, /Mainnet issuance remains locked/);
+  assert.equal((homepage.match(/coming-soon\.html\?destination=/g) || []).length, 21);
+  assert.equal((homepage.match(/href="\.\/token-generator\/"/g) || []).length, 0, "public homepage navigation must not link directly to Token Studio");
+  assert.match(homepage, /discovery-card-disabled/);
+  assert.match(homepage, /<span class="tile-status">Under development<\/span>/);
+  assert.match(homepage, /id="token-studio-development-page"/);
+  assert.match(homepage, /Token Studio is in active development/);
+  assert.match(accountUi, /data-account-feature="token-studio"/);
+  assert.match(accountUi, /href="#token-studio-development"/);
+  assert.doesNotMatch(accountUi, /href="\.\/token-generator\/"/);
   assert.equal((homepage.match(/class="discovery-card"/g) || []).length, 13);
   assert.match(homepage, /href="\.\/coming-soon\.html\?destination=Website%20Studio&amp;route=%2Fwebsite-studio%2F"/);
   assert.match(homepage, /<span class="tile-title">Website Studio<\/span>/);
