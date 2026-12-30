@@ -150,12 +150,15 @@ test("transaction status is terminal only after finalized success or failure", (
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "processed", err: null }), "pending");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "confirmed", err: { InstructionError: [0, "Custom"] } }), "pending");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: { InstructionError: [0, "Custom"] } }), "failed");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: "BlockhashNotFound" }), "failed");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: null }), "finalized");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized" }), "unknown");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: undefined }), "unknown");
-  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: "malformed" }), "unknown");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: "" }), "unknown");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: false }), "unknown");
   assert.equal(classifySolanaSignatureStatus({ confirmationStatus: "finalized", err: [] }), "unknown");
-  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: null, err: null }), "unknown");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: null, confirmations: null, err: null }), "finalized");
+  assert.equal(classifySolanaSignatureStatus({ confirmationStatus: null, confirmations: 0, err: null }), "unknown");
 });
 
 test("Metaplex selects FungibleAsset for zero decimals and Fungible for fractional tokens", () => {
