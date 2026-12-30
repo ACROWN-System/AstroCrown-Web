@@ -83,9 +83,12 @@ export function hasSufficientDevnetBalance(balanceLamports, requiredLamports) {
 }
 
 export function classifySolanaSignatureStatus(status) {
-  if (!status) return "unknown";
-  if (status.confirmationStatus !== "finalized") return "pending";
-  return status.err ? "failed" : "finalized";
+  if (!status || typeof status !== "object" || Array.isArray(status)) return "unknown";
+  if (status.confirmationStatus === "processed" || status.confirmationStatus === "confirmed") return "pending";
+  if (status.confirmationStatus !== "finalized") return "unknown";
+  if (status.err === null) return "finalized";
+  if (status.err && typeof status.err === "object" && !Array.isArray(status.err)) return "failed";
+  return "unknown";
 }
 
 /**
@@ -564,6 +567,14 @@ export async function inspectSolanaDevnetSubmission(record, {
         mintAddress,
         confirmationStatus: status.confirmationStatus ?? "unknown",
         transactionError: status.err ?? null
+      };
+    }
+    if (classification === "unknown" && status) {
+      return {
+        status: "unknown",
+        signature,
+        mintAddress,
+        confirmationStatus: status.confirmationStatus ?? "unknown"
       };
     }
     const [mintAccount, metadataAddress] = await Promise.all([
