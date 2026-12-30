@@ -61,6 +61,7 @@ jobs:
               "This dashboard entry currently opens a temporary development-status page",
               'href="#token-studio-development"',
               "function showTokenStudioDevelopmentPage()",
+              'window.location.assign("/#token-studio-development")',
               'window.location.hash === "#token-studio-development"',
               "Connect your wallet",
               "Connected wallets",
