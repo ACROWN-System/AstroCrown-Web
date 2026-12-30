@@ -569,7 +569,7 @@ export async function inspectSolanaDevnetSubmission(record, {
         transactionError: status.err ?? null
       };
     }
-    if (classification === "unknown" && status) {
+    if (classification === "unknown" && status !== null && status !== undefined) {
       return {
         status: "unknown",
         signature,
