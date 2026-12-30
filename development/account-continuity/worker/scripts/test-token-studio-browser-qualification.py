@@ -1086,6 +1086,35 @@ def main() -> int:
             assert "getAccountInfo" in rpc_methods
             record("Saved asset references store only the public mint address; loading one does not trigger RPC or reuse cached chain values.")
 
+            # Asset references can be organized under an existing local project.
+            # This is a browser-local pointer only and cannot grant ownership,
+            # signing authority or trigger blockchain activity.
+            page.locator("#project-workspace").evaluate("(element) => { element.open = true; }")
+            page.locator("#saved-projects").select_option(first_project_id)
+            page.locator("#open-project-button").click()
+            linked_project_name = page.locator("#project-name").input_value()
+            assert linked_project_name == "Browser qualification project"
+            assert not page.locator("#link-token-asset-project").is_disabled()
+            rpc_calls_before_project_link = len(rpc_methods)
+            connect_calls_before_project_link = page.evaluate("window.__tokenStudioWalletCalls.connect")
+            signature_calls_before_project_link = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
+            page.locator("#link-token-asset-project").click()
+            assert "Linked this Asset Workspace reference" in page.locator("#asset-inspection-status").inner_text()
+            assert "does not establish ownership" in page.locator("#asset-inspection-status").inner_text()
+            assert "Project: " + linked_project_name in page.locator("#saved-token-assets option:checked").inner_text()
+            assert page.locator("#link-token-asset-project").is_disabled()
+            assert not page.locator("#unlink-token-asset-project").is_disabled()
+            assert len(rpc_methods) == rpc_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link
+            page.locator("#unlink-token-asset-project").click()
+            assert "Removed the local project association" in page.locator("#asset-inspection-status").inner_text()
+            assert "Project: " not in page.locator("#saved-token-assets option:checked").inner_text()
+            assert len(rpc_methods) == rpc_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link
+            record("Asset references can be linked and unlinked from the active local project without changing the token, invoking RPC, connecting a wallet or requesting a signature.")
+
             # A verified mint may be inspected before a wallet is selected,
             # but authority alone does not authorize a management transaction.
             page.locator("#inspect-token-asset").click()
