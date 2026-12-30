@@ -332,6 +332,35 @@ test("read-only creation recovery keeps a malformed finalized status unknown", a
   assert.equal(fetchMintCalled, false);
 });
 
+test("read-only creation recovery rejects malformed signature-status response envelopes", async () => {
+  const record = {
+    version: 1,
+    network: "solana-devnet",
+    signature: "1".repeat(64),
+    mintAddress: "11111111111111111111111111111111",
+    lastValidBlockHeight: "123456",
+    expected: {
+      walletAddress: "11111111111111111111111111111111",
+      config: validConfig()
+    }
+  };
+  for (const malformedResponse of [{}, { value: [] }, { value: [undefined] }]) {
+    let blockHeightCalled = false;
+    const result = await inspectSolanaDevnetSubmission(record, {
+      verifyEndpoint: async () => ({ verified: true, genesisHash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG" }),
+      createClientImpl: () => ({ rpc: {
+        getSignatureStatuses() { return { async send() { return malformedResponse; } }; },
+        getBlockHeight() {
+          blockHeightCalled = true;
+          throw new Error("malformed status data must not be treated as a missing signature");
+        }
+      } })
+    });
+    assert.equal(result.status, "unknown");
+    assert.equal(blockHeightCalled, false);
+  }
+});
+
 test("read-only recovery rejects malformed signatures, mint addresses and expiry before network access", async () => {
   const base = {
     version: 1,
