@@ -436,6 +436,12 @@ def main() -> int:
             assert header.is_visible()
             assert page.locator("#header-mode").is_visible()
 
+            page.locator("#project-workspace").evaluate("(element) => { element.open = true; }")
+            assert "Open or save a local project" in page.locator("#project-linked-assets-note").inner_text()
+            assert page.locator("#project-linked-assets-list .project-linked-asset").count() == 0
+            page.locator("#project-workspace").evaluate("(element) => { element.open = false; }")
+            record("The Project Workspace shows an explicit empty state when no local project is open and does not invent linked asset references.")
+
             markets_trigger = page.locator('[data-menu="markets-menu"]')
             markets_panel = page.locator("#markets-menu")
             markets_trigger.click()
