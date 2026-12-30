@@ -1104,6 +1104,23 @@ def main() -> int:
             assert "Project: " + linked_project_name in page.locator("#saved-token-assets option:checked").inner_text()
             assert page.locator("#link-token-asset-project").is_disabled()
             assert not page.locator("#unlink-token-asset-project").is_disabled()
+
+            # Moving a local reference to another active project is a separate
+            # confirmed organization action; it still must not touch chain state.
+            page.locator("#saved-projects").select_option(duplicate_project_id)
+            page.locator("#open-project-button").click()
+            moved_project_name = page.locator("#project-name").input_value()
+            assert moved_project_name == "Browser qualification project copy"
+            assert page.locator("#link-token-asset-project").inner_text() == "Move to active project"
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.locator("#link-token-asset-project").click()
+            assert "Linked this Asset Workspace reference" in page.locator("#asset-inspection-status").inner_text()
+            assert moved_project_name in page.locator("#asset-inspection-status").inner_text()
+            assert "Project: " + moved_project_name in page.locator("#saved-token-assets option:checked").inner_text()
+            assert len(rpc_methods) == rpc_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link
+
             with page.expect_download() as asset_archive_download:
                 page.locator("#export-token-assets").click()
             asset_archive_path = asset_archive_download.value.path()
