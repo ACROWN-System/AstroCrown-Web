@@ -48,7 +48,7 @@ test("rejects invalid addresses and unsupported networks without modifying stora
   const storage = new MemoryStorage();
   assert.throws(() => saveTokenStudioAsset(storage, { mintAddress: "not-a-mint" }), /valid Classic SPL mint/);
   assert.throws(() => saveTokenStudioAsset(storage, { mintAddress: MINT_A, network: "solana-testnet" }), /valid Classic SPL mint/);
-  assert.throws(() => saveTokenStudioAsset(storage, { mintAddress: MINT_A, origin: "claimed-created-here" }), /invalid or uses an unsupported network/);
+  assert.throws(() => saveTokenStudioAsset(storage, { mintAddress: MINT_A, origin: "claimed-created-here" }), /provenance marker is invalid/);
   assert.equal(storage.raw(TOKEN_STUDIO_ASSETS_STORAGE_KEY), null);
 });
 
