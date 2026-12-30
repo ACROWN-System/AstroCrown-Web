@@ -70,8 +70,10 @@ assert.match(homepage, /illustrative sample values|illustrative asset data|illus
 assert.doesNotMatch(homepage, /name="astro-account-runtime"|name="astro-supporter-runtime"/i);
 assert.equal((homepage.match(/coming-soon\.html\?destination=/g) || []).length, 21);
 assert.equal((homepage.match(/href="\.\/token-generator\/"/g) || []).length, 0);
-assert.match(homepage, /discovery-card-disabled/);
+assert.doesNotMatch(homepage, /data-menu="studio-menu"|Open Token Studio/i);
+assert.match(homepage, /<article class="discovery-card discovery-card-disabled"[^>]*aria-label="Token Studio — under development">/);
 assert.match(homepage, /<span class="tile-status">Under development<\/span>/);
+assert.doesNotMatch(homepage.match(/<article class="discovery-card discovery-card-disabled"[\s\S]*?<\/article>/)?.[0] || "", /<a\b|<button\b/);
 assert.doesNotMatch(homepage, /<button[^>]*data-menu="studio-menu"|<a[^>]*token-generator/i);
 assert.doesNotMatch(homepage, /page-unavailable\.html/);
 assert.doesNotMatch(homepage, /TEST NETWORKS ONLY/);
