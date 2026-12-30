@@ -11,8 +11,8 @@ Create a separate **Token Studio Development Workbench** so the operator can ins
 ## Public navigation and release gate
 
 - Reuse the canonical AstroCrown shared header presentation and interaction behavior used by the Market Discovery homepage.
-- Until Token Studio passes its applicable operational public-release gates and public deployment is explicitly authorized, do not expose a Token Studio menu, dropdown item, mobile-menu entry, public CTA or Account dashboard card.
-- Keep the ordinary Account dashboard free of a Token Studio card during development. The card is a post-release requirement, not a development shortcut.
+- Until Token Studio passes its applicable operational public-release gates and public deployment is explicitly authorized, do not expose a Token Studio menu, dropdown item or direct CTA in the Market Discovery public header/navigation. The homepage may retain a non-interactive informational tile labelled Under development.
+- Keep the Token Studio card in the authenticated Account User dashboard as a development entry point. Before release it must link only to the temporary signed-in Account status page, never directly to the unfinished Token Studio workspace. After release, the same card may point to the operational workspace.
 - Do not use an unlisted URL as a security boundary. A direct staging route is acceptable only after a server-enforced development-access check is qualified.
 - Exclude the workbench from production publication. Never add it to a broad static-site copy rule or public build allowlist.
 
@@ -54,8 +54,9 @@ Prioritize a responsive operator layout rather than introducing another elaborat
 ## Initial acceptance checks
 
 - The workbench is unavailable without the staging-only server authorization check and is absent from production output.
-- Desktop and mobile public navigation contain no Token Studio product entry while the release gate is closed.
-- The ordinary Account dashboard contains no Token Studio card while the release gate is closed.
+- Desktop and mobile Market Discovery header navigation contain no Token Studio product link while the release gate is closed.
+- The authenticated Account dashboard retains a Token Studio card that links to the temporary Account status page, not the unfinished creation workspace.
+- The temporary Account destination requires the existing authenticated Account route and contains no wallet or transaction action.
 - Shared header presentation and navigation behavior remain consistent with Market Discovery.
 - Opening the workbench causes no wallet prompt, signature, transaction, payment or external provider charge.
 - The operator can explicitly connect an existing wallet, inspect multiple exposed accounts and distinguish wallet addresses from token accounts.
