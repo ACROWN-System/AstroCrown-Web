@@ -91,7 +91,9 @@ The default guided flow covers:
 
 ## 5. Shared Account and wallet-role contract
 
-- [ ] The AstroCrown Account dashboard provides a Token Studio card that opens the workspace and displays selected useful live Token Studio information; it uses the canonical Account connection and feature access where needed.
+- [ ] **Pre-release visibility gate:** until Token Studio has passed its applicable public operational-readiness gates and public deployment is explicitly authorized, no Token Studio product link, menu item, direct CTA or dashboard card is exposed in the shared desktop/mobile header or the ordinary AstroCrown Account dashboard. Internal development access is separate and must not be surfaced through public navigation.
+- [ ] **Post-release Account entry:** only after the pre-release visibility gate is lifted, the AstroCrown Account dashboard may provide a Token Studio card that opens the operational workspace and displays selected useful live Token Studio information; it must use the canonical Account connection and feature access where needed.
+- [ ] Token Studio uses the same canonical shared header presentation and navigation behavior as the AstroCrown Market Discovery homepage. The header must not acquire a separate Token Studio-only navigation model.
 
 - [ ] Token Studio reuses the canonical AstroCrown Account and Wallet session; it does not build a parallel wallet-permission or account-identity system.
 - [ ] The immutable Account owner identity, linked wallets, currently live authorized provider accounts and operation-specific selected signer are distinct concepts in code and UI.
