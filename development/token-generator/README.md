@@ -234,6 +234,7 @@ External DEX integration remains a separate feature and must independently verif
 ## Transaction safety and recovery
 
 - The issuance adapter has one fixed DevNet RPC URL and re-verifies the DevNet genesis hash before signing and again before read-only recovery.
+- Finalized signature status is accepted only when the RPC explicitly reports finalized confirmation with a null transaction error. Missing, malformed or unrecognized status data remains unknown; recovery never interprets it as success or proof of failure.
 - It rejects non-DevNet configuration, unsupported wallet transaction versions, oversized transactions, missing fee quotes and expired blockhashes.
 - The exact public signature, mint address, blockhash expiry and intended public token configuration are written to same-origin browser `localStorage` immediately after signing and before RPC submission. The record is available across Token Studio tabs and subsequent visits in the same browser profile. Wallet credentials, signer objects, keypairs and private keys are never stored.
 - The browser's Web Locks API is required for transaction issuance. An exclusive origin-wide lock is held across wallet signing, submission and finality polling, so two Token Studio tabs cannot start concurrent issuance flows. A tab that sees another tab's pending recovery record blocks further creation.
