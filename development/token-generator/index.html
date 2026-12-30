@@ -765,11 +765,14 @@
         <button class="button" type="button" id="inspect-token-asset">Inspect selected Solana network</button>
         <button class="button secondary" type="button" id="save-token-asset" disabled>Save mint reference</button>
         <button class="button secondary" type="button" id="open-token-asset" disabled>Load selected reference</button>
+        <button class="button secondary" type="button" id="link-token-asset-project" disabled>Link to active project</button>
+        <button class="button secondary" type="button" id="unlink-token-asset-project" disabled>Unlink project</button>
         <button class="button secondary" type="button" id="delete-token-asset" disabled>Remove selected reference</button>
         <button class="button secondary" type="button" id="export-token-assets" disabled>Export reference list</button>
         <label class="button secondary" for="import-token-assets">Import reference list</label>
         <input id="import-token-assets" type="file" accept="application/json,.json" aria-label="Import a Token Studio asset-reference list">
       </div>
+      <p class="candidate-note">A saved asset reference can be linked to the currently open local project for organization. The link is stored with this browser's Asset Workspace reference, not copied into project data or Account sync. It is not proof of ownership or authority, and portable asset-reference exports omit the link.</p>
       <p class="status" id="asset-inspection-status" data-tone="neutral" role="status" aria-live="polite">Choose DevNet or Mainnet in Step 1 and explicitly inspect a public mint. No chain request runs automatically.</p>
       <section id="asset-inspection-result" class="transaction-review" hidden aria-labelledby="asset-inspection-title">
         <h3 id="asset-inspection-title">Verified on-chain token information</h3>
