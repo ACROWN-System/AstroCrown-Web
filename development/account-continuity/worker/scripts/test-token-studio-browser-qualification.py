@@ -1086,6 +1086,83 @@ def main() -> int:
             assert "getAccountInfo" in rpc_methods
             record("Saved asset references store only the public mint address; loading one does not trigger RPC or reuse cached chain values.")
 
+            # Asset references can be organized under an existing local project.
+            # This is a browser-local pointer only and cannot grant ownership,
+            # signing authority or trigger blockchain activity.
+            page.locator("#project-workspace").evaluate("(element) => { element.open = true; }")
+            page.locator("#saved-projects").select_option(first_project_id)
+            page.locator("#open-project-button").click()
+            linked_project_name = page.locator("#project-name").input_value()
+            assert linked_project_name == "Browser qualification project"
+            assert not page.locator("#link-token-asset-project").is_disabled()
+            rpc_calls_before_project_link = len(rpc_methods)
+            connect_calls_before_project_link = page.evaluate("window.__tokenStudioWalletCalls.connect")
+            signature_calls_before_project_link = page.evaluate("window.__tokenStudioWalletCalls.signTransaction")
+            page.locator("#link-token-asset-project").click()
+            assert "Linked this Asset Workspace reference" in page.locator("#asset-inspection-status").inner_text()
+            assert "does not establish ownership" in page.locator("#asset-inspection-status").inner_text()
+            assert "Project: " + linked_project_name in page.locator("#saved-token-assets option:checked").inner_text()
+            assert page.locator("#link-token-asset-project").is_disabled()
+            assert not page.locator("#unlink-token-asset-project").is_disabled()
+
+            # Moving a local reference to another active project is a separate
+            # confirmed organization action; it still must not touch chain state.
+            page.locator("#saved-projects").select_option(duplicate_project_id)
+            page.locator("#open-project-button").click()
+            moved_project_name = page.locator("#project-name").input_value()
+            assert moved_project_name == "Browser qualification project copy"
+            assert page.locator("#link-token-asset-project").inner_text() == "Move to active project"
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.locator("#link-token-asset-project").click()
+            assert "Linked this Asset Workspace reference" in page.locator("#asset-inspection-status").inner_text()
+            assert moved_project_name in page.locator("#asset-inspection-status").inner_text()
+            assert "Project: " + moved_project_name in page.locator("#saved-token-assets option:checked").inner_text()
+            assert len(rpc_methods) == rpc_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link
+
+            with page.expect_download() as asset_archive_download:
+                page.locator("#export-token-assets").click()
+            asset_archive_path = asset_archive_download.value.path()
+            with open(asset_archive_path, "r", encoding="utf-8") as asset_archive_file:
+                exported_asset_archive = json.load(asset_archive_file)
+            assert exported_asset_archive["assets"]
+            assert all("projectId" not in asset for asset in exported_asset_archive["assets"]), (
+                "Portable asset-reference exports must not carry browser-local project associations."
+            )
+            assert len(rpc_methods) == rpc_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link
+            page.locator("#unlink-token-asset-project").click()
+            assert "Removed the local project association" in page.locator("#asset-inspection-status").inner_text()
+            assert "Project: " not in page.locator("#saved-token-assets option:checked").inner_text()
+            assert len(rpc_methods) == rpc_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link
+            record("Asset references can be linked and unlinked from the active local project without changing the token, invoking RPC, connecting a wallet or requesting a signature.")
+
+            # Opening a saved project restores its configured network. Re-select
+            # DevNet and repeat the explicit identity check before inspecting again;
+            # a previous project's network verification must never carry over.
+            identity_checks_before_project_reopen = rpc_methods.count("getGenesisHash")
+            page.locator('input[name="operating-mode"][value="devnet"]').evaluate(
+                "(input) => { input.checked = true; input.dispatchEvent(new Event('change', { bubbles: true })); }"
+            )
+            current_step = int(page.locator("#guided-flow").get_attribute("data-current-step"))
+            while current_step < 6:
+                page.locator("#guided-next-step").click()
+                current_step = int(page.locator("#guided-flow").get_attribute("data-current-step"))
+            verify_button = page.locator("#verify-devnet-button")
+            assert not verify_button.is_disabled()
+            assert "No identity check has been run" in page.locator("#devnet-network-status").inner_text()
+            verify_button.click()
+            page.wait_for_function(
+                "() => document.querySelector('#devnet-network-status')?.dataset.tone === 'success'",
+                timeout=15000,
+            )
+            assert rpc_methods.count("getGenesisHash") == identity_checks_before_project_reopen + 1
+            record("After opening the saved project and restoring its network configuration, Token Studio requires a fresh explicit DevNet identity check before another asset inspection.")
+
             # A verified mint may be inspected before a wallet is selected,
             # but authority alone does not authorize a management transaction.
             page.locator("#inspect-token-asset").click()

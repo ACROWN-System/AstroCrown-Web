@@ -31,6 +31,7 @@ import {
   importTokenStudioAssetLibrary,
   listTokenStudioAssets,
   saveTokenStudioAsset,
+  setTokenStudioAssetProject,
   TOKEN_STUDIO_ASSETS_STORAGE_KEY
 } from "./asset-workspace.mjs";
 import { initializeSharedSiteHeader } from "./site-header.mjs";
@@ -129,6 +130,8 @@ const savedTokenAssetsSelect = document.querySelector("#saved-token-assets");
 const inspectTokenAssetButton = document.querySelector("#inspect-token-asset");
 const saveTokenAssetButton = document.querySelector("#save-token-asset");
 const openTokenAssetButton = document.querySelector("#open-token-asset");
+const linkTokenAssetProjectButton = document.querySelector("#link-token-asset-project");
+const unlinkTokenAssetProjectButton = document.querySelector("#unlink-token-asset-project");
 const deleteTokenAssetButton = document.querySelector("#delete-token-asset");
 const exportTokenAssetsButton = document.querySelector("#export-token-assets");
 const importTokenAssetsInput = document.querySelector("#import-token-assets");
@@ -554,12 +557,14 @@ function clearPendingDevnetIssuance() {
   try { localStorage.removeItem(PENDING_DEVNET_ISSUANCE_KEY); } catch { /* local storage may be unavailable */ }
   renderDevnetPendingRecovery();
 }
-function saveVerifiedDevnetAssetReference(mintAddress) {
-  const reference = saveTokenStudioAsset(window.localStorage, {
+function saveVerifiedDevnetAssetReference(mintAddress, projectId = null) {
+  const assetInput = {
     network: "solana-devnet",
     mintAddress,
     origin: "created-here"
-  });
+  };
+  if (typeof projectId === "string") assetInput.projectId = projectId;
+  const reference = saveTokenStudioAsset(window.localStorage, assetInput);
   renderSavedTokenAssets();
   return reference;
 }
@@ -690,7 +695,7 @@ async function reconcilePendingDevnetIssuance() {
           + result.mintAddress + " " + recoveryMessages.join(" ");
       } else {
         try {
-          saveVerifiedDevnetAssetReference(result.mintAddress);
+          saveVerifiedDevnetAssetReference(result.mintAddress, recoveredRecord.projectId ?? null);
           recoveryMessages.push("The public mint reference is saved in the local Asset Workspace.");
         } catch (assetError) {
           recoveryMessages.push("The mint is verified, but its local Asset Workspace reference could not be saved: "
@@ -1023,7 +1028,7 @@ async function createDevnetToken() {
       }
       if (!projectLinkFailed) {
         try {
-          saveVerifiedDevnetAssetReference(result.mintAddress);
+          saveVerifiedDevnetAssetReference(result.mintAddress, sourceProjectId);
           assetReferenceSaved = true;
         } catch (assetError) {
           assetInspectionStatus.dataset.tone = "warning";
@@ -2070,6 +2075,7 @@ function renderSavedProjects(preferredSelectionId = savedProjectsSelect.value) {
     ? preferredSelectionId
     : "";
   updateProjectSelectionControls();
+  renderSavedTokenAssets();
 }
 function currentInspectedAsset() {
   return currentMode() === "mainnet" ? inspectedMainnetAsset : inspectedDevnetAsset;
@@ -2100,8 +2106,19 @@ function renderSavedTokenAssets() {
       ? "Solana Mainnet Beta"
       : "Solana DevNet";
     const originLabel = asset.origin === "created-here" ? "Local creation marker" : "External token";
+    let linkedProject = null;
+    if (asset.projectId) {
+      try {
+        linkedProject = getTokenStudioProject(window.localStorage, asset.projectId);
+      } catch {
+        linkedProject = null;
+      }
+    }
+    const projectLabel = asset.projectId
+      ? " · Project: " + (linkedProject ? linkedProject.name : "missing local project")
+      : "";
     option.textContent = asset.mintAddress.slice(0, 8) + "…" + asset.mintAddress.slice(-8)
-      + " · " + networkLabel + " · " + originLabel;
+      + " · " + networkLabel + " · " + originLabel + projectLabel;
     savedTokenAssetsSelect.append(option);
   }
   if (assets.some((asset) => asset.id === previous)) savedTokenAssetsSelect.value = previous;
@@ -2114,6 +2131,30 @@ function renderSavedTokenAssets() {
     || assets.some((asset) =>
       asset.network === inspected.network && asset.mintAddress === inspected.mintAddress
     );
+  updateTokenAssetProjectControls();
+}
+function updateTokenAssetProjectControls() {
+  let asset = null;
+  let activeProject = null;
+  try {
+    asset = listTokenStudioAssets(window.localStorage)
+      .find((item) => item.id === savedTokenAssetsSelect.value) ?? null;
+  } catch {
+    asset = null;
+  }
+  try {
+    activeProject = activeLocalProjectId
+      ? getTokenStudioProject(window.localStorage, activeLocalProjectId)
+      : null;
+  } catch {
+    activeProject = null;
+  }
+  const canLink = Boolean(asset && activeProject && !activeProject.archivedAt);
+  linkTokenAssetProjectButton.disabled = !canLink || asset.projectId === activeProject?.id;
+  linkTokenAssetProjectButton.textContent = asset?.projectId && asset.projectId !== activeProject?.id
+    ? "Move to active project"
+    : "Link to active project";
+  unlinkTokenAssetProjectButton.disabled = !asset?.projectId;
 }
 function setAssetInspectionText(id, value) {
   const element = document.querySelector("#" + id);
@@ -2756,6 +2797,7 @@ function saveInspectedTokenAsset() {
     });
     renderSavedTokenAssets();
     savedTokenAssetsSelect.value = saved.id;
+    updateTokenAssetProjectControls();
     openTokenAssetButton.disabled = false;
     deleteTokenAssetButton.disabled = false;
     assetInspectionStatus.dataset.tone = "success";
@@ -2764,6 +2806,49 @@ function saveInspectedTokenAsset() {
   } catch (error) {
     assetInspectionStatus.dataset.tone = "error";
     assetInspectionStatus.textContent = error instanceof Error ? error.message : "The local token reference could not be saved.";
+  }
+}
+function linkSelectedTokenAssetToProject() {
+  try {
+    const asset = listTokenStudioAssets(window.localStorage)
+      .find((item) => item.id === savedTokenAssetsSelect.value);
+    if (!asset) throw new Error("Select a saved asset reference first.");
+    const project = activeLocalProjectId
+      ? getTokenStudioProject(window.localStorage, activeLocalProjectId)
+      : null;
+    if (!project) throw new Error("Open or save a local project before linking this asset reference.");
+    if (project.archivedAt) throw new Error("Restore the selected project before linking an asset reference to it.");
+    if (asset.projectId && asset.projectId !== project.id) {
+      const previous = getTokenStudioProject(window.localStorage, asset.projectId);
+      const previousName = previous ? previous.name : "a project no longer in this browser";
+      if (!window.confirm("Move this local organizational link from “" + previousName + "” to “" + project.name + "”? The asset reference and on-chain token will not change.")) return;
+    }
+    setTokenStudioAssetProject(window.localStorage, asset.id, project.id);
+    renderSavedTokenAssets();
+    savedTokenAssetsSelect.value = asset.id;
+    updateTokenAssetProjectControls();
+    assetInspectionStatus.dataset.tone = "success";
+    assetInspectionStatus.textContent = "Linked this Asset Workspace reference to “" + project.name + "”. This is a local organizational link only; it does not establish ownership, wallet control or management authority. No token or chain data changed.";
+  } catch (error) {
+    assetInspectionStatus.dataset.tone = "error";
+    assetInspectionStatus.textContent = error instanceof Error ? error.message : "The asset reference could not be linked to the local project.";
+  }
+}
+function unlinkSelectedTokenAssetFromProject() {
+  try {
+    const asset = listTokenStudioAssets(window.localStorage)
+      .find((item) => item.id === savedTokenAssetsSelect.value);
+    if (!asset) throw new Error("Select a saved asset reference first.");
+    if (!asset.projectId) throw new Error("The selected asset reference has no local project link.");
+    setTokenStudioAssetProject(window.localStorage, asset.id, null);
+    renderSavedTokenAssets();
+    savedTokenAssetsSelect.value = asset.id;
+    updateTokenAssetProjectControls();
+    assetInspectionStatus.dataset.tone = "success";
+    assetInspectionStatus.textContent = "Removed the local project association. The Asset Workspace reference remains saved; no ownership, wallet authority or on-chain state changed.";
+  } catch (error) {
+    assetInspectionStatus.dataset.tone = "error";
+    assetInspectionStatus.textContent = error instanceof Error ? error.message : "The asset project association could not be removed.";
   }
 }
 function loadSelectedTokenAsset() {
@@ -3109,6 +3194,8 @@ assetMintAddressInput.addEventListener("input", () => {
 });
 saveTokenAssetButton.addEventListener("click", saveInspectedTokenAsset);
 openTokenAssetButton.addEventListener("click", loadSelectedTokenAsset);
+linkTokenAssetProjectButton.addEventListener("click", linkSelectedTokenAssetToProject);
+unlinkTokenAssetProjectButton.addEventListener("click", unlinkSelectedTokenAssetFromProject);
 deleteTokenAssetButton.addEventListener("click", removeSelectedTokenAsset);
 exportTokenAssetsButton.addEventListener("click", exportTokenAssets);
 importTokenAssetsInput.addEventListener("change", importTokenAssets);
@@ -3116,6 +3203,7 @@ savedTokenAssetsSelect.addEventListener("change", () => {
   const selected = Boolean(savedTokenAssetsSelect.value);
   openTokenAssetButton.disabled = !selected;
   deleteTokenAssetButton.disabled = !selected;
+  updateTokenAssetProjectControls();
 });
 guidedPreviousButton.addEventListener("click", () => moveGuidedStep(guidedCurrentStep - 1));
 guidedNextButton.addEventListener("click", () => moveGuidedStep(guidedCurrentStep + 1));

@@ -38,6 +38,8 @@ function validateReference(value) {
   if (!isRecord(value) || !SUPPORTED_ASSET_NETWORKS.has(value.network)
     || !isValidSolanaPublicKey(value.mintAddress)
     || (value.origin !== undefined && !["created-here", "external"].includes(value.origin))
+    || (value.projectId !== undefined && value.projectId !== null
+      && (typeof value.projectId !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(value.projectId)))
     || typeof value.id !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(value.id)) {
     throw new Error("The local asset reference is invalid or uses an unsupported network.");
   }
@@ -46,6 +48,7 @@ function validateReference(value) {
     network: value.network,
     mintAddress: value.mintAddress,
     origin: value.origin === undefined ? "external" : value.origin,
+    projectId: value.projectId ?? null,
     createdAt: normalizeTimestamp(value.createdAt),
     updatedAt: normalizeTimestamp(value.updatedAt)
   });
@@ -96,7 +99,8 @@ export function saveTokenStudioAsset(storage, {
   id = null,
   network = "solana-devnet",
   mintAddress,
-  origin = "external"
+  origin = "external",
+  projectId
 }, {
   now,
   createId = makeId
@@ -104,19 +108,29 @@ export function saveTokenStudioAsset(storage, {
   if (!SUPPORTED_ASSET_NETWORKS.has(network) || !isValidSolanaPublicKey(mintAddress)) {
     throw new Error("Only a valid Classic SPL mint address on a supported Solana network can be saved in this asset workspace.");
   }
+  if (!["created-here", "external"].includes(origin)) {
+    throw new Error("The asset provenance marker is invalid.");
+  }
+  if (projectId !== undefined && projectId !== null
+    && (typeof projectId !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(projectId))) {
+    throw new Error("The local project association is invalid.");
+  }
   const assets = readReferences(storage);
   const existingByMint = assets.find((item) =>
     item.network === network && item.mintAddress === mintAddress
   );
   if (existingByMint) {
-    if (origin === "created-here" && existingByMint.origin !== "created-here") {
-      const upgraded = validateReference({
+    const nextOrigin = origin === "created-here" ? "created-here" : existingByMint.origin;
+    const nextProjectId = projectId === undefined ? existingByMint.projectId : projectId;
+    if (nextOrigin !== existingByMint.origin || nextProjectId !== existingByMint.projectId) {
+      const updated = validateReference({
         ...existingByMint,
-        origin: "created-here",
+        origin: nextOrigin,
+        projectId: nextProjectId,
         updatedAt: normalizeTimestamp(now)
       });
-      writeReferences(storage, assets.map((item) => item.id === existingByMint.id ? upgraded : item));
-      return upgraded;
+      writeReferences(storage, assets.map((item) => item.id === existingByMint.id ? updated : item));
+      return updated;
     }
     return existingByMint;
   }
@@ -127,6 +141,7 @@ export function saveTokenStudioAsset(storage, {
     network,
     mintAddress,
     origin,
+    projectId: projectId ?? null,
     createdAt: timestamp,
     updatedAt: timestamp
   });
@@ -136,6 +151,25 @@ export function saveTokenStudioAsset(storage, {
   assets.push(reference);
   writeReferences(storage, assets);
   return reference;
+}
+
+export function setTokenStudioAssetProject(storage, id, projectId, { now } = {}) {
+  if (typeof id !== "string" || !id) throw new TypeError("A saved asset reference must be selected.");
+  if (projectId !== null
+    && (typeof projectId !== "string" || !/^[a-zA-Z0-9-]{16,80}$/.test(projectId))) {
+    throw new Error("The local project association is invalid.");
+  }
+  const assets = readReferences(storage);
+  const current = assets.find((item) => item.id === id);
+  if (!current) throw new Error("The selected asset reference no longer exists.");
+  if (current.projectId === projectId) return current;
+  const updated = validateReference({
+    ...current,
+    projectId,
+    updatedAt: normalizeTimestamp(now)
+  });
+  writeReferences(storage, assets.map((item) => item.id === id ? updated : item));
+  return updated;
 }
 
 export function deleteTokenStudioAsset(storage, id) {
@@ -152,7 +186,9 @@ export function exportTokenStudioAssetLibrary(storage) {
     kind: TOKEN_STUDIO_ASSET_ARCHIVE_KIND,
     version: 1,
     exportedAt: new Date().toISOString(),
-    assets
+    assets: assets.map(({ id, network, mintAddress, origin, createdAt, updatedAt }) => ({
+      id, network, mintAddress, origin, createdAt, updatedAt
+    }))
   };
   const serialized = JSON.stringify(archive, null, 2);
   if (serialized.length > MAX_ARCHIVE_BYTES) throw new Error("The exported asset-reference archive exceeds the 32 KB limit.");
@@ -174,7 +210,8 @@ export function parseTokenStudioAssetLibrary(serialized) {
   const ids = new Set();
   const mints = new Set();
   const assets = parsed.assets.map((item) => {
-    const reference = validateReference(item);
+    const portableItem = isRecord(item) ? { ...item, projectId: null } : item;
+    const reference = validateReference(portableItem);
     const mintKey = reference.network + ":" + reference.mintAddress;
     if (ids.has(reference.id) || mints.has(mintKey)) {
       throw new Error("The asset-reference archive contains a duplicate identifier or network/mint pair.");
@@ -202,6 +239,7 @@ export function importTokenStudioAssetLibrary(storage, serialized, options = {})
     const next = validateReference({
       ...reference,
       origin: "external",
+      projectId: null,
       id: options.createId ? options.createId() : makeId(),
       createdAt: timestamp,
       updatedAt: timestamp
