@@ -236,6 +236,48 @@ test("links and unlinks an asset reference to a local project without changing p
   assert.throws(() => setTokenStudioAssetProject(storage, "missing-reference", null), /no longer exists/);
 });
 
+test("verified-creation updates preserve or explicitly change an existing local project link", () => {
+  const storage = new MemoryStorage();
+  const external = saveTokenStudioAsset(storage, {
+    mintAddress: MINT_A,
+    origin: "external"
+  }, {
+    now: NOW,
+    createId: () => "asset-reference-creation-link"
+  });
+  setTokenStudioAssetProject(storage, external.id, "project-identifier-first", {
+    now: "2026-12-29T01:00:00.000Z"
+  });
+
+  const verifiedCreation = saveTokenStudioAsset(storage, {
+    mintAddress: MINT_A,
+    origin: "created-here",
+    projectId: "project-identifier-second"
+  }, {
+    now: "2026-12-29T02:00:00.000Z"
+  });
+  assert.equal(verifiedCreation.origin, "created-here");
+  assert.equal(verifiedCreation.projectId, "project-identifier-second");
+
+  const repeatedExternalSave = saveTokenStudioAsset(storage, {
+    mintAddress: MINT_A,
+    origin: "external"
+  }, {
+    now: "2026-12-29T03:00:00.000Z"
+  });
+  assert.equal(repeatedExternalSave.origin, "created-here");
+  assert.equal(repeatedExternalSave.projectId, "project-identifier-second");
+
+  const explicitUnlink = saveTokenStudioAsset(storage, {
+    mintAddress: MINT_A,
+    origin: "created-here",
+    projectId: null
+  }, {
+    now: "2026-12-29T04:00:00.000Z"
+  });
+  assert.equal(explicitUnlink.projectId, null);
+});
+
 test("portable asset archives omit project associations and imports never inherit them", () => {
   const source = new MemoryStorage();
   saveTokenStudioAsset(source, {
