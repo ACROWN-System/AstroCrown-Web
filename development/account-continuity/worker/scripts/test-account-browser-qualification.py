@@ -1118,6 +1118,9 @@ def main() -> int:
             status_link = token_studio_card.locator('a[href="#token-studio-development"]')
             assert status_link.count() == 1
             assert status_link.inner_text() == "View development status"
+            assert token_studio_card.locator('a[href="./token-generator/"]').count() == 0, (
+                "The pre-release Account card must never link directly to the unfinished Token Studio workspace."
+            )
             wallet_provider_methods_before_status = list(
                 page.evaluate("window.__astroCrownTestRpcMethods || []")
             )
