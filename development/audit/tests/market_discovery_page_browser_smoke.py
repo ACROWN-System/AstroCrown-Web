@@ -151,8 +151,8 @@ def main() -> int:
                   and token_studio_card.evaluate("(element) => element.tagName.toLowerCase() === 'article'"))
             check("No public header, mobile-menu or discovery-tile link opens Token Studio directly",
                   token_studio_links.count() == 0, {"links": token_studio_links.count()})
-            check("All 23 unfinished Home navigation links lead to Coming Soon",
-                  home_links.count() == 23, {"links": home_links.count()})
+            check("All 21 remaining unfinished Home navigation links lead to Coming Soon",
+                  home_links.count() == 21, {"links": home_links.count()})
             check("The other 11 unfinished discovery cards retain their Not yet available status",
                   page.locator(".discovery-card .tile-status").filter(has_text="Not yet available").count() == 11)
 
