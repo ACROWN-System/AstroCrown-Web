@@ -436,6 +436,12 @@ def main() -> int:
             assert header.is_visible()
             assert page.locator("#header-mode").is_visible()
 
+            page.locator("#project-workspace").evaluate("(element) => { element.open = true; }")
+            assert "Open or save a local project" in page.locator("#project-linked-assets-note").inner_text()
+            assert page.locator("#project-linked-assets-list .project-linked-asset").count() == 0
+            page.locator("#project-workspace").evaluate("(element) => { element.open = false; }")
+            record("The Project Workspace shows an explicit empty state when no local project is open and does not invent linked asset references.")
+
             markets_trigger = page.locator('[data-menu="markets-menu"]')
             markets_panel = page.locator("#markets-menu")
             markets_trigger.click()
@@ -1102,6 +1108,15 @@ def main() -> int:
             assert "Linked this Asset Workspace reference" in page.locator("#asset-inspection-status").inner_text()
             assert "does not establish ownership" in page.locator("#asset-inspection-status").inner_text()
             assert "Project: " + linked_project_name in page.locator("#saved-token-assets option:checked").inner_text()
+            assert "1 local Asset Workspace reference is linked" in page.locator("#project-linked-assets-note").inner_text()
+            assert page.locator("#project-linked-assets-list .project-linked-asset").count() == 1
+            assert asset_mint_address in page.locator("#project-linked-assets-list code").inner_text()
+            page.locator("#project-linked-assets-list button").click()
+            assert page.locator("#asset-mint-address").input_value() == asset_mint_address
+            assert "Loaded the saved public DevNet mint reference" in page.locator("#asset-inspection-status").inner_text()
+            assert len(rpc_methods) == rpc_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_project_link
+            assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link
             assert page.locator("#link-token-asset-project").is_disabled()
             assert not page.locator("#unlink-token-asset-project").is_disabled()
 
@@ -1111,12 +1126,16 @@ def main() -> int:
             page.locator("#open-project-button").click()
             moved_project_name = page.locator("#project-name").input_value()
             assert moved_project_name == "Browser qualification project copy"
+            assert "No asset references are linked to" in page.locator("#project-linked-assets-note").inner_text()
+            assert page.locator("#project-linked-assets-list .project-linked-asset").count() == 0
             assert page.locator("#link-token-asset-project").inner_text() == "Move to active project"
             page.once("dialog", lambda dialog: dialog.accept())
             page.locator("#link-token-asset-project").click()
             assert "Linked this Asset Workspace reference" in page.locator("#asset-inspection-status").inner_text()
             assert moved_project_name in page.locator("#asset-inspection-status").inner_text()
             assert "Project: " + moved_project_name in page.locator("#saved-token-assets option:checked").inner_text()
+            assert "1 local Asset Workspace reference is linked" in page.locator("#project-linked-assets-note").inner_text()
+            assert page.locator("#project-linked-assets-list .project-linked-asset").count() == 1
             assert len(rpc_methods) == rpc_calls_before_project_link
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_project_link
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link
@@ -1136,6 +1155,8 @@ def main() -> int:
             page.locator("#unlink-token-asset-project").click()
             assert "Removed the local project association" in page.locator("#asset-inspection-status").inner_text()
             assert "Project: " not in page.locator("#saved-token-assets option:checked").inner_text()
+            assert "No asset references are linked to" in page.locator("#project-linked-assets-note").inner_text()
+            assert page.locator("#project-linked-assets-list .project-linked-asset").count() == 0
             assert len(rpc_methods) == rpc_calls_before_project_link
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_project_link
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link

@@ -125,6 +125,8 @@ const archiveProjectButton = document.querySelector("#archive-project-button");
 const exportProjectButton = document.querySelector("#export-project-button");
 const importProjectInput = document.querySelector("#import-project-input");
 const saveStatus = document.querySelector("#save-status");
+const projectLinkedAssetsNote = document.querySelector("#project-linked-assets-note");
+const projectLinkedAssetsList = document.querySelector("#project-linked-assets-list");
 const assetMintAddressInput = document.querySelector("#asset-mint-address");
 const savedTokenAssetsSelect = document.querySelector("#saved-token-assets");
 const inspectTokenAssetButton = document.querySelector("#inspect-token-asset");
@@ -2077,6 +2079,81 @@ function renderSavedProjects(preferredSelectionId = savedProjectsSelect.value) {
   updateProjectSelectionControls();
   renderSavedTokenAssets();
 }
+function renderProjectLinkedAssets() {
+  projectLinkedAssetsList.replaceChildren();
+  if (!activeLocalProjectId) {
+    projectLinkedAssetsNote.textContent = "Open or save a local project to view its linked asset references.";
+    return;
+  }
+
+  let project = null;
+  let assets = [];
+  try {
+    project = getTokenStudioProject(window.localStorage, activeLocalProjectId);
+    assets = listTokenStudioAssets(window.localStorage)
+      .filter((asset) => asset.projectId === activeLocalProjectId);
+  } catch (error) {
+    projectLinkedAssetsNote.textContent = error instanceof Error
+      ? error.message
+      : "Linked local asset references could not be read.";
+    return;
+  }
+  if (!project) {
+    projectLinkedAssetsNote.textContent = "The active local project no longer exists. Open another saved project to view its linked asset references.";
+    return;
+  }
+  if (assets.length === 0) {
+    projectLinkedAssetsNote.textContent = "No asset references are linked to “" + project.name
+      + "” yet. Save or inspect a public mint, then use Link to active project in the Asset Workspace.";
+    return;
+  }
+
+  projectLinkedAssetsNote.textContent = assets.length + " local Asset Workspace reference"
+    + (assets.length === 1 ? " is" : "s are") + " linked to “" + project.name
+    + "”. This is organizational metadata only; it does not establish ownership or management authority.";
+  for (const asset of assets) {
+    const row = document.createElement("div");
+    row.className = "project-linked-asset";
+    const detail = document.createElement("div");
+    detail.className = "project-linked-asset-main";
+    const title = document.createElement("strong");
+    title.textContent = asset.network === "solana-mainnet-beta" ? "Solana Mainnet Beta" : "Solana DevNet";
+    const address = document.createElement("code");
+    address.textContent = asset.mintAddress;
+    const provenance = document.createElement("small");
+    provenance.textContent = asset.origin === "created-here"
+      ? "Local creation marker · not proof of creation or ownership"
+      : "External token reference · no ownership or authority implied";
+    detail.append(title, address, provenance);
+
+    const openButton = document.createElement("button");
+    openButton.type = "button";
+    openButton.className = "button secondary";
+    openButton.textContent = "Open in Asset Workspace";
+    openButton.addEventListener("click", () => {
+      try {
+        const current = listTokenStudioAssets(window.localStorage)
+          .find((item) => item.id === asset.id);
+        if (!current || current.projectId !== activeLocalProjectId) {
+          renderProjectLinkedAssets();
+          throw new Error("This asset reference is no longer linked to the active project. Refresh the workspace.");
+        }
+        savedTokenAssetsSelect.value = current.id;
+        savedTokenAssetsSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        loadSelectedTokenAsset();
+        const assetWorkspace = document.querySelector("#token-assets-workspace");
+        assetWorkspace.open = true;
+        assetWorkspace.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      } catch (error) {
+        saveStatus.textContent = error instanceof Error
+          ? error.message
+          : "The selected linked asset reference could not be opened.";
+      }
+    });
+    row.append(detail, openButton);
+    projectLinkedAssetsList.append(row);
+  }
+}
 function currentInspectedAsset() {
   return currentMode() === "mainnet" ? inspectedMainnetAsset : inspectedDevnetAsset;
 }
@@ -2132,6 +2209,7 @@ function renderSavedTokenAssets() {
       asset.network === inspected.network && asset.mintAddress === inspected.mintAddress
     );
   updateTokenAssetProjectControls();
+  renderProjectLinkedAssets();
 }
 function updateTokenAssetProjectControls() {
   let asset = null;
