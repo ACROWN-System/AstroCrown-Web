@@ -1144,7 +1144,9 @@ def main() -> int:
             # Opening a saved project restores its configured network. Re-select
             # DevNet and repeat the explicit identity check before inspecting again;
             # a previous project's network verification must never carry over.
-            page.locator('input[name="operating-mode"][value="devnet"]').check()
+            page.locator('input[name="operating-mode"][value="devnet"]').evaluate(
+                "(input) => { input.checked = true; input.dispatchEvent(new Event('change', { bubbles: true })); }"
+            )
             current_step = int(page.locator("#guided-flow").get_attribute("data-current-step"))
             while current_step < 6:
                 page.locator("#guided-next-step").click()
