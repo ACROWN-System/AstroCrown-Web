@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   listTokenStudioAssets,
-  saveTokenStudioAsset
+  saveTokenStudioAsset,
+  TOKEN_STUDIO_ASSETS_STORAGE_KEY
 } from "../asset-workspace.mjs";
 import {
   archiveTokenStudioProject,
@@ -232,6 +233,23 @@ test("project deletion unlinks associated assets while preserving their public r
   assert.equal(retainedSecond.projectId, second.id, "unrelated project associations are unchanged");
   assert.equal(getTokenStudioProject(storage, first.id), null);
   assert.ok(getTokenStudioProject(storage, second.id));
+});
+
+test("project deletion fails closed when the local asset-reference store is invalid", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Preserve on storage error", snapshot: snapshot() }, {
+    createId: () => "project-identifier-storage-error"
+  });
+  saveTokenStudioAsset(storage, {
+    mintAddress: "11111111111111111111111111111116",
+    projectId: project.id
+  }, { createId: () => "asset-reference-storage-error" });
+  const malformedAssets = "{invalid-json";
+  storage.setItem(TOKEN_STUDIO_ASSETS_STORAGE_KEY, malformedAssets);
+
+  assert.throws(() => deleteTokenStudioProject(storage, project.id), /invalid JSON/);
+  assert.ok(getTokenStudioProject(storage, project.id), "the project remains available when its linked references cannot be safely updated");
+  assert.equal(storage.getItem(TOKEN_STUDIO_ASSETS_STORAGE_KEY), malformedAssets, "the invalid asset store is not overwritten");
 });
 
 test("deletes a project without disturbing other saved projects", () => {
