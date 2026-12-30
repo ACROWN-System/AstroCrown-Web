@@ -7,7 +7,8 @@ import {
   importTokenStudioAssetLibrary,
   listTokenStudioAssets,
   parseTokenStudioAssetLibrary,
-  saveTokenStudioAsset
+  saveTokenStudioAsset,
+  setTokenStudioAssetProject
 } from "../asset-workspace.mjs";
 
 class MemoryStorage {
@@ -39,7 +40,7 @@ test("stores only public DevNet mint references and does not duplicate the same 
   assert.equal(listTokenStudioAssets(storage).length, 1);
   assert.equal(saved.origin, "external");
   assert.deepEqual(Object.keys(JSON.parse(storage.raw(TOKEN_STUDIO_ASSETS_STORAGE_KEY)).assets[0]).sort(), [
-    "createdAt", "id", "mintAddress", "network", "origin", "updatedAt"
+    "createdAt", "id", "mintAddress", "network", "origin", "projectId", "updatedAt"
   ]);
 });
 
@@ -211,6 +212,46 @@ test("keeps legacy DevNet-only asset references readable without schema migratio
   const [asset] = listTokenStudioAssets(storage);
   assert.equal(asset.network, "solana-devnet");
   assert.equal(asset.mintAddress, MINT_A);
+});
+
+test("links and unlinks an asset reference to a local project without changing provenance", () => {
+  const storage = new MemoryStorage();
+  const saved = saveTokenStudioAsset(storage, { mintAddress: MINT_A, origin: "external" }, {
+    now: NOW, createId: () => "asset-reference-project-link"
+  });
+  const linked = setTokenStudioAssetProject(storage, saved.id, "project-identifier-0001", {
+    now: "2026-12-29T02:00:00.000Z"
+  });
+  assert.equal(linked.projectId, "project-identifier-0001");
+  assert.equal(linked.origin, "external");
+  assert.equal(listTokenStudioAssets(storage)[0].projectId, "project-identifier-0001");
+  const unchanged = setTokenStudioAssetProject(storage, saved.id, "project-identifier-0001");
+  assert.equal(unchanged.updatedAt, linked.updatedAt);
+  const unlinked = setTokenStudioAssetProject(storage, saved.id, null, {
+    now: "2026-12-29T03:00:00.000Z"
+  });
+  assert.equal(unlinked.projectId, null);
+  assert.equal(unlinked.origin, "external");
+  assert.throws(() => setTokenStudioAssetProject(storage, saved.id, "invalid"), /association is invalid/);
+  assert.throws(() => setTokenStudioAssetProject(storage, "missing-reference", null), /no longer exists/);
+});
+
+test("portable asset archives omit project associations and imports never inherit them", () => {
+  const source = new MemoryStorage();
+  saveTokenStudioAsset(source, {
+    mintAddress: MINT_A, origin: "created-here", projectId: "project-identifier-source"
+  }, { now: NOW, createId: () => "asset-reference-linked-export" });
+  const serializedArchive = JSON.parse(exportTokenStudioAssetLibrary(source));
+  assert.equal(Object.hasOwn(serializedArchive.assets[0], "projectId"), false);
+  serializedArchive.assets[0].projectId = "project-identifier-target";
+  const destination = new MemoryStorage();
+  const imported = importTokenStudioAssetLibrary(destination, JSON.stringify(serializedArchive), {
+    now: "2026-12-29T04:00:00.000Z",
+    createId: () => "asset-reference-imported-linked"
+  });
+  assert.equal(imported.added[0].origin, "external");
+  assert.equal(imported.added[0].projectId, null);
+  assert.equal(listTokenStudioAssets(destination)[0].projectId, null);
 });
 
 test("rejects unsupported, malformed, oversized and duplicate asset archives", () => {
