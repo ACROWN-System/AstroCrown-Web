@@ -89,8 +89,9 @@ export function classifySolanaSignatureStatus(status) {
     && status.confirmations === null;
   if (status.confirmationStatus !== "finalized" && !legacyFinalized) return "unknown";
   if (status.err === null) return "finalized";
-  if ((typeof status.err === "string" && status.err.length > 0)
-    || (status.err && typeof status.err === "object" && !Array.isArray(status.err))) return "failed";
+  if (typeof status.err === "string" && status.err.length > 0) return "failed";
+  if (status.err && typeof status.err === "object" && !Array.isArray(status.err)
+    && Object.keys(status.err).length === 1) return "failed";
   return "unknown";
 }
 
