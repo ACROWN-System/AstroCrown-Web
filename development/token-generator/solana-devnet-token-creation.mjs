@@ -85,9 +85,12 @@ export function hasSufficientDevnetBalance(balanceLamports, requiredLamports) {
 export function classifySolanaSignatureStatus(status) {
   if (!status || typeof status !== "object" || Array.isArray(status)) return "unknown";
   if (status.confirmationStatus === "processed" || status.confirmationStatus === "confirmed") return "pending";
-  if (status.confirmationStatus !== "finalized") return "unknown";
+  const legacyFinalized = (status.confirmationStatus === null || status.confirmationStatus === undefined)
+    && status.confirmations === null;
+  if (status.confirmationStatus !== "finalized" && !legacyFinalized) return "unknown";
   if (status.err === null) return "finalized";
-  if (status.err && typeof status.err === "object" && !Array.isArray(status.err)) return "failed";
+  if ((typeof status.err === "string" && status.err.length > 0)
+    || (status.err && typeof status.err === "object" && !Array.isArray(status.err))) return "failed";
   return "unknown";
 }
 
