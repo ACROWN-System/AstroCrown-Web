@@ -1104,6 +1104,15 @@ def main() -> int:
             assert "Project: " + linked_project_name in page.locator("#saved-token-assets option:checked").inner_text()
             assert page.locator("#link-token-asset-project").is_disabled()
             assert not page.locator("#unlink-token-asset-project").is_disabled()
+            with page.expect_download() as asset_archive_download:
+                page.locator("#export-token-assets").click()
+            asset_archive_path = asset_archive_download.value.path()
+            with open(asset_archive_path, "r", encoding="utf-8") as asset_archive_file:
+                exported_asset_archive = json.load(asset_archive_file)
+            assert exported_asset_archive["assets"]
+            assert all("projectId" not in asset for asset in exported_asset_archive["assets"]), (
+                "Portable asset-reference exports must not carry browser-local project associations."
+            )
             assert len(rpc_methods) == rpc_calls_before_project_link
             assert page.evaluate("window.__tokenStudioWalletCalls.connect") == connect_calls_before_project_link
             assert page.evaluate("window.__tokenStudioWalletCalls.signTransaction") == signature_calls_before_project_link
