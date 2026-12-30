@@ -544,7 +544,7 @@ export async function inspectSolanaDevnetSubmission(record, {
     if (classification === "failed") {
       return { status: "failed", signature, mintAddress, error: status.err };
     }
-    if (!status) {
+    if (status === null || status === undefined) {
       const [blockHeight, mintAccount] = await Promise.all([
         client.rpc.getBlockHeight({ commitment: "finalized" }).send(),
         client.rpc.getAccountInfo(mintAddress, { encoding: "base64", commitment: "finalized" }).send()
