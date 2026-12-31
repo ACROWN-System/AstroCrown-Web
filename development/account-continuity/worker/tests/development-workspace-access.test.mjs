@@ -210,7 +210,7 @@ async function addPublicStagingAcknowledgement(request, secret) {
     ["sign"]
   );
   const signature = Buffer.from(
-    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("astro-staging-notice-ack\\0" + signed))
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("astro-staging-notice-ack\0" + signed))
   ).toString("base64url");
   const headers = new Headers(request.headers);
   headers.set("Cookie", headers.get("Cookie") + "; acrown_staging_notice_ack=" + signed + "." + signature);
