@@ -2548,7 +2548,7 @@ async function api(request, env, config) {
     return json(200, {
       authorized: true,
       environment: "staging",
-      modules: [{ id: "token-studio", title: "Token Studio", previewPath: "/token-generator/" }],
+      modules: [{ id: "token-studio", title: "Token Studio", previewPath: "/w/" + workspaceIdForRequest(request) + "/token-generator/" }],
       tools: ["ui-workshop"],
     });
   }
