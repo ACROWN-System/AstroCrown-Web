@@ -1,4 +1,5 @@
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
+import { hasDevelopmentWorkspaceAccess, isDevelopmentWorkspaceProtectedPath, isTokenStudioPreviewPath } from "./development-workspace-access.js";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
 import { proxySolanaMainnetRpc } from "./solana-rpc-proxy.js";
@@ -177,7 +178,7 @@ function requestForWorkspace(input, init, workspaceId) {
 }
 function routeWorkspaceRequest(request) {
   const url = new URL(request.url);
-  const match = /^\/w\/([A-Za-z0-9_-]{22})(\/api\/.*)$/.exec(url.pathname);
+  const match = /^\/w\/([A-Za-z0-9_-]{22})(\/(?:api\/.*|development-workspace(?:\/.*)?|token-generator(?:\/.*)?))$/.exec(url.pathname);
   if (!match) {
     if (url.pathname.startsWith("/w/")) throw fail(404, "The account workspace API route is invalid.");
     REQUEST_WORKSPACES.set(request, LEGACY_WORKSPACE_ID);
@@ -2263,11 +2264,16 @@ async function recordWalletOnlyAgreement(db, env, request, payload) {
   });
 }
 
-async function status(db, request) {
+async function status(db, request, env) {
   const account = await activeAccount(db, request);
-  if (account) return json(200, await summary(db, account));
+  if (account) {
+    const state = await summary(db, account);
+    state.developmentWorkspaceAccess = hasDevelopmentWorkspaceAccess(env, account);
+    return json(200, state);
+  }
   return json(200, {
     authenticated: false,
+    developmentWorkspaceAccess: false,
     avatarId: "person",
     role: "user",
     adminRoleAssigned: false,
@@ -2536,7 +2542,18 @@ async function api(request, env, config) {
       : json(result.status, result.payload);
   }
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());
-  if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request);
+  if (url.pathname === "/api/development-workspace/status" && request.method === "GET") {
+    const account = await activeAccount(db, request);
+    if (!hasDevelopmentWorkspaceAccess(env, account)) throw fail(404, "The requested resource does not exist.");
+    return json(200, {
+      authorized: true,
+      environment: "staging",
+      modules: [{ id: "token-studio", title: "Token Studio", previewPath: "/token-generator/" }],
+      tools: ["ui-workshop"],
+    });
+  }
+  if (url.pathname === "/api/development-workspace/status") throw fail(405, "The development workspace status endpoint requires GET.");
+  if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request, env);
   if (url.pathname === "/api/account/browser-recognition" && request.method === "GET") return browserRecognitionStatus(db, request);
   if (url.pathname === "/api/account/primary-wallet/options" && request.method === "POST") {
     const payload = await bodyJson(request);
@@ -2611,7 +2628,7 @@ async function api(request, env, config) {
   if (url.pathname.startsWith("/api/admin/")) throw fail(403, "Administrator services require a server-assigned role and a fresh authorized administrator wallet session.");
   throw fail(404, "The requested account endpoint does not exist.");
 }
-async function staticAssets(request, env) {
+async function staticAssets(request, env, options = {}) {
   const url = new URL(request.url);
   const acceptsHtml = (request.headers.get("Accept") || "").toLowerCase().includes("text/html");
   const isDocumentMethod = request.method === "GET" || request.method === "HEAD";
@@ -2681,6 +2698,11 @@ async function staticAssets(request, env) {
   }
 
   const headers = secureHeaders(asset.headers);
+  if (options.privateDevelopment === true) {
+    headers.set("Cache-Control", "no-store, max-age=0");
+    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  }
+  if (options.allowSameOriginFrame === true) headers.set("X-Frame-Options", "SAMEORIGIN");
   let responseBody = asset.body;
   if (missingDocumentFallback) {
     headers.set("Cache-Control", "no-store, max-age=0");
@@ -2737,6 +2759,9 @@ export {
   workspaceChallengeId,
   challengeBelongsToWorkspace,
   routeWorkspaceRequest,
+  hasDevelopmentWorkspaceAccess,
+  isDevelopmentWorkspaceProtectedPath,
+  isTokenStudioPreviewPath,
 };
 export default {
   async fetch(request, env) {
@@ -2747,7 +2772,21 @@ export default {
       const config = configuration(env, routedRequest);
       if (routedRequest.method === "OPTIONS") return json(405, { error: "Cross-origin requests are not enabled." });
       if (new URL(routedRequest.url).origin !== config.origin) return json(403, { error: "The request host could not be verified." });
-      if (new URL(routedRequest.url).pathname.startsWith("/api/")) {
+      const routedPathname = new URL(routedRequest.url).pathname;
+      if (isDevelopmentWorkspaceProtectedPath(routedPathname)) {
+        if (routedRequest.method !== "GET" && routedRequest.method !== "HEAD") {
+          return json(405, { error: "The private development preview is read-only at the route level." });
+        }
+        const account = await activeAccount(env.DB, routedRequest);
+        if (!hasDevelopmentWorkspaceAccess(env, account)) {
+          return json(404, { error: "The requested resource does not exist." });
+        }
+        return await staticAssets(routedRequest, env, {
+          privateDevelopment: true,
+          allowSameOriginFrame: isTokenStudioPreviewPath(routedPathname),
+        });
+      }
+      if (routedPathname.startsWith("/api/")) {
         const pathname = new URL(routedRequest.url).pathname;
         checkOrigin(routedRequest, config);
         if (
