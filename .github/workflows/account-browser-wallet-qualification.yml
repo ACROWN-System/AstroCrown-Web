@@ -2,7 +2,7 @@ name: Account Browser Wallet Qualification
 
 on:
   pull_request:
-    branches: [main, feat/token-studio-mainnet-owner-balance-2026-12-29, feat/astrocrown-private-development-workspace]
+    branches: [main, feat/token-studio-mainnet-owner-balance-2026-12-29, feat/token-studio-development-workbench-boundary]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
