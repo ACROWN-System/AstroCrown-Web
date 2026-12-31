@@ -5,11 +5,13 @@ on:
     branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication, feature/market-discovery-page-readiness, feat/token-studio-development-workbench-boundary]
     paths:
       - "development/account-continuity/**"
+      - "development/development-workspace/**"
       - ".github/workflows/account-continuity-prototype-tests.yml"
   push:
     branches: [main]
     paths:
       - "development/account-continuity/**"
+      - "development/development-workspace/**"
       - ".github/workflows/account-continuity-prototype-tests.yml"
 
 permissions:
