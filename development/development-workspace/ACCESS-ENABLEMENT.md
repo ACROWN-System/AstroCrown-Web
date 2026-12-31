@@ -36,7 +36,7 @@ The server validates every entry. If any entry is malformed, or the value is emp
 5. Complete the separately required staging deployment authorization using the existing reviewed deployment workflow. Do not apply or invent any D1 migration for this capability.
 6. Re-open the same staging Account tab. Confirm the ordinary dashboard is still authenticated and that the Development Workspace card appears.
 7. Open the workspace. Confirm the UI Workshop loads the actual Token Studio bundle under the same `/w/{workspace-id}/...` route scope. Check the preview, then return to Account and verify the session remains active.
-8. Separately verify with an ordinary, non-allowlisted test account that the card is absent and that direct requests for the workspace shell, Token Studio HTML/assets and development metadata return 404 while that account remains signed in.
+8. Separately verify with an ordinary, non-allowlisted test account that the card is absent and that direct requests for the workspace shell, Token Studio HTML/assets, Token Studio project APIs and development metadata return 404 while that account remains signed in.
 9. Keep any real wallet connection, DevNet transaction, Mainnet access or provider change behind its existing separate explicit authorization and product acceptance criteria.
 
 If any enablement step is uncertain, stop before setting the secret or deploying. Ordinary Account access remains the fallback; no development feature is worth risking primary Account continuity.
