@@ -1,6 +1,6 @@
 # AstroCrown Private Development Environment
 
-**Status:** Architecture decision recorded; implementation and access qualification pending  
+**Status:** Initial staging-only implementation is in source; qualification and explicit staging-secret configuration pending  
 **Purpose:** Give the authorized AstroCrown operator access, through AstroCrown Account, to the real product interfaces under development and to reusable development/testing tools for future AstroCrown features.  
 **Security boundary:** Private, staging-only and separately authorized. It is not part of the ordinary customer dashboard and is never a public product route.
 
@@ -26,7 +26,7 @@ The intended Account integration is:
 - Opening it leads to the private Development Environment. The Token Studio preview is the first module inside that environment; future product modules are added to the same workspace.
 - Do not expose the Development Workspace entry, its module names, internal navigation or tool routes to ordinary customer accounts.
 - An ordinary account that manually requests a development route or calls a development API must be denied by the server before private content, module data or tools are returned.
-- The initial implementation grants the capability through the staging Worker secret `DEVELOPMENT_WORKSPACE_ACCOUNT_IDS`, containing one or more exact AstroCrown account identifiers (comma- or newline-separated). The server compares these identifiers with `account_identifier` from the already-authenticated Account session. The secret is optional: absent, empty, malformed, oversized or non-staging configuration denies only the Development Workspace and Token Studio preview routes. Do not put a non-empty allowlist in source control or the Wrangler config.
+- The initial implementation grants the capability through the staging Worker secret `DEVELOPMENT_WORKSPACE_ACCOUNT_IDS`, containing one or more exact AstroCrown account identifiers (comma- or newline-separated). The server compares these identifiers with `account_identifier` from the already-authenticated Account session. The secret is optional: absent, empty, malformed, oversized or non-staging configuration denies only the Development Workspace and Token Studio preview routes. Do not put a non-empty allowlist in source control or the Wrangler config. The enablement and rollback procedure is in `development/development-workspace/ACCESS-ENABLEMENT.md`; it requires separate owner approval and staging deployment authorization.
 - Production must fail closed: no production account receives the staging development capability and all private development routes and APIs remain unavailable there.
 
 The current pre-release Token Studio status card/page is an interim, non-operational placeholder. It is not the final Development Environment and must not be mistaken for access to the product UI or its development tools. The target is the capability-gated **Development Workspace** entry described above.
@@ -134,10 +134,11 @@ The security boundary is server-side authorization, not obscurity.
 
 ## 8. Delivery sequence
 
-1. Finalize the narrow staging-only development capability and its server-side authorization path using the existing Account model where suitable.
-2. Add the Account dashboard **Development Workspace** entry only for the authorized development account; qualify direct-route and API denial for ordinary accounts and production.
-3. Build the private workspace shell and reusable product-module catalogue.
-4. Mount the actual Token Studio product UI as the first preview module.
+1. [x] Implement the narrow staging-only development capability and server-side authorization path using the existing Account session; keep the allowlist unset by default.
+2. [x] Add the Account dashboard **Development Workspace** entry only when the server returns the dedicated capability; add direct-route/API and browser denial tests for ordinary accounts while preserving their Account session.
+3. [x] Build the initial private workspace shell and reusable product-module navigation, with the UI Workshop as the first active development tool.
+4. [x] Mount the actual Token Studio product UI as the first preview module, retaining the existing per-tab Account session route.
+5. Qualify all new Worker, staging build, Account browser and security checks before considering the staging secret or a deployment.
 5. Add customer-preview mode with isolated test personas, fixtures and controlled responsive states.
 6. Add the Scenario Runner, then Wallet Lab using existing wallet infrastructure and current signing protections.
 7. Add sanitized evidence and feedback.
