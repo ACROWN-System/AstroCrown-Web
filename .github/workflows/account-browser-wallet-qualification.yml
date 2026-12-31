@@ -102,6 +102,7 @@ jobs:
           npx wrangler dev --local --ip 127.0.0.1 --port 8787 --local-protocol https \
             --var "RP_ID:127.0.0.1" \
             --var "EXPECTED_ORIGIN:https://127.0.0.1:8787" \
+            --var "DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE:true" \
             > "$RUNNER_TEMP/acrown-account-browser-worker.log" 2>&1 &
           worker_pid=$!
           echo "$worker_pid" > "$RUNNER_TEMP/acrown-account-browser-worker.pid"
