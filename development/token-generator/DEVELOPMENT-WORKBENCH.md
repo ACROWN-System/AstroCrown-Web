@@ -1,77 +1,144 @@
-# Token Studio Development Workbench
+# AstroCrown Private Development Environment
 
-**Status:** Product decision recorded; implementation and access qualification pending  
-**Purpose:** Internal development and qualification surface for Token Studio UI work and browser-wallet testing  
-**Boundary:** Not a public Token Studio feature, customer dashboard, wallet or Account service.
+**Status:** Architecture decision recorded; implementation and access qualification pending  
+**Purpose:** Give the authorized AstroCrown operator access, through AstroCrown Account, to the real product interfaces under development and to reusable development/testing tools for future AstroCrown features.  
+**Security boundary:** Private, staging-only and separately authorized. It is not part of the ordinary customer dashboard and is never a public product route.
 
-## Product decision
+## 1. Product intent
 
-Create a separate **Token Studio Development Workbench** so the operator can inspect the current Token Studio UI, exercise controlled wallet scenarios, and provide focused interface feedback without exposing unfinished Token Studio entry points in AstroCrown's public experience. It is an engineering aid, not a second token-creation product or a general-purpose administration console.
+AstroCrown needs one reusable private development environment through which the authorized operator can work with the same interfaces that customers will eventually use. Token Studio is the first product module, not the whole purpose of the environment. The same development system should later support other AstroCrown products and features without creating a new, Token-Studio-specific workbench for each one.
 
-## Public navigation and release gate
+The goal is not to build a second copy of Token Studio, a static mock-up, or a generic administration console. It is to let the operator open and exercise the actual user-facing product experience while separate development tools make it possible to preview states, test workflows, inspect evidence and provide focused feedback.
 
-- Reuse the canonical AstroCrown shared header presentation and interaction behavior used by the Market Discovery homepage.
-- Until Token Studio passes its applicable operational public-release gates and public deployment is explicitly authorized, do not expose a Token Studio menu, dropdown item or direct CTA in the Market Discovery public header/navigation. The homepage may retain a non-interactive informational tile labelled Under development.
-- Keep the Token Studio card in the authenticated Account User dashboard as a development entry point. Before release it must link only to the temporary signed-in Account status page, never directly to the unfinished Token Studio workspace. After release, the same card may point to the operational workspace.
-- Do not use an unlisted URL as a security boundary. A direct staging route is acceptable only after a server-enforced development-access check is qualified.
-- Exclude the workbench from production publication. Never add it to a broad static-site copy rule or public build allowlist.
+The design therefore has three parts:
 
-## Workbench layout
+1. **Customer surface:** the ordinary AstroCrown Account dashboard and released product experiences. Customers see only capabilities that have passed their release gates and are available to their account.
+2. **Private Development Environment:** an owner-authorized environment reachable through AstroCrown Account only when the server grants a narrow development capability. It hosts product previews and developer-only tools.
+3. **Shared product implementation:** the same product UI components, workflows, validation and presentation code are used by the customer surface and the development preview. The development environment adds a separate shell and tools around the product; it does not maintain a forked imitation of the product UI.
 
-1. **Wallet Lab:** detect supported browser wallet providers; on explicit user action, connect an existing extension, inspect provider-exposed public accounts, select an account, and show observed network and public asset-account information.
-2. **UI Workshop:** preview the actual Token Studio page at desktop, tablet and mobile sizes. Provide a component/section outline and controlled preview states (empty, configured, connected, disconnected, pending, error and success) so layout and copy can be evaluated before code changes are proposed.
-3. **Scenario Runner:** distinguish deterministic mocked tests, local-validator tests using temporary signers, and manually approved real DevNet tests. Label the environment that produced every result.
-4. **Evidence & feedback:** show sanitized test outcomes, public transaction references when relevant, build/commit identity and concise UI observations. Never capture wallet secrets or browser credentials.
+## 2. Account entry and separation of access
 
-Prioritize a responsive operator layout rather than introducing another elaborate AstroCrown navigation system.
+AstroCrown Account authentication establishes the signed-in account. It does not by itself grant development privileges, administrator powers, wallet authorization or permission to perform blockchain operations.
 
-## Wallet interaction contract
+The intended Account integration is:
 
-- Reuse wallet/provider discovery and live-session mechanisms already used by Token Studio and Account. Do not create a parallel wallet-permission registry.
-- Passive detection must not request permission. Connection prompts occur only after the operator selects a provider and presses Connect.
-- Show only provider-exposed public information: provider name, public address, account selection, supported chain/network evidence and explicitly requested public balance/token-account reads.
-- Test both multiple token accounts owned by one Solana address and multiple exposed wallet accounts with different addresses. Do not describe each token account as a separate wallet.
-- A connection is not transaction authorization. A real DevNet write requires exact transaction review and the operator's approval in the wallet extension.
-- Mainnet signing/writes remain unavailable. No test requires a real-value asset.
-- Never request, accept, store, log or transmit a seed phrase, private key, wallet password, recovery file or signing secret.
+- Show one **Development Workspace** entry in the Account dashboard only when the Account Worker has independently verified the account's staging-only development capability.
+- Opening it leads to the private Development Environment. The Token Studio preview is the first module inside that environment; future product modules are added to the same workspace.
+- Do not expose the Development Workspace entry, its module names, internal navigation or tool routes to ordinary customer accounts.
+- An ordinary account that manually requests a development route or calls a development API must be denied by the server before private content, module data or tools are returned.
+- The development capability must be narrowly scoped and explicitly assigned to the authorized owner/developer account. Do not infer it from a wallet connection, a client-side flag, a user-editable role, a guessed URL or a broad administrator label.
+- Production must fail closed: no production account receives the staging development capability and all private development routes and APIs remain unavailable there.
 
-## UI authoring and preview contract
+The current pre-release Token Studio status card/page is an interim, non-operational placeholder. It is not the final Development Environment and must not be mistaken for access to the product UI or its development tools. The target is the capability-gated **Development Workspace** entry described above.
 
-- Preview the actual product implementation, not a disconnected mockup presented as the finished UI.
-- Allow safe, reversible preview controls for viewport, workflow state, sample configuration and component visibility. Clearly distinguish preview-only state from saved product data.
-- UI feedback may be recorded locally; source changes still go through repository commits, pull requests, tests and established GitHub Actions.
-- Do not add arbitrary browser-side code execution, a generic production code editor, or direct commits to a protected branch.
-- Existing Token Studio acceptance criteria remain authoritative for whether a feature is implemented, simulated, provider-gated or unavailable.
+When Token Studio is publicly released, eligible ordinary users receive a separate customer-facing Token Studio entry in their own dashboard. That entry opens the released product experience without exposing the Development Environment, developer controls, staging data, test scenarios or internal evidence. The private Development Environment remains available only to authorized developers.
 
-## Access, hosting and data boundaries
+## 3. Shared product UI and preview model
 
-- Development/staging-only; fail closed outside the isolated staging environment.
-- Before staging exposure, verify access server-side through a narrowly scoped development capability. Reuse existing authorization only if it grants the necessary scope; do not silently grant broader administrator powers. A client-side flag, search-engine exclusion directive or unlisted URL alone is not access control.
-- Do not introduce a new database, migration, paid provider, subscription, storage service or production resource.
-- Prefer ephemeral in-page state and existing local browser facilities. Do not sync detailed wallet inventories, development traces or Token Studio project internals into the Account dashboard.
-- Keep RPC calls bounded and explicit. Read-only inspection does not run automatically on page load. Real DevNet writes remain subject to existing review, signing, recovery and finalized-readback protections.
+The development environment must preview the real Token Studio application code that is intended to ship to customers.
 
-## Initial acceptance checks
+- Reuse the same product components, route implementation, validation, accessibility behavior, responsive styles, copy and workflow orchestration.
+- Use a development shell around the real product route or a direct mount of the same product module. Do not build a parallel mock UI and describe it as the real product.
+- Keep environment-specific service adapters and test fixtures separate from the customer product presentation. A preview must make it obvious whether data is mocked, local, staging-backed or read from a real test network.
+- Allow the operator to inspect desktop, tablet and mobile layouts and to switch controlled preview states such as empty, configured, disconnected, connected, pending, error and success.
+- Provide a **Preview as customer** path that runs the ordinary customer-facing experience under a clearly identified test persona and entitlement set. Use isolated synthetic/test accounts or fixtures; do not impersonate another real user, borrow customer data or bypass the actual authorization rules.
+- Preview-only state must not silently mutate saved Token Studio projects, customer Account data, source code or production settings.
+- The same module can be exercised in a customer-like mode and in a developer-inspection mode. Developer controls must remain outside the customer-facing UI and must not leak into its routes or assets.
 
-- The workbench is unavailable without the staging-only server authorization check and is absent from production output.
-- Desktop and mobile Market Discovery header navigation contain no Token Studio product link while the release gate is closed.
-- The authenticated Account dashboard retains a Token Studio card that links to the temporary Account status page, not the unfinished creation workspace.
-- The temporary Account destination requires the existing authenticated Account route and contains no wallet or transaction action.
-- Shared header presentation and navigation behavior remain consistent with Market Discovery.
-- Opening the workbench causes no wallet prompt, signature, transaction, payment or external provider charge.
-- The operator can explicitly connect an existing wallet, inspect multiple exposed accounts and distinguish wallet addresses from token accounts.
-- Mocked, local-validator and real DevNet results are labelled separately; mocks are never described as live-chain evidence.
-- Every real DevNet write requires fresh review and wallet approval. Network mismatch, changed account, low balance, rejected signature and uncertain submission fail safely.
-- Wallet secrets never appear in UI, local persistence, logs, screenshots, CI artifacts or issue reports.
-- Preview-only changes cannot modify a saved token project or silently alter committed product source.
-- No production deployment, database mutation, migration, paid dependency or provider secret is introduced.
+## 4. Reusable workspace structure
 
-## Delivery sequence
+The workspace is organized around product modules rather than being hard-coded as a Token Studio control panel.
 
-1. Remove unfinished Token Studio public navigation and record the visibility gate.
-2. Implement the development-only shell and qualify its server-side access boundary.
-3. Add UI Workshop preview and responsive state inspection.
-4. Add Wallet Lab using existing wallet infrastructure.
-5. Add scenario orchestration and evidence reporting, starting with mocked and local-validator qualification.
+### Product modules
 
-The workbench must not delay acceptance-critical Token Studio product work.
+Each module declares a stable module identifier, display name, preview entry point, product release status, supported test environments, required development capabilities, available fixtures/scenarios and evidence produced. Token Studio is the first module. Future AstroCrown products can register their preview and qualification tools without changing the access model or creating another workspace.
+
+The module catalogue is private. It is not a public feature-discovery list and must not reveal unfinished capabilities to customer accounts.
+
+### UI Workshop
+
+- Opens the actual product module and provides responsive viewport controls.
+- Exposes a structured component/section outline and safe preview-state controls.
+- Supports empty, configured, connected, disconnected, pending, error and success states where relevant.
+- Allows feedback and observations to be attached to a module, build and route.
+- Does not execute arbitrary user-entered JavaScript, edit production source in-browser or commit directly to protected branches.
+
+### Scenario Runner
+
+Distinguishes and labels the source of each result:
+
+1. Deterministic mocked tests.
+2. Local-validator or local-service tests using temporary, disposable test identities and signers.
+3. Real DevNet tests requiring explicit operator action and the existing transaction-review and wallet-approval path.
+
+A mock result must never be represented as live-chain evidence. Mainnet signing and writes remain unavailable until their separate operational release gates are met; the development workspace must not weaken those gates.
+
+### Wallet Lab
+
+- Reuses the existing Account and Token Studio wallet-provider discovery and connection mechanisms. It must not create a second wallet-permission registry.
+- Passive provider detection does not request permissions. A connection prompt appears only after an explicit operator action.
+- Shows only provider-exposed public information such as provider, public address, selected account, verified network and explicitly requested public balance or token-account reads.
+- Distinguishes multiple wallet addresses from multiple token accounts owned by one address.
+- A connected wallet is not transaction authorization. Every real DevNet write requires an exact transaction review followed by approval in the selected wallet extension.
+- Never request, accept, store, log, screenshot or transmit a seed phrase, private key, wallet password, recovery file or signing secret.
+
+### Evidence and feedback
+
+- Show sanitized test outcomes, module/build identity, commit reference, environment label and relevant public transaction references.
+- Keep wallet secrets, browser credentials, session cookies, private customer information and unnecessary personal data out of screenshots, logs, CI artifacts and feedback.
+- Prefer local or short-lived evidence for early development. Do not add a permanent data-collection system merely to support the first version.
+- Changes to product source still flow through the established GitHub branch, pull-request, review, test and Actions workflow. The workspace is not a direct code-deployment console.
+
+## 5. Authorization, hosting and API boundaries
+
+The security boundary is server-side authorization, not obscurity.
+
+- The Development Environment is available only in the isolated staging environment and only to an account with an explicit, server-verified development capability.
+- The Account Worker must check that capability before returning the workspace shell, each module route, module metadata, fixtures, diagnostics, evidence and every development-only API/action.
+- Fail closed when the environment, account identity or capability cannot be verified. Production always denies access.
+- A hidden link, unlisted route, random-looking URL, search-engine exclusion directive, client-side condition or JavaScript feature flag is not authorization.
+- Do not publish private development HTML, scripts, source maps, module manifests or test fixtures in the general public static asset set. Route requests through the staging Worker authorization boundary before private content is served.
+- Reuse the existing Account identity and session mechanisms where appropriate, but do not silently grant broad administrator permissions or add a parallel login system.
+- Keep developer capabilities granular. Access to a preview does not automatically grant access to remote D1 changes, production settings, secrets, deployments, payments, arbitrary account data or blockchain signing.
+- Development APIs must enforce their own authorization and environment restrictions; protecting only the initial page is insufficient.
+- Do not create a new database, migration, paid provider, subscription, storage service, production resource or secret for the first iteration. Prefer ephemeral state, deterministic fixtures and existing staging facilities.
+- Keep the existing staging-only boundary intact. No production/shared D1 access, database identity changes, remote migration, deployment, provider-secret change or live transaction is implied by this design.
+
+## 6. Product data and customer isolation
+
+- Token Studio remains authoritative for its own projects, creation history, token settings, source previews, deployment records and product lifecycle.
+- The ordinary Account dashboard receives only the minimum entry point and selected aggregate capability/status information needed for navigation.
+- Do not copy private Token Studio project internals, developer traces, detailed wallet inventories or scenario data into the general Account dashboard.
+- Use synthetic or disposable test accounts and fixtures for user-journey tests. Never use ordinary customer records as development fixtures.
+- Keep developer preview configuration separate from a user's saved product project. Explicitly label when a preview uses sample data or a disposable test project.
+- Preserve the existing separation between Account sign-in and operation-specific wallet authorization. Development access is not permission to sign, deploy, transfer, pay or change authorities.
+
+## 7. Initial acceptance criteria
+
+- The authorized operator can reach the Development Environment through AstroCrown Account in staging.
+- An ordinary authenticated account cannot see the entry or access the shell, module routes, metadata, fixtures or development APIs, even by direct URL or crafted request.
+- Production always denies the Development Environment and does not publish its private shell, routes, scripts or test fixtures.
+- The workspace supports Token Studio as its first module and can register a future AstroCrown module without creating a separate development application.
+- The Token Studio preview uses the same product UI implementation intended for customer release; it is not a disconnected demonstration copy.
+- The operator can inspect responsive layouts and controlled workflow states without changing customer data, saved project configuration or committed source.
+- A customer-preview journey uses an isolated synthetic/test identity and follows the same authorization and UI behavior intended for an ordinary user.
+- Mocked, local and real DevNet evidence is clearly distinguished.
+- Wallet prompts require an explicit action; real DevNet writes require fresh review and wallet approval.
+- No wallet secret, browser credential or private customer data enters persistent development state, logs, screenshots or CI artifacts.
+- No new paid service, provider secret, database, migration or production resource is introduced by the initial implementation.
+- Product code changes remain in the established GitHub review and CI workflow.
+- Ordinary customer dashboards expose only released and entitled product features, never the private Development Environment.
+
+## 8. Delivery sequence
+
+1. Finalize the narrow staging-only development capability and its server-side authorization path using the existing Account model where suitable.
+2. Add the Account dashboard **Development Workspace** entry only for the authorized development account; qualify direct-route and API denial for ordinary accounts and production.
+3. Build the private workspace shell and reusable product-module catalogue.
+4. Mount the actual Token Studio product UI as the first preview module.
+5. Add customer-preview mode with isolated test personas, fixtures and controlled responsive states.
+6. Add the Scenario Runner, then Wallet Lab using existing wallet infrastructure and current signing protections.
+7. Add sanitized evidence and feedback.
+8. Register future AstroCrown product modules through the same workspace contract.
+9. Independently qualify the customer-facing Token Studio dashboard entry and public release gates; keep it separate from the private Development Environment.
+
+The Development Environment is a development-enabler, not a reason to postpone acceptance-critical Token Studio work or to claim unfinished features are operational. The current Account status page is only an interim placeholder until the capability-gated workspace is implemented.
