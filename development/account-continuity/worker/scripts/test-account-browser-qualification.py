@@ -1136,12 +1136,13 @@ def main() -> int:
                     cache: "no-store",
                     headers: { Accept: "application/json" }
                   };
-                  const [workspace, tokenStudio, tokenAsset, developmentStatus, accountStatus, unprefixed] =
-                    await Promise.all([
+                  const [workspace, tokenStudio, tokenAsset, developmentStatus, tokenStudioProjects,
+                    accountStatus, unprefixed] = await Promise.all([
                       fetch(prefix + "/development-workspace/", htmlOptions),
                       fetch(prefix + "/token-generator/", htmlOptions),
                       fetch(prefix + "/token-generator/assets/private-preview-check.js", apiOptions),
                       fetch(prefix + "/api/development-workspace/status", apiOptions),
+                      fetch(prefix + "/api/token-studio/projects", apiOptions),
                       fetch(prefix + "/api/account/status", apiOptions),
                       fetch("/development-workspace/", htmlOptions)
                     ]);
@@ -1151,6 +1152,7 @@ def main() -> int:
                     tokenStudioStatus: tokenStudio.status,
                     tokenAssetStatus: tokenAsset.status,
                     developmentStatus: developmentStatus.status,
+                    tokenStudioProjectsStatus: tokenStudioProjects.status,
                     accountStatus: accountStatus.status,
                     accountAuthenticated: accountBody.authenticated,
                     developmentWorkspaceAccess: accountBody.developmentWorkspaceAccess,
@@ -1170,6 +1172,9 @@ def main() -> int:
             )
             assert private_access["developmentStatus"] == 404, (
                 "An ordinary signed-in account must not retrieve development workspace metadata."
+            )
+            assert private_access["tokenStudioProjectsStatus"] == 404, (
+                "An ordinary signed-in account must not call unfinished Token Studio project APIs."
             )
             assert private_access["unprefixedStatus"] == 404, (
                 "An unscoped route must not bypass the per-tab Account workspace boundary."
