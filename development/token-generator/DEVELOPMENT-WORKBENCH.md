@@ -26,7 +26,7 @@ The intended Account integration is:
 - Opening it leads to the private Development Environment. The Token Studio preview is the first module inside that environment; future product modules are added to the same workspace.
 - Do not expose the Development Workspace entry, its module names, internal navigation or tool routes to ordinary customer accounts.
 - An ordinary account that manually requests a development route or calls a development API must be denied by the server before private content, module data or tools are returned.
-- The development capability must be narrowly scoped and explicitly assigned to the authorized owner/developer account. Do not infer it from a wallet connection, a client-side flag, a user-editable role, a guessed URL or a broad administrator label. The current Account Worker has a separate administrator role and fresh administrator-wallet step-up, but its recognized administrator permissions are limited to role grant/revoke; neither the broad admin state nor those permissions are a substitute for a dedicated development capability. Preserve existing administrator controls and define a separate staging-only development scope.
+- The initial implementation grants the capability through the staging Worker secret `DEVELOPMENT_WORKSPACE_ACCOUNT_IDS`, containing one or more exact AstroCrown account identifiers (comma- or newline-separated). The server compares these identifiers with `account_identifier` from the already-authenticated Account session. The secret is optional: absent, empty, malformed, oversized or non-staging configuration denies only the Development Workspace and Token Studio preview routes. Do not put a non-empty allowlist in source control or the Wrangler config.
 - Production must fail closed: no production account receives the staging development capability and all private development routes and APIs remain unavailable there.
 
 The current pre-release Token Studio status card/page is an interim, non-operational placeholder. It is not the final Development Environment and must not be mistaken for access to the product UI or its development tools. The target is the capability-gated **Development Workspace** entry described above.
@@ -98,9 +98,10 @@ The security boundary is server-side authorization, not obscurity.
 - Fail closed when the environment, account identity or capability cannot be verified. Production always denies access.
 - A hidden link, unlisted route, random-looking URL, search-engine exclusion directive, client-side condition or JavaScript feature flag is not authorization.
 - Do not publish private development HTML, scripts, source maps, module manifests or test fixtures in the general public static asset set. Route requests through the staging Worker authorization boundary before private content is served.
-- Reuse the existing Account identity and session mechanisms where appropriate, but do not silently grant broad administrator permissions or add a parallel login system.
+- Reuse the existing Account identity and session mechanisms. The new capability is evaluated only after `activeAccount` has established the existing signed-in account; it does not create or alter Account sessions, primary-wallet sign-in, owner-wallet identity, wallet linking, administrator enrollment, recovery or logout. A missing or incorrect allowlist can make the private workspace unavailable, but must never block ordinary Account sign-in or dashboard access.
+- The per-tab workspace identifier remains non-secret routing metadata. Private pages and their assets use the existing `/w/{workspace-id}/...` route prefix so the browser sends only the matching workspace-scoped HttpOnly session cookie. Do not create a root-scoped fallback session or copy the session token into page storage or URLs.
 - Keep developer capabilities granular. Access to a preview does not automatically grant access to remote D1 changes, production settings, secrets, deployments, payments, arbitrary account data or blockchain signing.
-- Development APIs must enforce their own authorization and environment restrictions; protecting only the initial page is insufficient.
+- Development APIs must enforce their own authorization and environment restrictions; protecting only the initial page is insufficient. The dashboard receives only a boolean capability flag from the existing Account status response; the server independently authorizes every private page, Token Studio file/asset and development API. The Token Studio preview is frameable only by same-origin pages after the same server-side check.
 - Do not create a new database, migration, paid provider, subscription, storage service, production resource or secret for the first iteration. Prefer ephemeral state, deterministic fixtures and existing staging facilities.
 - Keep the existing staging-only boundary intact. No production/shared D1 access, database identity changes, remote migration, deployment, provider-secret change or live transaction is implied by this design.
 
@@ -115,8 +116,8 @@ The security boundary is server-side authorization, not obscurity.
 
 ## 7. Initial acceptance criteria
 
-- The authorized operator can reach the Development Environment through AstroCrown Account in staging.
-- An ordinary authenticated account cannot see the entry or access the shell, module routes, metadata, fixtures or development APIs, even by direct URL or crafted request.
+- The authorized operator can reach the Development Environment through AstroCrown Account in staging after the staging-only `DEVELOPMENT_WORKSPACE_ACCOUNT_IDS` secret is deliberately configured for the exact account identifier.
+- An ordinary authenticated account cannot see the entry or access the shell, module routes, metadata, fixtures, Token Studio HTML/assets or development APIs, even by direct URL, encoded path or crafted request.
 - Production always denies the Development Environment and does not publish its private shell, routes, scripts or test fixtures.
 - The workspace supports Token Studio as its first module and can register a future AstroCrown module without creating a separate development application.
 - The Token Studio preview uses the same product UI implementation intended for customer release; it is not a disconnected demonstration copy.
@@ -127,6 +128,8 @@ The security boundary is server-side authorization, not obscurity.
 - No wallet secret, browser credential or private customer data enters persistent development state, logs, screenshots or CI artifacts.
 - No new paid service, provider secret, database, migration or production resource is introduced by the initial implementation.
 - Product code changes remain in the established GitHub review and CI workflow.
+- With the development allowlist absent or invalid, the ordinary owner-wallet Account sign-in, session continuation, logout and Account dashboard flows continue to pass their existing qualification; private-route denial does not sign out or mutate an Account session.
+- The private page route preserves the existing per-tab workspace path scope and never introduces a root-scoped cookie or exposes a session token.
 - Ordinary customer dashboards expose only released and entitled product features, never the private Development Environment.
 
 ## 8. Delivery sequence
