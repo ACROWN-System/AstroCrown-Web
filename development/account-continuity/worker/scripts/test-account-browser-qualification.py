@@ -1113,8 +1113,12 @@ def main() -> int:
             assert token_studio_card.count() == 1, (
                 "The authenticated staging Account dashboard must retain its Token Studio card."
             )
-            assert "In active development" in token_studio_card.inner_text()
-            assert "not yet publicly available" in token_studio_card.inner_text().lower()
+            assert token_studio_card.is_visible(), (
+                "The Token Studio card must be visible on the authenticated staging dashboard."
+            )
+            card_text = token_studio_card.inner_text().lower()
+            assert "in active development" in card_text
+            assert "not yet publicly available" in card_text
             status_link = token_studio_card.locator('a[href="#token-studio-development"]')
             assert status_link.count() == 1
             assert status_link.inner_text() == "View development status"
