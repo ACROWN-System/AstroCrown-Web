@@ -7,7 +7,8 @@ import {
 } from "../src/development-workspace-access.js";
 import {
   routeWorkspaceRequest,
-  workspaceIdForRequest
+  workspaceIdForRequest,
+  default as accountWorker
 } from "../src/index.js";
 
 const account = { account_identifier: "AC-0123456789" };
@@ -108,4 +109,156 @@ test("private workspace and Token Studio routes retain the existing per-tab sess
 test("unrecognized workspace-prefixed paths remain unavailable", () => {
   const source = new Request("https://astrocrown.example/w/Abcdefghijklmnopqrstuv/private-admin/");
   assert.throws(() => routeWorkspaceRequest(source), (error) => error && error.status === 404);
+});
+
+
+function createIsolatedStagingEnv(accountIdentifier, allowlist) {
+  let sessionReads = 0;
+  let assetReads = 0;
+  const accountRow = accountIdentifier
+    ? { account_identifier: accountIdentifier, account_id: "isolated-test-account" }
+    : null;
+  const DB = {
+    prepare(sql) {
+      assert.match(sql, /FROM auth_sessions s JOIN auth_accounts a/);
+      return {
+        bind() {
+          return {
+            async first() {
+              sessionReads += 1;
+              return accountRow;
+            }
+          };
+        }
+      };
+    }
+  };
+  return {
+    env: {
+      DB,
+      ENVIRONMENT: "staging",
+      STAGING_ACCESS_MODE: "public",
+      RATE_LIMIT_HMAC_KEY: "isolated-development-workspace-test-key-0001",
+      RP_ID: "astrocrown.example",
+      EXPECTED_ORIGIN: "https://astrocrown.example",
+      DEVELOPMENT_WORKSPACE_ACCOUNT_IDS: allowlist,
+      ASSETS: {
+        async fetch(request) {
+          assetReads += 1;
+          const pathname = new URL(request.url).pathname;
+          return new Response(
+            pathname === "/token-generator/"
+              ? "<!doctype html><title>Token Studio preview</title>"
+              : "<!doctype html><title>Private development workspace</title>",
+            { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
+          );
+        }
+      }
+    },
+    get sessionReads() { return sessionReads; },
+    get assetReads() { return assetReads; }
+  };
+}
+
+function privateWorkspaceRequest(path, workspaceId, method = "GET") {
+  const token = "isolated-test-session-token";
+  const cookieName = "acrown_account_session_" + workspaceId;
+  return new Request("https://astrocrown.example/w/" + workspaceId + path, {
+    method,
+    headers: {
+      Cookie: cookieName + "=" + token,
+      Accept: "text/html"
+    }
+  });
+}
+
+test("the real Worker serves the private workspace only to the exact allowlisted staging Account", async () => {
+  const workspaceId = "Abcdefghijklmnopqrstuv";
+  const testEnv = createIsolatedStagingEnv(account.account_identifier, account.account_identifier);
+  const response = await accountWorker.fetch(
+    privateWorkspaceRequest("/development-workspace/", workspaceId),
+    testEnv.env
+  );
+
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Private development workspace/);
+  assert.equal(response.headers.get("Cache-Control"), "no-store, max-age=0");
+  assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive");
+  assert.equal(response.headers.get("X-Frame-Options"), "DENY");
+  assert.equal(testEnv.sessionReads, 1);
+  assert.equal(testEnv.assetReads, 1);
+});
+
+test("the real Worker serves the Token Studio frame only after the same server-side capability check", async () => {
+  const workspaceId = "Abcdefghijklmnopqrstuv";
+  const testEnv = createIsolatedStagingEnv(account.account_identifier, account.account_identifier);
+  const response = await accountWorker.fetch(
+    privateWorkspaceRequest("/token-generator/", workspaceId),
+    testEnv.env
+  );
+
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Token Studio preview/);
+  assert.equal(response.headers.get("X-Frame-Options"), "SAMEORIGIN");
+  assert.equal(response.headers.get("Cache-Control"), "no-store, max-age=0");
+  assert.equal(testEnv.sessionReads, 1);
+  assert.equal(testEnv.assetReads, 1);
+});
+
+test("the real Worker denies an ordinary Account before reading any private asset", async () => {
+  const workspaceId = "Abcdefghijklmnopqrstuv";
+  const testEnv = createIsolatedStagingEnv("AC-AAAAAAAAAA", account.account_identifier);
+  const response = await accountWorker.fetch(
+    privateWorkspaceRequest("/development-workspace/", workspaceId),
+    testEnv.env
+  );
+
+  assert.equal(response.status, 404);
+  assert.equal(testEnv.sessionReads, 1);
+  assert.equal(testEnv.assetReads, 0);
+});
+
+test("missing or malformed capability configuration denies only the private route", async () => {
+  const workspaceId = "Abcdefghijklmnopqrstuv";
+  for (const allowlist of [undefined, "", "AC-0123456789,not-an-account"]) {
+    const testEnv = createIsolatedStagingEnv(account.account_identifier, allowlist);
+    const response = await accountWorker.fetch(
+      privateWorkspaceRequest("/development-workspace/", workspaceId),
+      testEnv.env
+    );
+    assert.equal(response.status, 404);
+    assert.equal(testEnv.sessionReads, 1);
+    assert.equal(testEnv.assetReads, 0);
+  }
+});
+
+test("a denied private request leaves the existing authenticated Account route and session untouched", async () => {
+  const workspaceId = "Abcdefghijklmnopqrstuv";
+  const testEnv = createIsolatedStagingEnv("AC-AAAAAAAAAA", account.account_identifier);
+  const privateResponse = await accountWorker.fetch(
+    privateWorkspaceRequest("/development-workspace/", workspaceId),
+    testEnv.env
+  );
+  const accountResponse = await accountWorker.fetch(
+    privateWorkspaceRequest("/api/account/status", workspaceId),
+    testEnv.env
+  );
+
+  assert.equal(privateResponse.status, 404);
+  assert.equal(accountResponse.status, 200);
+  assert.equal(testEnv.sessionReads, 2);
+  assert.equal(testEnv.assetReads, 0);
+});
+
+test("mutating methods cannot use private preview routes or change Account state", async () => {
+  const workspaceId = "Abcdefghijklmnopqrstuv";
+  const testEnv = createIsolatedStagingEnv(account.account_identifier, account.account_identifier);
+  const response = await accountWorker.fetch(
+    privateWorkspaceRequest("/development-workspace/", workspaceId, "POST"),
+    testEnv.env
+  );
+
+  assert.equal(response.status, 405);
+  assert.equal(testEnv.sessionReads, 0);
+  assert.equal(testEnv.assetReads, 0);
 });
