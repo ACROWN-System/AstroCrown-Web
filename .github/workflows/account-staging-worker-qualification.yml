@@ -17,6 +17,7 @@ on:
       - "preview/genesis-tron-treasury-proof.html"
       - "development/supporter-programme/**"
       - "development/token-generator/**"
+      - "development/development-workspace/**"
       - ".github/workflows/account-staging-worker-qualification.yml"
       - ".github/workflows/cloudflare-staging-deployment.yml"
       - ".github/workflows/cloudflare-account02-readonly-preflight.yml"
@@ -34,6 +35,7 @@ on:
       - "preview/supporters/**"
       - "development/supporter-programme/**"
       - "development/token-generator/**"
+      - "development/development-workspace/**"
       - ".github/workflows/account-staging-worker-qualification.yml"
       - ".github/workflows/cloudflare-staging-deployment.yml"
 
