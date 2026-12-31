@@ -1137,7 +1137,7 @@ def main() -> int:
                 "document.querySelector('#token-studio-frame')",
                 timeout=20000,
             )
-            assert page.locator("h1#workshop-title").inner_text() == "Token Studio · Live product preview"
+            assert page.locator("h2#workshop-title").inner_text() == "Token Studio · Live product preview"
             token_frame = page.frame_locator("#token-studio-frame")
             token_frame.locator("#guided-flow-title").wait_for(state="visible", timeout=30000)
             assert token_frame.locator("#guided-flow-title").inner_text() == "Build your token step by step"
