@@ -38,12 +38,27 @@ export function isTokenStudioPreviewPath(pathname) {
   return isWithinPath(decoded.toLowerCase(), "/token-generator");
 }
 
-export function hasDevelopmentWorkspaceAccess(env, account) {
-  if (!env || env.ENVIRONMENT !== "staging" || !account) return false;
+export function hasDevelopmentWorkspaceAccess(env, account, request) {
+  if (!env || !account) return false;
   const accountIdentifier = typeof account.account_identifier === "string"
     ? account.account_identifier.trim().toUpperCase()
     : "";
   if (!ACCOUNT_IDENTIFIER_PATTERN.test(accountIdentifier)) return false;
+
+  // The explicit local test override exists only for disposable loopback
+  // Workers. It cannot be used by the staging or production environments.
+  if (env.ENVIRONMENT === "local") {
+    if (env.DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE !== "true" || !request) return false;
+    let hostname = "";
+    try {
+      hostname = new URL(request.url).hostname.toLowerCase();
+    } catch {
+      return false;
+    }
+    return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1";
+  }
+
+  if (env.ENVIRONMENT !== "staging") return false;
 
   const rawAllowlist = env.DEVELOPMENT_WORKSPACE_ACCOUNT_IDS;
   if (typeof rawAllowlist !== "string" ||
