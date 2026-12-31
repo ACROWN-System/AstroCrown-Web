@@ -5,6 +5,10 @@ import {
   isDevelopmentWorkspaceProtectedPath,
   isTokenStudioPreviewPath
 } from "../src/development-workspace-access.js";
+import {
+  routeWorkspaceRequest,
+  workspaceIdForRequest
+} from "../src/index.js";
 
 const account = { account_identifier: "AC-0123456789" };
 
@@ -84,4 +88,24 @@ test("Token Studio frame policy applies only to its own preview path family", ()
   assert.equal(isTokenStudioPreviewPath("/%74oken-generator/"), true);
   assert.equal(isTokenStudioPreviewPath("/development-workspace/"), false);
   assert.equal(isTokenStudioPreviewPath("/token-generator-public/"), false);
+});
+
+test("private workspace and Token Studio routes retain the existing per-tab session scope", () => {
+  const workspaceId = "Abcdefghijklmnopqrstuv";
+  for (const path of [
+    "/development-workspace/",
+    "/development-workspace/workspace.js",
+    "/token-generator/",
+    "/token-generator/assets/composer.js"
+  ]) {
+    const source = new Request("https://astrocrown.example/w/" + workspaceId + path);
+    const routed = routeWorkspaceRequest(source);
+    assert.equal(new URL(routed.url).pathname, path);
+    assert.equal(workspaceIdForRequest(routed), workspaceId);
+  }
+});
+
+test("unrecognized workspace-prefixed paths remain unavailable", () => {
+  const source = new Request("https://astrocrown.example/w/Abcdefghijklmnopqrstuv/private-admin/");
+  assert.throws(() => routeWorkspaceRequest(source), (error) => error && error.status === 404);
 });
