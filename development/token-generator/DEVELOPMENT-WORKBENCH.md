@@ -20,6 +20,8 @@ The design therefore has three parts:
 
 AstroCrown Account authentication establishes the signed-in account. It does not by itself grant development privileges, administrator powers, wallet authorization or permission to perform blockchain operations.
 
+Administrative authority is distinct from Account identity. Multiple administrator Accounts may be assigned different, narrowly scoped responsibilities and permission levels according to their purpose; workspace entry is not a blanket administrator role. The platform-wide model, including delegation limits, separation of duties and the implementation gates for differentiated administrators, is defined in [`development/ADMINISTRATIVE-AUTHORIZATION-MODEL.md`](../ADMINISTRATIVE-AUTHORIZATION-MODEL.md). The current staging allowlist is only an initial workspace-entry gate and must not be expanded into a substitute role system.
+
 The intended Account integration is:
 
 - Show one **Development Workspace** entry in the Account dashboard only when the Account Worker has independently verified the account's staging-only development capability.
