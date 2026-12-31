@@ -55,11 +55,13 @@ jobs:
 
           required_ui = (
               "Wallet account",
-              "account-development-workspace-card",
-              'accountState.developmentWorkspaceAccess !== true',
-              'data-account-feature="development-workspace"',
-              'accountWorkspaceId) + \'/development-workspace/\">',
+              "account-token-studio-card",
+              '(browserPreviewMode ? "" : \'<section class="account-dashboard-card account-token-studio-card"',
               "browserPreviewMode = forceBrowserDemo || !workerStagingMode",
+              "data-account-feature=\"token-studio\"",
+              "In active development · not yet publicly available",
+              "This dashboard entry currently opens a temporary development-status page",
+              'href="#token-studio-development"',
               "function showTokenStudioDevelopmentPage()",
               'window.location.assign("/#token-studio-development")',
               'window.location.hash === "#token-studio-development"',
@@ -87,8 +89,8 @@ jobs:
           if missing:
               raise SystemExit(f"Wallet-only account UI is missing required controls: {missing}")
 
-          if 'href="./token-generator/"' in ui or '/#token-studio-development' in ui and 'account-development-workspace-card' not in ui:
-              raise SystemExit("The customer dashboard must not expose the unfinished Token Studio workspace or a public development entry.")
+          if 'href="./token-generator/"' in ui:
+              raise SystemExit("The pre-release Account card must not link directly to the unfinished Token Studio workspace.")
 
           if "wallet_requestPermissions" in ui:
               raise SystemExit(
