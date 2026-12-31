@@ -94,7 +94,7 @@ A mock result must never be represented as live-chain evidence. Mainnet signing 
 The security boundary is server-side authorization, not obscurity.
 
 - The Development Environment is available only in the isolated staging environment and only to an account with an explicit, server-verified development capability.
-- The Account Worker must check that capability before returning the workspace shell, each module route, module metadata, fixtures, diagnostics, evidence and every development-only API/action.
+- The Account Worker must check that capability before returning the workspace shell, each module route, module metadata, fixtures, diagnostics, evidence, every development-only API/action and all pre-release Token Studio project APIs.
 - Fail closed when the environment, account identity or capability cannot be verified. Production always denies access.
 - A hidden link, unlisted route, random-looking URL, search-engine exclusion directive, client-side condition or JavaScript feature flag is not authorization.
 - Do not publish private development HTML, scripts, source maps, module manifests or test fixtures in the general public static asset set. Route requests through the staging Worker authorization boundary before private content is served.
