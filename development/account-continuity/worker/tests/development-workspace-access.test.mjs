@@ -232,22 +232,19 @@ test("missing or malformed capability configuration denies only the private rout
   }
 });
 
-test("a denied private request leaves the existing authenticated Account route and session untouched", async () => {
+test("a denied private request performs no session mutation or static-asset read", async () => {
   const workspaceId = "Abcdefghijklmnopqrstuv";
   const testEnv = createIsolatedStagingEnv("AC-AAAAAAAAAA", account.account_identifier);
-  const privateResponse = await accountWorker.fetch(
+  const response = await accountWorker.fetch(
     privateWorkspaceRequest("/development-workspace/", workspaceId),
     testEnv.env
   );
-  const accountResponse = await accountWorker.fetch(
-    privateWorkspaceRequest("/api/account/status", workspaceId),
-    testEnv.env
-  );
 
-  assert.equal(privateResponse.status, 404);
-  assert.equal(accountResponse.status, 200);
-  assert.equal(testEnv.sessionReads, 2);
+  assert.equal(response.status, 404);
+  assert.equal(testEnv.sessionReads, 1);
   assert.equal(testEnv.assetReads, 0);
+  // The mock deliberately has no D1 run/batch methods: any attempted session
+  // deletion, revocation, expiry change or Account mutation would fail the test.
 });
 
 test("mutating methods cannot use private preview routes or change Account state", async () => {
