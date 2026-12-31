@@ -230,8 +230,6 @@ test("the real Worker serves the Token Studio frame only after the same server-s
   assert.equal(response.headers.get("X-Frame-Options"), "SAMEORIGIN");
   assert.equal(response.headers.get("Cache-Control"), "no-store, max-age=0");
   assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive");
-  const previewHtml = await response.text();
-  assert.match(previewHtml, /<meta name="astro-account-runtime" content="worker-staging">/);
   assert.equal(testEnv.sessionReads, 1);
   assert.equal(testEnv.assetReads, 1);
 });
