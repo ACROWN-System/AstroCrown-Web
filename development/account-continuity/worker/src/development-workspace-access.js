@@ -55,7 +55,7 @@ export function hasDevelopmentWorkspaceAccess(env, account, request) {
     } catch {
       return false;
     }
-    return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1";
+    return hostname === "127.0.0.1" || hostname === "localhost" || (hostname === "::1" || hostname === "[::1]");
   }
 
   if (env.ENVIRONMENT !== "staging") return false;
