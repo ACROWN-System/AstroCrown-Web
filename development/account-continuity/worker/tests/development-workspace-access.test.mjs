@@ -223,6 +223,31 @@ test("the real Worker denies an ordinary Account before reading any private asse
   assert.equal(testEnv.assetReads, 0);
 });
 
+test("the staging Token Studio project API is private to the authorized development Account", async () => {
+  const workspaceId = "Abcdefghijklmnopqrstuv";
+  const ordinary = createIsolatedStagingEnv("AC-AAAAAAAAAA", account.account_identifier);
+  const response = await accountWorker.fetch(
+    privateWorkspaceRequest("/api/token-studio/projects", workspaceId),
+    ordinary.env
+  );
+  assert.equal(response.status, 404);
+  assert.equal(ordinary.sessionReads, 1);
+  assert.equal(ordinary.assetReads, 0);
+});
+
+test("production never exposes the private Token Studio project API, even with a matching allowlist", async () => {
+  const workspaceId = "Abcdefghijklmnopqrstuv";
+  const testEnv = createIsolatedStagingEnv(account.account_identifier, account.account_identifier);
+  testEnv.env.ENVIRONMENT = "production";
+  const response = await accountWorker.fetch(
+    privateWorkspaceRequest("/api/token-studio/projects", workspaceId),
+    testEnv.env
+  );
+  assert.equal(response.status, 404);
+  assert.equal(testEnv.sessionReads, 1);
+  assert.equal(testEnv.assetReads, 0);
+});
+
 test("missing or malformed capability configuration denies only the private route", async () => {
   const workspaceId = "Abcdefghijklmnopqrstuv";
   for (const allowlist of [undefined, "", "AC-0123456789,not-an-account"]) {
