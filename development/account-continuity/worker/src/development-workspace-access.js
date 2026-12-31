@@ -39,14 +39,12 @@ export function isTokenStudioPreviewPath(pathname) {
 }
 
 export function hasDevelopmentWorkspaceAccess(env, account, request) {
-  if (!env || !account) return false;
-  const accountIdentifier = typeof account.account_identifier === "string"
-    ? account.account_identifier.trim().toUpperCase()
-    : "";
-  if (!ACCOUNT_IDENTIFIER_PATTERN.test(accountIdentifier)) return false;
+  if (!env) return false;
 
   // The explicit local test override exists only for disposable loopback
-  // Workers. It cannot be used by the staging or production environments.
+  // Workers. It can load a stand-alone product UI without Account state so the
+  // independent UI/DevNet suite remains useful. It cannot be used by staging,
+  // production or any public/non-loopback host.
   if (env.ENVIRONMENT === "local") {
     if (env.DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE !== "true" || !request) return false;
     let hostname = "";
@@ -55,10 +53,16 @@ export function hasDevelopmentWorkspaceAccess(env, account, request) {
     } catch {
       return false;
     }
-    return hostname === "127.0.0.1" || hostname === "localhost" || (hostname === "::1" || hostname === "[::1]");
+    const isLoopback = hostname === "127.0.0.1" || hostname === "localhost" ||
+      hostname === "::1" || hostname === "[::1]";
+    return isLoopback;
   }
 
-  if (env.ENVIRONMENT !== "staging") return false;
+  if (env.ENVIRONMENT !== "staging" || !account) return false;
+  const accountIdentifier = typeof account.account_identifier === "string"
+    ? account.account_identifier.trim().toUpperCase()
+    : "";
+  if (!ACCOUNT_IDENTIFIER_PATTERN.test(accountIdentifier)) return false;
 
   const rawAllowlist = env.DEVELOPMENT_WORKSPACE_ACCOUNT_IDS;
   if (typeof rawAllowlist !== "string" ||
