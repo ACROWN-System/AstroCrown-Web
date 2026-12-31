@@ -47,6 +47,8 @@ test("local UI qualification requires an explicit flag and a loopback-only reque
     ENVIRONMENT: "staging",
     DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE: "true"
   }, account, request), false);
+  assert.equal(hasDevelopmentWorkspaceAccess(allowedEnv, account,
+    new Request("https://[::1]:8787/development-workspace/")), true);
   assert.equal(hasDevelopmentWorkspaceAccess({
     ENVIRONMENT: "production",
     DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE: "true"
