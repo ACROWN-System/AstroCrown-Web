@@ -59,7 +59,7 @@ jobs:
               "accountState.developmentWorkspaceAccess !== true",
               'data-account-feature=\"development-workspace\"',
               "accountWorkspaceId",
-              '"/development-workspace/"',
+              "development-workspace/",
               "browserPreviewMode = forceBrowserDemo || !workerStagingMode",
               "function showTokenStudioDevelopmentPage()",
               'window.location.assign("/#token-studio-development")',
