@@ -2268,7 +2268,7 @@ async function status(db, request, env) {
   const account = await activeAccount(db, request);
   if (account) {
     const state = await summary(db, account);
-    state.developmentWorkspaceAccess = hasDevelopmentWorkspaceAccess(env, account);
+    state.developmentWorkspaceAccess = hasDevelopmentWorkspaceAccess(env, account, request);
     return json(200, state);
   }
   return json(200, {
@@ -2508,7 +2508,7 @@ async function api(request, env, config) {
   const developmentAccount = isPrivateDevelopmentApi
     ? await activeAccount(db, request)
     : null;
-  if (isPrivateDevelopmentApi && !hasDevelopmentWorkspaceAccess(env, developmentAccount)) {
+  if (isPrivateDevelopmentApi && !hasDevelopmentWorkspaceAccess(env, developmentAccount, request)) {
     throw fail(404, "The requested resource does not exist.");
   }
   const tokenStudioProjectRoute = /^\/api\/token-studio\/projects(?:\/([A-Za-z0-9-]{16,80}))?$/.exec(url.pathname);
@@ -2821,7 +2821,7 @@ export default {
           return json(405, { error: "The private development preview is read-only at the route level." });
         }
         const account = await activeAccount(env.DB, routedRequest);
-        if (!hasDevelopmentWorkspaceAccess(env, account)) {
+        if (!hasDevelopmentWorkspaceAccess(env, account, routedRequest)) {
           return json(404, { error: "The requested resource does not exist." });
         }
         return await staticAssets(routedRequest, env, {
