@@ -1105,85 +1105,98 @@ def main() -> int:
                 profile_fields=["publicHandle", "displayName", "biography", "profileRepresentation"],
             )
 
-            # The pre-release Token Studio card must remain available in the signed-in
-            # Account dashboard but open only the temporary authenticated status page.
-            # Opening that page must not connect a wallet, request a signature, query a
-            # Token Studio API/RPC or reveal unfinished token-creation controls.
-            token_studio_card = page.locator("#account-dashboard-content .account-token-studio-card")
-            assert token_studio_card.count() == 1, (
-                "The authenticated staging Account dashboard must retain its Token Studio card."
+            # Ordinary signed-in accounts must not receive the private Development Workspace.
+            # Direct route/API denial must not alter the existing owner Account session.
+            development_card = page.locator(
+                "#account-dashboard-content .account-development-workspace-card"
             )
-            assert token_studio_card.is_visible(), (
-                "The Token Studio card must be visible on the authenticated staging dashboard."
+            assert development_card.count() == 0, (
+                "An ordinary staging account must not see the private Development Workspace entry."
             )
-            card_text = token_studio_card.inner_text().lower()
-            assert "in active development" in card_text
-            assert "not yet publicly available" in card_text
-            status_link = token_studio_card.locator('a[href="#token-studio-development"]')
-            assert status_link.count() == 1
-            assert status_link.inner_text() == "View development status"
-            assert token_studio_card.locator('a[href="./token-generator/"]').count() == 0, (
-                "The pre-release Account card must never link directly to the unfinished Token Studio workspace."
-            )
-            wallet_provider_methods_before_status = list(
+            wallet_provider_methods_before_private_access = list(
                 page.evaluate("window.__astroCrownTestRpcMethods || []")
             )
-            wallet_signatures_before_status = len(signing_events)
-            feature_requests = []
-            page.on("request", lambda request: feature_requests.append(request.url))
-            request_start = len(feature_requests)
-            status_link.click()
-            page.wait_for_function(
-                "() => { const node = document.querySelector('#token-studio-development-page'); return node && !node.hidden; }",
-                timeout=15000,
+            wallet_signatures_before_private_access = len(signing_events)
+            private_access = page.evaluate(
+                """async () => {
+                  const workspaceId = sessionStorage.getItem("astrocrown.account.workspace.v1");
+                  if (!/^[A-Za-z0-9_-]{22}$/.test(workspaceId || "")) {
+                    throw new Error("The authenticated Account workspace identifier is unavailable.");
+                  }
+                  const prefix = "/w/" + workspaceId;
+                  const htmlOptions = {
+                    method: "GET",
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    headers: { Accept: "text/html" }
+                  };
+                  const apiOptions = {
+                    method: "GET",
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    headers: { Accept: "application/json" }
+                  };
+                  const [workspace, tokenStudio, tokenAsset, developmentStatus, accountStatus, unprefixed] =
+                    await Promise.all([
+                      fetch(prefix + "/development-workspace/", htmlOptions),
+                      fetch(prefix + "/token-generator/", htmlOptions),
+                      fetch(prefix + "/token-generator/assets/private-preview-check.js", apiOptions),
+                      fetch(prefix + "/api/development-workspace/status", apiOptions),
+                      fetch(prefix + "/api/account/status", apiOptions),
+                      fetch("/development-workspace/", htmlOptions)
+                    ]);
+                  const accountBody = await accountStatus.json();
+                  return {
+                    workspaceStatus: workspace.status,
+                    tokenStudioStatus: tokenStudio.status,
+                    tokenAssetStatus: tokenAsset.status,
+                    developmentStatus: developmentStatus.status,
+                    accountStatus: accountStatus.status,
+                    accountAuthenticated: accountBody.authenticated,
+                    developmentWorkspaceAccess: accountBody.developmentWorkspaceAccess,
+                    accountIdentifier: accountBody.accountIdentifier,
+                    unprefixedStatus: unprefixed.status
+                  };
+                }"""
             )
-            assert page.url.endswith("#token-studio-development"), (
-                "The Token Studio Account card did not navigate to its temporary Account status route."
+            assert private_access["workspaceStatus"] == 404, (
+                "An ordinary signed-in account must not retrieve the private workspace shell."
             )
-            assert page.locator("#token-studio-development-title").inner_text() == "Token Studio"
-            assert "Token Studio is in active development" in page.locator(
-                "#token-studio-development-page"
-            ).inner_text()
-            status_copy = page.locator("#token-studio-development-page").inner_text()
-            assert "Not yet publicly available." in status_copy
-            assert "does not open the unfinished workspace" in status_copy
-            assert page.locator("#token-studio-development-page button").count() == 0, (
-                "The temporary status page must not expose wallet, token-creation or transaction controls."
+            assert private_access["tokenStudioStatus"] == 404, (
+                "An ordinary signed-in account must not retrieve the private Token Studio preview."
             )
-            assert page.locator("#token-studio-development-page a[href='#account']").count() == 1
-            assert page.locator("#account-dashboard").is_hidden()
+            assert private_access["tokenAssetStatus"] == 404, (
+                "An ordinary signed-in account must not retrieve Token Studio preview assets."
+            )
+            assert private_access["developmentStatus"] == 404, (
+                "An ordinary signed-in account must not retrieve development workspace metadata."
+            )
+            assert private_access["unprefixedStatus"] == 404, (
+                "An unscoped route must not bypass the per-tab Account workspace boundary."
+            )
+            assert private_access["accountStatus"] == 200
+            assert private_access["accountAuthenticated"] is True, (
+                "Denying private development routes must not sign the owner out of AstroCrown Account."
+            )
+            assert private_access["developmentWorkspaceAccess"] is False
+            assert isinstance(private_access["accountIdentifier"], str)
+            assert len(signing_events) == wallet_signatures_before_private_access, (
+                "Checking private development access must not request a wallet signature."
+            )
+            wallet_provider_methods_after_private_access = list(
+                page.evaluate("window.__astroCrownTestRpcMethods || []")
+            )
+            assert wallet_provider_methods_after_private_access == wallet_provider_methods_before_private_access, (
+                "Checking private development access must not call a wallet provider."
+            )
+            assert page.locator("#account-dashboard").is_visible()
             assert page.locator("#account-dialog").is_hidden()
-            assert not page.locator("dialog.account-result-dialog:visible").count()
-            assert len(signing_events) == wallet_signatures_before_status, (
-                "Opening the Token Studio status page unexpectedly requested a wallet signature."
-            )
-            wallet_provider_methods_after_status = list(
-                page.evaluate("window.__astroCrownTestRpcMethods || []")
-            )
-            assert wallet_provider_methods_after_status == wallet_provider_methods_before_status, (
-                "Opening the Token Studio status page unexpectedly called the wallet provider."
-            )
-            status_page_new_requests = feature_requests[request_start:]
-            assert not any(
-                "/api/token-studio/" in url
-                or "/api/token-studio" in url
-                or "solana" in url.lower()
-                or "rpc" in url.lower()
-                for url in status_page_new_requests
-            ), (
-                "Opening the temporary Account status page unexpectedly contacted a Token Studio or blockchain RPC endpoint."
-            )
-            page.locator("#token-studio-development-page a[href='#account']").click()
-            page.wait_for_function(
-                "() => { const node = document.querySelector('#account-dashboard'); return node && !node.hidden; }",
-                timeout=15000,
-            )
-            assert page.locator("#account-dashboard-content .account-token-studio-card").is_visible()
             record(
-                "The signed-in Account Token Studio card opens the temporary development status page and returns to the dashboard without wallet, signature, Token Studio API or blockchain RPC activity",
-                status_route="authenticated Account SPA route",
+                "An ordinary authenticated staging account cannot access the private Development Workspace, Token Studio preview or its assets, while the same Account session remains authenticated and no wallet prompt occurs",
+                private_routes_denied=True,
+                account_session_preserved=True,
                 wallet_signatures=0,
-                token_studio_rpc_requests=0,
+                wallet_provider_calls=0,
             )
 
             account_trigger.click()
