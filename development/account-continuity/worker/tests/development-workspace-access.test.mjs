@@ -36,6 +36,9 @@ test("local UI qualification requires an explicit flag and a loopback-only reque
     DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE: "true"
   };
   assert.equal(hasDevelopmentWorkspaceAccess(allowedEnv, account, request), true);
+  assert.equal(hasDevelopmentWorkspaceAccess(allowedEnv, null, request), true, (
+    "The explicit loopback-only test override may serve an isolated guest product preview without an Account session."
+  ));
   assert.equal(hasDevelopmentWorkspaceAccess({
     ENVIRONMENT: "local"
   }, account, request), false);
