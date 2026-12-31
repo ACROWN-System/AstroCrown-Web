@@ -2741,16 +2741,14 @@ async function staticAssets(request, env, options = {}) {
     asset.ok &&
     (headers.get("Content-Type") || "").toLowerCase().includes("text/html")
   ) {
-    const html = await (responseBody instanceof ReadableStream
-      ? new Response(responseBody).text()
-      : String(responseBody || ""));
+    const html = await asset.text();
     const marker = '<meta name="astro-account-runtime" content="worker-staging">';
-    if (!/<meta\\s+name=["']astro-account-runtime["']/i.test(html)) {
-      if (!/<head(\\s[^>]*)?>/i.test(html)) {
+    if (!/<meta\s+name=["']astro-account-runtime["']/i.test(html)) {
+      if (!/<head(\s[^>]*)?>/i.test(html)) {
         throw new Error("The protected Token Studio document has no document head.");
       }
-      responseBody = html.replace(/<head(\\s[^>]*)?>/i, function (match) {
-        return match + "\\n  " + marker;
+      responseBody = html.replace(/<head(\s[^>]*)?>/i, function (match) {
+        return match + "\n  " + marker;
       });
       headers.set("Content-Type", "text/html; charset=utf-8");
       headers.delete("Content-Length");
