@@ -70,9 +70,11 @@ These are source-level behaviors with deterministic unit/flow tests, including a
 
 ## 6. Account dashboard boundary
 
-The Account dashboard card is an entry point, not a second Token Studio workspace. During pre-release development it links to a temporary authenticated Account status page explaining that Token Studio is in active development; it does not link directly to the unfinished creation workspace. After release it may show a small, read-only capability summary or aggregate project count after a qualified Token Studio status source exists. It must not expose project names, token settings, source/instruction previews, transaction history or other detailed project data. The dashboard must not become the source of truth for Token Studio projects.
+The Account dashboard must not become a second Token Studio workspace or the source of truth for Token Studio projects. The current pre-release Token Studio card and authenticated status page are an interim, non-operational placeholder only; they do not provide access to the unfinished product UI or development tools.
 
-The pre-release dashboard card identifies Token Studio as in active development and links to the temporary authenticated status page. That page distinguishes current source implementation from operational availability. Do not claim that cross-device continuity exists until the authenticated storage API, migration and browser qualification are complete.
+The target development integration is a separate, capability-gated **Development Workspace** available only to an explicitly authorized operator account in isolated staging. It hosts the real Token Studio product UI as its first preview module and is designed to host future AstroCrown product modules through the same reusable system. The ordinary customer dashboard must not reveal the Development Workspace, its routes, module catalogue, staging data or developer tools. When Token Studio is publicly released, eligible ordinary users receive a separate customer-facing Token Studio entry that opens the released product experience, not the private Development Workspace. See DEVELOPMENT-WORKBENCH.md for the architecture, access boundary and delivery contract.
+
+After release, the customer dashboard may show a small, read-only Token Studio capability summary or aggregate project count only after a qualified status source exists. It must not expose project names, token settings, source/instruction previews, transaction history or other detailed project data. Do not claim that cross-device continuity exists until the authenticated storage API, migration and browser qualification are complete.
 
 ## 7. Remaining qualification before activation
 
