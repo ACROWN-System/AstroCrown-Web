@@ -116,6 +116,8 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.doesNotMatch(accountUi, /account-token-studio-card/);
   assert.match(accountWorkerSource, /isDevelopmentWorkspaceProtectedPath/);
   assert.match(accountWorkerSource, /hasDevelopmentWorkspaceAccess/);
+  assert.match(accountWorkerSource, /isTokenStudioProjectApi/);
+  assert.match(accountWorkerSource, /astro-account-runtime/);
   assert.match(accountWorkerSource, /allowSameOriginFrame: isTokenStudioPreviewPath/);
   assert.match(walletConnectionTerms, /Wallet Connection Terms &amp; Conditions/);
   assert.match(walletConnectionTerms, /DRAFT ONLY — NOT APPROVED FOR PRODUCTION OR REAL-USER ACCEPTANCE/);
