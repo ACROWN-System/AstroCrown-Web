@@ -148,8 +148,12 @@ test("Worker staging build publishes the account, Genesis and Coming Soon page-s
   assert.match(homepage, /<span class="tile-status">Under development<\/span>/);
   assert.match(homepage, /id="token-studio-development-page"/);
   assert.match(homepage, /Token Studio is in active development/);
-  assert.match(accountUi, /data-account-feature="token-studio"/);
-  assert.match(accountUi, /href="#token-studio-development"/);
+  assert.match(accountUi, /account-development-workspace-card/);
+  assert.match(accountUi, /accountState\.developmentWorkspaceAccess !== true/);
+  assert.match(accountUi, /data-account-feature="development-workspace"/);
+  assert.match(accountUi, /accountWorkspaceId/);
+  assert.match(accountUi, /development-workspace\//);
+  assert.doesNotMatch(accountUi, /account-token-studio-card/);
   assert.doesNotMatch(accountUi, /href="\.\/token-generator\/"/);
   assert.equal((homepage.match(/class="discovery-card(?: discovery-card-disabled)?"/g) || []).length, 13);
   assert.match(homepage, /href="\.\/coming-soon\.html\?destination=Website%20Studio&amp;route=%2Fwebsite-studio%2F"/);
