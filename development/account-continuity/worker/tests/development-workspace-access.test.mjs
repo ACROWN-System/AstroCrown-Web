@@ -198,6 +198,25 @@ function privateWorkspaceRequest(path, workspaceId, method = "GET") {
   });
 }
 
+async function addPublicStagingAcknowledgement(request, secret) {
+  const expires = Math.floor(Date.now() / 1000) + 3600;
+  const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString("base64url");
+  const signed = "v1.2026-12-01-public-staging-v4." + expires + "." + nonce;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = Buffer.from(
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("astro-staging-notice-ack\\0" + signed))
+  ).toString("base64url");
+  const headers = new Headers(request.headers);
+  headers.set("Cookie", headers.get("Cookie") + "; acrown_staging_notice_ack=" + signed + "." + signature);
+  return new Request(request, { headers });
+}
+
 test("the real Worker serves the private workspace only to the exact allowlisted staging Account", async () => {
   const workspaceId = "Abcdefghijklmnopqrstuv";
   const testEnv = createIsolatedStagingEnv(account.account_identifier, account.account_identifier);
@@ -250,10 +269,11 @@ test("the real Worker denies an ordinary Account before reading any private asse
 test("the staging Token Studio project API is private to the authorized development Account", async () => {
   const workspaceId = "Abcdefghijklmnopqrstuv";
   const ordinary = createIsolatedStagingEnv("AC-AAAAAAAAAA", account.account_identifier);
-  const response = await accountWorker.fetch(
+  const request = await addPublicStagingAcknowledgement(
     privateWorkspaceRequest("/api/token-studio/projects", workspaceId),
-    ordinary.env
+    ordinary.env.RATE_LIMIT_HMAC_KEY
   );
+  const response = await accountWorker.fetch(request, ordinary.env);
   assert.equal(response.status, 404);
   assert.equal(ordinary.sessionReads, 1);
   assert.equal(ordinary.assetReads, 0);
@@ -267,8 +287,10 @@ test("production never exposes the private Token Studio project API, even with a
     privateWorkspaceRequest("/api/token-studio/projects", workspaceId),
     testEnv.env
   );
-  assert.equal(response.status, 404);
-  assert.equal(testEnv.sessionReads, 1);
+  // The current Account Worker intentionally does not activate a production
+  // runtime. It must fail closed before reading a session or any private asset.
+  assert.equal(response.status, 503);
+  assert.equal(testEnv.sessionReads, 0);
   assert.equal(testEnv.assetReads, 0);
 });
 
