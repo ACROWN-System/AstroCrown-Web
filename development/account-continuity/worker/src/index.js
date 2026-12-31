@@ -2498,10 +2498,17 @@ async function api(request, env, config) {
   const db = env.DB;
   const isDevelopmentWorkspaceApi = url.pathname === "/api/development-workspace" ||
     url.pathname.startsWith("/api/development-workspace/");
-  const developmentAccount = isDevelopmentWorkspaceApi
+  const isTokenStudioProjectApi = url.pathname === "/api/token-studio" ||
+    url.pathname.startsWith("/api/token-studio/");
+  // Token Studio's authenticated project API is a private development capability
+  // until a separate customer-facing release and entitlement boundary exists.
+  // Keep local-only development fixtures usable; staging and production fail closed.
+  const isPrivateDevelopmentApi = isDevelopmentWorkspaceApi ||
+    (isTokenStudioProjectApi && env.ENVIRONMENT !== "local");
+  const developmentAccount = isPrivateDevelopmentApi
     ? await activeAccount(db, request)
     : null;
-  if (isDevelopmentWorkspaceApi && !hasDevelopmentWorkspaceAccess(env, developmentAccount)) {
+  if (isPrivateDevelopmentApi && !hasDevelopmentWorkspaceAccess(env, developmentAccount)) {
     throw fail(404, "The requested resource does not exist.");
   }
   const tokenStudioProjectRoute = /^\/api\/token-studio\/projects(?:\/([A-Za-z0-9-]{16,80}))?$/.exec(url.pathname);
