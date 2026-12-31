@@ -48,7 +48,7 @@ To revoke private development access, remove the secret from the staging Worker 
 Expected result after revocation:
 
 - the Development Workspace card disappears after the next Account status refresh;
-- direct private workspace, Token Studio preview and development API requests return 404;
+- direct private workspace, Token Studio preview, Token Studio project API and development API requests return 404;
 - any open development page fails its next server authorization recheck and hides the preview;
 - ordinary Account sign-in, owner wallet, existing Account session, session continuation, dashboard, profile, wallet links and logout remain unchanged.
 
