@@ -25,7 +25,7 @@ The Worker reads one optional secret:
 
 Its value is a comma- or newline-separated list of exact AstroCrown account identifiers, such as `AC-0123456789`. Do not put a value in Git, Wrangler source configuration, browser storage, HTML, URLs, CI logs or screenshots.
 
-The server validates every entry. If any entry is malformed, or the value is empty/oversized/overpopulated, the entire allowlist fails closed. A primary-wallet address, linked wallet, administrator wallet, public handle, display name or workspace ID is not an accepted substitute for the Account identifier.
+The server validates every entry. If any entry is malformed, or the value is empty/oversized/overpopulated, the entire allowlist fails closed. A primary-wallet address, linked wallet, administrator wallet, public handle, display name or workspace ID is not an accepted substitute for the Account identifier. CI uses a separate `DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE=true` switch only on an isolated local Worker bound to loopback. The Worker accepts it only when the request host is exactly `127.0.0.1`, `localhost` or `::1`; the switch never grants staging or production access and is not part of the Cloudflare staging secret.
 
 ## Enablement checklist — only after separate owner approval
 
