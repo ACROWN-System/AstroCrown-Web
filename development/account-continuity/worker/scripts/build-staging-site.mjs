@@ -39,6 +39,9 @@ const allowlist = [
   "account-continuity/prototype/terms-of-use.html",
   "account-continuity/prototype/privacy-policy.html",
   "account-continuity/prototype/wallet-connection-terms.html",
+  "development-workspace/index.html",
+  "development-workspace/workspace.css",
+  "development-workspace/workspace.js",
 
 ];
 
