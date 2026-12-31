@@ -2496,6 +2496,14 @@ async function tokenStudioProjectsApi(db, env, request, projectId) {
 async function api(request, env, config) {
   const url = new URL(request.url);
   const db = env.DB;
+  const isDevelopmentWorkspaceApi = url.pathname === "/api/development-workspace" ||
+    url.pathname.startsWith("/api/development-workspace/");
+  const developmentAccount = isDevelopmentWorkspaceApi
+    ? await activeAccount(db, request)
+    : null;
+  if (isDevelopmentWorkspaceApi && !hasDevelopmentWorkspaceAccess(env, developmentAccount)) {
+    throw fail(404, "The requested resource does not exist.");
+  }
   const tokenStudioProjectRoute = /^\/api\/token-studio\/projects(?:\/([A-Za-z0-9-]{16,80}))?$/.exec(url.pathname);
   if (tokenStudioProjectRoute) return tokenStudioProjectsApi(db, env, request, tokenStudioProjectRoute[1]);
   if ((url.pathname === "/api/genesis/status" || url.pathname === "/api/supporters/status") && request.method === "GET") return supporterStatusResponse(env);
@@ -2543,8 +2551,6 @@ async function api(request, env, config) {
   }
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());
   if (url.pathname === "/api/development-workspace/status" && request.method === "GET") {
-    const account = await activeAccount(db, request);
-    if (!hasDevelopmentWorkspaceAccess(env, account)) throw fail(404, "The requested resource does not exist.");
     return json(200, {
       authorized: true,
       environment: "staging",
@@ -2552,7 +2558,7 @@ async function api(request, env, config) {
       tools: ["ui-workshop"],
     });
   }
-  if (url.pathname === "/api/development-workspace/status") throw fail(405, "The development workspace status endpoint requires GET.");
+  if (isDevelopmentWorkspaceApi) throw fail(404, "The requested development workspace endpoint does not exist.");
   if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request, env);
   if (url.pathname === "/api/account/browser-recognition" && request.method === "GET") return browserRecognitionStatus(db, request);
   if (url.pathname === "/api/account/primary-wallet/options" && request.method === "POST") {
