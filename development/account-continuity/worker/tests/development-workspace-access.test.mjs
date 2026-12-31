@@ -29,6 +29,30 @@ test("development workspace access is closed by default and outside staging", ()
   }, null), false);
 });
 
+test("local UI qualification requires an explicit flag and a loopback-only request", () => {
+  const request = new Request("https://127.0.0.1:8787/w/Abcdefghijklmnopqrstuv/development-workspace/");
+  const allowedEnv = {
+    ENVIRONMENT: "local",
+    DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE: "true"
+  };
+  assert.equal(hasDevelopmentWorkspaceAccess(allowedEnv, account, request), true);
+  assert.equal(hasDevelopmentWorkspaceAccess({
+    ENVIRONMENT: "local"
+  }, account, request), false);
+  assert.equal(hasDevelopmentWorkspaceAccess({
+    ENVIRONMENT: "local",
+    DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE: "true"
+  }, account, new Request("https://preview.example/development-workspace/")), false);
+  assert.equal(hasDevelopmentWorkspaceAccess({
+    ENVIRONMENT: "staging",
+    DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE: "true"
+  }, account, request), false);
+  assert.equal(hasDevelopmentWorkspaceAccess({
+    ENVIRONMENT: "production",
+    DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE: "true"
+  }, account, request), false);
+});
+
 test("only exact, valid staging account identifiers receive the development capability", () => {
   assert.equal(hasDevelopmentWorkspaceAccess({
     ENVIRONMENT: "staging",
