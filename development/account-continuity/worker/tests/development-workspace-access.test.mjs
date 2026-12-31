@@ -148,8 +148,8 @@ function createIsolatedStagingEnv(accountIdentifier, allowlist) {
           const pathname = new URL(request.url).pathname;
           return new Response(
             pathname === "/token-generator/"
-              ? "<!doctype html><title>Token Studio preview</title>"
-              : "<!doctype html><title>Private development workspace</title>",
+              ? "<!doctype html><html><head><title>Token Studio preview</title></head><body>Token Studio preview</body></html>"
+              : "<!doctype html><html><head><title>Private development workspace</title></head><body>Private development workspace</body></html>",
             { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
           );
         }
@@ -198,7 +198,9 @@ test("the real Worker serves the Token Studio frame only after the same server-s
   );
 
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /Token Studio preview/);
+  const previewHtml = await response.text();
+  assert.match(previewHtml, /Token Studio preview/);
+  assert.match(previewHtml, /<meta name="astro-account-runtime" content="worker-staging">/);
   assert.equal(response.headers.get("X-Frame-Options"), "SAMEORIGIN");
   assert.equal(response.headers.get("Cache-Control"), "no-store, max-age=0");
   assert.equal(testEnv.sessionReads, 1);
