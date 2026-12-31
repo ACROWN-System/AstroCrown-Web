@@ -11,6 +11,7 @@
   var refreshButton = document.getElementById("refresh-preview");
   var openPreview = document.getElementById("open-preview");
   var viewportButtons = Array.from(document.querySelectorAll("[data-viewport]"));
+  var previewLoaded = false;
 
   function showAccessError() {
     if (frame) frame.hidden = true;
@@ -55,9 +56,14 @@
         throw new Error("The development workspace authorization response was invalid.");
       }
       var previewPath = workspacePrefix + "/token-generator/";
-      frame.src = previewPath;
+      errorPanel.hidden = true;
+      frame.hidden = false;
+      if (!previewLoaded) {
+        frame.src = previewPath;
+        previewLoaded = true;
+      }
       if (openPreview) openPreview.href = previewPath;
-      setViewport("desktop", false);
+      setViewport(device && device.dataset.viewport ? device.dataset.viewport : "desktop", false);
     } catch (_error) {
       showAccessError();
     }
