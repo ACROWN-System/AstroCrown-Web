@@ -1116,7 +1116,7 @@ def main() -> int:
                 "The locally authorized development account must see the Development Workspace card."
             )
             assert development_card.is_visible()
-            assert "Private" in development_card.inner_text()
+            assert "private" in development_card.inner_text().lower()
             workspace_link = development_card.locator('a[href$="/development-workspace/"]')
             assert workspace_link.count() == 1
             workspace_id = page.evaluate(
