@@ -117,7 +117,7 @@ The security boundary is server-side authorization, not obscurity.
 ## 7. Initial acceptance criteria
 
 - The authorized operator can reach the Development Environment through AstroCrown Account in staging after the staging-only `DEVELOPMENT_WORKSPACE_ACCOUNT_IDS` secret is deliberately configured for the exact account identifier.
-- An ordinary authenticated account cannot see the entry or access the shell, module routes, metadata, fixtures, Token Studio HTML/assets or development APIs, even by direct URL, encoded path or crafted request.
+- An ordinary authenticated account cannot see the entry or access the shell, module routes, metadata, fixtures, Token Studio HTML/assets, Token Studio project APIs or development APIs, even by direct URL, encoded path or crafted request.
 - Production always denies the Development Environment and does not publish its private shell, routes, scripts or test fixtures.
 - The workspace supports Token Studio as its first module and can register a future AstroCrown module without creating a separate development application.
 - The Token Studio preview uses the same product UI implementation intended for customer release; it is not a disconnected demonstration copy.
