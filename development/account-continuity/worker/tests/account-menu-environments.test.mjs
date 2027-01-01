@@ -32,12 +32,26 @@ for (const [name, html] of [["Account", accountHtml], ["Token Studio", tokenStud
   });
 }
 
-test("only the server-derived Admin dashboard permission reveals environment choices", () => {
-  assert.match(ui, /accountState\.adminDashboardEntryAllowed === true/);
+test("only the designated staging HSIAN Account sees Environment choices; visibility grants no authority", () => {
+  assert.match(ui, /var STAGING_ENVIRONMENT_MENU_ACCOUNT_IDENTIFIER = "AC-7FAEA9C549"/);
+  assert.match(ui, /state\.authenticated === true/);
+  assert.match(ui, /state\.scope === "staging-test-account-only"/);
+  assert.match(ui, /state\.accountIdentifier === STAGING_ENVIRONMENT_MENU_ACCOUNT_IDENTIFIER/);
+  assert.match(ui, /var allowed = isStagingEnvironmentMenuAccount\(accountState\)/);
+  const menuVisibility = ui.match(/function syncAccountMenuEnvironment\(\) \{([\s\S]*?)\n  \}/);
+  assert.ok(menuVisibility);
+  assert.doesNotMatch(menuVisibility[1], /adminDashboardEntryAllowed|adminRoleAssigned/);
+  assert.equal((ui.match(/if \(!isStagingEnvironmentMenuAccount\(accountState\)\) return;/g) || []).length, 2);
+  assert.match(ui, /accountState\.adminRoleAssigned === true && accountState\.adminDashboardEntryAllowed === true/);
+  assert.match(ui, /if \(!isStagingEnvironmentMenuAccount\(accountStatus\)\)/);
+  assert.match(ui, /window\.location\.hash = "admin"/);
+  assert.match(ui, /The Administration environment is not available to this Account/);
+  assert.match(ui, /Environment menu visibility is navigation only/);
+  assert.match(ui, /A fresh signature from an enrolled administrator wallet is also required/);
   assert.match(ui, /options\.hidden = !allowed/);
   assert.match(ui, /filter\(function \(item\) \{ return !item\.closest\("\[hidden\]"\); \}\)/);
-  assert.match(ui, /accountState\.authenticated === true/);
   assert.match(ui, /astrocrown:request-admin-wallet-access/);
+  assert.match(administrativeModel, /only the designated staging Account/i);
   assert.match(administrativeModel, /Environment → Administration/);
   assert.match(administrativeModel, /User dashboard no longer contains a separate Admin button\/card/);
 });

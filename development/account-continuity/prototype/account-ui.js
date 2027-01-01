@@ -520,14 +520,23 @@
     });
   }
 
+  // This is a navigation-only staging exception for the designated HSIAN Account.
+  // It does not grant a server role, permission, or administrator-wallet session.
+  var STAGING_ENVIRONMENT_MENU_ACCOUNT_IDENTIFIER = "AC-7FAEA9C549";
+
+  function isStagingEnvironmentMenuAccount(state) {
+    return Boolean(
+      state &&
+      state.authenticated === true &&
+      state.scope === "staging-test-account-only" &&
+      state.accountIdentifier === STAGING_ENVIRONMENT_MENU_ACCOUNT_IDENTIFIER
+    );
+  }
+
   function syncAccountMenuEnvironment() {
     var options = document.getElementById("account-menu-environment-options");
     if (!options) return;
-    var allowed = Boolean(
-      accountState &&
-      accountState.authenticated === true &&
-      accountState.adminDashboardEntryAllowed === true
-    );
+    var allowed = isStagingEnvironmentMenuAccount(accountState);
     options.hidden = !allowed;
     if (!allowed) return;
     var administrationSelected = window.location.hash === "#admin";
@@ -4140,15 +4149,38 @@
       await showAccountDashboard();
       return;
     }
-    if (accountStatus.adminRoleAssigned !== true || accountStatus.adminSessionAuthorized !== true) {
+    if (!isStagingEnvironmentMenuAccount(accountStatus)) {
+      replaceRouteHash("account");
+      await showAccountDashboard();
+      var identityNotice = document.createElement("p");
+      identityNotice.className = "account-dashboard-notice";
+      identityNotice.setAttribute("role", "status");
+      identityNotice.textContent = "The Administration environment is not available to this Account.";
+      dashboardContent.prepend(identityNotice);
+      return;
+    }
+    if (accountStatus.adminRoleAssigned !== true || accountStatus.adminDashboardEntryAllowed !== true) {
+      mainContent.hidden = true;
+      dashboard.hidden = true;
+      if (personalProfilePage) personalProfilePage.hidden = true;
+      if (settingsPage) settingsPage.hidden = true;
+      if (communicationsPage) communicationsPage.hidden = true;
+      if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
+      adminDashboard.hidden = false;
+      adminDashboardContent.innerHTML =
+        '<div class="account-dashboard-notice" role="status"><strong>Administration is not yet enabled.</strong>' +
+        '<p>This destination is reserved for the designated staging Account. Environment menu visibility is navigation only: it does not grant administrator authority. The server must first confirm an administrator role and the explicit dashboard-entry permission. A fresh signature from an enrolled administrator wallet is also required before any administrative dashboard or operation can open. Your Standard Account remains available.</p></div>';
+      var restrictedAdminTitle = document.getElementById("admin-dashboard-title");
+      if (restrictedAdminTitle) restrictedAdminTitle.focus();
+      return;
+    }
+    if (accountStatus.adminSessionAuthorized !== true) {
       replaceRouteHash("account");
       await showAccountDashboard();
       var notice = document.createElement("p");
       notice.className = "account-dashboard-notice";
       notice.setAttribute("role", "status");
-      notice.textContent = accountStatus.adminRoleAssigned === true
-        ? "The Administration environment is closed because this session has no active administrator-wallet verification. Choose Environment → Administration and complete the wallet check to continue. Your standard Account remains available."
-        : "This account has no administrator role. Connecting a wallet cannot grant administrator privileges.";
+      notice.textContent = "The Administration environment is closed because this session has no active administrator-wallet verification. Choose Environment → Administration and complete the wallet check to continue. Your standard Account remains available.";
       dashboardContent.prepend(notice);
       return;
     }
@@ -4836,8 +4868,7 @@
         window.location.hash = "personal-profile";
       } else if (action.dataset.accountMenuAction === "environment-standard") {
         closeAccountMenu(false);
-        if (!accountState || accountState.authenticated !== true ||
-            accountState.adminDashboardEntryAllowed !== true) return;
+        if (!isStagingEnvironmentMenuAccount(accountState)) return;
         if (accountState.adminSessionAuthorized === true) {
           setBusy(true);
           try {
@@ -4854,9 +4885,13 @@
         else window.location.hash = "account";
       } else if (action.dataset.accountMenuAction === "environment-administration") {
         closeAccountMenu(false);
-        if (!accountState || accountState.authenticated !== true ||
-            accountState.adminDashboardEntryAllowed !== true) return;
-        document.dispatchEvent(new CustomEvent("astrocrown:request-admin-wallet-access"));
+        if (!isStagingEnvironmentMenuAccount(accountState)) return;
+        if (accountState.adminRoleAssigned === true && accountState.adminDashboardEntryAllowed === true) {
+          document.dispatchEvent(new CustomEvent("astrocrown:request-admin-wallet-access"));
+        } else {
+          // Route to the restricted Administration landing page without requesting a wallet.
+          window.location.hash = "admin";
+        }
       } else if (action.dataset.accountMenuAction === "profile") {
         closeAccountMenu(false);
         navigateToAccount();
