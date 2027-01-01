@@ -4143,16 +4143,13 @@
     if (accountStatus.adminRoleAssigned !== true || accountStatus.adminSessionAuthorized !== true) {
       replaceRouteHash("account");
       await showAccountDashboard();
-      if (accountStatus.adminRoleAssigned === true) {
-        var accessFeedback = document.getElementById("account-admin-access-feedback");
-        if (accessFeedback) accessFeedback.textContent = "Administrator entry was blocked because the server has no active wallet verification for this session.";
-      } else {
-        var notice = document.createElement("p");
-        notice.className = "account-dashboard-notice";
-        notice.setAttribute("role", "status");
-        notice.textContent = "This account has no administrator role. Connecting a wallet cannot grant administrator privileges.";
-        dashboardContent.prepend(notice);
-      }
+      var notice = document.createElement("p");
+      notice.className = "account-dashboard-notice";
+      notice.setAttribute("role", "status");
+      notice.textContent = accountStatus.adminRoleAssigned === true
+        ? "The Administration environment is closed because this session has no active administrator-wallet verification. Choose Environment → Administration and complete the wallet check to continue. Your standard Account remains available."
+        : "This account has no administrator role. Connecting a wallet cannot grant administrator privileges.";
+      dashboardContent.prepend(notice);
       return;
     }
     try {
@@ -4179,8 +4176,11 @@
     } catch (_error) {
       replaceRouteHash("account");
       await showAccountDashboard();
-      var feedback = document.getElementById("account-admin-access-feedback");
-      if (feedback) feedback.textContent = "Administrator access could not be verified. The dashboard remains closed.";
+      var notice = document.createElement("p");
+      notice.className = "account-dashboard-notice";
+      notice.setAttribute("role", "status");
+      notice.textContent = "Administrator access could not be verified. The Administration environment remains closed; your standard Account remains available.";
+      dashboardContent.prepend(notice);
     }
   }
 
@@ -4505,20 +4505,6 @@
       } catch (error) {
         var noticeFeedback = document.getElementById("admin-revocation-notice-feedback");
         if (noticeFeedback) noticeFeedback.textContent = error.message || "The administrator notice could not be acknowledged.";
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-    if (button.id === "end-admin-access") {
-      setBusy(true);
-      try {
-        accountState = await requestJson("/api/admin/wallet-logout", {});
-        syncAccountButton();
-        renderAccountDashboard();
-      } catch (error) {
-        var adminFeedbackOnError = document.getElementById("account-admin-access-feedback");
-        if (adminFeedbackOnError) adminFeedbackOnError.textContent = error.message || "Administrator access could not be ended.";
       } finally {
         setBusy(false);
       }
