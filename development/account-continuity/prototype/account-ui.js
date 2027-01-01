@@ -3994,6 +3994,7 @@
       var permissionLabels = {
         "admin.roles.grant": "May appoint other administrators",
         "admin.roles.revoke": "May revoke administrator roles",
+        "admin.dashboard.access": "May open the Admin dashboard",
         "admin.messages.send": "May send private Messages and Alerts"
       };
       var permissionChoices = delegablePermissions.filter(function (permission) {
