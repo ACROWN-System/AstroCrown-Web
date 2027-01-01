@@ -1099,8 +1099,26 @@ def main() -> int:
             assert page.locator("#profile-public-handle").input_value() == profile_handle
             assert page.locator("#profile-display-name").input_value() == "Browser Qualification Owner"
             assert page.locator("#profile-representation").input_value() == "person"
-            # Return to the dashboard through the standard account menu; the settings
-            # page intentionally has no separate Return to Dashboard control.
+            # A regular user sees the Personal Profile and Dashboard destinations,
+            # but receives only the two quiet Environment boundary lines—no mode choices.
+            account_trigger.click()
+            account_menu.wait_for(state="visible", timeout=10000)
+            assert account_menu.locator('[data-account-menu-action="personal-profile"]').inner_text() == "Personal Profile"
+            assert account_menu.locator('[data-account-menu-action="profile"]').inner_text() == "Dashboard"
+            assert page.locator("#account-menu-environment-options").is_hidden()
+            assert account_menu.locator(".account-menu-environment-boundary .account-menu-separator").count() == 2
+            account_menu.locator('[data-account-menu-action="personal-profile"]').click()
+            page.wait_for_function(
+                "() => { const node = document.querySelector('#account-personal-profile-page'); return node && !node.hidden; }",
+                timeout=15000,
+            )
+            assert profile_handle in page.locator("#account-personal-profile-content").inner_text()
+            assert "Private · Not published" in page.locator("#account-personal-profile-content").inner_text()
+            record(
+                "Private Personal Profile overview is separate from the Dashboard and remains unpublished",
+                public_profile_published=False,
+                profile_fields=["publicHandle", "displayName", "biography", "profileRepresentation"],
+            )
             account_trigger.click()
             account_menu.wait_for(state="visible", timeout=10000)
             account_menu.locator('[data-account-menu-action="profile"]').click()
