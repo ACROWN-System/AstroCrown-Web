@@ -60,6 +60,9 @@ test("Personal Profile is a separate read-only overview and Settings remains edi
   assert.match(ui, /window\.location\.hash = "settings"/);
   assert.doesNotMatch(ui, /id="account-admin-wallet-access"/);
   assert.doesNotMatch(ui, /var adminCard = ""/);
+  assert.doesNotMatch(ui, /account-admin-access-feedback/);
+  assert.match(ui, /The Administration environment is closed because this session has no active administrator-wallet verification/);
+  assert.match(ui, /The Administration environment remains closed; your standard Account remains available/);
 });
 
 test("an ordinary menu retains its two environment separator lines without showing choices", () => {
