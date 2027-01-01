@@ -1,4 +1,5 @@
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
+import { ADMIN_DASHBOARD_ENTRY_PERMISSION, hasAdminDashboardEntryPermission } from "./admin-dashboard-access.js";
 import { hasDevelopmentWorkspaceAccess, isDevelopmentWorkspaceProtectedPath, isTokenStudioPreviewPath } from "./development-workspace-access.js";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
@@ -33,7 +34,7 @@ const RESERVED_PUBLIC_HANDLES = new Set([
   "help", "market", "marketdiscovery", "network", "nova", "root",
   "settings", "support", "system", "wallet",
 ]);
-const ADMIN_PERMISSION_NAMES = ["admin.roles.grant", "admin.roles.revoke"];
+const ADMIN_PERMISSION_NAMES = ["admin.roles.grant", "admin.roles.revoke", ADMIN_DASHBOARD_ENTRY_PERMISSION];
 
 // Only proof adapters that have passed the full account-authentication gate belong
 // here. Namespace records in the identity registry do not automatically enable login.
@@ -380,6 +381,7 @@ async function summary(db, account) {
     Number(account.admin_expires_at || 0) <= Number(account.admin_authenticated_at || 0) + 600
   );
   const adminPermissions = (permissions.results || []).map((row) => row.permission);
+  const adminDashboardEntryAllowed = hasAdminDashboardEntryPermission(role, permissions.results || []);
   const adminDelegablePermissions = (permissions.results || [])
     .filter((row) => Number(row.can_delegate) === 1).map((row) => row.permission);
   return {
@@ -438,6 +440,7 @@ async function summary(db, account) {
     scope: "staging-test-account-only",
     role: roleAssigned ? "admin" : "user",
     adminRoleAssigned: roleAssigned,
+    adminDashboardEntryAllowed,
     adminPermissions,
     adminDelegablePermissions,
     adminWalletCount: activeWallets.length,
@@ -486,7 +489,8 @@ const ADMIN_PERMISSION_HOLDER_SQL =
   "JOIN auth_admin_wallets w ON w.account_id = r.account_id " +
   "WHERE s.token_hash = ? AND s.account_id = ? AND s.expires_at > ? " +
   "AND s.admin_expires_at > ? AND s.admin_authenticated_at > 0 AND s.admin_authenticated_at <= ? AND s.admin_expires_at <= s.expires_at AND s.admin_expires_at <= s.admin_authenticated_at + 600 AND s.admin_wallet_address = w.address COLLATE NOCASE " +
-  "AND w.active = 1 AND p.permission = ? LIMIT 1";
+  "AND w.active = 1 AND p.permission = ? " +
+  "AND EXISTS(SELECT 1 FROM auth_admin_permissions dashboard_access WHERE dashboard_access.account_id = s.account_id AND dashboard_access.permission = 'admin.dashboard.access') LIMIT 1";
 async function requireAdminPermission(db, account, request, permission) {
   if (!ADMIN_PERMISSION_NAMES.includes(permission)) throw fail(403, "The requested administrator permission is not recognized.");
   const token = sessionCookieToken(request);
@@ -576,13 +580,15 @@ async function verifyEvmPersonalSignature(message, signature, expectedAddress) {
 }
 async function requireAdminAccountRole(db, account) {
   const role = await db.prepare(
-    "SELECT account_id FROM auth_admin_roles WHERE account_id = ?"
+    "SELECT r.account_id FROM auth_admin_roles r " +
+    "JOIN auth_admin_permissions p ON p.account_id = r.account_id " +
+    "WHERE r.account_id = ? AND p.permission = 'admin.dashboard.access' LIMIT 1"
   ).bind(account.account_id).first();
-  if (!role) throw fail(403, "Administrator authority has not been assigned to this account.");
+  if (!role) throw fail(403, "The explicit Admin dashboard entry permission has not been assigned to this account.");
 }
 async function requireFreshAdminWalletSession(db, account, request) {
   const state = await summary(db, account);
-  if (state.adminRoleAssigned !== true) throw fail(403, "Administrator authority has not been assigned to this account.");
+  if (state.adminDashboardEntryAllowed !== true) throw fail(403, "The explicit Admin dashboard entry permission has not been assigned to this account.");
   if (state.adminSessionAuthorized !== true) {
     throw fail(403, "A fresh signature from an active enrolled administrator wallet is required.");
   }
@@ -2277,6 +2283,7 @@ async function status(db, request, env) {
     avatarId: "person",
     role: "user",
     adminRoleAssigned: false,
+    adminDashboardEntryAllowed: false,
     adminWalletCount: 0,
     adminWalletAuthenticated: false,
     adminSessionAuthorized: false,
@@ -2598,7 +2605,7 @@ async function api(request, env, config) {
     const account = await activeAccount(db, request);
     if (!account) throw fail(401, "Sign in before opening administrator services.");
     const state = await summary(db, account);
-    if (state.adminRoleAssigned !== true) throw fail(403, "Administrator authority has not been assigned to this account.");
+    if (state.adminDashboardEntryAllowed !== true) throw fail(403, "The explicit Admin dashboard entry permission has not been assigned to this account.");
     if (state.adminSessionAuthorized !== true) throw fail(403, "A fresh signature from an active enrolled administrator wallet is required.");
     return json(200, state);
   }
