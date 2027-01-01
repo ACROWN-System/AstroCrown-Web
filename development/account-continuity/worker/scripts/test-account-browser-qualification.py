@@ -1113,7 +1113,7 @@ def main() -> int:
                 timeout=15000,
             )
             assert profile_handle in page.locator("#account-personal-profile-content").inner_text()
-            assert "Private · Not published" in page.locator("#account-personal-profile-content").inner_text()
+            assert "PRIVATE · NOT PUBLISHED" in page.locator("#account-personal-profile-content").inner_text().upper()
             record(
                 "Private Personal Profile overview is separate from the Dashboard and remains unpublished",
                 public_profile_published=False,
