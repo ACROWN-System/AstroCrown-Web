@@ -29,6 +29,19 @@ test("bootstrap grants the existing administrator menu and role-governance permi
   assert.match(migration, /ON CONFLICT\(account_id, permission\) DO NOTHING/);
 });
 
+
+test("bootstrap grants exactly the three current administrator permissions", () => {
+  const assigned = [...migration.matchAll(
+    /SELECT\\s+account_id,\\s*'(admin\\.[a-z.]+)',\\s*1,\\s*NULL/g
+  )].map((match) => match[1]).sort();
+  assert.deepEqual(assigned, [
+    "admin.dashboard.access",
+    "admin.roles.grant",
+    "admin.roles.revoke"
+  ].sort());
+  assert.equal((migration.match(/INSERT INTO auth_admin_permissions/g) || []).length, 3);
+});
+
 test("bootstrap records a system-attributed governance audit event", () => {
   assert.match(migration, /INSERT INTO auth_admin_governance_audit/);
   assert.match(migration, /'admin_role_granted',\s*NULL,/);
