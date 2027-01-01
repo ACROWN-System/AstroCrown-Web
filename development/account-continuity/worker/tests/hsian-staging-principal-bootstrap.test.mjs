@@ -32,7 +32,7 @@ test("bootstrap grants the existing administrator menu and role-governance permi
 
 test("bootstrap grants exactly the three current administrator permissions", () => {
   const assigned = [...migration.matchAll(
-    /SELECT\\s+account_id,\\s*'(admin\\.[a-z.]+)',\\s*1,\\s*NULL/g
+    /SELECT\s+account_id,\s*'(admin\.[a-z.]+)',\s*1,\s*NULL/g
   )].map((match) => match[1]).sort();
   assert.deepEqual(assigned, [
     "admin.dashboard.access",
