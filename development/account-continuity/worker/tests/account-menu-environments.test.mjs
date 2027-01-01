@@ -41,9 +41,13 @@ test("only the designated staging HSIAN Account sees Environment choices; visibi
   const menuVisibility = ui.match(/function syncAccountMenuEnvironment\(\) \{([\s\S]*?)\n  \}/);
   assert.ok(menuVisibility);
   assert.doesNotMatch(menuVisibility[1], /adminDashboardEntryAllowed|adminRoleAssigned/);
+  assert.equal((ui.match(/if \(!isStagingEnvironmentMenuAccount\(accountState\)\) return;/g) || []).length, 2);
   assert.match(ui, /accountState\.adminRoleAssigned === true && accountState\.adminDashboardEntryAllowed === true/);
+  assert.match(ui, /if \(!isStagingEnvironmentMenuAccount\(accountStatus\)\)/);
   assert.match(ui, /window\.location\.hash = "admin"/);
+  assert.match(ui, /The Administration environment is not available to this Account/);
   assert.match(ui, /Environment menu visibility is navigation only/);
+  assert.match(ui, /A fresh signature from an enrolled administrator wallet is also required/);
   assert.match(ui, /options\.hidden = !allowed/);
   assert.match(ui, /filter\(function \(item\) \{ return !item\.closest\("\[hidden\]"\); \}\)/);
   assert.match(ui, /astrocrown:request-admin-wallet-access/);
