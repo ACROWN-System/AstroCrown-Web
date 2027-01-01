@@ -4894,7 +4894,8 @@
         return;
       }
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      var items = Array.prototype.slice.call(accountMenu.querySelectorAll('[role="menuitem"]:not([disabled])'));
+      var items = Array.prototype.slice.call(accountMenu.querySelectorAll('[role="menuitem"]:not([disabled])'))
+        .filter(function (item) { return !item.closest("[hidden]"); });
       if (!items.length) return;
       event.preventDefault();
       var current = items.indexOf(document.activeElement);
