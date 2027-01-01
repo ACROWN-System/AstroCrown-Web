@@ -2,14 +2,16 @@ name: Wallet-Only Account UI and Independent Case Module Tests
 
 on:
   pull_request:
-    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication, feature/market-discovery-page-readiness]
+    branches: [main, feature/wallet-chooser-progressive-disclosure, feature/multi-chain-wallet-identity-registry, feature/solana-wallet-account-authentication, feature/bitcoin-wallet-account-authentication, feature/tron-wallet-account-authentication, feature/market-discovery-page-readiness, feat/token-studio-development-workbench-boundary]
     paths:
       - "development/account-continuity/**"
+      - "development/development-workspace/**"
       - ".github/workflows/account-continuity-prototype-tests.yml"
   push:
     branches: [main]
     paths:
       - "development/account-continuity/**"
+      - "development/development-workspace/**"
       - ".github/workflows/account-continuity-prototype-tests.yml"
 
 permissions:
@@ -53,16 +55,15 @@ jobs:
 
           required_ui = (
               "Wallet account",
-              "account-token-studio-card",
-              '(browserPreviewMode ? "" : \'<section class="account-dashboard-card account-token-studio-card"',
+              "account-development-workspace-card",
+              "accountState.developmentWorkspaceAccess !== true",
+              'data-account-feature=\"development-workspace\"',
+              "accountWorkspaceId",
+              "development-workspace/",
               "browserPreviewMode = forceBrowserDemo || !workerStagingMode",
-              "data-account-feature=\"token-studio\"",
-              "DevNet test issuance · staging qualification pending",
-              "Live staging qualification is still pending",
-              "Project drafts are currently stored in this browser",
-              "Account synchronization and cross-device continuity are not yet enabled",
-              'href="./token-generator/"',
-              "Mainnet asset inspection remains provider-gated",
+              "function showTokenStudioDevelopmentPage()",
+              'window.location.assign("/#token-studio-development")',
+              'window.location.hash === "#token-studio-development"',
               "Connect your wallet",
               "Connected wallets",
               "Add wallet",
@@ -86,6 +87,9 @@ jobs:
           missing = [item for item in required_ui if item not in ui]
           if missing:
               raise SystemExit(f"Wallet-only account UI is missing required controls: {missing}")
+
+          if 'href="./token-generator/"' in ui or "account-token-studio-card" in ui:
+              raise SystemExit("The customer dashboard must not expose the unfinished Token Studio workspace or the retired pre-release card.")
 
           if "wallet_requestPermissions" in ui:
               raise SystemExit(

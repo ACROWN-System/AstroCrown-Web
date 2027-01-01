@@ -335,6 +335,8 @@
     .discovery-card:before { content:""; position:absolute; width:120px; height:120px; top:-67px; right:-48px; border-radius:50%; border:1px solid var(--tile-glow,rgba(255,215,0,.12)); box-shadow:0 0 0 18px rgba(255,255,255,.008),0 0 0 36px rgba(255,255,255,.006); pointer-events:none; }
     .discovery-card:hover { transform:translateY(-3px); border-color:var(--tile-glow,rgba(255,215,0,.36)); background:linear-gradient(145deg,rgba(18,38,63,.98),rgba(7,16,29,.97)); }
     .discovery-card:active { transform:translateY(-1px) scale(.997); }
+    .discovery-card-disabled { cursor:default; }
+    .discovery-card-disabled:hover,.discovery-card-disabled:active { transform:none; border-color:var(--line); background:linear-gradient(145deg,rgba(13,29,50,.94),rgba(7,16,29,.96)); }
     .tile-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
     .tile-symbol { width:38px; height:38px; display:grid; place-items:center; flex:0 0 38px; border:1px solid var(--tile-border,rgba(255,215,0,.22)); border-radius:11px; color:var(--tile-color,#ffe58b); background:var(--tile-bg,rgba(255,215,0,.07)); font-size:18px; font-weight:700; }
     .tile-arrow { color:#657991; font-size:16px; }
@@ -822,15 +824,6 @@
         </div>
       </div>
       <div class="menu-slot nav-slot optional-nav">
-        <button class="nav-trigger" type="button" data-menu="studio-menu" aria-expanded="false" aria-controls="studio-menu">Token Studio <span class="chevron" aria-hidden="true"></span></button>
-        <div class="nav-panel" id="studio-menu">
-          <div class="panel-label">Creation studio</div>
-          <a href="./token-generator/">Open Token Studio <span>↗</span></a>
-          <a href="./coming-soon.html?destination=Token%20design&amp;route=%2Ftoken-design%2F">Token design <span>↗</span></a>
-          <a href="./coming-soon.html?destination=Logo%20generator%20concept&amp;route=%2Flogo-generator%2F">Logo generator concept <span>↗</span></a>
-        </div>
-      </div>
-      <div class="menu-slot nav-slot optional-nav">
         <button class="nav-trigger" type="button" data-menu="nova-menu" aria-expanded="false" aria-controls="nova-menu">NOVA <span class="chevron" aria-hidden="true"></span></button>
         <div class="nav-panel" id="nova-menu">
           <div class="panel-label">Coordination systems</div>
@@ -844,7 +837,6 @@
           <div class="panel-label">Explore AstroCrown</div>
           <a href="./coming-soon.html?destination=Swap%20%26%20Trade%20concepts&amp;route=%2Fexchange-swap%2F">Swap &amp; Trade concepts <span>↗</span></a>
           <a href="./coming-soon.html?destination=Wallet%20Tracker%20concepts&amp;route=%2Fwallet-tracker%2F">Wallet Tracker concepts <span>↗</span></a>
-          <a href="./token-generator/">Open Token Studio <span>↗</span></a>
           <a href="./coming-soon.html?destination=NOVA%20systems&amp;route=%2Fnova-systems%2F">NOVA systems <span>↗</span></a>
           <a href="#page-status-notice">Development notice <span>↗</span></a>
         </div>
@@ -871,6 +863,16 @@
           <span>Account</span>
         </button>
         <div class="account-menu-panel" id="account-menu" role="menu" aria-label="AstroCrown account" hidden>
+          <button type="button" role="menuitem" data-account-menu-action="personal-profile">Personal Profile</button>
+          <div class="account-menu-environment-boundary">
+            <div class="account-menu-separator" role="separator"></div>
+            <div class="account-menu-environment-options" id="account-menu-environment-options" role="group" aria-label="Environment" hidden>
+              <div class="account-menu-section-label">Environment</div>
+              <button type="button" role="menuitem" class="account-menu-environment-choice" data-account-menu-action="environment-standard" aria-current="page">Standard</button>
+              <button type="button" role="menuitem" class="account-menu-environment-choice" data-account-menu-action="environment-administration" aria-current="false">Administration</button>
+            </div>
+            <div class="account-menu-separator" role="separator"></div>
+          </div>
           <button type="button" role="menuitem" data-account-menu-action="profile">Dashboard</button>
           <button type="button" role="menuitem" data-account-menu-action="settings">Settings</button>
           <a href="#" role="menuitem" data-account-menu-action="new-workspace" target="_blank" rel="noopener noreferrer">Open another workspace</a>
@@ -1085,12 +1087,13 @@
           <span class="tile-copy">A future comparison layer for routes, indicative prices, fees and execution conditions.</span>
           <span class="tile-foot"><span>Execution layer</span><span class="tile-status">Not yet available</span></span>
         </a>
-        <a class="discovery-card" href="./token-generator/">
-          <span class="tile-top"><span class="tile-symbol">✳</span><span class="tile-arrow">↗</span></span>
+        <!-- Deliberately informational only until Token Studio passes public operational-readiness and release gates. -->
+        <article class="discovery-card discovery-card-disabled" aria-label="Token Studio — under development">
+          <span class="tile-top"><span class="tile-symbol">✳</span></span>
           <span class="tile-title">Token Studio</span>
-          <span class="tile-copy">Configure Solana tokens, create test tokens on DevNet and simulate liquidity locally. Mainnet issuance remains locked.</span>
-          <span class="tile-foot"><span>Creation tools</span><span class="tile-status">Public DevNet beta</span></span>
-        </a>
+          <span class="tile-copy">Token creation and management features are being developed and are not yet available to the public.</span>
+          <span class="tile-foot"><span>Creation tools</span><span class="tile-status">Under development</span></span>
+        </article>
         <a class="discovery-card" href="./coming-soon.html?destination=Website%20Studio&amp;route=%2Fwebsite-studio%2F">
           <span class="tile-top"><span class="tile-symbol">▤</span><span class="tile-arrow">↗</span></span>
           <span class="tile-title">Website Studio</span>
@@ -1179,6 +1182,66 @@
         </div>
       </div>
       <div id="account-dashboard-content" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="token-studio-development-page" class="account-dashboard-page" hidden aria-labelledby="token-studio-development-title">
+    <div class="account-dashboard-shell">
+      <div class="account-dashboard-header">
+        <div>
+          <p class="account-dashboard-kicker">ASTROCROWN · ACCOUNT FEATURE</p>
+          <h1 id="token-studio-development-title" tabindex="-1">Token Studio</h1>
+          <p class="account-dashboard-intro">Token Studio is in active development. This temporary page is the current Account dashboard destination while we build and qualify the service.</p>
+        </div>
+        <a class="account-dashboard-home" href="#account">Return to User dashboard</a>
+      </div>
+      <div class="account-dashboard-notice" role="status">
+        <strong>Not yet publicly available.</strong>
+        Token Studio creation and management are not launched. This page does not open the unfinished workspace, connect a wallet, request a signature or submit a blockchain transaction.
+      </div>
+      <div class="account-dashboard-grid">
+        <section class="account-dashboard-card">
+          <h2>Development status</h2>
+          <span class="account-dashboard-status">In active development</span>
+          <p>We are building a guided token lifecycle workspace rather than a single token-mint form. Public availability will follow the relevant operational, security and support-readiness checks.</p>
+        </section>
+        <section class="account-dashboard-card">
+          <h2>Creation and network qualification</h2>
+          <p>The current source includes a Solana DevNet Classic SPL and Metaplex creation path. Its use remains separate from this Account page and requires explicit network verification, transaction review, wallet approval and finalized on-chain readback.</p>
+          <p>Mainnet and Testnet issuance are not available. Mainnet inspection remains provider-gated and is not represented here as an operational service.</p>
+        </section>
+        <section class="account-dashboard-card">
+          <h2>Projects and asset continuity</h2>
+          <p>Project work includes local drafts, portable blueprints, asset references and explicit Account synchronization. Cross-device continuity will not be presented as available until the matching staging storage and browser qualification are complete.</p>
+        </section>
+        <section class="account-dashboard-card">
+          <h2>Wallet safety and management</h2>
+          <p>We are developing clear separation between the AstroCrown Account owner wallet, linked wallets and the wallet selected for a particular token operation. Account sign-in will not authorize token transactions.</p>
+        </section>
+        <section class="account-dashboard-card">
+          <h2>Liquidity and ecosystem integrations</h2>
+          <p>The current local liquidity simulator is a model using virtual reserves, not a live quote, DEX route or pool. External launch, liquidity and exchange integrations require independent qualification before they can be offered.</p>
+        </section>
+        <section class="account-dashboard-card">
+          <h2>How this page will evolve</h2>
+          <p>This signed-in Account destination is the temporary feature surface for development. As capabilities become operational, this page and its dashboard entry can evolve into the real Token Studio experience without exposing unfinished controls as working services.</p>
+          <p>Other upcoming Account features can use the same pattern: a dashboard card, a clear readiness state and a dedicated destination that only becomes operational when its own acceptance gates pass.</p>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <section id="account-personal-profile-page" class="account-dashboard-page" hidden aria-labelledby="account-personal-profile-title">
+    <div class="account-dashboard-shell">
+      <div class="account-dashboard-header">
+        <div>
+          <p class="account-dashboard-kicker">ASTROCROWN · PRIVATE ACCOUNT</p>
+          <h1 id="account-personal-profile-title" tabindex="-1">Personal Profile</h1>
+          <p class="account-dashboard-intro">Review the profile details associated with your Account. These details remain private unless you separately choose to publish a public profile.</p>
+        </div>
+        <a class="account-dashboard-home" href="#account">Return to Dashboard</a>
+      </div>
+      <div id="account-personal-profile-content" aria-live="polite"></div>
     </div>
   </section>
 

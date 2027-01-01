@@ -70,9 +70,15 @@ These are source-level behaviors with deterministic unit/flow tests, including a
 
 ## 6. Account dashboard boundary
 
-The Account dashboard card is an entry point, not a second Token Studio workspace. It may show a small, read-only capability summary or aggregate project count after a qualified Token Studio status source exists. It must not expose project names, token settings, source/instruction previews, transaction history or other detailed project data. The dashboard must not become the source of truth for Token Studio projects.
+The Account dashboard must not become a second Token Studio workspace or the source of truth for Token Studio projects. The temporary Token Studio status page is an interim, non-operational placeholder and is not the route into the private development tools.
 
-The dashboard entry card accurately explains that current drafts are browser-local and Account synchronization is not yet enabled. Do not claim that cross-device continuity exists until the authenticated storage API, migration and browser qualification are complete.
+The new staging Account integration adds a **Development Workspace** card only when the existing Account status response reports `developmentWorkspaceAccess: true`. That value is derived server-side after the existing primary-wallet Account session has authenticated, by comparing the session's account identifier against the optional staging Worker secret `DEVELOPMENT_WORKSPACE_ACCOUNT_IDS`. The secret is not stored in source control or Wrangler configuration. Until it is deliberately set for the exact authorized account, access remains closed and no Development Workspace card is shown.
+
+The private workspace uses the existing per-tab `/w/{workspace-id}/...` route and HttpOnly Account session cookie. It does not add a second login, alter owner-wallet identity, administrator enrollment or recovery, or change Account session handling. The Worker checks the capability independently before serving the private shell, Token Studio HTML/assets and every development API. An ordinary account cannot enter by guessing a URL, changing the workspace ID or requesting an asset directly. Production and every non-staging environment fail closed. Denial of the private workspace does not alter or end the ordinary Account session.
+
+The private workspace hosts the real Token Studio UI as its first preview module and is designed to host future AstroCrown products through the same module structure. The ordinary customer dashboard does not reveal the Development Workspace, its routes, module catalogue, staging data or developer tools. When Token Studio is publicly released, eligible ordinary users receive a separate customer-facing Token Studio entry that opens the released product experience, not the private Development Workspace. See DEVELOPMENT-WORKBENCH.md for the architecture, access boundary and delivery contract.
+
+After release, the customer dashboard may show a small, read-only Token Studio capability summary or aggregate project count only after a qualified status source exists. It must not expose project names, token settings, source/instruction previews, transaction history or other detailed project data. Do not claim that cross-device continuity exists until the authenticated storage API, migration and browser qualification are complete.
 
 ## 7. Remaining qualification before activation
 

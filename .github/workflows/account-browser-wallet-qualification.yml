@@ -2,13 +2,14 @@ name: Account Browser Wallet Qualification
 
 on:
   pull_request:
-    branches: [main, feat/token-studio-mainnet-owner-balance-2026-12-29]
+    branches: [main, feat/token-studio-mainnet-owner-balance-2026-12-29, feat/token-studio-development-workbench-boundary]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
       - "development/account-continuity/prototype/account-prototype.css"
       - "development/account-continuity/WALLET-ONLY-ACCOUNT-AND-TRANSACTION-SAFETY-REQUIREMENTS.md"
       - "development/token-generator/**"
+      - "development/development-workspace/**"
       - "development/index.html"
       - "development/page-status-notice.js"
       - "development/page-status-notice.css"
@@ -20,6 +21,7 @@ on:
       - "development/account-continuity/prototype/account-ui.js"
       - "development/account-continuity/prototype/account-prototype.css"
       - "development/token-generator/**"
+      - "development/development-workspace/**"
       - "development/index.html"
       - "development/page-status-notice.js"
       - "development/page-status-notice.css"
@@ -100,6 +102,7 @@ jobs:
           npx wrangler dev --local --ip 127.0.0.1 --port 8787 --local-protocol https \
             --var "RP_ID:127.0.0.1" \
             --var "EXPECTED_ORIGIN:https://127.0.0.1:8787" \
+            --var "DEVELOPMENT_WORKSPACE_LOCAL_TEST_MODE:true" \
             > "$RUNNER_TEMP/acrown-account-browser-worker.log" 2>&1 &
           worker_pid=$!
           echo "$worker_pid" > "$RUNNER_TEMP/acrown-account-browser-worker.pid"

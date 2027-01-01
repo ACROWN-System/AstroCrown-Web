@@ -382,6 +382,7 @@
       signature: signature
     });
     if (enrolled.adminRoleAssigned !== true ||
+        enrolled.adminDashboardEntryAllowed !== true ||
         enrolled.adminWalletCount !== 1 ||
         enrolled.walletEnrolledAddress.toLowerCase() !== challenge.address.toLowerCase() ||
         enrolled.adminWalletAuthenticated !== false ||
@@ -399,7 +400,8 @@
     try {
       feedback("Checking the account's server-assigned administrator role…");
       var accountStatus = await requestJson("/api/account/status");
-      if (accountStatus.authenticated !== true || accountStatus.adminRoleAssigned !== true) {
+      if (accountStatus.authenticated !== true || accountStatus.adminRoleAssigned !== true ||
+          accountStatus.adminDashboardEntryAllowed !== true) {
         throw new Error("This account has no server-assigned administrator role. Connecting a wallet cannot create one.");
       }
       if (accountStatus.adminSessionAuthorized === true) {
@@ -474,7 +476,8 @@
         message: challenge.message,
         signature: signature
       });
-      if (verified.adminRoleAssigned !== true || verified.adminWalletAuthenticated !== true ||
+      if (verified.adminRoleAssigned !== true || verified.adminDashboardEntryAllowed !== true ||
+          verified.adminWalletAuthenticated !== true ||
           verified.adminSessionAuthorized !== true || verified.admin !== true) {
         throw new Error("The server did not authorize the administrator session. The dashboard remains closed.");
       }
@@ -499,6 +502,7 @@
       var accountStatus = await requestJson("/api/account/status");
       if (accountStatus.authenticated !== true ||
           accountStatus.adminRoleAssigned !== true ||
+          accountStatus.adminDashboardEntryAllowed !== true ||
           accountStatus.adminSessionAuthorized !== true) {
         throw new Error("A currently wallet-verified administrator session is required before another wallet can be enrolled.");
       }
@@ -561,6 +565,7 @@
         signature: signature
       });
       if (enrolled.adminRoleAssigned !== true ||
+          enrolled.adminDashboardEntryAllowed !== true ||
           enrolled.adminWalletCount < 1 ||
           enrolled.adminWalletAuthenticated !== false ||
           enrolled.adminSessionAuthorized !== false ||
