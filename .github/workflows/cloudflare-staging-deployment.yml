@@ -34,17 +34,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Require main branch and both explicit confirmations
+      - name: Require an approved release branch and both explicit confirmations
         env:
           SELECTED_REF: ${{ github.ref }}
           FREE_CONFIRMATION: ${{ inputs.free_no_card_confirmation }}
           DEPLOY_CONFIRMATION: ${{ inputs.staging_deployment_authorization }}
         run: |
           set -eu
-          if [ "$SELECTED_REF" != "refs/heads/main" ]; then
-            echo "::error::Staging deployment is restricted to the reviewed main branch."
-            exit 1
-          fi
+          case "$SELECTED_REF" in
+            refs/heads/main|refs/heads/audit/token-studio-lifecycle-hardening)
+              ;;
+            *)
+              echo "::error::Staging deployment is restricted to main or the reviewed audit/token-studio-lifecycle-hardening release branch."
+              exit 1
+              ;;
+          esac
           if [ "$FREE_CONFIRMATION" != "I_CONFIRMED_WORKERS_FREE_NO_CARD" ]; then
             echo "::error::Free/no-card confirmation was not supplied. No deployment was attempted."
             exit 1
@@ -58,7 +62,7 @@ jobs:
   deploy:
     name: Deploy isolated AstroCrown staging environment
     needs: authorization
-    if: ${{ github.ref == 'refs/heads/main' && needs.authorization.result == 'success' }}
+    if: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/audit/token-studio-lifecycle-hardening') && needs.authorization.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     environment:

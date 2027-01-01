@@ -2,7 +2,7 @@ name: Account Browser Wallet Qualification
 
 on:
   pull_request:
-    branches: [main, feat/token-studio-mainnet-owner-balance-2026-12-29, feat/token-studio-development-workbench-boundary]
+    branches: [main, audit/token-studio-lifecycle-hardening, feat/token-studio-mainnet-owner-balance-2026-12-29, feat/token-studio-development-workbench-boundary]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"
@@ -15,7 +15,7 @@ on:
       - "development/page-status-notice.css"
       - ".github/workflows/account-browser-wallet-qualification.yml"
   push:
-    branches: [main]
+    branches: [main, audit/token-studio-lifecycle-hardening]
     paths:
       - "development/account-continuity/worker/**"
       - "development/account-continuity/prototype/account-ui.js"

@@ -142,12 +142,15 @@ test("GitHub-hosted deployment validates only the exact protected Account stagin
   assert.match(deployScript, /GITHUB_STEP_SUMMARY/);
 });
 
-test("GitHub staging deployment workflow is manual, main-only and environment-scoped", async () => {
+test("GitHub staging deployment workflow is manual, main or exact audit-release-only and environment-scoped", async () => {
   const workflowPath = new URL("../../../../.github/workflows/cloudflare-staging-deployment.yml", import.meta.url);
   const workflow = await readFile(workflowPath, "utf8");
   assert.match(workflow, /^on:\s*\n\s+workflow_dispatch:/m);
   assert.doesNotMatch(workflow, /^\s+push:/m);
   assert.match(workflow, /refs\/heads\/main/);
+  assert.match(workflow, /refs\/heads\/audit\/token-studio-lifecycle-hardening/);
+  assert.match(workflow, /refs\/heads\/main\|refs\/heads\/audit\/token-studio-lifecycle-hardening/);
+  assert.doesNotMatch(workflow, /refs\/heads\/feat\//);
   assert.match(workflow, /I_CONFIRMED_WORKERS_FREE_NO_CARD/);
   assert.match(workflow, /I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY/);
   assert.match(workflow, /name: cloudflare-staging/);
