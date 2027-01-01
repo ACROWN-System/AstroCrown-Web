@@ -251,6 +251,15 @@ def main() -> int:
                 wallet_signature_requests=0,
             )
 
+            # The local simulator is inside the deliberately collapsed
+            # Advanced Tools disclosure. Open that disclosure as a real user
+            # would before interacting with its controls.
+            advanced_tools = page.locator("#advanced-tools")
+            assert advanced_tools.count() == 1
+            assert not advanced_tools.evaluate("(element) => element.open")
+            advanced_tools.locator(":scope > summary").click()
+            assert advanced_tools.evaluate("(element) => element.open")
+
             # Exercise the synthetic constant-product simulator. This is
             # entirely local UI code; no wallet, RPC or DEX is involved.
             page.locator("#sim-asset-a-symbol").fill("TEST-A")
