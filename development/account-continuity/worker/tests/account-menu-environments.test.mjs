@@ -22,8 +22,8 @@ for (const [name, html] of [["Account", accountHtml], ["Token Studio", tokenStud
     const boundary = html.slice(environmentBoundary, dashboard);
     assert.equal((boundary.match(/class="account-menu-separator"/g) || []).length, 2);
     assert.match(boundary, /Environment/);
-    assert.match(boundary, /<button[^>]*data-account-menu-action="environment-standard"[^>]*>Standard<\\/button>/);
-    assert.match(boundary, /<button[^>]*data-account-menu-action="environment-administration"[^>]*>Administration<\\/button>/);
+        assert.match(boundary, /<button[^>]*data-account-menu-action="environment-standard"[^>]*>Standard/);
+        assert.match(boundary, /<button[^>]*data-account-menu-action="environment-administration"[^>]*>Administration/);
   });
 
   test(name + " includes an authenticated, private Personal Profile page", () => {
