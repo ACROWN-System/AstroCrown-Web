@@ -11,6 +11,8 @@
   var dialogContextLabel = document.getElementById("account-dialog-context");
   var dashboard = document.getElementById("account-dashboard");
   var dashboardContent = document.getElementById("account-dashboard-content");
+  var personalProfilePage = document.getElementById("account-personal-profile-page");
+  var personalProfileContent = document.getElementById("account-personal-profile-content");
   var settingsPage = document.getElementById("account-settings-page");
   var settingsContent = document.getElementById("account-settings-content");
   var adminDashboard = document.getElementById("admin-dashboard");
@@ -518,7 +520,25 @@
     });
   }
 
+  function syncAccountMenuEnvironment() {
+    var options = document.getElementById("account-menu-environment-options");
+    if (!options) return;
+    var allowed = Boolean(
+      accountState &&
+      accountState.authenticated === true &&
+      accountState.adminDashboardEntryAllowed === true
+    );
+    options.hidden = !allowed;
+    if (!allowed) return;
+    var administrationSelected = window.location.hash === "#admin";
+    var standardOption = options.querySelector('[data-account-menu-action="environment-standard"]');
+    var administrationOption = options.querySelector('[data-account-menu-action="environment-administration"]');
+    if (standardOption) standardOption.setAttribute("aria-current", administrationSelected ? "false" : "page");
+    if (administrationOption) administrationOption.setAttribute("aria-current", administrationSelected ? "page" : "false");
+  }
+
   function syncAccountButton() {
+    syncAccountMenuEnvironment();
     if (!openButton) return;
     var authenticated = Boolean(accountState && accountState.authenticated === true);
     openButton.dataset.accountAuthenticated = authenticated ? "true" : "false";
@@ -3630,38 +3650,6 @@
     var communicationCounts = accountState.communicationsUnreadCounts || {};
     var unreadCommunicationCount = Math.max(0, Number(communicationCounts.alerts || 0)) +
       Math.max(0, Number(communicationCounts.messages || 0));
-    var adminCard = "";
-    if (accountState.adminDashboardEntryAllowed === true) {
-      var walletCount = Number(accountState.adminWalletCount || 0);
-      var adminSessionVerified = accountState.adminSessionAuthorized === true;
-      var adminWalletRecoveryRequired = accountState.adminWalletRecoveryRequired === true;
-      var adminAccessStatus = adminSessionVerified
-        ? "Administrator wallet verified for this session"
-        : adminWalletRecoveryRequired
-          ? "Owner-authorized administrator wallet recovery required"
-          : walletCount > 0 ? "Additional administrator wallet verification required" : "No administrator wallet enrolled";
-      var adminAccessDescription = adminSessionVerified
-        ? "The server confirms a fresh signature from an enrolled administrator wallet. Administrator actions remain separate from ordinary user activity."
-        : adminWalletRecoveryRequired
-          ? "All previously enrolled administrator wallets are inactive. Ordinary access through your primary account wallet remains available. Administrator authority requires a separate owner-authorized review; ordinary sign-in cannot bypass that control."
-          : walletCount > 0
-            ? "Administrator access requires a fresh signature from one of the " + escapeHtml(String(walletCount)) +
-              " separately enrolled administrator wallets. This is an off-chain proof, not a blockchain transaction."
-            : "This account has an administrator role, but an administrator wallet has not yet been enrolled.";
-      adminCard =
-        '<section class="account-dashboard-card account-admin-access-card">' +
-          '<h2>Admin</h2>' +
-          '<span class="account-dashboard-status">' + escapeHtml(adminAccessStatus) + '</span>' +
-          '<p>' + adminAccessDescription + '</p>' +
-          '<div class="account-admin-access-actions">' +
-            '<button class="account-primary" type="button" id="account-admin-wallet-access" data-account-feature="admin-dashboard-entry" aria-label="Open Admin dashboard"' +
-              (adminWalletRecoveryRequired ? ' disabled title="Owner-authorized administrator wallet recovery is required."' : '') +
-              '>' + (adminWalletRecoveryRequired ? "Administrator recovery required" : "Admin") + '</button>' +
-            (adminSessionVerified ? '<button class="account-secondary" type="button" id="end-admin-access">End admin access</button>' : '') +
-          '</div>' +
-          '<p id="account-admin-access-feedback" class="account-avatar-feedback" role="status" aria-live="polite"></p>' +
-        '</section>';
-    }
     var administratorRevocationNotice = "";
     var revocationNotice = accountState.administratorRevocationNotice;
     if (revocationNotice && typeof revocationNotice.noticeId === "string") {
@@ -3713,9 +3701,8 @@
         '<section class="account-dashboard-card"><h2>Referral ID</h2><p class="account-dashboard-value">' + referral + '</p><p>Referral values are not verified and do not trigger rewards or benefits in this prototype.</p></section>' +
         '<section class="account-dashboard-card"><h2>Account data</h2><p>The primary wallet address is public and may be associated with public blockchain activity. AstroCrown does not collect an email address, phone number or password for wallet authentication.</p></section>' +
         '<section class="account-dashboard-card"><h2>Feedback &amp; case access</h2><p class="account-dashboard-status">Not enabled in this staging release</p><p>The feedback and case portal will be introduced as a separate, qualified service. It is not available from this test account.</p></section>' +
-        adminCard +
       '</div>' +
-      '<div class="account-dashboard-actions"><p>Administrator functions remain separately gated. Your ordinary primary-wallet sign-in does not itself grant administrator privileges.</p><button class="account-secondary" type="button" id="account-signout">Disconnect owner wallet &amp; log out</button></div>';
+      '<div class="account-dashboard-actions"><p>Your standard Account dashboard remains separate from any administrative assignment or verification.</p><button class="account-secondary" type="button" id="account-signout">Disconnect owner wallet &amp; log out</button></div>';
     if (pendingAdminWalletMessage) {
       var walletNotice = document.createElement("p");
       walletNotice.className = "account-dashboard-notice";
@@ -3724,6 +3711,47 @@
       dashboardContent.prepend(walletNotice);
       pendingAdminWalletMessage = null;
     }
+  }
+
+  function renderPersonalProfile() {
+    if (!personalProfileContent || !accountState || accountState.authenticated !== true) return;
+    var representationLabels = {
+      unspecified: "Not specified",
+      person: "Person",
+      organization: "Organization",
+      bot: "Bot",
+      ai_agent: "AI agent"
+    };
+    var representation = representationLabels[accountState.profileRepresentation] || "Not specified";
+    var displayName = typeof accountState.displayName === "string" && accountState.displayName.trim()
+      ? accountState.displayName.trim() : "Not added yet";
+    var publicHandle = typeof accountState.publicHandle === "string" && accountState.publicHandle
+      ? "@" + accountState.publicHandle : "Not added";
+    var biography = typeof accountState.biography === "string" && accountState.biography.trim()
+      ? escapeHtml(accountState.biography).replaceAll(String.fromCharCode(10), "<br>")
+      : "No biography has been added.";
+    personalProfileContent.innerHTML =
+      '<div class="account-personal-profile-layout">' +
+        '<section class="account-dashboard-card account-personal-profile-card">' +
+          '<div class="account-personal-profile-identity">' +
+            '<div class="account-settings-avatar-preview">' + avatarSvg(accountState.avatarId, "account-settings-avatar-svg") + '</div>' +
+            '<div><p class="account-dashboard-kicker">PERSONAL PROFILE</p><h2>' + escapeHtml(displayName) + '</h2><p class="account-personal-profile-handle">' + escapeHtml(publicHandle) + '</p></div>' +
+          '</div>' +
+          '<dl class="account-personal-profile-details">' +
+            '<div><dt>Display name</dt><dd>' + escapeHtml(displayName) + '</dd></div>' +
+            '<div><dt>Public handle</dt><dd>' + escapeHtml(publicHandle) + '</dd></div>' +
+            '<div><dt>Representation</dt><dd>' + escapeHtml(representation) + '</dd></div>' +
+            '<div><dt>Biography</dt><dd>' + biography + '</dd></div>' +
+          '</dl>' +
+        '</section>' +
+        '<aside class="account-dashboard-card account-personal-profile-privacy">' +
+          '<h2>Profile visibility</h2>' +
+          '<span class="account-dashboard-status">Private · Not published</span>' +
+          '<p>These details belong to your Account. Viewing or editing them does not publish a public profile.</p>' +
+          '<p>Publication will require a separate, explicit choice. Your owner wallet, linked wallets, account identifier and session details are not profile fields.</p>' +
+          '<a class="account-secondary account-personal-profile-edit" href="#settings">Edit Profile &amp; identity</a>' +
+        '</aside>' +
+      '</div>';
   }
 
   function renderAccountSettings() {
@@ -3788,6 +3816,30 @@
       '</div>';
   }
 
+  async function showPersonalProfilePage() {
+    var status = await refreshStatus();
+    if (!status.authenticated) {
+      clearAccountRoute();
+      mode = "signin";
+      render();
+      if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
+      else dialog.setAttribute("open", "open");
+      var first = content.querySelector("input, button");
+      if (first) first.focus();
+      return;
+    }
+    mainContent.hidden = true;
+    dashboard.hidden = true;
+    if (settingsPage) settingsPage.hidden = true;
+    if (adminDashboard) adminDashboard.hidden = true;
+    if (communicationsPage) communicationsPage.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = false;
+    renderPersonalProfile();
+    var profileTitle = document.getElementById("account-personal-profile-title");
+    if (profileTitle) profileTitle.focus();
+  }
+
   async function showAccountSettingsPage() {
     var status = await refreshStatus();
     if (!status.authenticated) {
@@ -3802,6 +3854,7 @@
     }
     mainContent.hidden = true;
     dashboard.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
     if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
@@ -3813,6 +3866,7 @@
 
   function showHomepage() {
     dashboard.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = true;
     if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
@@ -3845,6 +3899,7 @@
       accountState.browserRecognizedForAccount = false;
     }
     mainContent.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
@@ -3876,6 +3931,7 @@
     }
     mainContent.hidden = true;
     dashboard.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
@@ -3959,6 +4015,7 @@
     }
     mainContent.hidden = true;
     dashboard.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
@@ -4111,6 +4168,7 @@
       syncAccountButton();
       mainContent.hidden = true;
       dashboard.hidden = true;
+      if (personalProfilePage) personalProfilePage.hidden = true;
       if (settingsPage) settingsPage.hidden = true;
       if (communicationsPage) communicationsPage.hidden = true;
       if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
@@ -4129,6 +4187,8 @@
   async function handleRouteChange() {
     if (window.location.hash === "#account") {
       await showAccountDashboard();
+    } else if (window.location.hash === "#personal-profile") {
+      await showPersonalProfilePage();
     } else if (window.location.hash === "#settings") {
       await showAccountSettingsPage();
     } else if (window.location.hash === "#communications") {
@@ -4168,10 +4228,11 @@
 
   function openAccountMenu(focusFirst) {
     if (!accountMenu || !accountState || accountState.authenticated !== true) return;
+    syncAccountMenuEnvironment();
     accountMenu.hidden = false;
     if (openButton) openButton.setAttribute("aria-expanded", "true");
     if (focusFirst !== false) {
-      var first = accountMenu.querySelector('[data-account-menu-action="profile"]');
+      var first = accountMenu.querySelector('[data-account-menu-action="personal-profile"]');
       if (first) first.focus();
     }
   }
@@ -4386,10 +4447,6 @@
     }
     if (button.id === "open-account-communications") {
       window.location.hash = "communications";
-      return;
-    }
-    if (button.id === "account-admin-wallet-access" || button.id === "open-admin-dashboard") {
-      document.dispatchEvent(new CustomEvent("astrocrown:request-admin-wallet-access"));
       return;
     }
     if (button.id === "account-linked-wallet-refresh") {
@@ -4785,10 +4842,36 @@
       if (!accountMenu.contains(event.relatedTarget) &&
           !(openButton && openButton.contains(event.relatedTarget))) closeAccountMenu(false);
     });
-    accountMenu.addEventListener("click", function (event) {
+    accountMenu.addEventListener("click", async function (event) {
       var action = event.target.closest("[data-account-menu-action]");
       if (!action) return;
-      if (action.dataset.accountMenuAction === "profile") {
+      if (action.dataset.accountMenuAction === "personal-profile") {
+        closeAccountMenu(false);
+        window.location.hash = "personal-profile";
+      } else if (action.dataset.accountMenuAction === "environment-standard") {
+        closeAccountMenu(false);
+        if (!accountState || accountState.authenticated !== true ||
+            accountState.adminDashboardEntryAllowed !== true) return;
+        if (accountState.adminSessionAuthorized === true) {
+          setBusy(true);
+          try {
+            accountState = await requestJson("/api/admin/wallet-logout", {});
+            syncAccountButton();
+          } catch (_error) {
+            pendingAdminWalletMessage =
+              "The Standard environment opened, but the server could not confirm that the temporary administrator wallet session ended. It remains time-limited; verify its status before performing further administrator work.";
+          } finally {
+            setBusy(false);
+          }
+        }
+        if (window.location.hash === "#account") await showAccountDashboard();
+        else window.location.hash = "account";
+      } else if (action.dataset.accountMenuAction === "environment-administration") {
+        closeAccountMenu(false);
+        if (!accountState || accountState.authenticated !== true ||
+            accountState.adminDashboardEntryAllowed !== true) return;
+        document.dispatchEvent(new CustomEvent("astrocrown:request-admin-wallet-access"));
+      } else if (action.dataset.accountMenuAction === "profile") {
         closeAccountMenu(false);
         navigateToAccount();
       } else if (action.dataset.accountMenuAction === "settings") {
