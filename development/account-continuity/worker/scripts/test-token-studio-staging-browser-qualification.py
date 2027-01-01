@@ -108,7 +108,6 @@ def main() -> int:
             assert response.status == 200, (
                 f"Expected HTTP 200 from the staging route, received {response.status}."
             )
-            page.locator("#token-config-form").wait_for(state="visible", timeout=30000)
             assert page.title() == "AstroCrown — Token Studio"
             assert page.locator('meta[name="astro-page-id"]').get_attribute("content") == "token-generator"
 
@@ -148,36 +147,42 @@ def main() -> int:
                 viewport=report["desktop_viewport"],
             )
 
-            # Verify the default source view and the tab switch without any
-            # configuration persistence or blockchain-facing action.
-            source_panel = page.locator("#source-panel")
-            plan_panel = page.locator("#plan-panel")
-            source_tab = page.locator("#source-tab")
-            plan_tab = page.locator("#plan-tab")
+            # Follow the real guided workflow. The configuration card is
+            # intentionally hidden until Step 3, and source/plan tabs are
+            # intentionally available only at Step 6.
+            guided_flow = page.locator("#guided-flow")
+            guided_next_step = page.locator("#guided-next-step")
+            guided_previous_step = page.locator("#guided-previous-step")
+            configuration_form = page.locator("#token-config-form")
+            assert guided_flow.get_attribute("data-current-step") == "1"
+            assert configuration_form.count() == 1
+            assert configuration_form.is_hidden(), (
+                "Token identity fields must remain out of view until the user reaches guided Step 3."
+            )
+
+            # Steps 1 and 2 require no wallet, connection or signature.
+            for expected_step in (2, 3):
+                guided_next_step.click()
+                page.wait_for_function(
+                    "expectedStep => document.querySelector('#guided-flow')?.dataset.currentStep === String(expectedStep)",
+                    arg=expected_step,
+                    timeout=10000,
+                )
+
+            configuration_form.wait_for(state="visible", timeout=10000)
+            assert page.locator("#configuration-card").is_visible()
             source_lines = page.locator("#source-lines")
-            assert source_panel.is_visible()
-            assert plan_panel.is_hidden()
-            assert source_tab.get_attribute("aria-selected") == "true"
-            initial_source = source_lines.inner_text()
+            initial_source = source_lines.text_content() or ""
             assert "Example Token" in initial_source
             assert "EXAMPLE" in initial_source
 
-            plan_tab.click()
-            assert plan_panel.is_visible()
-            assert source_panel.is_hidden()
-            assert plan_tab.get_attribute("aria-selected") == "true"
-            assert page.locator("#plan-steps li").count() > 0
-            source_tab.click()
-            assert source_panel.is_visible()
-            assert plan_panel.is_hidden()
-
-            # Change only in-memory form values. Check the generated reference
-            # blueprint follows them, then restore the default configuration.
+            # Change only in-memory form values at the guided identity step.
+            # The source is rendered in Step 6, but its text updates immediately.
             name_field = page.locator("#token-name")
             symbol_field = page.locator("#token-symbol")
             name_field.fill("Staging QA Token")
             symbol_field.fill("STGQA")
-            updated_source = source_lines.inner_text()
+            updated_source = source_lines.text_content() or ""
             assert updated_source != initial_source, "The source blueprint did not change after editing token settings."
             assert "Staging QA Token" in updated_source
             assert "STGQA" in updated_source
@@ -193,15 +198,57 @@ def main() -> int:
             assert page.locator('[data-feature="animation-generation"]').is_disabled()
             assert page.locator("#animation-format").is_disabled()
 
+            # Continue through the remaining configuration steps without
+            # selecting a wallet or invoking any chain-facing action.
+            for expected_step in (4, 5, 6):
+                guided_next_step.click()
+                page.wait_for_function(
+                    "expectedStep => document.querySelector('#guided-flow')?.dataset.currentStep === String(expectedStep)",
+                    arg=expected_step,
+                    timeout=10000,
+                )
+
+            source_panel = page.locator("#source-panel")
+            plan_panel = page.locator("#plan-panel")
+            source_tab = page.locator("#source-tab")
+            plan_tab = page.locator("#plan-tab")
+            assert source_panel.is_visible()
+            assert plan_panel.is_hidden()
+            assert source_tab.get_attribute("aria-selected") == "true"
+            visible_source = source_lines.inner_text()
+            assert "Staging QA Token" in visible_source
+            assert "STGQA" in visible_source
+
+            plan_tab.click()
+            assert plan_panel.is_visible()
+            assert source_panel.is_hidden()
+            assert plan_tab.get_attribute("aria-selected") == "true"
+            assert page.locator("#plan-steps li").count() > 0
+            source_tab.click()
+            assert source_panel.is_visible()
+            assert plan_panel.is_hidden()
+
+            # Return to Step 3 and restore the original in-memory configuration.
+            for expected_step in (5, 4, 3):
+                guided_previous_step.click()
+                page.wait_for_function(
+                    "expectedStep => document.querySelector('#guided-flow')?.dataset.currentStep === String(expectedStep)",
+                    arg=expected_step,
+                    timeout=10000,
+                )
             name_field.fill("Example Token")
             symbol_field.fill("EXAMPLE")
-            assert "Example Token" in source_lines.inner_text()
-            assert "EXAMPLE" in source_lines.inner_text()
+            decimals.select_option("6")
+            restored_source = source_lines.text_content() or ""
+            assert "Example Token" in restored_source
+            assert "EXAMPLE" in restored_source
             record(
-                "Live source blueprint and Metaplex format compatibility respond to local configuration edits",
+                "Guided Token Studio flow reveals configuration at Step 3 and source/plan review at Step 6; local edits update the source and are restored",
                 initial_source_lines=len(initial_source.splitlines()),
                 updated_source_lines=len(updated_source.splitlines()),
                 local_configuration_restored=True,
+                wallet_connection_attempts=0,
+                wallet_signature_requests=0,
             )
 
             # Exercise the synthetic constant-product simulator. This is
