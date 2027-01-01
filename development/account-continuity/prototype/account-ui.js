@@ -490,6 +490,7 @@
         avatarId: "person",
         role: "user",
         adminRoleAssigned: false,
+        adminDashboardEntryAllowed: false,
         adminWalletAuthenticated: false,
         adminSessionAuthorized: false,
         admin: false,
@@ -3630,7 +3631,7 @@
     var unreadCommunicationCount = Math.max(0, Number(communicationCounts.alerts || 0)) +
       Math.max(0, Number(communicationCounts.messages || 0));
     var adminCard = "";
-    if (accountState.adminRoleAssigned === true) {
+    if (accountState.adminDashboardEntryAllowed === true) {
       var walletCount = Number(accountState.adminWalletCount || 0);
       var adminSessionVerified = accountState.adminSessionAuthorized === true;
       var adminWalletRecoveryRequired = accountState.adminWalletRecoveryRequired === true;
@@ -3649,13 +3650,13 @@
             : "This account has an administrator role, but an administrator wallet has not yet been enrolled.";
       adminCard =
         '<section class="account-dashboard-card account-admin-access-card">' +
-          '<h2>Administrator access</h2>' +
+          '<h2>Admin</h2>' +
           '<span class="account-dashboard-status">' + escapeHtml(adminAccessStatus) + '</span>' +
           '<p>' + adminAccessDescription + '</p>' +
           '<div class="account-admin-access-actions">' +
-            '<button class="account-primary" type="button" id="account-admin-wallet-access"' +
+            '<button class="account-primary" type="button" id="account-admin-wallet-access" data-account-feature="admin-dashboard-entry" aria-label="Open Admin dashboard"' +
               (adminWalletRecoveryRequired ? ' disabled title="Owner-authorized administrator wallet recovery is required."' : '') +
-              '>' + (adminWalletRecoveryRequired ? "Administrator recovery required" : "Open administrator dashboard") + '</button>' +
+              '>' + (adminWalletRecoveryRequired ? "Administrator recovery required" : "Admin") + '</button>' +
             (adminSessionVerified ? '<button class="account-secondary" type="button" id="end-admin-access">End admin access</button>' : '') +
           '</div>' +
           '<p id="account-admin-access-feedback" class="account-avatar-feedback" role="status" aria-live="polite"></p>' +
