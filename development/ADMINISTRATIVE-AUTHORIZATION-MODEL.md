@@ -106,6 +106,16 @@ For newly appointed administrators, the grantor must explicitly select \`admin.d
 
 The Development Workspace allowlist and Admin dashboard permission are different capabilities. Workspace entry does not authorize every module action, and Admin dashboard entry does not imply workspace access, deployment, production, D1, secrets, Account authentication or wallet transaction authority. The existing Account authentication, owner-wallet identity, session/cookie behavior and recovery semantics remain unchanged. No staging secret is configured and no remote migration or deployment is performed by this policy.
 
+### Initial Human Imperial HSIAN staging principal
+
+The first staging Development Workspace has one explicit, pre-existing principal: Account identifier `AC-7FAEA9C549`. Migration `0009_hsian-staging-principal-bootstrap.sql` is a one-time, account-scoped bootstrap for the existing staging Account database. It does not create an Account, change Account identity, replace a primary wallet, modify sessions, enroll an administrator wallet, or create a new permission store.
+
+The bootstrap assigns the existing administrator role and the complete current administrator permission catalogue: `admin.dashboard.access`, `admin.roles.grant`, and `admin.roles.revoke`. Those three permissions are marked delegable only on this principal so the HSIAN principal can appoint other administrators and revoke their administrator authority. Permission assignments subsequently made to other administrators remain non-delegable by default. The bootstrap records an append-only `admin_role_granted` audit event with a NULL actor to identify the system/migration bootstrap accurately; it does not fabricate a human grantor.
+
+This is not a wildcard `isAdmin` flag and does not grant future permissions automatically. It grants only the three administrator capabilities implemented in the current Worker. It does not authorize secrets, D1 operations, deployments, production access, wallet transactions, payments, or any future product-specific actions. The existing Administration environment still requires the separate, fresh administrator-wallet enrollment/verification flow. The current role-revocation endpoint prevents an administrator from revoking their own role through that workflow, protecting the principal from accidental self-lockout.
+
+Apply this migration only through the owner-authorized staging deployment process to the exact existing `acrown-account-staging` D1 database after its pinned UUID is verified. It is not a production bootstrap and must not be manually applied to any other database. If the exact Account identifier is absent from staging, the SQL deliberately makes no account or permission changes.
+
 ## 8. Required implementation gates
 
 Before implementing differentiated administrator assignments:
