@@ -991,6 +991,15 @@ def main() -> int:
             assert created_status["status"] == 200 and created_status["body"].get("authenticated") is True, (
                 "Successful signup did not establish the expected authenticated account session."
             )
+            assert created_status["body"].get("adminRoleAssigned") is False, (
+                "A newly created ordinary account must not receive an administrator role."
+            )
+            assert created_status["body"].get("adminDashboardEntryAllowed") is False, (
+                "A newly created ordinary account must not receive the Admin dashboard entry permission."
+            )
+            assert page.locator('[data-account-feature="admin-dashboard-entry"]').count() == 0, (
+                "The ordinary User dashboard must not render an Admin button or disabled placeholder."
+            )
             account_id = created_status["body"].get("accountIdentifier")
             assert isinstance(account_id, str) and EXPECTED_ACCOUNT_ID.fullmatch(account_id), (
                 "Successful signup did not return a valid AstroCrown account identifier."
