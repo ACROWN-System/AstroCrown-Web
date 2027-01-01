@@ -35,6 +35,7 @@ for (const [name, html] of [["Account", accountHtml], ["Token Studio", tokenStud
 test("only the server-derived Admin dashboard permission reveals environment choices", () => {
   assert.match(ui, /accountState\.adminDashboardEntryAllowed === true/);
   assert.match(ui, /options\.hidden = !allowed/);
+  assert.match(ui, /filter\(function \(item\) \{ return !item\.closest\("\[hidden\]"\); \}\)/);
   assert.match(ui, /accountState\.authenticated === true/);
   assert.match(ui, /astrocrown:request-admin-wallet-access/);
   assert.match(administrativeModel, /Environment → Administration/);
