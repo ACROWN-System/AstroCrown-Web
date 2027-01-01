@@ -71,10 +71,13 @@ jobs:
       run:
         working-directory: development/account-continuity/worker
     steps:
-      - name: Checkout reviewed main branch
+      # workflow_dispatch sets github.sha to the exact commit behind the
+      # selected "Use workflow from" branch. Deploy that same reviewed revision,
+      # rather than silently checking out main for an audit-branch dispatch.
+      - name: Checkout selected release revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Set up Node.js

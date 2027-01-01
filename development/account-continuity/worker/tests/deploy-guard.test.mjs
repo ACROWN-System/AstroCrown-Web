@@ -154,6 +154,9 @@ test("GitHub staging deployment workflow is manual, main or exact audit-release-
   assert.match(workflow, /I_CONFIRMED_WORKERS_FREE_NO_CARD/);
   assert.match(workflow, /I_AUTHORIZE_ASTROCROWN_STAGING_DEPLOY/);
   assert.match(workflow, /name: cloudflare-staging/);
+  assert.match(workflow, /name: Checkout selected release revision/);
+  assert.match(workflow, /^\s+ref: \$\{\{ github\.sha \}\}$/m);
+  assert.doesNotMatch(workflow, /^\s+ref: main\s*$/m);
   assert.match(workflow, /secrets\.CLOUDFLARE_API_TOKEN_02/);
   assert.match(workflow, /secrets\.ASTROCROWN_RATE_LIMIT_HMAC_KEY/);
   assert.match(workflow, /vars\.ASTROCROWN_STAGING_D1_DATABASE_ID/);
