@@ -5,6 +5,7 @@ import {
   validateAdminReason,
   normalizeEvmAddress,
   validateEvmChainId,
+  assertInitialAdminWalletMatchesPrimary,
   createAdminSiweMessage,
   verifyAdminSiweSignature,
 } from "../src/index.js";
@@ -58,6 +59,45 @@ test("EVM address and chain validators normalize addresses and reject malformed 
   for (const value of [0, -1, 1.5, "1", true, Number.MAX_SAFE_INTEGER + 1]) {
     assert.throws(() => validateEvmChainId(value), error => error.status === 400);
   }
+});
+
+test("first administrator wallet must be the immutable primary EVM owner identity", () => {
+  const owner = privateKeyToAccount("0x" + "66".repeat(32));
+  const other = privateKeyToAccount("0x" + "77".repeat(32));
+  const primary = {
+    address: owner.address,
+    chain_namespace: "eip155",
+    chain_reference: "1",
+    wallet_family: "evm-eoa",
+    proof_method: "eip191-personal-sign"
+  };
+
+  assert.deepEqual(
+    assertInitialAdminWalletMatchesPrimary(primary, owner.address, 1),
+    { address: owner.address, chainId: 1 }
+  );
+  assert.throws(
+    () => assertInitialAdminWalletMatchesPrimary(primary, other.address, 1),
+    error => error.status === 403
+  );
+  assert.throws(
+    () => assertInitialAdminWalletMatchesPrimary(primary, owner.address, 8453),
+    error => error.status === 403
+  );
+  assert.throws(
+    () => assertInitialAdminWalletMatchesPrimary({
+      ...primary,
+      chain_namespace: "solana",
+      chain_reference: "mainnet",
+      wallet_family: "solana-wallet-standard",
+      proof_method: "solana-ed25519-message"
+    }, owner.address, 1),
+    error => error.status === 409
+  );
+  assert.throws(
+    () => assertInitialAdminWalletMatchesPrimary(null, owner.address, 1),
+    error => error.status === 409
+  );
 });
 
 test("SIWE challenge construction binds origin, EVM address, chain, nonce and expiry", () => {

@@ -525,11 +525,35 @@ function validateEvmChainId(value) {
   }
   return value;
 }
+function assertInitialAdminWalletMatchesPrimary(primaryWallet, proposedAddress, proposedChainId) {
+  if (!primaryWallet) {
+    throw fail(409, "The immutable primary owner wallet could not be verified. The first administrator wallet cannot be registered.");
+  }
+  if (primaryWallet.chain_namespace !== "eip155" ||
+      primaryWallet.wallet_family !== "evm-eoa" ||
+      primaryWallet.proof_method !== "eip191-personal-sign") {
+    throw fail(409, "The account's immutable primary owner wallet does not yet have a qualified EVM administrator-proof adapter. First administrator wallet registration is blocked; no alternative wallet can bootstrap administrator access.");
+  }
+
+  const primaryAddress = normalizeEvmAddress(primaryWallet.address);
+  const primaryChainId = Number(primaryWallet.chain_reference);
+  if (!Number.isSafeInteger(primaryChainId) || primaryChainId <= 0) {
+    throw fail(409, "The immutable primary owner wallet has an invalid registered EVM network. First administrator wallet registration is blocked.");
+  }
+  const address = normalizeEvmAddress(proposedAddress);
+  const chainId = validateEvmChainId(proposedChainId);
+  if (address.toLowerCase() !== primaryAddress.toLowerCase() || chainId !== primaryChainId) {
+    throw fail(403, "For security, the first administrator wallet must be the exact immutable primary owner wallet on its registered EVM network. Additional administrator wallets can be enrolled only after this first wallet is verified.");
+  }
+  return { address: primaryAddress, chainId: primaryChainId };
+}
 function createAdminSiweMessage(config, address, chainId, challengeId, nonce, issuedAt, expiresAt, purpose) {
   const origin = new URL(config.origin);
   const statement = purpose === "admin-session-step-up"
     ? "AstroCrown administrator session verification. This signature authorizes only a temporary administrator session and does not authorize a transaction."
-    : "AstroCrown administrator wallet enrollment. This signature proves control of the proposed address only and does not authorize a transaction.";
+    : purpose === "initial-wallet-enrollment"
+      ? "AstroCrown first administrator wallet registration. This signature proves control of the immutable primary owner wallet and registers that same identity as the first administrator authenticator. It does not change account permissions or authorize a transaction."
+      : "AstroCrown administrator wallet enrollment. This signature proves control of the proposed address only and does not authorize a transaction.";
   return [
     origin.protocol.replace(/:$/, "") + "://" + origin.host + " wants you to sign in with your Ethereum account:",
     address,
@@ -656,6 +680,13 @@ async function issueAdminWalletEnrollmentChallenge(db, env, request, payload, co
   }
   let purpose = "initial-wallet-enrollment";
   let actorWalletAddress = null;
+  if (historyCount === 0) {
+    const primaryWallet = await db.prepare(
+      "SELECT address,chain_namespace,chain_reference,wallet_family,proof_method " +
+      "FROM auth_wallet_identity_registry WHERE account_id = ? AND wallet_role = 'primary' AND active = 1 LIMIT 1"
+    ).bind(account.account_id).first();
+    assertInitialAdminWalletMatchesPrimary(primaryWallet, address, chainId);
+  }
   if (historyCount > 0 && activeCount > 0) {
     const stepUp = await requireFreshAdminWalletSession(db, account, request);
     purpose = "wallet-enrollment";
@@ -728,6 +759,11 @@ async function verifyAdminWalletEnrollment(db, env, request, payload) {
         challenge.actor_wallet_address !== null) {
       throw fail(409, "Initial administrator wallet enrollment is only available before any wallet has ever been registered. A separate owner-authorized recovery review is required.");
     }
+    const primaryWallet = await db.prepare(
+      "SELECT address,chain_namespace,chain_reference,wallet_family,proof_method " +
+      "FROM auth_wallet_identity_registry WHERE account_id = ? AND wallet_role = 'primary' AND active = 1 LIMIT 1"
+    ).bind(account.account_id).first();
+    assertInitialAdminWalletMatchesPrimary(primaryWallet, address, Number(challenge.chain_id));
   } else {
     const current = await requireFreshAdminWalletSession(db, account, request);
     if (!challenge.actor_wallet_address ||
@@ -2793,6 +2829,7 @@ export {
   hasStagingAcknowledgement,
   normalizeEvmAddress,
   validateEvmChainId,
+  assertInitialAdminWalletMatchesPrimary,
   createAdminSiweMessage,
   createPrimaryWalletSignInMessage,
   createAdditionalWalletLinkMessage,

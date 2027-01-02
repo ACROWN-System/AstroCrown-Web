@@ -666,6 +666,25 @@ test("EVM wallet reuse checks already-authorized addresses before requesting acc
   assert.doesNotMatch(accessFlow, /walletAccessGrantedProviderId/, "connection reuse must be based on provider authorization, not a tab-local flag");
 });
 
+test("administrator wallet connect button captures its pending request and first enrollment is owner-bound", () => {
+  const requestStart = adminWalletUi.indexOf("function requestHeaderWalletConnection(options)");
+  const requestEnd = adminWalletUi.indexOf('document.addEventListener("astrocrown:header-wallet-connect"', requestStart);
+  assert.ok(requestStart >= 0 && requestEnd > requestStart);
+  const requestFlow = adminWalletUi.slice(requestStart, requestEnd);
+  assert.match(requestFlow, /var pending = pendingHeaderWalletConnection/);
+  assert.match(requestFlow, /pendingHeaderWalletConnection !== pending \|\| pending\.connecting/);
+  assert.match(requestFlow, /options && options\.firstEnrollment/);
+  assert.match(requestFlow, /No administrator wallet is registered yet/);
+  assert.doesNotMatch(adminWalletUi, /Use the Wallet button in the homepage header to connect a wallet for this administrator request/);
+  assert.match(adminWalletUi, /No administrator wallet is registered yet\. The first registration must be proved/);
+  assert.match(adminWalletUi, /primaryIdentityWallet\.chainNamespace !== "eip155"/);
+  assert.match(adminWalletUi, /primaryIdentityWallet\.address\.toLowerCase\(\)/);
+  assert.match(adminWalletUi, /accountStatus\.primaryIdentityWallet/);
+  assert.match(adminWalletUi, /requestJson\("\/api\/account\/status"\)/);
+  assert.match(adminWalletUi, /requestJson\("\/api\/admin\/wallet-enrollment-challenge"/);
+  assert.match(adminWalletUi, /requestJson\("\/api\/admin\/wallet-enrollment-verify"/);
+});
+
 test("administrator wallet request exposes a direct connection action without widening authority", () => {
   assert.match(adminWalletUi, /id="admin-wallet-connect-start">Connect administrator wallet/);
   assert.match(adminWalletUi, /connectButton\.addEventListener\("click", function \(\) \{[\s\S]*?dispatchEvent\(new CustomEvent\("astrocrown:header-wallet-connect"\)\)/);
