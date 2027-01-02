@@ -449,12 +449,14 @@
         throw new Error("The server returned an invalid administrator wallet registry.");
       }
 
-      feedback("Use the Wallet button in the homepage header to connect a wallet for this administrator request…");
       var firstWalletEnrollment = walletOptions.wallets.length === 0 &&
         accountStatus.adminWalletEverEnrolled !== true;
       if (walletOptions.wallets.length === 0 && accountStatus.adminWalletEverEnrolled === true) {
         throw new Error("This account has previously enrolled administrator wallets, but none are currently active. A separate owner-authorized recovery review is required; a new wallet cannot reinitialize administrator access.");
       }
+      feedback(firstWalletEnrollment
+        ? "No administrator wallet is registered yet. The first registration must be proved by this account's immutable primary owner wallet."
+        : "Connect an administrator wallet to continue. Only an enrolled wallet can verify this administrator session.");
       var walletConnection = await requestHeaderWalletConnection({
         firstEnrollment: firstWalletEnrollment
       });
