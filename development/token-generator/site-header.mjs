@@ -78,7 +78,7 @@ export function initializeSharedSiteHeader({
     if (!status || !note || !trigger) return;
     if (state === "waiting") {
       status.textContent = "Administrator verification requested";
-      note.textContent = "Select Wallet in this header to connect the wallet for this administrator request. You can cancel at any time. No transaction or balance is required.";
+      note.textContent = "Use Connect administrator wallet in the request panel, or Wallet in this header. Only a registered administrator wallet can complete the account's separate proof-of-control check. No transaction or balance is required.";
       trigger.setAttribute("aria-label", "Connect wallet for administrator verification");
     } else if (state === "connected") {
       status.textContent = "Connected for administrator verification";
