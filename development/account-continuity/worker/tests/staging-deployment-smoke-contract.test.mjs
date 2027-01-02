@@ -20,6 +20,12 @@ const homepageSource = await readFile(
   "utf8",
 );
 
+
+const stagingBrowserQualification = await readFile(
+  new URL("../scripts/test-token-studio-staging-browser-qualification.py", import.meta.url),
+  "utf8",
+);
+
 const walletFamilies = [
   "evm-eoa",
   "solana-wallet-standard",
@@ -109,6 +115,17 @@ test("staging acknowledgement version stays aligned across the source homepage, 
 test("remote staging smoke test returns only values it actually collects", () => {
   assert.match(deployment, /return \{ status, diagnostics \};/);
   assert.doesNotMatch(deployment, /return \{ status, diagnostics, supporters \};/);
+});
+
+
+test("unauthenticated staging Token Studio browser qualification enforces the private-by-default route", () => {
+  assert.match(worker, /isDevelopmentWorkspaceProtectedPath\(routedPathname\)/);
+  assert.match(worker, /hasDevelopmentWorkspaceAccess\(env, account, routedRequest\)/);
+  assert.match(stagingBrowserQualification, /response\.status == 404/);
+  assert.match(stagingBrowserQualification, /application\\/json/);
+  assert.match(stagingBrowserQualification, /The requested resource does not exist\./);
+  assert.match(stagingBrowserQualification, /private_page_markers_absent/);
+  assert.doesNotMatch(stagingBrowserQualification, /response\.status == 200/);
 });
 
 test("Worker asset routing explicitly preserves document fallback control", () => {
