@@ -505,7 +505,7 @@ async function smokeTest(origin, stagingNoticeVersion) {
     signal: AbortSignal.timeout(30000),
   });
   if (wrongOrigin.status !== 403) fail("Remote staging did not reject a wrong-Origin wallet challenge request with HTTP 403.");
-  return { status, diagnostics, supporters };
+  return { status, diagnostics };
 }
 
 async function reportWorkersUsageModel(accountId) {
