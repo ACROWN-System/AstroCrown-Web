@@ -59,14 +59,13 @@ The system supports a maximum of three externally controlled administrator authe
 **First-wallet bootstrap rule:** the first administrator authentication wallet must be the exact immutable primary owner wallet already recorded for that AstroCrown account, including its registered network. A fresh, purpose-bound wallet signature is required, and the Worker checks the primary identity registry both when issuing and when verifying the enrollment challenge. This makes first enrollment an owner-controlled bootstrap; it does not appoint an administrator or create/change any role or permission. A different wallet cannot self-bootstrap into administrator access. After the first wallet is enrolled, additional administrator wallets may be enrolled only from a fresh, already-authorized administrator session and must independently prove control. If the immutable primary identity is not an EVM identity with a qualified EIP-191 adapter, first administrator wallet enrollment fails closed until that owner-proof adapter is qualified; it must not fall back to an unrelated EVM wallet. If all previously enrolled administrator wallets are inactive, a separate owner-authorized recovery review is required rather than restarting first-wallet enrollment.
 
 Each wallet enrollment must require:
-1. an existing account session and a server-confirmed admin role;
-2. for the first enrollment only, the proposed wallet must match the immutable primary owner identity address and network, with a fresh owner-wallet signature; no other wallet can initialize the administrator wallet registry;
-3. for additional enrollments, a fresh administrator step-up from an already enrolled active wallet;
-4. an explicit user-initiated challenge/signature using the approved adapter and message-proof protocol for that wallet family (EIP-4361/SIWE for EVM; an approved BIP-322 proof for Bitcoin; SIWS/off-chain message proof for Solana, if those adapters are later qualified);
-5. server-side validation of domain/origin, nonce, expiration, address, chain/message constraints and signature;
-6. a record of enrollment/revocation that does not contain a private key or recovery phrase;
-7. a notice and an audit event; and
-6. a rule that no wallet signature can create or expand a role.
+1. an existing account session and a server-confirmed administrator role;
+2. for the first enrollment only, the proposed wallet must match the immutable primary owner identity address and network, and that exact primary wallet must sign the fresh enrollment challenge; no other wallet can initialize the administrator wallet registry;
+3. for additional enrollments, a fresh administrator step-up from an already enrolled active wallet before the proposed wallet signs its own enrollment challenge;
+4. server-side validation of domain/origin, one-use nonce, expiration, address, chain/message constraints and signature;
+5. a record of enrollment/revocation that contains no private key or recovery phrase;
+6. a notice and an audit event; and
+7. an invariant that wallet signatures never create or expand an administrator role or permission.
 
 For admin access, require ordinary account authentication **and** a fresh valid signature from one of the account's enrolled external authentication wallets. This signature proves control of the authenticator; it does not authorize arbitrary blockchain transactions or bypass NOVA's operations-account policy. Critical actions (role changes, new-wallet enrollment/replacement, changing recovery/ownership authority, publishing sensitive content or security settings) require reauthentication/step-up as defined in the final threat model. Revoke previous admin sessions after recovery or role changes. Administrative blockchain operations must be requested through the separate NOVA operations smart account and pass its mandatory pre-execution validation.
 
