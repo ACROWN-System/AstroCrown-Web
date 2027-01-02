@@ -45,7 +45,10 @@
       notice.innerHTML =
         '<strong>Connect an administrator wallet</strong>' +
         '<p id="admin-wallet-connect-notice-status" role="status" aria-live="polite">Select the Wallet button in the homepage header to connect a wallet for this request. No transaction or balance is required.</p>' +
-        '<div class="admin-wallet-connect-notice-actions"><button type="button" id="admin-wallet-connect-cancel">Cancel wallet request</button></div>';
+        '<div class="admin-wallet-connect-notice-actions">' +
+          '<button type="button" class="admin-wallet-connect-start" id="admin-wallet-connect-start">Connect administrator wallet</button>' +
+          '<button type="button" id="admin-wallet-connect-cancel">Cancel wallet request</button>' +
+        '</div>';
       document.body.appendChild(notice);
 
       var cancelButton = document.getElementById("admin-wallet-connect-cancel");
@@ -67,12 +70,16 @@
         connecting: false,
         finish: finish
       };
+      var connectButton = document.getElementById("admin-wallet-connect-start");
+      connectButton.addEventListener("click", function () {
+        if (pendingHeaderWalletConnection !== pending || pending.connecting) return;
+        document.dispatchEvent(new CustomEvent("astrocrown:header-wallet-connect"));
+      });
       cancelButton.addEventListener("click", function () {
         finish(null);
       });
       setHeaderWalletState("waiting");
-      var headerButton = document.getElementById("wallet-connect-trigger");
-      if (headerButton && typeof headerButton.focus === "function") headerButton.focus();
+      if (connectButton && typeof connectButton.focus === "function") connectButton.focus();
     });
   }
 
@@ -81,11 +88,16 @@
     if (!pending || pending.connecting) return;
     var provider = window.ethereum;
     if (!provider || typeof provider.request !== "function") {
-      updateHeaderWalletNotice("No compatible browser wallet was detected. Install or unlock a supported wallet, then try the header button again, or cancel.");
+      updateHeaderWalletNotice("No compatible EVM browser wallet was detected. Install or unlock a supported wallet, then select Connect administrator wallet to retry, or cancel.");
       return;
     }
 
     pending.connecting = true;
+    var connectButton = document.getElementById("admin-wallet-connect-start");
+    if (connectButton) {
+      connectButton.disabled = true;
+      connectButton.textContent = "Waiting for wallet…";
+    }
     updateHeaderWalletNotice("Waiting for the wallet connection approval. No transaction will be submitted.");
     try {
       var accounts = await provider.request({ method: "eth_requestAccounts" });
@@ -100,9 +112,14 @@
     } catch (error) {
       if (pendingHeaderWalletConnection === pending) {
         pending.connecting = false;
+        var retryButton = document.getElementById("admin-wallet-connect-start");
+        if (retryButton) {
+          retryButton.disabled = false;
+          retryButton.textContent = "Connect administrator wallet";
+        }
         updateHeaderWalletNotice(error && typeof error.message === "string"
-          ? error.message + " Select Wallet in the header to retry, or cancel."
-          : "The wallet connection was not completed. Select Wallet in the header to retry, or cancel.");
+          ? error.message + " Select Connect administrator wallet to retry, or cancel."
+          : "The wallet connection was not completed. Select Connect administrator wallet to retry, or cancel.");
       }
     }
   });

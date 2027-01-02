@@ -157,11 +157,15 @@
     }
     .admin-wallet-connect-notice strong { display:block; margin-bottom:7px; color:#ffe58a; font-size:13px; }
     .admin-wallet-connect-notice p { margin:0 0 12px; color:#b9c7d9; font-size:11px; line-height:1.55; }
-    .admin-wallet-connect-notice-actions { display:flex; justify-content:flex-end; }
+    .admin-wallet-connect-notice-actions { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
     .admin-wallet-connect-notice button {
       min-height:37px; padding:0 13px; border:1px solid rgba(190,205,225,.3); border-radius:8px;
       background:rgba(255,255,255,.06); color:#edf2fa; font:inherit; font-size:11px; font-weight:700; cursor:pointer;
     }
+    .admin-wallet-connect-notice button.admin-wallet-connect-start {
+      border-color:rgba(255,215,0,.72); background:#f2cf64; color:#172033;
+    }
+    .admin-wallet-connect-notice button:disabled { opacity:.65; cursor:wait; }
     .admin-wallet-connect-notice button:focus-visible { outline:2px solid #ffd700; outline-offset:3px; }
     .menu-status { color:var(--warning); font-size:10px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; }
     .mobile-more { display:none; }
@@ -1601,7 +1605,7 @@
         if (!status || !note || !trigger) return;
         if (state === "waiting") {
           status.textContent = "Administrator verification requested";
-          note.textContent = "Select the Wallet button in this header to connect the wallet for this administrator request. You can cancel the request at any time. No transaction or balance is required.";
+          note.textContent = "Use Connect administrator wallet in the request panel, or the Wallet button in this header. Only a registered administrator wallet can complete the account's separate proof-of-control check. No transaction or balance is required.";
           trigger.setAttribute("aria-label", "Connect wallet for administrator verification");
         } else if (state === "connected") {
           status.textContent = "Connected for administrator verification";
