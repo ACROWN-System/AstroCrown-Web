@@ -675,6 +675,8 @@ test("administrator wallet connect button captures its pending request and first
   assert.match(requestFlow, /pendingHeaderWalletConnection !== pending \|\| pending\.connecting/);
   assert.match(requestFlow, /options && options\.firstEnrollment/);
   assert.match(requestFlow, /No administrator wallet is registered yet/);
+  assert.doesNotMatch(adminWalletUi, /Use the Wallet button in the homepage header to connect a wallet for this administrator request/);
+  assert.match(adminWalletUi, /No administrator wallet is registered yet\. The first registration must be proved/);
   assert.match(adminWalletUi, /primaryIdentityWallet\.chainNamespace !== "eip155"/);
   assert.match(adminWalletUi, /primaryIdentityWallet\.address\.toLowerCase\(\)/);
   assert.match(adminWalletUi, /accountStatus\.primaryIdentityWallet/);
