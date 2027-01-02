@@ -122,7 +122,7 @@ test("unauthenticated staging Token Studio browser qualification enforces the pr
   assert.match(worker, /isDevelopmentWorkspaceProtectedPath\(routedPathname\)/);
   assert.match(worker, /hasDevelopmentWorkspaceAccess\(env, account, routedRequest\)/);
   assert.match(stagingBrowserQualification, /response\.status == 404/);
-  assert.match(stagingBrowserQualification, /application\\/json/);
+  assert.ok(stagingBrowserQualification.includes('"application/json"'));
   assert.match(stagingBrowserQualification, /The requested resource does not exist\./);
   assert.match(stagingBrowserQualification, /private_page_markers_absent/);
   assert.doesNotMatch(stagingBrowserQualification, /response\.status == 200/);
