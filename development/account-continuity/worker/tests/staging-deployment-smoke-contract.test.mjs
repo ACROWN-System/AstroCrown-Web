@@ -106,6 +106,11 @@ test("staging acknowledgement version stays aligned across the source homepage, 
   assert.doesNotMatch(deployment, /2026-12-01-public-staging-v2/);
 });
 
+test("remote staging smoke test returns only values it actually collects", () => {
+  assert.match(deployment, /return \{ status, diagnostics \};/);
+  assert.doesNotMatch(deployment, /return \{ status, diagnostics, supporters \};/);
+});
+
 test("Worker asset routing explicitly preserves document fallback control", () => {
   assert.equal(wranglerConfig.assets.run_worker_first, true);
   assert.equal(wranglerConfig.assets.html_handling, "auto-trailing-slash");
