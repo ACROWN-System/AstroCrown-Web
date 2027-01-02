@@ -712,32 +712,3 @@ test("administrator wallet and account requests retain their active workspace co
   assert.match(adminWalletUi, /requestJson\("\/api\/admin\/wallet-options"/);
   assert.match(adminWalletUi, /requestJson\("\/api\/account\/status"/);
 });
-
-  assert.match(adminWalletUi, /id="admin-wallet-connect-start">Connect administrator wallet/);
-  assert.match(adminWalletUi, /connectButton\.addEventListener\("click", function \(\) \{[\s\S]*?dispatchEvent\(new CustomEvent\("astrocrown:header-wallet-connect"\)\)/);
-  assert.match(adminWalletUi, /connectButton\.focus\(\)/);
-  assert.match(adminWalletUi, /requestJson\("\/api\/account\/status"\)/);
-  assert.match(adminWalletUi, /accountStatus\.adminRoleAssigned !== true/);
-  assert.match(adminWalletUi, /requestJson\("\/api\/admin\/wallet-options"\)/);
-  assert.match(adminWalletUi, /walletOptions\.wallets\.find/);
-  assert.match(adminWalletUi, /requestJson\("\/api\/admin\/wallet-challenge"/);
-  assert.match(adminWalletUi, /requestJson\("\/api\/admin\/wallet-verify"/);
-  assert.doesNotMatch(adminWalletUi, /eth_sendTransaction|eth_signTransaction|wallet_sendCalls|sendTransaction\s*\(/);
-  assert.match(homepage, /Connect administrator wallet/);
-});
-
-test("administrator wallet and account requests retain their active workspace context", () => {
-  assert.match(ui, /Object\.defineProperty\(window, "AstroCrownAccountWorkspaceAPI"/);
-  assert.match(ui, /apiPath: function \(path\)[\s\S]*?return "\/w\/" \+ accountWorkspaceId \+ path/);
-  assert.match(ui, /window\.AstroCrownAccountWorkspaceAPI\.apiPath\(path\)/);
-
-  const routeHelper = adminWalletUi.indexOf("function workspaceApiPath(path)");
-  const requestHelper = adminWalletUi.indexOf("async function requestJson(path, body)");
-  assert.ok(routeHelper >= 0 && requestHelper > routeHelper);
-  assert.match(adminWalletUi.slice(routeHelper, requestHelper), /AstroCrownAccountWorkspaceAPI/);
-  assert.match(adminWalletUi.slice(routeHelper, requestHelper), /throw new Error\("The account workspace context is unavailable/);
-  assert.match(adminWalletUi, /fetch\(workspaceApiPath\(path\), options\)/);
-  assert.doesNotMatch(adminWalletUi, /fetch\(path, options\)/);
-  assert.match(adminWalletUi, /requestJson\("\/api\/admin\/wallet-options"/);
-  assert.match(adminWalletUi, /requestJson\("\/api\/account\/status"/);
-});
