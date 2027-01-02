@@ -669,6 +669,75 @@ test("validates public additional-mint recovery records and rejects malformed ar
   }), /recovery record is invalid/);
 });
 
+test("additional-mint recovery does not accept a malformed finalized RPC status", async () => {
+  const record = {
+    version: 1,
+    action: "mint-additional-supply",
+    network: "solana-devnet",
+    signature: SIGNATURE,
+    mintAddress: MINT,
+    recipientAddress: RECIPIENT,
+    associatedTokenAddress: ATA,
+    signerAddress: "11111111111111111111111111111114",
+    decimals: 6,
+    currentSupply: "1000000000",
+    additionalSupply: "2500000",
+    expectedSupply: "1002500000",
+    lastValidBlockHeight: "123456"
+  };
+  let finalizedInstructionRead = false;
+  const result = await inspectSolanaDevnetAdditionalMintSubmission(record, {
+    verifyEndpoint: async () => IDENTITY,
+    createClientImpl: () => ({ rpc: {
+      getSignatureStatuses() {
+        return { async send() { return { value: [{ confirmationStatus: "finalized" }] }; } };
+      },
+      getTransaction() {
+        throw new Error("a present but malformed status must not be treated as a missing status");
+      }
+    } }),
+    getFinalizedMintInstructionImpl: async () => {
+      finalizedInstructionRead = true;
+      throw new Error("malformed status must not proceed to successful verification");
+    }
+  });
+  assert.equal(result.status, "unknown");
+  assert.equal(finalizedInstructionRead, false);
+});
+
+test("additional-mint recovery rejects malformed signature-status response envelopes", async () => {
+  const record = {
+    version: 1,
+    action: "mint-additional-supply",
+    network: "solana-devnet",
+    signature: SIGNATURE,
+    mintAddress: MINT,
+    recipientAddress: RECIPIENT,
+    associatedTokenAddress: ATA,
+    signerAddress: "11111111111111111111111111111114",
+    decimals: 6,
+    currentSupply: "1000000000",
+    additionalSupply: "2500000",
+    expectedSupply: "1002500000",
+    lastValidBlockHeight: "123456"
+  };
+  for (const malformedResponse of [{}, { value: [] }, { value: [undefined] }]) {
+    let historyRead = false;
+    const result = await inspectSolanaDevnetAdditionalMintSubmission(record, {
+      verifyEndpoint: async () => IDENTITY,
+      createClientImpl: () => ({ rpc: {
+        getSignatureStatuses() { return { async send() { return malformedResponse; } }; },
+        getTransaction() {
+          historyRead = true;
+          throw new Error("malformed status data must not be treated as missing history");
+        }
+      } })
+    });
+    assert.equal(result.status, "unknown");
+    assert.equal(historyRead, false);
+  }
+});
+
 test("rejects malformed additional-mint recovery records before network access", async () => {
   await assert.rejects(
     inspectSolanaDevnetAdditionalMintSubmission({ action: "mint-additional-supply" }),

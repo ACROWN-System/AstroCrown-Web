@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071426">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="description" content="Private AstroCrown staging Development Workspace.">
+  <title>AstroCrown · Development Workspace</title>
+  <link rel="stylesheet" href="./workspace.css">
+  <script src="./workspace.js" defer></script>
+</head>
+<body>
+  <header class="workspace-header">
+    <a class="brand" href="/#account" aria-label="AstroCrown Account">ASTRO<span>CROWN</span></a>
+    <div class="header-center">
+      <span class="environment-pill"><span aria-hidden="true"></span>PRIVATE STAGING ENVIRONMENT</span>
+      <span class="header-caption">DEVELOPMENT WORKSPACE</span>
+    </div>
+    <a class="return-link" href="/#account">Return to Account</a>
+  </header>
+
+  <div class="workspace-layout">
+    <aside class="workspace-sidebar" aria-label="Development workspace navigation">
+      <div class="sidebar-section">
+        <p class="sidebar-label">PRODUCT MODULES</p>
+        <a class="module-link is-active" href="#token-studio-preview" aria-current="page">
+          <span class="module-icon" aria-hidden="true">TS</span>
+          <span><strong>Token Studio</strong><small>Live product preview</small></span>
+          <span class="module-indicator" aria-label="First module"></span>
+        </a>
+        <div class="module-future">
+          <span class="module-icon muted" aria-hidden="true">+</span>
+          <span><strong>Future AstroCrown modules</strong><small>Registered in this same workspace</small></span>
+        </div>
+      </div>
+
+      <div class="sidebar-divider"></div>
+
+      <div class="sidebar-section">
+        <p class="sidebar-label">DEVELOPMENT TOOLS</p>
+        <a class="tool-link is-active" href="#ui-workshop"><span aria-hidden="true">▣</span> UI Workshop <small>Available</small></a>
+        <div class="tool-link is-planned"><span aria-hidden="true">◇</span> Scenario Runner <small>Next</small></div>
+        <div class="tool-link is-planned"><span aria-hidden="true">⌁</span> Wallet Lab <small>Planned</small></div>
+        <div class="tool-link is-planned"><span aria-hidden="true">≡</span> Evidence &amp; feedback <small>Planned</small></div>
+      </div>
+
+      <div class="sidebar-foot">
+        <span class="security-mark" aria-hidden="true">✓</span>
+        <p><strong>Separately authorized</strong><br>Customer accounts cannot access this workspace or its development tools.</p>
+      </div>
+    </aside>
+
+    <main class="workspace-main">
+      <section class="page-intro">
+        <div>
+          <p class="eyebrow">ASTROCROWN · PRIVATE DEVELOPMENT</p>
+          <h1>Development Workspace</h1>
+          <p class="intro-copy">Work with the real product interfaces being developed for AstroCrown. Token Studio is the first module; future products can use the same preview and qualification environment.</p>
+        </div>
+        <div class="access-state"><span class="access-dot" aria-hidden="true"></span><span>Server authorization verified</span></div>
+      </section>
+
+      <section class="overview-grid" aria-label="Workspace overview">
+        <article class="overview-card">
+          <span class="card-kicker">ACTIVE MODULE</span>
+          <strong>Token Studio</strong>
+          <p>The shared product interface, not a separate mock-up.</p>
+        </article>
+        <article class="overview-card">
+          <span class="card-kicker">ENVIRONMENT</span>
+          <strong>AstroCrown staging</strong>
+          <p>Isolated from production and customer workspaces.</p>
+        </article>
+        <article class="overview-card">
+          <span class="card-kicker">ACCESS MODEL</span>
+          <strong>Existing Account session</strong>
+          <p>No second login, wallet enrollment or new recovery process.</p>
+        </article>
+      </section>
+
+      <section id="ui-workshop" class="workshop-section" aria-labelledby="workshop-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">UI WORKSHOP</p>
+            <h2 id="workshop-title">Token Studio · Live product preview</h2>
+            <p>Preview the same Token Studio interface used by the product. Viewport controls resize the real page so its responsive layout can be reviewed.</p>
+          </div>
+          <span class="live-label"><span aria-hidden="true"></span>REAL PRODUCT UI</span>
+        </div>
+
+        <div class="preview-toolbar">
+          <div class="viewport-controls" role="group" aria-label="Preview viewport">
+            <button type="button" data-viewport="desktop" aria-pressed="true">Desktop</button>
+            <button type="button" data-viewport="tablet" aria-pressed="false">Tablet</button>
+            <button type="button" data-viewport="mobile" aria-pressed="false">Mobile</button>
+          </div>
+          <div class="preview-actions">
+            <button class="secondary-button" id="refresh-preview" type="button">Refresh preview</button>
+            <a class="open-preview-link" id="open-preview" href="#">Open full-page preview</a>
+          </div>
+        </div>
+
+        <div class="preview-stage">
+          <div class="preview-stage-top">
+            <span><span class="preview-dot" aria-hidden="true"></span>Token Studio · staging</span>
+            <span id="viewport-label">Desktop · responsive preview</span>
+          </div>
+          <div class="preview-scroll">
+            <div class="preview-device" id="preview-device" data-viewport="desktop">
+              <iframe
+                id="token-studio-frame"
+                title="Live AstroCrown Token Studio product preview"
+                loading="eager"
+                referrerpolicy="same-origin"
+              ></iframe>
+              <div class="preview-error" id="preview-error" hidden role="alert">
+                <strong>Preview could not be authorized.</strong>
+                <p>Your Account session may have expired or development access may have been revoked. Return to Account and sign in again.</p>
+                <a href="/#account">Return to Account</a>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="preview-footnote">The preview runs the actual Token Studio application through the same staging Account session. Wallet connection and any transaction remain explicit actions inside the product; merely opening this workspace does not connect a wallet, request a signature or submit a transaction.</p>
+      </section>
+
+      <section id="workspace-roadmap" class="tools-section" aria-labelledby="tools-title">
+        <div class="section-heading compact">
+          <div>
+            <p class="eyebrow">REUSABLE DEVELOPMENT SYSTEM</p>
+            <h2 id="tools-title">One workspace for future AstroCrown development</h2>
+          </div>
+        </div>
+        <div class="tools-grid">
+          <article class="tool-card is-ready">
+            <div class="tool-card-icon" aria-hidden="true">▣</div>
+            <h3>UI Workshop</h3>
+            <p>Preview real product interfaces, responsive layouts and customer-facing states.</p>
+            <span class="tool-status">Available · Token Studio</span>
+          </article>
+          <article class="tool-card">
+            <div class="tool-card-icon" aria-hidden="true">◇</div>
+            <h3>Scenario Runner</h3>
+            <p>Separate deterministic mocks, local tests and explicitly approved DevNet scenarios.</p>
+            <span class="tool-status">Next implementation</span>
+          </article>
+          <article class="tool-card">
+            <div class="tool-card-icon" aria-hidden="true">⌁</div>
+            <h3>Wallet Lab</h3>
+            <p>Qualify browser-wallet behavior using existing Account and product wallet infrastructure.</p>
+            <span class="tool-status">Planned · no parallel wallet registry</span>
+          </article>
+          <article class="tool-card">
+            <div class="tool-card-icon" aria-hidden="true">≡</div>
+            <h3>Evidence &amp; feedback</h3>
+            <p>Keep sanitized test evidence tied to the product module, build and reviewed source.</p>
+            <span class="tool-status">Planned · privacy-preserving</span>
+          </article>
+        </div>
+      </section>
+
+      <footer class="workspace-footer">
+        <span>PRIVATE DEVELOPMENT · STAGING ONLY</span>
+        <span>Product changes continue through GitHub branches, pull requests and Actions.</span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="workspace-live-region" id="workspace-live-region" role="status" aria-live="polite"></div>
+</body>
+</html>

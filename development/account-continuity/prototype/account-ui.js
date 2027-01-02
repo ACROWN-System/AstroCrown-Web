@@ -11,6 +11,8 @@
   var dialogContextLabel = document.getElementById("account-dialog-context");
   var dashboard = document.getElementById("account-dashboard");
   var dashboardContent = document.getElementById("account-dashboard-content");
+  var personalProfilePage = document.getElementById("account-personal-profile-page");
+  var personalProfileContent = document.getElementById("account-personal-profile-content");
   var settingsPage = document.getElementById("account-settings-page");
   var settingsContent = document.getElementById("account-settings-content");
   var adminDashboard = document.getElementById("admin-dashboard");
@@ -19,6 +21,7 @@
   var communicationsButton = document.getElementById("open-communications");
   var communicationsBadge = document.getElementById("communications-unread-count");
   var communicationsPage = document.getElementById("communications-page");
+  var tokenStudioDevelopmentPage = document.getElementById("token-studio-development-page");
   var communicationsContent = document.getElementById("communications-content");
   var communicationsState = { items: [], unreadCounts: { alerts: 0, messages: 0 }, nextCursor: null };
   var activeCommunicationsSection = "alerts";
@@ -489,6 +492,7 @@
         avatarId: "person",
         role: "user",
         adminRoleAssigned: false,
+        adminDashboardEntryAllowed: false,
         adminWalletAuthenticated: false,
         adminSessionAuthorized: false,
         admin: false,
@@ -516,7 +520,34 @@
     });
   }
 
+  // This is a navigation-only staging exception for the designated HSIAN Account.
+  // It does not grant a server role, permission, or administrator-wallet session.
+  var STAGING_ENVIRONMENT_MENU_ACCOUNT_IDENTIFIER = "AC-7FAEA9C549";
+
+  function isStagingEnvironmentMenuAccount(state) {
+    return Boolean(
+      state &&
+      state.authenticated === true &&
+      state.scope === "staging-test-account-only" &&
+      state.accountIdentifier === STAGING_ENVIRONMENT_MENU_ACCOUNT_IDENTIFIER
+    );
+  }
+
+  function syncAccountMenuEnvironment() {
+    var options = document.getElementById("account-menu-environment-options");
+    if (!options) return;
+    var allowed = isStagingEnvironmentMenuAccount(accountState);
+    options.hidden = !allowed;
+    if (!allowed) return;
+    var administrationSelected = window.location.hash === "#admin";
+    var standardOption = options.querySelector('[data-account-menu-action="environment-standard"]');
+    var administrationOption = options.querySelector('[data-account-menu-action="environment-administration"]');
+    if (standardOption) standardOption.setAttribute("aria-current", administrationSelected ? "false" : "page");
+    if (administrationOption) administrationOption.setAttribute("aria-current", administrationSelected ? "page" : "false");
+  }
+
   function syncAccountButton() {
+    syncAccountMenuEnvironment();
     if (!openButton) return;
     var authenticated = Boolean(accountState && accountState.authenticated === true);
     openButton.dataset.accountAuthenticated = authenticated ? "true" : "false";
@@ -3628,38 +3659,6 @@
     var communicationCounts = accountState.communicationsUnreadCounts || {};
     var unreadCommunicationCount = Math.max(0, Number(communicationCounts.alerts || 0)) +
       Math.max(0, Number(communicationCounts.messages || 0));
-    var adminCard = "";
-    if (accountState.adminRoleAssigned === true) {
-      var walletCount = Number(accountState.adminWalletCount || 0);
-      var adminSessionVerified = accountState.adminSessionAuthorized === true;
-      var adminWalletRecoveryRequired = accountState.adminWalletRecoveryRequired === true;
-      var adminAccessStatus = adminSessionVerified
-        ? "Administrator wallet verified for this session"
-        : adminWalletRecoveryRequired
-          ? "Owner-authorized administrator wallet recovery required"
-          : walletCount > 0 ? "Additional administrator wallet verification required" : "No administrator wallet enrolled";
-      var adminAccessDescription = adminSessionVerified
-        ? "The server confirms a fresh signature from an enrolled administrator wallet. Administrator actions remain separate from ordinary user activity."
-        : adminWalletRecoveryRequired
-          ? "All previously enrolled administrator wallets are inactive. Ordinary access through your primary account wallet remains available. Administrator authority requires a separate owner-authorized review; ordinary sign-in cannot bypass that control."
-          : walletCount > 0
-            ? "Administrator access requires a fresh signature from one of the " + escapeHtml(String(walletCount)) +
-              " separately enrolled administrator wallets. This is an off-chain proof, not a blockchain transaction."
-            : "This account has an administrator role, but an administrator wallet has not yet been enrolled.";
-      adminCard =
-        '<section class="account-dashboard-card account-admin-access-card">' +
-          '<h2>Administrator access</h2>' +
-          '<span class="account-dashboard-status">' + escapeHtml(adminAccessStatus) + '</span>' +
-          '<p>' + adminAccessDescription + '</p>' +
-          '<div class="account-admin-access-actions">' +
-            '<button class="account-primary" type="button" id="account-admin-wallet-access"' +
-              (adminWalletRecoveryRequired ? ' disabled title="Owner-authorized administrator wallet recovery is required."' : '') +
-              '>' + (adminWalletRecoveryRequired ? "Administrator recovery required" : "Open administrator dashboard") + '</button>' +
-            (adminSessionVerified ? '<button class="account-secondary" type="button" id="end-admin-access">End admin access</button>' : '') +
-          '</div>' +
-          '<p id="account-admin-access-feedback" class="account-avatar-feedback" role="status" aria-live="polite"></p>' +
-        '</section>';
-    }
     var administratorRevocationNotice = "";
     var revocationNotice = accountState.administratorRevocationNotice;
     if (revocationNotice && typeof revocationNotice.noticeId === "string") {
@@ -3684,7 +3683,7 @@
       '<div class="account-dashboard-grid">' +
         '<section class="account-dashboard-card account-communications-card"><h2>Alerts &amp; Messages</h2><p class="account-dashboard-status">Not enabled in this staging release</p><p>Private account communications are not part of this qualification. No email or SMS delivery is configured and no messages are sent.</p></section>' +
         '<section class="account-dashboard-card account-user-services-card"><h2>AstroCrown services</h2><p class="account-dashboard-value">Shared member workspace</p><p>Regular users and administrators use the same user-facing AstroCrown services here. Personal activity is associated with this account.</p><p>Payments and other asset-moving workflows are not enabled in this staging environment.</p></section>' +
-        (browserPreviewMode ? "" : '<section class="account-dashboard-card account-token-studio-card" data-account-feature="token-studio"><h2>Token Studio</h2><span class="account-dashboard-status">DevNet test issuance · staging qualification pending</span><p>Configure token projects and review the implemented Solana DevNet creation workflow. Live staging qualification is still pending.</p><p>Project drafts are currently stored in this browser. Account synchronization and cross-device continuity are not yet enabled.</p><p>Mainnet asset inspection remains provider-gated and is not yet operational. Mainnet and Testnet issuance are unavailable.</p><a href="./token-generator/">Open Token Studio</a></section>') +
+        (browserPreviewMode || accountState.developmentWorkspaceAccess !== true ? "" : '<section class="account-dashboard-card account-development-workspace-card" data-account-feature="development-workspace"><h2>Development Workspace</h2><span class="account-dashboard-status">Private · staging only</span><p>Open the real AstroCrown product interfaces under development and use the private development tools. This entry is available only to the server-authorized development account.</p><a href="/w/' + escapeHtml(accountWorkspaceId) + '/development-workspace/">Open Development Workspace</a></section>') +
         '<section class="account-dashboard-card account-profile-card"><h2>Profile &amp; identity</h2><p class="account-dashboard-value">' + escapeHtml(accountState.displayName || accountState.publicHandle && ("@" + accountState.publicHandle) || "Profile not configured") + '</p><p>Manage your display name, optional public handle, biography and avatar in private Settings. Saving these details does not publish a public profile.</p><button class="account-secondary" type="button" id="open-account-settings">Manage Profile &amp; identity</button></section>' +
         '<section class="account-dashboard-card account-primary-wallet-card"><h2>Primary identity wallet</h2><span class="account-dashboard-status">Immutable · Sole account owner</span>' +
           '<p class="account-dashboard-value">' + (primaryAddress ? escapeHtml(primaryAddress) : "Wallet address unavailable") + '</p>' +
@@ -3711,9 +3710,8 @@
         '<section class="account-dashboard-card"><h2>Referral ID</h2><p class="account-dashboard-value">' + referral + '</p><p>Referral values are not verified and do not trigger rewards or benefits in this prototype.</p></section>' +
         '<section class="account-dashboard-card"><h2>Account data</h2><p>The primary wallet address is public and may be associated with public blockchain activity. AstroCrown does not collect an email address, phone number or password for wallet authentication.</p></section>' +
         '<section class="account-dashboard-card"><h2>Feedback &amp; case access</h2><p class="account-dashboard-status">Not enabled in this staging release</p><p>The feedback and case portal will be introduced as a separate, qualified service. It is not available from this test account.</p></section>' +
-        adminCard +
       '</div>' +
-      '<div class="account-dashboard-actions"><p>Administrator functions remain separately gated. Your ordinary primary-wallet sign-in does not itself grant administrator privileges.</p><button class="account-secondary" type="button" id="account-signout">Disconnect owner wallet &amp; log out</button></div>';
+      '<div class="account-dashboard-actions"><p>Your standard Account dashboard remains separate from any administrative assignment or verification.</p><button class="account-secondary" type="button" id="account-signout">Disconnect owner wallet &amp; log out</button></div>';
     if (pendingAdminWalletMessage) {
       var walletNotice = document.createElement("p");
       walletNotice.className = "account-dashboard-notice";
@@ -3722,6 +3720,47 @@
       dashboardContent.prepend(walletNotice);
       pendingAdminWalletMessage = null;
     }
+  }
+
+  function renderPersonalProfile() {
+    if (!personalProfileContent || !accountState || accountState.authenticated !== true) return;
+    var representationLabels = {
+      unspecified: "Not specified",
+      person: "Person",
+      organization: "Organization",
+      bot: "Bot",
+      ai_agent: "AI agent"
+    };
+    var representation = representationLabels[accountState.profileRepresentation] || "Not specified";
+    var displayName = typeof accountState.displayName === "string" && accountState.displayName.trim()
+      ? accountState.displayName.trim() : "Not added yet";
+    var publicHandle = typeof accountState.publicHandle === "string" && accountState.publicHandle
+      ? "@" + accountState.publicHandle : "Not added";
+    var biography = typeof accountState.biography === "string" && accountState.biography.trim()
+      ? escapeHtml(accountState.biography).replaceAll(String.fromCharCode(10), "<br>")
+      : "No biography has been added.";
+    personalProfileContent.innerHTML =
+      '<div class="account-personal-profile-layout">' +
+        '<section class="account-dashboard-card account-personal-profile-card">' +
+          '<div class="account-personal-profile-identity">' +
+            '<div class="account-settings-avatar-preview">' + avatarSvg(accountState.avatarId, "account-settings-avatar-svg") + '</div>' +
+            '<div><p class="account-dashboard-kicker">PERSONAL PROFILE</p><h2>' + escapeHtml(displayName) + '</h2><p class="account-personal-profile-handle">' + escapeHtml(publicHandle) + '</p></div>' +
+          '</div>' +
+          '<dl class="account-personal-profile-details">' +
+            '<div><dt>Display name</dt><dd>' + escapeHtml(displayName) + '</dd></div>' +
+            '<div><dt>Public handle</dt><dd>' + escapeHtml(publicHandle) + '</dd></div>' +
+            '<div><dt>Representation</dt><dd>' + escapeHtml(representation) + '</dd></div>' +
+            '<div><dt>Biography</dt><dd>' + biography + '</dd></div>' +
+          '</dl>' +
+        '</section>' +
+        '<aside class="account-dashboard-card account-personal-profile-privacy">' +
+          '<h2>Profile visibility</h2>' +
+          '<span class="account-dashboard-status">Private · Not published</span>' +
+          '<p>These details belong to your Account. Viewing or editing them does not publish a public profile.</p>' +
+          '<p>Publication will require a separate, explicit choice. Your owner wallet, linked wallets, account identifier and session details are not profile fields.</p>' +
+          '<a class="account-secondary account-personal-profile-edit" href="#settings">Edit Profile &amp; identity</a>' +
+        '</aside>' +
+      '</div>';
   }
 
   function renderAccountSettings() {
@@ -3786,6 +3825,30 @@
       '</div>';
   }
 
+  async function showPersonalProfilePage() {
+    var status = await refreshStatus();
+    if (!status.authenticated) {
+      clearAccountRoute();
+      mode = "signin";
+      render();
+      if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
+      else dialog.setAttribute("open", "open");
+      var first = content.querySelector("input, button");
+      if (first) first.focus();
+      return;
+    }
+    mainContent.hidden = true;
+    dashboard.hidden = true;
+    if (settingsPage) settingsPage.hidden = true;
+    if (adminDashboard) adminDashboard.hidden = true;
+    if (communicationsPage) communicationsPage.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = false;
+    renderPersonalProfile();
+    var profileTitle = document.getElementById("account-personal-profile-title");
+    if (profileTitle) profileTitle.focus();
+  }
+
   async function showAccountSettingsPage() {
     var status = await refreshStatus();
     if (!status.authenticated) {
@@ -3800,8 +3863,10 @@
     }
     mainContent.hidden = true;
     dashboard.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
     if (settingsPage) settingsPage.hidden = false;
     renderAccountSettings();
     var settingsTitle = document.getElementById("account-settings-title");
@@ -3810,6 +3875,8 @@
 
   function showHomepage() {
     dashboard.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
@@ -3841,9 +3908,11 @@
       accountState.browserRecognizedForAccount = false;
     }
     mainContent.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
     if (communicationsPage) communicationsPage.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
     dashboard.hidden = false;
     renderAccountDashboard();
     discoverAdditionalWalletProviders().catch(function () {
@@ -3851,6 +3920,33 @@
     });
     var dashboardTitle = document.getElementById("account-dashboard-title");
     if (dashboardTitle) dashboardTitle.focus();
+  }
+
+  async function showTokenStudioDevelopmentPage() {
+    if (!tokenStudioDevelopmentPage) {
+      window.location.assign("/#token-studio-development");
+      return;
+    }
+    var status = await refreshStatus();
+    if (!status.authenticated) {
+      clearAccountRoute();
+      mode = "signin";
+      render();
+      if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
+      else dialog.setAttribute("open", "open");
+      var first = content.querySelector("input, button");
+      if (first) first.focus();
+      return;
+    }
+    mainContent.hidden = true;
+    dashboard.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = true;
+    if (settingsPage) settingsPage.hidden = true;
+    if (adminDashboard) adminDashboard.hidden = true;
+    if (communicationsPage) communicationsPage.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = false;
+    var title = document.getElementById("token-studio-development-title");
+    if (title) title.focus();
   }
 
   function navigateToAccount() {
@@ -3928,8 +4024,10 @@
     }
     mainContent.hidden = true;
     dashboard.hidden = true;
+    if (personalProfilePage) personalProfilePage.hidden = true;
     if (settingsPage) settingsPage.hidden = true;
     if (adminDashboard) adminDashboard.hidden = true;
+    if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
     if (communicationsPage) communicationsPage.hidden = false;
     activeCommunicationsSection = "alerts";
     try {
@@ -3962,6 +4060,7 @@
       var permissionLabels = {
         "admin.roles.grant": "May appoint other administrators",
         "admin.roles.revoke": "May revoke administrator roles",
+        "admin.dashboard.access": "May open the Admin dashboard",
         "admin.messages.send": "May send private Messages and Alerts"
       };
       var permissionChoices = delegablePermissions.filter(function (permission) {
@@ -4050,19 +4149,39 @@
       await showAccountDashboard();
       return;
     }
-    if (accountStatus.adminRoleAssigned !== true || accountStatus.adminSessionAuthorized !== true) {
+    if (!isStagingEnvironmentMenuAccount(accountStatus)) {
       replaceRouteHash("account");
       await showAccountDashboard();
-      if (accountStatus.adminRoleAssigned === true) {
-        var accessFeedback = document.getElementById("account-admin-access-feedback");
-        if (accessFeedback) accessFeedback.textContent = "Administrator entry was blocked because the server has no active wallet verification for this session.";
-      } else {
-        var notice = document.createElement("p");
-        notice.className = "account-dashboard-notice";
-        notice.setAttribute("role", "status");
-        notice.textContent = "This account has no administrator role. Connecting a wallet cannot grant administrator privileges.";
-        dashboardContent.prepend(notice);
-      }
+      var identityNotice = document.createElement("p");
+      identityNotice.className = "account-dashboard-notice";
+      identityNotice.setAttribute("role", "status");
+      identityNotice.textContent = "The Administration environment is not available to this Account.";
+      dashboardContent.prepend(identityNotice);
+      return;
+    }
+    if (accountStatus.adminRoleAssigned !== true || accountStatus.adminDashboardEntryAllowed !== true) {
+      mainContent.hidden = true;
+      dashboard.hidden = true;
+      if (personalProfilePage) personalProfilePage.hidden = true;
+      if (settingsPage) settingsPage.hidden = true;
+      if (communicationsPage) communicationsPage.hidden = true;
+      if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
+      adminDashboard.hidden = false;
+      adminDashboardContent.innerHTML =
+        '<div class="account-dashboard-notice" role="status"><strong>Administration is not yet enabled.</strong>' +
+        '<p>This destination is reserved for the designated staging Account. Environment menu visibility is navigation only: it does not grant administrator authority. The server must first confirm an administrator role and the explicit dashboard-entry permission. A fresh signature from an enrolled administrator wallet is also required before any administrative dashboard or operation can open. Your Standard Account remains available.</p></div>';
+      var restrictedAdminTitle = document.getElementById("admin-dashboard-title");
+      if (restrictedAdminTitle) restrictedAdminTitle.focus();
+      return;
+    }
+    if (accountStatus.adminSessionAuthorized !== true) {
+      replaceRouteHash("account");
+      await showAccountDashboard();
+      var notice = document.createElement("p");
+      notice.className = "account-dashboard-notice";
+      notice.setAttribute("role", "status");
+      notice.textContent = "The Administration environment is closed because this session has no active administrator-wallet verification. Choose Environment → Administration and complete the wallet check to continue. Your standard Account remains available.";
+      dashboardContent.prepend(notice);
       return;
     }
     try {
@@ -4078,8 +4197,10 @@
       syncAccountButton();
       mainContent.hidden = true;
       dashboard.hidden = true;
+      if (personalProfilePage) personalProfilePage.hidden = true;
       if (settingsPage) settingsPage.hidden = true;
       if (communicationsPage) communicationsPage.hidden = true;
+      if (tokenStudioDevelopmentPage) tokenStudioDevelopmentPage.hidden = true;
       adminDashboard.hidden = false;
       renderAdminDashboard(verified, walletOptions);
       var adminTitle = document.getElementById("admin-dashboard-title");
@@ -4087,18 +4208,25 @@
     } catch (_error) {
       replaceRouteHash("account");
       await showAccountDashboard();
-      var feedback = document.getElementById("account-admin-access-feedback");
-      if (feedback) feedback.textContent = "Administrator access could not be verified. The dashboard remains closed.";
+      var notice = document.createElement("p");
+      notice.className = "account-dashboard-notice";
+      notice.setAttribute("role", "status");
+      notice.textContent = "Administrator access could not be verified. The Administration environment remains closed; your standard Account remains available.";
+      dashboardContent.prepend(notice);
     }
   }
 
   async function handleRouteChange() {
     if (window.location.hash === "#account") {
       await showAccountDashboard();
+    } else if (window.location.hash === "#personal-profile") {
+      await showPersonalProfilePage();
     } else if (window.location.hash === "#settings") {
       await showAccountSettingsPage();
     } else if (window.location.hash === "#communications") {
       await showCommunicationsPage();
+    } else if (window.location.hash === "#token-studio-development") {
+      await showTokenStudioDevelopmentPage();
     } else if (window.location.hash === "#admin") {
       await showAdminDashboard();
     } else {
@@ -4132,10 +4260,11 @@
 
   function openAccountMenu(focusFirst) {
     if (!accountMenu || !accountState || accountState.authenticated !== true) return;
+    syncAccountMenuEnvironment();
     accountMenu.hidden = false;
     if (openButton) openButton.setAttribute("aria-expanded", "true");
     if (focusFirst !== false) {
-      var first = accountMenu.querySelector('[data-account-menu-action="profile"]');
+      var first = accountMenu.querySelector('[data-account-menu-action="personal-profile"]');
       if (first) first.focus();
     }
   }
@@ -4352,10 +4481,6 @@
       window.location.hash = "communications";
       return;
     }
-    if (button.id === "account-admin-wallet-access" || button.id === "open-admin-dashboard") {
-      document.dispatchEvent(new CustomEvent("astrocrown:request-admin-wallet-access"));
-      return;
-    }
     if (button.id === "account-linked-wallet-refresh") {
       setBusy(true);
       try {
@@ -4412,20 +4537,6 @@
       } catch (error) {
         var noticeFeedback = document.getElementById("admin-revocation-notice-feedback");
         if (noticeFeedback) noticeFeedback.textContent = error.message || "The administrator notice could not be acknowledged.";
-      } finally {
-        setBusy(false);
-      }
-      return;
-    }
-    if (button.id === "end-admin-access") {
-      setBusy(true);
-      try {
-        accountState = await requestJson("/api/admin/wallet-logout", {});
-        syncAccountButton();
-        renderAccountDashboard();
-      } catch (error) {
-        var adminFeedbackOnError = document.getElementById("account-admin-access-feedback");
-        if (adminFeedbackOnError) adminFeedbackOnError.textContent = error.message || "Administrator access could not be ended.";
       } finally {
         setBusy(false);
       }
@@ -4749,10 +4860,39 @@
       if (!accountMenu.contains(event.relatedTarget) &&
           !(openButton && openButton.contains(event.relatedTarget))) closeAccountMenu(false);
     });
-    accountMenu.addEventListener("click", function (event) {
+    accountMenu.addEventListener("click", async function (event) {
       var action = event.target.closest("[data-account-menu-action]");
       if (!action) return;
-      if (action.dataset.accountMenuAction === "profile") {
+      if (action.dataset.accountMenuAction === "personal-profile") {
+        closeAccountMenu(false);
+        window.location.hash = "personal-profile";
+      } else if (action.dataset.accountMenuAction === "environment-standard") {
+        closeAccountMenu(false);
+        if (!isStagingEnvironmentMenuAccount(accountState)) return;
+        if (accountState.adminSessionAuthorized === true) {
+          setBusy(true);
+          try {
+            accountState = await requestJson("/api/admin/wallet-logout", {});
+            syncAccountButton();
+          } catch (_error) {
+            pendingAdminWalletMessage =
+              "The Standard environment opened, but the server could not confirm that the temporary administrator wallet session ended. It remains time-limited; verify its status before performing further administrator work.";
+          } finally {
+            setBusy(false);
+          }
+        }
+        if (window.location.hash === "#account") await showAccountDashboard();
+        else window.location.hash = "account";
+      } else if (action.dataset.accountMenuAction === "environment-administration") {
+        closeAccountMenu(false);
+        if (!isStagingEnvironmentMenuAccount(accountState)) return;
+        if (accountState.adminRoleAssigned === true && accountState.adminDashboardEntryAllowed === true) {
+          document.dispatchEvent(new CustomEvent("astrocrown:request-admin-wallet-access"));
+        } else {
+          // Route to the restricted Administration landing page without requesting a wallet.
+          window.location.hash = "admin";
+        }
+      } else if (action.dataset.accountMenuAction === "profile") {
         closeAccountMenu(false);
         navigateToAccount();
       } else if (action.dataset.accountMenuAction === "settings") {
@@ -4775,7 +4915,8 @@
         return;
       }
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      var items = Array.prototype.slice.call(accountMenu.querySelectorAll('[role="menuitem"]:not([disabled])'));
+      var items = Array.prototype.slice.call(accountMenu.querySelectorAll('[role="menuitem"]:not([disabled])'))
+        .filter(function (item) { return !item.closest("[hidden]"); });
       if (!items.length) return;
       event.preventDefault();
       var current = items.indexOf(document.activeElement);
@@ -4815,6 +4956,8 @@
     } else if (window.location.hash === "#communications") {
       if (status.authenticated) showCommunicationsPage();
       else clearAccountRoute();
+    } else if (window.location.hash === "#token-studio-development") {
+      showTokenStudioDevelopmentPage();
     } else {
       // An authenticated visitor returns to Market Discovery. Account Profile
       // is opened deliberately from the Account avatar menu.

@@ -2130,3 +2130,94 @@ html::after {
 @media (prefers-reduced-motion: reduce) {
   html::after { animation: none; }
 }
+
+/* Account menu environment switch: two quiet boundary lines for everyone;
+   permissioned environment choices appear only for an explicitly authorized admin Account. */
+.account-menu-environment-boundary {
+  display:grid;
+  gap:4px;
+  padding:1px 0;
+}
+.account-menu-environment-boundary .account-menu-separator {
+  margin:2px 7px;
+}
+.account-menu-section-label {
+  padding:2px 11px 3px;
+  color:#8798af;
+  font-size:9px;
+  font-weight:850;
+  letter-spacing:.095em;
+  text-transform:uppercase;
+}
+.account-menu-environment-options[hidden] { display:none!important; }
+.account-menu-environment-choice[aria-current="page"] {
+  color:#fff0a2;
+  background:rgba(255,215,0,.075);
+}
+.account-menu-environment-choice[aria-current="page"]::after {
+  content:"";
+  width:6px;
+  height:6px;
+  margin-left:auto;
+  border-radius:50%;
+  background:#e5c64d;
+  box-shadow:0 0 8px rgba(255,215,0,.25);
+}
+.account-personal-profile-layout {
+  display:grid;
+  grid-template-columns:minmax(0,1.4fr) minmax(220px,.8fr);
+  gap:14px;
+  padding-top:18px;
+}
+.account-personal-profile-card,
+.account-personal-profile-privacy { min-width:0; }
+.account-personal-profile-identity {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding-bottom:15px;
+  border-bottom:1px solid rgba(153,178,213,.17);
+}
+.account-personal-profile-identity h2 {
+  margin:3px 0 4px;
+  color:#f2f5fb;
+  font-size:19px;
+  overflow-wrap:anywhere;
+}
+.account-personal-profile-identity .account-dashboard-kicker { margin:0; }
+.account-personal-profile-handle { margin:0; color:#a9b8cd; font-size:12px; }
+.account-personal-profile-details {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:13px;
+  margin:16px 0 0;
+}
+.account-personal-profile-details > div { min-width:0; }
+.account-personal-profile-details dt {
+  margin:0 0 5px;
+  color:#8798af;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.045em;
+  text-transform:uppercase;
+}
+.account-personal-profile-details dd {
+  margin:0;
+  color:#e8edf6;
+  font-size:12px;
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+.account-personal-profile-edit {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  margin-top:8px;
+  text-decoration:none;
+}
+@media (max-width:760px) {
+  .account-personal-profile-layout { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:480px) {
+  .account-personal-profile-details { grid-template-columns:minmax(0,1fr); }
+}

@@ -83,9 +83,16 @@ export function hasSufficientDevnetBalance(balanceLamports, requiredLamports) {
 }
 
 export function classifySolanaSignatureStatus(status) {
-  if (!status) return "unknown";
-  if (status.confirmationStatus !== "finalized") return "pending";
-  return status.err ? "failed" : "finalized";
+  if (!status || typeof status !== "object" || Array.isArray(status)) return "unknown";
+  if (status.confirmationStatus === "processed" || status.confirmationStatus === "confirmed") return "pending";
+  const legacyFinalized = (status.confirmationStatus === null || status.confirmationStatus === undefined)
+    && status.confirmations === null;
+  if (status.confirmationStatus !== "finalized" && !legacyFinalized) return "unknown";
+  if (status.err === null) return "finalized";
+  if (typeof status.err === "string" && status.err.length > 0) return "failed";
+  if (status.err && typeof status.err === "object" && !Array.isArray(status.err)
+    && Object.keys(status.err).length === 1) return "failed";
+  return "unknown";
 }
 
 /**
@@ -536,12 +543,17 @@ export async function inspectSolanaDevnetSubmission(record, {
     const statusResult = await client.rpc.getSignatureStatuses([signature], {
       searchTransactionHistory: true
     }).send();
-    const status = statusResult.value?.[0];
+    if (!statusResult || typeof statusResult !== "object" || Array.isArray(statusResult)
+      || !Array.isArray(statusResult.value) || statusResult.value.length !== 1) {
+      return { status: "unknown", signature, mintAddress };
+    }
+    const status = statusResult.value[0];
+    if (status === undefined) return { status: "unknown", signature, mintAddress };
     const classification = classifySolanaSignatureStatus(status);
     if (classification === "failed") {
       return { status: "failed", signature, mintAddress, error: status.err };
     }
-    if (!status) {
+    if (status === null) {
       const [blockHeight, mintAccount] = await Promise.all([
         client.rpc.getBlockHeight({ commitment: "finalized" }).send(),
         client.rpc.getAccountInfo(mintAddress, { encoding: "base64", commitment: "finalized" }).send()
@@ -564,6 +576,14 @@ export async function inspectSolanaDevnetSubmission(record, {
         mintAddress,
         confirmationStatus: status.confirmationStatus ?? "unknown",
         transactionError: status.err ?? null
+      };
+    }
+    if (classification === "unknown" && status !== null) {
+      return {
+        status: "unknown",
+        signature,
+        mintAddress,
+        confirmationStatus: status.confirmationStatus ?? "unknown"
       };
     }
     const [mintAccount, metadataAddress] = await Promise.all([

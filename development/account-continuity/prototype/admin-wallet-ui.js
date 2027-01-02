@@ -29,7 +29,7 @@
     feedback(message);
   }
 
-  function requestHeaderWalletConnection() {
+  function requestHeaderWalletConnection(options) {
     if (!window.ethereum || typeof window.ethereum.request !== "function") {
       return Promise.reject(new Error("No compatible browser wallet is available. Your ordinary account remains usable without a wallet."));
     }
@@ -44,8 +44,15 @@
       notice.setAttribute("aria-label", "Administrator wallet connection");
       notice.innerHTML =
         '<strong>Connect an administrator wallet</strong>' +
-        '<p id="admin-wallet-connect-notice-status" role="status" aria-live="polite">Select the Wallet button in the homepage header to connect a wallet for this request. No transaction or balance is required.</p>' +
-        '<div class="admin-wallet-connect-notice-actions"><button type="button" id="admin-wallet-connect-cancel">Cancel wallet request</button></div>';
+        '<p id="admin-wallet-connect-notice-status" role="status" aria-live="polite">' +
+          (options && options.firstEnrollment
+            ? "No administrator wallet is registered yet. For security, the first one must be the exact immutable primary owner EVM wallet for this account. After it is enrolled and verified, additional administrator wallets can be added through a fresh administrator session. No transaction or balance is required."
+            : "Connect an EVM wallet for this administrator request. Only a wallet registered to this account can complete administrator verification. No transaction or balance is required.") +
+        '</p>' +
+        '<div class="admin-wallet-connect-notice-actions">' +
+          '<button type="button" class="admin-wallet-connect-start" id="admin-wallet-connect-start">Connect administrator wallet</button>' +
+          '<button type="button" id="admin-wallet-connect-cancel">Cancel wallet request</button>' +
+        '</div>';
       document.body.appendChild(notice);
 
       var cancelButton = document.getElementById("admin-wallet-connect-cancel");
@@ -67,12 +74,19 @@
         connecting: false,
         finish: finish
       };
+      // Capture this exact request. Without this local reference, a strict-mode
+      // ReferenceError would make the visible Connect button appear inert.
+      var pending = pendingHeaderWalletConnection;
+      var connectButton = document.getElementById("admin-wallet-connect-start");
+      connectButton.addEventListener("click", function () {
+        if (pendingHeaderWalletConnection !== pending || pending.connecting) return;
+        document.dispatchEvent(new CustomEvent("astrocrown:header-wallet-connect"));
+      });
       cancelButton.addEventListener("click", function () {
         finish(null);
       });
       setHeaderWalletState("waiting");
-      var headerButton = document.getElementById("wallet-connect-trigger");
-      if (headerButton && typeof headerButton.focus === "function") headerButton.focus();
+      if (connectButton && typeof connectButton.focus === "function") connectButton.focus();
     });
   }
 
@@ -81,11 +95,16 @@
     if (!pending || pending.connecting) return;
     var provider = window.ethereum;
     if (!provider || typeof provider.request !== "function") {
-      updateHeaderWalletNotice("No compatible browser wallet was detected. Install or unlock a supported wallet, then try the header button again, or cancel.");
+      updateHeaderWalletNotice("No compatible EVM browser wallet was detected. Install or unlock a supported wallet, then select Connect administrator wallet to retry, or cancel.");
       return;
     }
 
     pending.connecting = true;
+    var connectButton = document.getElementById("admin-wallet-connect-start");
+    if (connectButton) {
+      connectButton.disabled = true;
+      connectButton.textContent = "Waiting for wallet…";
+    }
     updateHeaderWalletNotice("Waiting for the wallet connection approval. No transaction will be submitted.");
     try {
       var accounts = await provider.request({ method: "eth_requestAccounts" });
@@ -100,9 +119,14 @@
     } catch (error) {
       if (pendingHeaderWalletConnection === pending) {
         pending.connecting = false;
+        var retryButton = document.getElementById("admin-wallet-connect-start");
+        if (retryButton) {
+          retryButton.disabled = false;
+          retryButton.textContent = "Connect administrator wallet";
+        }
         updateHeaderWalletNotice(error && typeof error.message === "string"
-          ? error.message + " Select Wallet in the header to retry, or cancel."
-          : "The wallet connection was not completed. Select Wallet in the header to retry, or cancel.");
+          ? error.message + " Select Connect administrator wallet to retry, or cancel."
+          : "The wallet connection was not completed. Select Connect administrator wallet to retry, or cancel.");
       }
     }
   });
@@ -346,8 +370,8 @@
     });
   }
 
-  async function requestInitialAdminWalletEnrollment(provider, accounts, chainId) {
-    feedback("No administrator wallet is enrolled yet. Choose a wallet you personally control; the header connection is only for this already-appointed account…");
+  async function requestInitialAdminWalletEnrollment(provider, accounts, chainId, primaryIdentityWallet) {
+    feedback("No administrator wallet is enrolled yet. The first one must be the immutable primary owner EVM wallet; AstroCrown will verify a fresh signature before registration…");
     if (!Array.isArray(accounts) || !accounts.length || accounts.some(function (item) {
       return typeof item !== "string" || !/^0x[0-9a-f]{40}$/i.test(item);
     })) {
@@ -356,7 +380,19 @@
     if (!Number.isSafeInteger(chainId) || chainId <= 0) {
       throw new Error("The connected wallet did not return a valid network identifier.");
     }
-    var address = accounts[0];
+    if (!primaryIdentityWallet ||
+        primaryIdentityWallet.chainNamespace !== "eip155" ||
+        primaryIdentityWallet.family !== "evm-eoa" ||
+        primaryIdentityWallet.proofMethod !== "eip191-personal-sign" ||
+        typeof primaryIdentityWallet.address !== "string" ||
+        !/^0x[0-9a-f]{40}$/i.test(primaryIdentityWallet.address) ||
+        Number(primaryIdentityWallet.chainId) !== chainId ||
+        !accounts.some(function (item) {
+          return item.toLowerCase() === primaryIdentityWallet.address.toLowerCase();
+        })) {
+      throw new Error("The first administrator wallet must be the exact immutable primary owner EVM wallet used by this account, on its registered network. Switch to that owner address and network, then retry. A different wallet cannot initialize administrator access.");
+    }
+    var address = primaryIdentityWallet.address;
     var challenge = await requestJson("/api/admin/wallet-enrollment-challenge", {
       address: address,
       chainId: chainId
@@ -382,6 +418,7 @@
       signature: signature
     });
     if (enrolled.adminRoleAssigned !== true ||
+        enrolled.adminDashboardEntryAllowed !== true ||
         enrolled.adminWalletCount !== 1 ||
         enrolled.walletEnrolledAddress.toLowerCase() !== challenge.address.toLowerCase() ||
         enrolled.adminWalletAuthenticated !== false ||
@@ -399,7 +436,8 @@
     try {
       feedback("Checking the account's server-assigned administrator role…");
       var accountStatus = await requestJson("/api/account/status");
-      if (accountStatus.authenticated !== true || accountStatus.adminRoleAssigned !== true) {
+      if (accountStatus.authenticated !== true || accountStatus.adminRoleAssigned !== true ||
+          accountStatus.adminDashboardEntryAllowed !== true) {
         throw new Error("This account has no server-assigned administrator role. Connecting a wallet cannot create one.");
       }
       if (accountStatus.adminSessionAuthorized === true) {
@@ -411,8 +449,17 @@
         throw new Error("The server returned an invalid administrator wallet registry.");
       }
 
-      feedback("Use the Wallet button in the homepage header to connect a wallet for this administrator request…");
-      var walletConnection = await requestHeaderWalletConnection();
+      var firstWalletEnrollment = walletOptions.wallets.length === 0 &&
+        accountStatus.adminWalletEverEnrolled !== true;
+      if (walletOptions.wallets.length === 0 && accountStatus.adminWalletEverEnrolled === true) {
+        throw new Error("This account has previously enrolled administrator wallets, but none are currently active. A separate owner-authorized recovery review is required; a new wallet cannot reinitialize administrator access.");
+      }
+      feedback(firstWalletEnrollment
+        ? "No administrator wallet is registered yet. The first registration must be proved by this account's immutable primary owner wallet."
+        : "Connect an administrator wallet to continue. Only an enrolled wallet can verify this administrator session.");
+      var walletConnection = await requestHeaderWalletConnection({
+        firstEnrollment: firstWalletEnrollment
+      });
       if (!walletConnection) {
         feedback("Wallet connection was cancelled. Your ordinary account remains signed in; no administrator access was granted.");
         return;
@@ -432,7 +479,9 @@
         throw new Error("The connected wallet did not return a valid network identifier.");
       }
       if (walletOptions.wallets.length === 0) {
-        var initialWalletEnrolled = await requestInitialAdminWalletEnrollment(provider, accounts, chainId);
+        var initialWalletEnrolled = await requestInitialAdminWalletEnrollment(
+          provider, accounts, chainId, accountStatus.primaryIdentityWallet
+        );
         if (!initialWalletEnrolled) return;
         walletOptions = await requestJson("/api/admin/wallet-options");
         if (!Array.isArray(walletOptions.wallets) || walletOptions.wallets.length !== 1) {
@@ -474,7 +523,8 @@
         message: challenge.message,
         signature: signature
       });
-      if (verified.adminRoleAssigned !== true || verified.adminWalletAuthenticated !== true ||
+      if (verified.adminRoleAssigned !== true || verified.adminDashboardEntryAllowed !== true ||
+          verified.adminWalletAuthenticated !== true ||
           verified.adminSessionAuthorized !== true || verified.admin !== true) {
         throw new Error("The server did not authorize the administrator session. The dashboard remains closed.");
       }
@@ -499,6 +549,7 @@
       var accountStatus = await requestJson("/api/account/status");
       if (accountStatus.authenticated !== true ||
           accountStatus.adminRoleAssigned !== true ||
+          accountStatus.adminDashboardEntryAllowed !== true ||
           accountStatus.adminSessionAuthorized !== true) {
         throw new Error("A currently wallet-verified administrator session is required before another wallet can be enrolled.");
       }
@@ -561,6 +612,7 @@
         signature: signature
       });
       if (enrolled.adminRoleAssigned !== true ||
+          enrolled.adminDashboardEntryAllowed !== true ||
           enrolled.adminWalletCount < 1 ||
           enrolled.adminWalletAuthenticated !== false ||
           enrolled.adminSessionAuthorized !== false ||

@@ -595,11 +595,17 @@ export async function inspectSolanaDevnetAdditionalMintSubmission(record, {
     const statusResponse = await client.rpc.getSignatureStatuses([record.signature], {
       searchTransactionHistory: true
     }).send();
-    const status = statusResponse.value?.[0];
+    if (!statusResponse || typeof statusResponse !== "object" || Array.isArray(statusResponse)
+      || !Array.isArray(statusResponse.value) || statusResponse.value.length !== 1) {
+      return { status: "unknown", signature: record.signature, mintAddress: record.mintAddress };
+    }
+    const status = statusResponse.value[0];
+    if (status === undefined) return { status: "unknown", signature: record.signature, mintAddress: record.mintAddress };
     const classification = classifySolanaSignatureStatus(status);
     if (classification === "failed") return { status: "failed", signature: record.signature, mintAddress: record.mintAddress };
     if (classification === "pending") return { status: "pending", signature: record.signature, mintAddress: record.mintAddress };
-    if (!status) {
+    if (classification === "unknown" && status !== null) return { status: "unknown", signature: record.signature, mintAddress: record.mintAddress };
+    if (status === null) {
       // Blockhash expiry plus missing RPC history does not prove non-landing.
       // The transaction may have landed before this RPC pruned its history.
       // Keep the recovery record locked unless the finalized transaction can be found.

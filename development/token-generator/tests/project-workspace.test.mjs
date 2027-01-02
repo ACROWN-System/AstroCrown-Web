@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  listTokenStudioAssets,
+  saveTokenStudioAsset,
+  TOKEN_STUDIO_ASSETS_STORAGE_KEY
+} from "../asset-workspace.mjs";
+import {
   archiveTokenStudioProject,
   deleteTokenStudioProject,
   deleteTokenStudioProjectIfUnchanged,
@@ -192,6 +197,59 @@ test("exports a portable blueprint without local project identifiers and imports
   const imported = parseTokenStudioBlueprint(serialized);
   assert.equal(imported.name, "Portable");
   assert.equal(imported.snapshot.token.symbol, "EXAMPLE");
+});
+
+test("project deletion unlinks associated assets while preserving their public references and provenance", () => {
+  const storage = new MemoryStorage();
+  const first = saveTokenStudioProject(storage, { name: "First", snapshot: snapshot() }, {
+    createId: () => "project-identifier-0001"
+  });
+  const second = saveTokenStudioProject(storage, { name: "Second", snapshot: snapshot() }, {
+    createId: () => "project-identifier-0002"
+  });
+  const firstAsset = saveTokenStudioAsset(storage, {
+    network: "solana-devnet",
+    mintAddress: "11111111111111111111111111111111",
+    origin: "created-here",
+    projectId: first.id
+  }, { now: "2026-12-29T00:00:00.000Z", createId: () => "asset-reference-project-001" });
+  const secondAsset = saveTokenStudioAsset(storage, {
+    network: "solana-devnet",
+    mintAddress: "11111111111111111111111111111112",
+    origin: "external",
+    projectId: second.id
+  }, { now: "2026-12-29T00:00:00.000Z", createId: () => "asset-reference-project-002" });
+
+  assert.equal(deleteTokenStudioProject(storage, first.id), true);
+  const assets = listTokenStudioAssets(storage);
+  const retainedFirst = assets.find((item) => item.id === firstAsset.id);
+  const retainedSecond = assets.find((item) => item.id === secondAsset.id);
+  assert.ok(retainedFirst, "the asset reference is not deleted with its project");
+  assert.equal(retainedFirst.mintAddress, firstAsset.mintAddress);
+  assert.equal(retainedFirst.network, firstAsset.network);
+  assert.equal(retainedFirst.origin, "created-here");
+  assert.equal(retainedFirst.projectId, null);
+  assert.notEqual(retainedFirst.updatedAt, firstAsset.updatedAt);
+  assert.equal(retainedSecond.projectId, second.id, "unrelated project associations are unchanged");
+  assert.equal(getTokenStudioProject(storage, first.id), null);
+  assert.ok(getTokenStudioProject(storage, second.id));
+});
+
+test("project deletion fails closed when the local asset-reference store is invalid", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Preserve on storage error", snapshot: snapshot() }, {
+    createId: () => "project-identifier-storage-error"
+  });
+  saveTokenStudioAsset(storage, {
+    mintAddress: "11111111111111111111111111111116",
+    projectId: project.id
+  }, { createId: () => "asset-reference-storage-error" });
+  const malformedAssets = "{invalid-json";
+  storage.setItem(TOKEN_STUDIO_ASSETS_STORAGE_KEY, malformedAssets);
+
+  assert.throws(() => deleteTokenStudioProject(storage, project.id), /invalid JSON/);
+  assert.ok(getTokenStudioProject(storage, project.id), "the project remains available when its linked references cannot be safely updated");
+  assert.equal(storage.getItem(TOKEN_STUDIO_ASSETS_STORAGE_KEY), malformedAssets, "the invalid asset store is not overwritten");
 });
 
 test("deletes a project without disturbing other saved projects", () => {
@@ -545,6 +603,25 @@ test("Account restore and deletion compare the full local project when timestamp
   assert.equal(getTokenStudioProject(storage, original.id).name, "Edited in same millisecond");
 });
 
+test("a rejected revision-checked project deletion leaves its linked asset references unchanged", () => {
+  const storage = new MemoryStorage();
+  const project = saveTokenStudioProject(storage, { name: "Race checked", snapshot: snapshot() }, {
+    createId: () => "project-identifier-race-check1",
+    now: "2026-12-28T00:00:00.000Z"
+  });
+  const asset = saveTokenStudioAsset(storage, {
+    mintAddress: "11111111111111111111111111111113",
+    projectId: project.id
+  }, { now: "2026-12-28T00:00:00.000Z", createId: () => "asset-reference-race-001" });
+  saveTokenStudioProject(storage, { id: project.id, name: project.name, snapshot: snapshot({
+    token: { ...snapshot().token, name: "Concurrent edit" }
+  }) }, { now: "2026-12-29T00:00:00.000Z" });
+
+  assert.throws(() => deleteTokenStudioProjectIfUnchanged(storage, project.id, project), /changed while Account synchronization/);
+  assert.equal(getTokenStudioProject(storage, project.id).snapshot.token.name, "Concurrent edit");
+  assert.equal(listTokenStudioAssets(storage).find((item) => item.id === asset.id).projectId, project.id);
+});
+
 test("Account synchronization deletes only the exact local project revision it reviewed", () => {
   const storage = new MemoryStorage();
   const project = saveTokenStudioProject(storage, { name: "Revision checked", snapshot: snapshot() }, {
@@ -556,11 +633,17 @@ test("Account synchronization deletes only the exact local project revision it r
     name: project.name,
     snapshot: snapshot({ token: { ...snapshot().token, name: "Changed locally" } })
   }, { now: "2026-12-29T00:00:00.000Z" });
+  const linkedAsset = saveTokenStudioAsset(storage, {
+    mintAddress: "11111111111111111111111111111115",
+    projectId: project.id
+  }, { now: "2026-12-29T00:00:00.000Z", createId: () => "asset-reference-sync-delete" });
   assert.throws(
     () => deleteTokenStudioProjectIfUnchanged(storage, project.id, project.updatedAt),
     /changed while Account synchronization/
   );
   assert.ok(getTokenStudioProject(storage, project.id));
+  assert.equal(listTokenStudioAssets(storage).find((item) => item.id === linkedAsset.id).projectId, project.id);
   assert.equal(deleteTokenStudioProjectIfUnchanged(storage, project.id, "2026-12-29T00:00:00.000Z"), true);
   assert.equal(getTokenStudioProject(storage, project.id), null);
+  assert.equal(listTokenStudioAssets(storage).find((item) => item.id === linkedAsset.id).projectId, null);
 });

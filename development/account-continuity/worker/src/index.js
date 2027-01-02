@@ -1,4 +1,6 @@
 import { getAddress, isAddress, recoverMessageAddress } from "viem";
+import { ADMIN_DASHBOARD_ENTRY_PERMISSION, hasAdminDashboardEntryPermission } from "./admin-dashboard-access.js";
+import { hasDevelopmentWorkspaceAccess, isDevelopmentWorkspaceProtectedPath, isTokenStudioPreviewPath } from "./development-workspace-access.js";
 import { supporterStatusResponse } from "./supporters.js";
 import { handleGenesisWalletApi } from "./genesis.js";
 import { proxySolanaMainnetRpc } from "./solana-rpc-proxy.js";
@@ -32,7 +34,7 @@ const RESERVED_PUBLIC_HANDLES = new Set([
   "help", "market", "marketdiscovery", "network", "nova", "root",
   "settings", "support", "system", "wallet",
 ]);
-const ADMIN_PERMISSION_NAMES = ["admin.roles.grant", "admin.roles.revoke"];
+const ADMIN_PERMISSION_NAMES = ["admin.roles.grant", "admin.roles.revoke", ADMIN_DASHBOARD_ENTRY_PERMISSION];
 
 // Only proof adapters that have passed the full account-authentication gate belong
 // here. Namespace records in the identity registry do not automatically enable login.
@@ -177,7 +179,7 @@ function requestForWorkspace(input, init, workspaceId) {
 }
 function routeWorkspaceRequest(request) {
   const url = new URL(request.url);
-  const match = /^\/w\/([A-Za-z0-9_-]{22})(\/api\/.*)$/.exec(url.pathname);
+  const match = /^\/w\/([A-Za-z0-9_-]{22})(\/(?:api\/.*|development-workspace(?:\/.*)?|token-generator(?:\/.*)?))$/.exec(url.pathname);
   if (!match) {
     if (url.pathname.startsWith("/w/")) throw fail(404, "The account workspace API route is invalid.");
     REQUEST_WORKSPACES.set(request, LEGACY_WORKSPACE_ID);
@@ -379,6 +381,7 @@ async function summary(db, account) {
     Number(account.admin_expires_at || 0) <= Number(account.admin_authenticated_at || 0) + 600
   );
   const adminPermissions = (permissions.results || []).map((row) => row.permission);
+  const adminDashboardEntryAllowed = hasAdminDashboardEntryPermission(role, permissions.results || []);
   const adminDelegablePermissions = (permissions.results || [])
     .filter((row) => Number(row.can_delegate) === 1).map((row) => row.permission);
   return {
@@ -437,6 +440,7 @@ async function summary(db, account) {
     scope: "staging-test-account-only",
     role: roleAssigned ? "admin" : "user",
     adminRoleAssigned: roleAssigned,
+    adminDashboardEntryAllowed,
     adminPermissions,
     adminDelegablePermissions,
     adminWalletCount: activeWallets.length,
@@ -485,7 +489,8 @@ const ADMIN_PERMISSION_HOLDER_SQL =
   "JOIN auth_admin_wallets w ON w.account_id = r.account_id " +
   "WHERE s.token_hash = ? AND s.account_id = ? AND s.expires_at > ? " +
   "AND s.admin_expires_at > ? AND s.admin_authenticated_at > 0 AND s.admin_authenticated_at <= ? AND s.admin_expires_at <= s.expires_at AND s.admin_expires_at <= s.admin_authenticated_at + 600 AND s.admin_wallet_address = w.address COLLATE NOCASE " +
-  "AND w.active = 1 AND p.permission = ? LIMIT 1";
+  "AND w.active = 1 AND p.permission = ? " +
+  "AND EXISTS(SELECT 1 FROM auth_admin_permissions dashboard_access WHERE dashboard_access.account_id = s.account_id AND dashboard_access.permission = 'admin.dashboard.access') LIMIT 1";
 async function requireAdminPermission(db, account, request, permission) {
   if (!ADMIN_PERMISSION_NAMES.includes(permission)) throw fail(403, "The requested administrator permission is not recognized.");
   const token = sessionCookieToken(request);
@@ -520,11 +525,35 @@ function validateEvmChainId(value) {
   }
   return value;
 }
+function assertInitialAdminWalletMatchesPrimary(primaryWallet, proposedAddress, proposedChainId) {
+  if (!primaryWallet) {
+    throw fail(409, "The immutable primary owner wallet could not be verified. The first administrator wallet cannot be registered.");
+  }
+  if (primaryWallet.chain_namespace !== "eip155" ||
+      primaryWallet.wallet_family !== "evm-eoa" ||
+      primaryWallet.proof_method !== "eip191-personal-sign") {
+    throw fail(409, "The account's immutable primary owner wallet does not yet have a qualified EVM administrator-proof adapter. First administrator wallet registration is blocked; no alternative wallet can bootstrap administrator access.");
+  }
+
+  const primaryAddress = normalizeEvmAddress(primaryWallet.address);
+  const primaryChainId = Number(primaryWallet.chain_reference);
+  if (!Number.isSafeInteger(primaryChainId) || primaryChainId <= 0) {
+    throw fail(409, "The immutable primary owner wallet has an invalid registered EVM network. First administrator wallet registration is blocked.");
+  }
+  const address = normalizeEvmAddress(proposedAddress);
+  const chainId = validateEvmChainId(proposedChainId);
+  if (address.toLowerCase() !== primaryAddress.toLowerCase() || chainId !== primaryChainId) {
+    throw fail(403, "For security, the first administrator wallet must be the exact immutable primary owner wallet on its registered EVM network. Additional administrator wallets can be enrolled only after this first wallet is verified.");
+  }
+  return { address: primaryAddress, chainId: primaryChainId };
+}
 function createAdminSiweMessage(config, address, chainId, challengeId, nonce, issuedAt, expiresAt, purpose) {
   const origin = new URL(config.origin);
   const statement = purpose === "admin-session-step-up"
     ? "AstroCrown administrator session verification. This signature authorizes only a temporary administrator session and does not authorize a transaction."
-    : "AstroCrown administrator wallet enrollment. This signature proves control of the proposed address only and does not authorize a transaction.";
+    : purpose === "initial-wallet-enrollment"
+      ? "AstroCrown first administrator wallet registration. This signature proves control of the immutable primary owner wallet and registers that same identity as the first administrator authenticator. It does not change account permissions or authorize a transaction."
+      : "AstroCrown administrator wallet enrollment. This signature proves control of the proposed address only and does not authorize a transaction.";
   return [
     origin.protocol.replace(/:$/, "") + "://" + origin.host + " wants you to sign in with your Ethereum account:",
     address,
@@ -575,13 +604,15 @@ async function verifyEvmPersonalSignature(message, signature, expectedAddress) {
 }
 async function requireAdminAccountRole(db, account) {
   const role = await db.prepare(
-    "SELECT account_id FROM auth_admin_roles WHERE account_id = ?"
+    "SELECT r.account_id FROM auth_admin_roles r " +
+    "JOIN auth_admin_permissions p ON p.account_id = r.account_id " +
+    "WHERE r.account_id = ? AND p.permission = 'admin.dashboard.access' LIMIT 1"
   ).bind(account.account_id).first();
-  if (!role) throw fail(403, "Administrator authority has not been assigned to this account.");
+  if (!role) throw fail(403, "The explicit Admin dashboard entry permission has not been assigned to this account.");
 }
 async function requireFreshAdminWalletSession(db, account, request) {
   const state = await summary(db, account);
-  if (state.adminRoleAssigned !== true) throw fail(403, "Administrator authority has not been assigned to this account.");
+  if (state.adminDashboardEntryAllowed !== true) throw fail(403, "The explicit Admin dashboard entry permission has not been assigned to this account.");
   if (state.adminSessionAuthorized !== true) {
     throw fail(403, "A fresh signature from an active enrolled administrator wallet is required.");
   }
@@ -649,6 +680,13 @@ async function issueAdminWalletEnrollmentChallenge(db, env, request, payload, co
   }
   let purpose = "initial-wallet-enrollment";
   let actorWalletAddress = null;
+  if (historyCount === 0) {
+    const primaryWallet = await db.prepare(
+      "SELECT address,chain_namespace,chain_reference,wallet_family,proof_method " +
+      "FROM auth_wallet_identity_registry WHERE account_id = ? AND wallet_role = 'primary' AND active = 1 LIMIT 1"
+    ).bind(account.account_id).first();
+    assertInitialAdminWalletMatchesPrimary(primaryWallet, address, chainId);
+  }
   if (historyCount > 0 && activeCount > 0) {
     const stepUp = await requireFreshAdminWalletSession(db, account, request);
     purpose = "wallet-enrollment";
@@ -721,6 +759,11 @@ async function verifyAdminWalletEnrollment(db, env, request, payload) {
         challenge.actor_wallet_address !== null) {
       throw fail(409, "Initial administrator wallet enrollment is only available before any wallet has ever been registered. A separate owner-authorized recovery review is required.");
     }
+    const primaryWallet = await db.prepare(
+      "SELECT address,chain_namespace,chain_reference,wallet_family,proof_method " +
+      "FROM auth_wallet_identity_registry WHERE account_id = ? AND wallet_role = 'primary' AND active = 1 LIMIT 1"
+    ).bind(account.account_id).first();
+    assertInitialAdminWalletMatchesPrimary(primaryWallet, address, Number(challenge.chain_id));
   } else {
     const current = await requireFreshAdminWalletSession(db, account, request);
     if (!challenge.actor_wallet_address ||
@@ -2263,14 +2306,20 @@ async function recordWalletOnlyAgreement(db, env, request, payload) {
   });
 }
 
-async function status(db, request) {
+async function status(db, request, env) {
   const account = await activeAccount(db, request);
-  if (account) return json(200, await summary(db, account));
+  if (account) {
+    const state = await summary(db, account);
+    state.developmentWorkspaceAccess = hasDevelopmentWorkspaceAccess(env, account, request);
+    return json(200, state);
+  }
   return json(200, {
     authenticated: false,
+    developmentWorkspaceAccess: false,
     avatarId: "person",
     role: "user",
     adminRoleAssigned: false,
+    adminDashboardEntryAllowed: false,
     adminWalletCount: 0,
     adminWalletAuthenticated: false,
     adminSessionAuthorized: false,
@@ -2490,6 +2539,21 @@ async function tokenStudioProjectsApi(db, env, request, projectId) {
 async function api(request, env, config) {
   const url = new URL(request.url);
   const db = env.DB;
+  const isDevelopmentWorkspaceApi = url.pathname === "/api/development-workspace" ||
+    url.pathname.startsWith("/api/development-workspace/");
+  const isTokenStudioProjectApi = url.pathname === "/api/token-studio" ||
+    url.pathname.startsWith("/api/token-studio/");
+  // Token Studio's authenticated project API is a private development capability
+  // until a separate customer-facing release and entitlement boundary exists.
+  // Keep local-only development fixtures usable; staging and production fail closed.
+  const isPrivateDevelopmentApi = isDevelopmentWorkspaceApi ||
+    (isTokenStudioProjectApi && env.ENVIRONMENT !== "local");
+  const developmentAccount = isPrivateDevelopmentApi
+    ? await activeAccount(db, request)
+    : null;
+  if (isPrivateDevelopmentApi && !hasDevelopmentWorkspaceAccess(env, developmentAccount, request)) {
+    throw fail(404, "The requested resource does not exist.");
+  }
   const tokenStudioProjectRoute = /^\/api\/token-studio\/projects(?:\/([A-Za-z0-9-]{16,80}))?$/.exec(url.pathname);
   if (tokenStudioProjectRoute) return tokenStudioProjectsApi(db, env, request, tokenStudioProjectRoute[1]);
   if ((url.pathname === "/api/genesis/status" || url.pathname === "/api/supporters/status") && request.method === "GET") return supporterStatusResponse(env);
@@ -2536,7 +2600,16 @@ async function api(request, env, config) {
       : json(result.status, result.payload);
   }
   if (url.pathname === "/api/diagnostics/runtime" && request.method === "GET") return json(200, await diagnostics());
-  if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request);
+  if (url.pathname === "/api/development-workspace/status" && request.method === "GET") {
+    return json(200, {
+      authorized: true,
+      environment: "staging",
+      modules: [{ id: "token-studio", title: "Token Studio", previewPath: "/w/" + workspaceIdForRequest(request) + "/token-generator/" }],
+      tools: ["ui-workshop"],
+    });
+  }
+  if (isDevelopmentWorkspaceApi) throw fail(404, "The requested development workspace endpoint does not exist.");
+  if (url.pathname === "/api/account/status" && request.method === "GET") return status(db, request, env);
   if (url.pathname === "/api/account/browser-recognition" && request.method === "GET") return browserRecognitionStatus(db, request);
   if (url.pathname === "/api/account/primary-wallet/options" && request.method === "POST") {
     const payload = await bodyJson(request);
@@ -2568,7 +2641,7 @@ async function api(request, env, config) {
     const account = await activeAccount(db, request);
     if (!account) throw fail(401, "Sign in before opening administrator services.");
     const state = await summary(db, account);
-    if (state.adminRoleAssigned !== true) throw fail(403, "Administrator authority has not been assigned to this account.");
+    if (state.adminDashboardEntryAllowed !== true) throw fail(403, "The explicit Admin dashboard entry permission has not been assigned to this account.");
     if (state.adminSessionAuthorized !== true) throw fail(403, "A fresh signature from an active enrolled administrator wallet is required.");
     return json(200, state);
   }
@@ -2611,7 +2684,7 @@ async function api(request, env, config) {
   if (url.pathname.startsWith("/api/admin/")) throw fail(403, "Administrator services require a server-assigned role and a fresh authorized administrator wallet session.");
   throw fail(404, "The requested account endpoint does not exist.");
 }
-async function staticAssets(request, env) {
+async function staticAssets(request, env, options = {}) {
   const url = new URL(request.url);
   const acceptsHtml = (request.headers.get("Accept") || "").toLowerCase().includes("text/html");
   const isDocumentMethod = request.method === "GET" || request.method === "HEAD";
@@ -2681,6 +2754,11 @@ async function staticAssets(request, env) {
   }
 
   const headers = secureHeaders(asset.headers);
+  if (options.privateDevelopment === true) {
+    headers.set("Cache-Control", "no-store, max-age=0");
+    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  }
+  if (options.allowSameOriginFrame === true) headers.set("X-Frame-Options", "SAMEORIGIN");
   let responseBody = asset.body;
   if (missingDocumentFallback) {
     headers.set("Cache-Control", "no-store, max-age=0");
@@ -2703,6 +2781,36 @@ async function staticAssets(request, env) {
     headers.set("Cache-Control", "no-store, max-age=0");
   }
 
+  // The authorized Token Studio preview is served from the same staging Worker
+  // as Account. Its bundled Account UI must use the real same-origin Worker APIs,
+  // not the local/browser-demo adapter. Inject this runtime marker only into the
+  // protected HTML response after the server-side development capability check.
+  if (
+    options.allowSameOriginFrame === true &&
+    request.method !== "HEAD" &&
+    asset.ok &&
+    (headers.get("Content-Type") || "").toLowerCase().includes("text/html")
+  ) {
+    const html = await asset.text();
+    const marker = '<meta name="astro-account-runtime" content="worker-staging">';
+    if (!/<meta\s+name=["']astro-account-runtime["']/i.test(html)) {
+      if (!/<head(\s[^>]*)?>/i.test(html)) {
+        throw new Error("The protected Token Studio document has no document head.");
+      }
+      responseBody = html.replace(/<head(\s[^>]*)?>/i, function (match) {
+        return match + "\n  " + marker;
+      });
+      headers.set("Content-Type", "text/html; charset=utf-8");
+      headers.delete("Content-Length");
+      headers.delete("Content-Encoding");
+      headers.delete("ETag");
+    } else {
+      responseBody = html;
+    }
+    headers.set("Cache-Control", "no-store, max-age=0");
+    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  }
+
   return new Response(request.method === "HEAD" ? null : responseBody, {
     status: missingDocumentFallback ? 404 : asset.status,
     statusText: missingDocumentFallback ? "Not Found" : asset.statusText,
@@ -2721,6 +2829,7 @@ export {
   hasStagingAcknowledgement,
   normalizeEvmAddress,
   validateEvmChainId,
+  assertInitialAdminWalletMatchesPrimary,
   createAdminSiweMessage,
   createPrimaryWalletSignInMessage,
   createAdditionalWalletLinkMessage,
@@ -2737,6 +2846,9 @@ export {
   workspaceChallengeId,
   challengeBelongsToWorkspace,
   routeWorkspaceRequest,
+  hasDevelopmentWorkspaceAccess,
+  isDevelopmentWorkspaceProtectedPath,
+  isTokenStudioPreviewPath,
 };
 export default {
   async fetch(request, env) {
@@ -2747,7 +2859,21 @@ export default {
       const config = configuration(env, routedRequest);
       if (routedRequest.method === "OPTIONS") return json(405, { error: "Cross-origin requests are not enabled." });
       if (new URL(routedRequest.url).origin !== config.origin) return json(403, { error: "The request host could not be verified." });
-      if (new URL(routedRequest.url).pathname.startsWith("/api/")) {
+      const routedPathname = new URL(routedRequest.url).pathname;
+      if (isDevelopmentWorkspaceProtectedPath(routedPathname)) {
+        if (routedRequest.method !== "GET" && routedRequest.method !== "HEAD") {
+          return json(405, { error: "The private development preview is read-only at the route level." });
+        }
+        const account = await activeAccount(env.DB, routedRequest);
+        if (!hasDevelopmentWorkspaceAccess(env, account, routedRequest)) {
+          return json(404, { error: "The requested resource does not exist." });
+        }
+        return await staticAssets(routedRequest, env, {
+          privateDevelopment: true,
+          allowSameOriginFrame: isTokenStudioPreviewPath(routedPathname),
+        });
+      }
+      if (routedPathname.startsWith("/api/")) {
         const pathname = new URL(routedRequest.url).pathname;
         checkOrigin(routedRequest, config);
         if (
