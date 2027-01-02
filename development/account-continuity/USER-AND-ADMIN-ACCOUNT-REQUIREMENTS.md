@@ -63,9 +63,9 @@ Each wallet enrollment must require:
 2. for the first enrollment only, the proposed wallet must match the immutable primary owner identity address and network, with a fresh owner-wallet signature; no other wallet can initialize the administrator wallet registry;
 3. for additional enrollments, a fresh administrator step-up from an already enrolled active wallet;
 4. an explicit user-initiated challenge/signature using the approved adapter and message-proof protocol for that wallet family (EIP-4361/SIWE for EVM; an approved BIP-322 proof for Bitcoin; SIWS/off-chain message proof for Solana, if those adapters are later qualified);
-3. server-side validation of domain/origin, nonce, expiration, address, chain/message constraints and signature;
-4. a record of enrollment/revocation that does not contain a private key or recovery phrase;
-5. a notice and an audit event; and
+5. server-side validation of domain/origin, nonce, expiration, address, chain/message constraints and signature;
+6. a record of enrollment/revocation that does not contain a private key or recovery phrase;
+7. a notice and an audit event; and
 6. a rule that no wallet signature can create or expand a role.
 
 For admin access, require ordinary account authentication **and** a fresh valid signature from one of the account's enrolled external authentication wallets. This signature proves control of the authenticator; it does not authorize arbitrary blockchain transactions or bypass NOVA's operations-account policy. Critical actions (role changes, new-wallet enrollment/replacement, changing recovery/ownership authority, publishing sensitive content or security settings) require reauthentication/step-up as defined in the final threat model. Revoke previous admin sessions after recovery or role changes. Administrative blockchain operations must be requested through the separate NOVA operations smart account and pass its mandatory pre-execution validation.
